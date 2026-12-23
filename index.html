@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scorched Again</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="app">
+
+  <!-- Game canvas -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- HUD (visible during AIM state) -->
+  <div id="hud" class="hidden">
+    <div id="player-banner">
+      <span id="player-name"></span>
+      <span id="player-health"></span>
+      <span id="player-cash"></span>
+    </div>
+    <div id="wind-display">
+      Wind: <span id="wind-value"></span>
+    </div>
+    <div id="aim-controls">
+      <label>Angle <span id="angle-value">45</span>°
+        <input type="range" id="angle" min="1" max="179" value="45">
+      </label>
+      <label>Power <span id="power-value">50</span>
+        <input type="range" id="power" min="1" max="100" value="50">
+      </label>
+      <select id="weapon-select"></select>
+      <button id="fire-btn">Fire</button>
+    </div>
+  </div>
+
+  <!-- Shop overlay (visible during BUY state) -->
+  <div id="shop-overlay" class="hidden">
+    <div id="shop-panel">
+      <h2>Armoury — <span id="shop-player-name"></span></h2>
+      <p>Cash: $<span id="shop-cash"></span></p>
+      <div id="shop-items"></div>
+      <button id="shop-done-btn">Done</button>
+    </div>
+  </div>
+
+  <!-- Round-end overlay -->
+  <div id="round-end-overlay" class="hidden">
+    <div id="round-end-panel">
+      <h2 id="round-end-title"></h2>
+      <div id="round-scores"></div>
+      <button id="next-round-btn">Next Round</button>
+    </div>
+  </div>
+
+  <!-- Menu overlay -->
+  <div id="menu-overlay">
+    <div id="menu-panel">
+      <h1>Scorched Again</h1>
+      <p class="subtitle">The mother of all web games.</p>
+      <div id="player-setup">
+        <h3>Players</h3>
+        <div id="player-rows"></div>
+        <button id="add-player-btn">+ Add Player</button>
+      </div>
+      <div id="game-options">
+        <label>Rounds
+          <input type="number" id="opt-rounds" min="1" max="20" value="5">
+        </label>
+        <label>Wind strength
+          <select id="opt-wind">
+            <option value="0">None</option>
+            <option value="1" selected>Mild</option>
+            <option value="2">Strong</option>
+            <option value="3">Gale</option>
+          </select>
+        </label>
+        <label>Gravity
+          <select id="opt-gravity">
+            <option value="0.5">Moon</option>
+            <option value="1" selected>Earth</option>
+            <option value="2">Heavy</option>
+            <option value="4">Jupiter</option>
+          </select>
+        </label>
+      </div>
+      <button id="start-btn">Start Game</button>
+    </div>
+  </div>
+
+</div>
+
+<script src="weapons.js"></script>
+<script src="terrain.js"></script>
+<script src="physics.js"></script>
+<script src="ai.js"></script>
+<script src="shop.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

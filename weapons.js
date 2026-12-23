@@ -1,0 +1,98 @@
+// Scorched Again — weapon registry
+//
+// Each weapon definition:
+//   name      : display name
+//   cost      : shop price in dollars (0 = free/unlimited)
+//   unlimited : true  → no inventory limit (Baby Missile)
+//   radius    : explosion/effect radius in pixels
+//   damage    : HP damage at ground zero (falls off with distance)
+//   warheads  : for MIRV — number of sub-projectiles
+//   spread    : for Napalm — leaves burning columns
+//   fill      : for Dirt Bomb — raises terrain instead of carving
+//   utility   : true → goes to inventory, not fired; handled separately
+//   shieldHp  : for shields
+//   moves     : for fuel cans, pixels of tank movement
+
+const Weapons = (() => {
+  const REGISTRY = {
+    'baby-missile': {
+      name: 'Baby Missile', cost: 0, unlimited: true,
+      radius: 18, damage: 25
+    },
+    'missile': {
+      name: 'Missile', cost: 10,
+      radius: 28, damage: 50
+    },
+    'baby-nuke': {
+      name: 'Baby Nuke', cost: 60,
+      radius: 55, damage: 90
+    },
+    'nuke': {
+      name: 'Nuke', cost: 200,
+      radius: 110, damage: 180
+    },
+    'mirv': {
+      name: 'MIRV', cost: 300,
+      radius: 28, damage: 50, warheads: 5
+    },
+    'napalm': {
+      name: 'Napalm', cost: 100,
+      radius: 22, damage: 35, spread: true
+    },
+    'deaths-head': {
+      name: "Death's Head", cost: 750,
+      radius: 220, damage: 400
+    },
+    'roller': {
+      name: 'Roller', cost: 50,
+      radius: 16, damage: 30, roller: true   // rolls downhill after impact
+    },
+    'dirt-bomb': {
+      name: 'Dirt Bomb', cost: 40,
+      radius: 50, damage: 0, fill: true
+    },
+    'baby-digger': {
+      name: 'Baby Digger', cost: 50,
+      radius: 12, damage: 15, burrow: true, burrowDepth: 40
+    },
+    'digger': {
+      name: 'Digger', cost: 150,
+      radius: 20, damage: 30, burrow: true, burrowDepth: 100
+    },
+    // ── Utilities (not fired, applied to self) ──
+    'parachute': {
+      name: 'Parachute', cost: 25, utility: true, count: 1
+    },
+    'fuel': {
+      name: 'Fuel Can', cost: 30, utility: true, moves: 60
+    },
+    'shield': {
+      name: 'Shield', cost: 100, utility: true, shieldHp: 100
+    },
+    'deflector': {
+      name: 'Deflector Shield', cost: 180, utility: true, shieldHp: 80, deflects: true
+    },
+    'battery': {
+      name: 'Recharge Battery', cost: 60, utility: true, recharge: 50
+    },
+  };
+
+  function get(id) {
+    return REGISTRY[id] || null;
+  }
+
+  // All weapons suitable for the shop (non-utility first, then utilities).
+  function shopList() {
+    return Object.entries(REGISTRY)
+      .filter(([, w]) => !w.unlimited)
+      .map(([id, w]) => ({ id, ...w }));
+  }
+
+  // Damage at a given distance from ground zero (linear falloff to radius).
+  function damageAt(weapon, dist) {
+    if (dist >= weapon.radius) return 0;
+    return Math.round(weapon.damage * (1 - dist / weapon.radius));
+  }
+
+  return { get, shopList, damageAt };
+})();

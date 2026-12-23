@@ -1,0 +1,232 @@
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --sky-top:    #0a0a1a;
+  --sky-bottom: #1a1a3a;
+  --ground:     #5c3a1e;
+  --accent:     #e8c060;
+  --danger:     #e05050;
+  --ui-bg:      rgba(10, 10, 20, 0.85);
+  --ui-border:  rgba(232, 192, 96, 0.4);
+  --ui-text:    #d0d0e8;
+  --btn-bg:     #3a2a0a;
+  --btn-hover:  #5a4a1a;
+}
+
+body {
+  background: var(--sky-top);
+  color: var(--ui-text);
+  font-family: 'Courier New', monospace;
+  overflow: hidden;
+  height: 100vh;
+}
+
+#app {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+}
+
+/* Canvas fills the app */
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ── HUD ── */
+#hud {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 8px 16px;
+  background: var(--ui-bg);
+  border-top: 1px solid var(--ui-border);
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+#player-banner {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+#player-name {
+  font-size: 1.1em;
+  font-weight: bold;
+  color: var(--accent);
+}
+
+#wind-display {
+  font-size: 0.9em;
+  opacity: 0.8;
+}
+
+#aim-controls {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+#aim-controls label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85em;
+}
+
+#aim-controls input[type="range"] {
+  width: 100px;
+  accent-color: var(--accent);
+}
+
+#weapon-select {
+  background: var(--btn-bg);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-border);
+  padding: 4px 8px;
+  font-family: inherit;
+}
+
+button {
+  background: var(--btn-bg);
+  color: var(--accent);
+  border: 1px solid var(--ui-border);
+  padding: 6px 14px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.9em;
+  letter-spacing: 0.05em;
+}
+
+button:hover { background: var(--btn-hover); }
+button:active { opacity: 0.7; }
+
+/* ── Overlays (shop, round-end, menu) ── */
+.hidden { display: none !important; }
+
+#shop-overlay,
+#round-end-overlay,
+#menu-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0,0,0,0.6);
+}
+
+#shop-panel,
+#round-end-panel,
+#menu-panel {
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-border);
+  padding: 28px 36px;
+  min-width: 360px;
+  max-width: 600px;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+h1 { color: var(--accent); font-size: 2.2em; margin-bottom: 4px; }
+h2 { color: var(--accent); font-size: 1.3em; margin-bottom: 12px; }
+h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
+
+.subtitle { opacity: 0.6; margin-bottom: 24px; font-style: italic; }
+
+/* ── Shop ── */
+#shop-items {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.shop-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border: 1px solid var(--ui-border);
+  padding: 6px 10px;
+  gap: 8px;
+}
+
+.shop-item .item-name { flex: 1; font-size: 0.85em; }
+.shop-item .item-cost { opacity: 0.7; font-size: 0.8em; }
+.shop-item button { padding: 2px 8px; font-size: 0.8em; }
+
+/* ── Player setup in menu ── */
+#player-rows { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+
+.player-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.player-row input[type="text"] {
+  flex: 1;
+  background: var(--btn-bg);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-border);
+  padding: 4px 8px;
+  font-family: inherit;
+}
+
+.player-row select {
+  background: var(--btn-bg);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-border);
+  padding: 4px;
+  font-family: inherit;
+}
+
+.player-row .remove-btn {
+  padding: 2px 8px;
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+/* ── Game options ── */
+#game-options {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+
+#game-options label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85em;
+}
+
+#game-options input,
+#game-options select {
+  background: var(--btn-bg);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-border);
+  padding: 4px 8px;
+  font-family: inherit;
+  width: 100px;
+}
+
+#start-btn { margin-top: 16px; padding: 10px 28px; font-size: 1.05em; }
+
+/* ── Round-end scores ── */
+#round-scores { margin: 16px 0; }
+
+.score-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--ui-border);
+  font-size: 0.9em;
+}
