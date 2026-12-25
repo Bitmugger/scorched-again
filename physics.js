@@ -55,6 +55,9 @@ const Physics = (() => {
       xm += vx * DT;
       ym += vy * DT;
 
+      // Abort if shot goes more than 1500m above battlefield ceiling
+      if (ym > FIELD_HEIGHT_M + 1500) break;
+
       // Convert back to canvas pixels for the callback
       const px = xm * PX_PER_M;
       const py = canvasHeight - ym * PX_PER_M;

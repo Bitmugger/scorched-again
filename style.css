@@ -190,6 +190,7 @@ body {
   border: 1px solid var(--ui-border);
   padding: 4px 8px;
   font-family: inherit;
+  border-radius: 3px;
 }
 
 button {
@@ -201,6 +202,7 @@ button {
   font-family: inherit;
   font-size: 0.9em;
   letter-spacing: 0.05em;
+  border-radius: 4px;
 }
 
 button:hover { background: var(--btn-hover); }
@@ -208,6 +210,7 @@ button:active { opacity: 0.7; }
 
 /* ── Overlays (shop, round-end, menu) ── */
 .hidden { display: none !important; }
+.invisible { opacity: 0; pointer-events: none; }
 
 #shop-overlay,
 #round-end-overlay,
@@ -275,6 +278,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   border: 1px solid var(--ui-border);
   padding: 4px 8px;
   font-family: inherit;
+  border-radius: 3px;
 }
 
 .player-row select {
@@ -283,6 +287,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   border: 1px solid var(--ui-border);
   padding: 4px;
   font-family: inherit;
+  border-radius: 3px;
 }
 
 .player-row .remove-btn {
@@ -313,6 +318,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   border: 1px solid var(--ui-border);
   padding: 4px 8px;
   font-family: inherit;
+  border-radius: 3px;
   /* No forced width — each control sizes to its content */
 }
 
@@ -320,7 +326,6 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 #opt-rounds        { width: 68px; }
 #opt-wind-preset   { width: 90px; }
 #opt-terrain       { width: 110px; }
-#opt-gravity       { width: 182px; }  /* longest: "Jupiter (24.8 m/s²)" */
 #opt-background    { width: 90px; }
 #opt-starting-cash { width: 160px; }  /* longest: "Megabucks ($50,000)" */
 #opt-weapon-pack   { width: 140px; }  /* longest: "Medium ($1,500)" */
@@ -357,21 +362,23 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   font-size: 0.85em;
 }
 
-#advanced-opts input {
+#advanced-opts input,
+#advanced-opts select {
   background: var(--btn-bg);
   color: var(--ui-text);
   border: 1px solid var(--ui-border);
   padding: 4px 8px;
   font-family: inherit;
+  border-radius: 3px;
   width: 90px;
 }
 
 
 #start-btn    { padding: 10px 28px; font-size: 1.05em; }
 #load-game-btn {
-  padding: 6px 14px;
-  font-size: 0.85em;
-  opacity: 0.65;
+  padding: 10px 20px;
+  font-size: 1.05em;
+  opacity: 0.75;
   align-self: center;   /* vertically centre alongside the taller Start Game */
 }
 #load-game-btn:hover { opacity: 1; background: var(--btn-hover); }
@@ -646,3 +653,118 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 #settings-actions { margin-top: 20px; }
 #settings-apply-btn { padding: 9px 24px; font-size: 1em; }
 #settings-btn { font-size: 0.85em; opacity: 0.8; }
+
+/* ── Advanced settings toggle (animated) ── */
+#advanced-config {
+  margin-top: 16px;
+  border: 1px solid var(--ui-border);
+  padding: 0 12px;
+}
+
+.advanced-toggle {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--ui-border);
+  padding: 8px 0;
+  opacity: 0.7;
+  font-size: 0.85em;
+  cursor: pointer;
+  letter-spacing: 0.05em;
+  border-radius: 0;
+}
+.advanced-toggle:hover { opacity: 1; background: transparent; }
+
+#advanced-opts {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  overflow: hidden;
+  transition: max-height 0.35s ease, opacity 0.25s ease;
+  max-height: 0;
+  opacity: 0;
+}
+
+#advanced-opts.open {
+  max-height: 600px;
+  opacity: 1;
+  padding: 10px 0 14px;
+}
+
+#advanced-opts label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85em;
+}
+
+/* ── Life icons in HUD ── */
+.life-icon { font-size: 0.9em; cursor: default; }
+.life-icon.alive { color: var(--accent); margin: 0 1px; }
+.life-icon.dead { color: #666; margin: 0 1px; opacity: 0.5; }
+.lives-count { font-size: 0.9em; color: var(--accent); }
+
+/* ── Help overlay ── */
+#help-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0,0,0,0.6);
+  z-index: 30;
+}
+
+#help-panel {
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-border);
+  padding: 28px 36px;
+  min-width: 400px;
+  max-width: 640px;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+#help-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--ui-border);
+  padding-bottom: 8px;
+}
+
+.help-tab { font-size: 0.85em; opacity: 0.65; }
+.help-tab.active { opacity: 1; background: var(--btn-hover); }
+
+#help-content {
+  font-size: 0.88em;
+  line-height: 1.65;
+  margin-bottom: 16px;
+}
+
+#help-content table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+#help-content th, #help-content td { padding: 4px 8px; border-bottom: 1px solid rgba(232,192,96,0.2); font-size: 0.85em; text-align: left; }
+#help-content th { color: var(--accent); }
+
+#help-close-btn { margin-top: 8px; }
+
+/* ── Shop sell button ── */
+.shop-sell-btn { color: var(--danger); border-color: var(--danger); padding: 2px 6px; font-size: 0.75em; }
+
+/* ── Settings volume row ── */
+#settings-volume-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+#settings-volume-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85em;
+}
+#settings-volume { accent-color: var(--accent); width: 140px; }
+#settings-volume-value { font-size: 0.85em; min-width: 36px; }

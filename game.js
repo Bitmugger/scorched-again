@@ -26,6 +26,26 @@ const Game = (() => {
   let shiftHeld       = false;
   let shiftReleaseTime = null;  // Date.now() when Shift was last released
 
+  // ── Extended state variables ──────────────────────────────────────────────
+  let balloonMaxWindKmh  = 20;
+  let shotWrap           = false;
+  let enableDebris       = true;
+  let cloudDensity       = 'light';
+  let postApocalypse     = false;
+  let maxTanksOnScreen   = 6;
+  let interestRate       = 0.05;
+  let weaponPriceInflation = false;
+  let weaponPrices       = {};
+  let roundPurchases     = {};
+  let scoreMode          = 'battle-wins';
+  let turnCycle          = 1;
+  let turnsThisCycle     = 0;
+  let livingAtCycleStart = 0;
+
+  // ── Audio ─────────────────────────────────────────────────────────────────
+  let audioCtx    = null;
+  let masterVolume = 0.5;
+
   // ── Battle name ───────────────────────────────────────────────────────────
   let battleName          = '';
   let generatedBattleName = '';
@@ -139,10 +159,12 @@ const Game = (() => {
 
   // ── Background generator ──────────────────────────────────────────────────
   function generateBackground() {
-    const types = ['stars', 'sunny', 'cloudy'];
+    const types = ['stars', 'sunny', 'stormy'];
     const sel   = document.getElementById('opt-background');
     const pref  = sel ? sel.value : 'random';
     bgType = pref === 'random' ? types[Math.floor(Math.random() * 3)] : pref;
+    // Backward compat: 'cloudy' -> 'stormy'
+    if (bgType === 'cloudy') bgType = 'stormy';
 
     if (bgType === 'stars') {
       bgStars = Array.from({ length: 130 }, () => ({
@@ -151,13 +173,17 @@ const Game = (() => {
         r: 0.5 + Math.random() * 1.5,
         a: 0.4 + Math.random() * 0.6,
       }));
-      bgClouds = [];
-    } else if (bgType === 'cloudy') {
+    } else {
       bgStars = [];
-      // Puff-cluster clouds in the top 25% of the canvas.
-      // Each cloud: a central "body" row of large puffs + a cap row on top + a
-      // few smaller bumps underneath, giving a recognisable cumulus silhouette.
-      bgClouds = Array.from({ length: 4 + Math.floor(Math.random() * 5) }, () => {
+    }
+
+    // Generate clouds based on cloudDensity setting (for all backgrounds)
+    const cloudCounts = { light: [2, 4], medium: [5, 9], heavy: [10, 16], off: [0, 0] };
+    const [minC, maxC] = cloudCounts[cloudDensity] || [2, 4];
+    const numClouds = minC + Math.floor(Math.random() * (maxC - minC + 1));
+
+    if (numClouds > 0 && cloudDensity !== 'off') {
+      bgClouds = Array.from({ length: numClouds }, () => {
         const x    = Math.random() * canvas.width;
         const y    = canvas.height * (0.04 + Math.random() * 0.18);
         const base = 28 + Math.random() * 42;   // base puff radius
@@ -198,11 +224,12 @@ const Game = (() => {
           });
         }
 
-        const maxR = Math.max(...puffs.map(p => Math.abs(p.dx) + p.r));
-        return { x, y, puffs, alpha: 0.82 + Math.random() * 0.14, maxR };
+        // For stormy: use grey tones
+        const isStormy = bgType === 'stormy';
+        const baseAlpha = isStormy ? 0.70 + Math.random() * 0.20 : 0.82 + Math.random() * 0.14;
+        return { x, y, puffs, alpha: baseAlpha, maxR, stormy: isStormy };
       });
-    } else { // sunny
-      bgStars = [];
+    } else {
       bgClouds = [];
     }
   }
@@ -212,7 +239,11 @@ const Game = (() => {
     if (bgType === 'stars') {
       sky.addColorStop(0, '#0a0a1a');
       sky.addColorStop(1, '#1a1a3a');
-    } else { // sunny or cloudy — both get a blue sky
+    } else if (bgType === 'stormy') {
+      sky.addColorStop(0,   '#2a3540');
+      sky.addColorStop(0.5, '#3a4550');
+      sky.addColorStop(1,   '#4a5560');
+    } else { // sunny
       sky.addColorStop(0,   '#1a4a90');
       sky.addColorStop(0.5, '#3a7ac0');
       sky.addColorStop(1,   '#70b0e0');
@@ -229,14 +260,23 @@ const Game = (() => {
         ctx.fill();
       });
       ctx.globalAlpha = 1;
-    } else if (bgType === 'cloudy' && bgClouds.length) {
-      // Draw puff-cluster clouds behind terrain.
-      // Each puff has a 'lit' factor (1.0 = bright white cap, ~0.80 = grey wisp).
+    }
+
+    // Draw clouds for all backgrounds
+    if (bgClouds.length) {
       bgClouds.forEach(c => {
         ctx.globalAlpha = c.alpha;
         c.puffs.forEach(puff => {
-          const L = Math.round(puff.lit * 245);
-          ctx.fillStyle = `rgb(${L},${L},${Math.min(255, L + 10)})`;
+          let L;
+          if (c.stormy) {
+            L = Math.round(puff.lit * 110); // grey storm clouds
+          } else {
+            L = Math.round(puff.lit * 245);
+          }
+          const col = c.stormy
+            ? `rgb(${L + 10},${L + 10},${L + 20})`
+            : `rgb(${L},${L},${Math.min(255, L + 10)})`;
+          ctx.fillStyle = col;
           ctx.beginPath();
           ctx.arc(c.x + puff.dx, c.y + puff.dy, puff.r, 0, Math.PI * 2);
           ctx.fill();
@@ -248,7 +288,7 @@ const Game = (() => {
 
   // Drift clouds with the wind each frame; wraps at screen edges
   function updateClouds() {
-    if (bgType !== 'cloudy' || !bgClouds.length || Math.abs(wind) < 0.5) return;
+    if (!bgClouds.length || Math.abs(wind) < 0.5) return;
     const dx = wind * 0.08;  // match debris particle drift speed
     bgClouds.forEach(c => {
       c.x += dx;
@@ -260,13 +300,25 @@ const Game = (() => {
   // ── Hot air balloon system ────────────────────────────────────────────────
 
   function maybeSpawnBalloon() {
-    if (bgType !== 'sunny' && bgType !== 'cloudy') return;
-    if (Physics.windKmh(wind) >= 20) return;
-    if (balloons.filter(b => b.state === 'float').length >= 3) return;
+    if (bgType !== 'sunny' && bgType !== 'stormy' && bgType !== 'cloudy') return;
+    if (Physics.windKmh(wind) >= balloonMaxWindKmh) return;
+    if (balloons.filter(b => b.state === 'float').length >= 1) return;
     const palette = BALLOON_PALETTES[Math.floor(Math.random() * BALLOON_PALETTES.length)];
+
+    // Spawn off the edge opposite to wind direction (or random side if calm)
+    let spawnX;
+    const kmh = Physics.windKmh(wind);
+    if (kmh < 2) {
+      spawnX = Math.random() < 0.5 ? -60 : canvas.width + 60;
+    } else if (wind > 0) {
+      spawnX = -60; // wind blowing right, spawn from left
+    } else {
+      spawnX = canvas.width + 60; // wind blowing left, spawn from right
+    }
+
     balloons.push({
-      x:        canvas.width  * (0.08 + Math.random() * 0.84),
-      y:        canvas.height * (0.06 + Math.random() * 0.28),
+      x:        spawnX,
+      y:        canvas.height * (0.06 + Math.random() * 0.24),
       vy:       0,
       state:    'float',   // 'float' | 'falling' | 'landed'
       bobPhase: Math.random() * Math.PI * 2,
@@ -316,7 +368,25 @@ const Game = (() => {
   function drawBalloon(b) {
     const bx = Math.round(b.x);
     const by = Math.round(b.y + Math.sin(b.bobPhase) * (b.bobAmp * 0.25));
-    const rx = 20, ry = 27;    // envelope semi-axes
+    const rx = 22, ry = 30;    // envelope semi-axes (slightly larger)
+
+    // Calculate wind lean
+    const kmh = Physics.windKmh(wind);
+    let lean = 0;
+    if (kmh > 10 && kmh < 20) {
+      lean = (kmh - 10) / 10 * 0.08 * (wind > 0 ? 1 : -1);
+    } else if (kmh >= 20) {
+      lean = (0.08 + (kmh - 20) / 80 * 0.12) * (wind > 0 ? 1 : -1);
+    }
+
+    // Apply lean rotation (wind lean or falling tilt) around balloon centre
+    const tilt = b.state === 'falling' ? Math.sin(Date.now() * 0.01) * 0.3 + 0.5 : lean;
+    if (tilt !== 0) {
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.rotate(tilt);
+      ctx.translate(-bx, -by);
+    }
 
     // ── Envelope with vertical colour stripes (clipped to ellipse) ──────
     ctx.save();
@@ -377,6 +447,11 @@ const Game = (() => {
       ctx.moveTo(bx - basketW / 2, ly);
       ctx.lineTo(bx + basketW / 2, ly);
       ctx.stroke();
+    }
+
+    // Close lean/tilt rotation if applied
+    if (tilt !== 0) {
+      ctx.restore();
     }
   }
 
@@ -574,6 +649,8 @@ const Game = (() => {
     const player = players[activeIdx];
     player.hp = 0;
     killedThisRound.push({ killer: null, victim: player.id });
+    player.killHistory = player.killHistory || [];
+    player.killHistory.push({ killedBy: 'Surrender', inRound: round, inCycle: turnCycle });
 
     drawExplosion(player.x, player.y, 30, () => {
       players.forEach(p => { if (p.hp > 0) p.y = Terrain.groundAt(p.x) - 8; });
@@ -697,6 +774,130 @@ const Game = (() => {
     startRound();
   }
 
+  // ── Audio (Web Audio API procedural sounds) ───────────────────────────────
+  function ensureAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    return audioCtx;
+  }
+
+  function playSound(type) {
+    if (masterVolume === 0) return;
+    try {
+      const ctx2 = ensureAudio();
+      const gain = ctx2.createGain();
+      gain.gain.setValueAtTime(masterVolume * 0.5, ctx2.currentTime);
+      gain.connect(ctx2.destination);
+
+      switch (type) {
+        case 'fire': {
+          const osc = ctx2.createOscillator();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(220, ctx2.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(80, ctx2.currentTime + 0.15);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + 0.15);
+          osc.connect(gain);
+          osc.start();
+          osc.stop(ctx2.currentTime + 0.15);
+          break;
+        }
+        case 'explosion': {
+          const bufSize = ctx2.sampleRate * 0.4;
+          const buf = ctx2.createBuffer(1, bufSize, ctx2.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
+          const src = ctx2.createBufferSource();
+          src.buffer = buf;
+          const filter = ctx2.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.value = 400;
+          src.connect(filter);
+          filter.connect(gain);
+          gain.gain.setValueAtTime(masterVolume, ctx2.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + 0.4);
+          src.start();
+          break;
+        }
+        case 'balloon': {
+          const osc = ctx2.createOscillator();
+          osc.frequency.setValueAtTime(800, ctx2.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(200, ctx2.currentTime + 0.08);
+          gain.gain.setValueAtTime(masterVolume * 0.6, ctx2.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + 0.08);
+          osc.connect(gain);
+          osc.start();
+          osc.stop(ctx2.currentTime + 0.1);
+          break;
+        }
+        case 'buy': {
+          const osc = ctx2.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(1200, ctx2.currentTime);
+          osc.frequency.setValueAtTime(1600, ctx2.currentTime + 0.05);
+          gain.gain.setValueAtTime(masterVolume * 0.3, ctx2.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + 0.15);
+          osc.connect(gain);
+          osc.start();
+          osc.stop(ctx2.currentTime + 0.15);
+          break;
+        }
+      }
+    } catch (e) {}
+  }
+
+  // ── Help system ───────────────────────────────────────────────────────────
+  function openHelp(tab) {
+    const overlay = document.getElementById('help-overlay');
+    overlay.classList.remove('hidden');
+    renderHelpTab(tab || 'overview');
+
+    document.querySelectorAll('.help-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.help-tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderHelpTab(btn.dataset.tab);
+      });
+    });
+  }
+
+  function renderHelpTab(tab) {
+    const el = document.getElementById('help-content');
+    if (tab === 'overview') {
+      el.innerHTML = `
+        <p>Scorched Again is a turn-based artillery game. Players take turns aiming and firing at each other. The last tank standing wins the battle.</p>
+        <h3>Controls</h3>
+        <ul style="margin:8px 0 0 16px;line-height:1.8">
+          <li>Arrow Left/Right — adjust aim angle</li>
+          <li>Arrow Up/Down — adjust power</li>
+          <li>Space — fire</li>
+          <li>Click the angle display — flip direction</li>
+          <li>Shop button — buy/sell weapons between turns</li>
+        </ul>
+        <h3>Economy</h3>
+        <p>Earn cash by killing enemies (+$500) and surviving rounds (+$200). Spend it at the Shop on bigger weapons.</p>`;
+    } else if (tab === 'scoring') {
+      el.innerHTML = `
+        <p>Three scoring modes are available:</p>
+        <ul style="margin:8px 0 0 16px;line-height:1.8">
+          <li><strong>Battle Wins</strong> — 1 point per battle won (default)</li>
+          <li><strong>Kills</strong> — 10 points per kill</li>
+          <li><strong>Kills + Bonuses</strong> — 10 pts/kill, 5 pts for surviving a battle, 25 pts for a balloon hit</li>
+        </ul>`;
+    } else if (tab === 'weapons') {
+      const rows = Weapons.shopList().map(w =>
+        `<tr><td>${w.name}</td><td>$${w.cost}</td><td>${
+          w.bounce ? 'Bounces off walls/ceiling' :
+          w.warheads ? `Splits into ${w.warheads} sub-missiles` :
+          w.spread ? 'Spreads burning napalm' :
+          w.fill ? 'Fills terrain instead of carving' :
+          w.burrow ? `Burrows ${w.burrowDepth}px deep` :
+          w.utility ? 'Utility item (applies to self)' :
+          `${w.damage} dmg, r=${w.radius}px`
+        }</td></tr>`
+      ).join('');
+      el.innerHTML = `<table><tr><th>Weapon</th><th>Cost</th><th>Effect</th></tr>${rows}</table>`;
+    }
+  }
+
   // ── Boot ──────────────────────────────────────────────────────────────────
   function init() {
     canvas = document.getElementById('game-canvas');
@@ -737,6 +938,12 @@ const Game = (() => {
       document.getElementById('opt-gravity').value = 'custom';
     });
     document.getElementById('fire-btn').addEventListener('click', onFire);
+    document.getElementById('shop-btn').addEventListener('click', () => {
+      if (state !== 'AIM') return;
+      const player = players[activeIdx];
+      if (!player || player.aiType) return;
+      openShopForPlayer(player);
+    });
     document.getElementById('surrender-btn').addEventListener('click', onSurrender);
     document.getElementById('surrender-confirm').addEventListener('click', () => {
       document.getElementById('surrender-dialog').classList.add('hidden');
@@ -788,6 +995,37 @@ const Game = (() => {
       }
     });
 
+    // Advanced settings toggle (animated slide)
+    document.getElementById('advanced-toggle-btn').addEventListener('click', () => {
+      const opts = document.getElementById('advanced-opts');
+      const btn  = document.getElementById('advanced-toggle-btn');
+      const isOpen = opts.classList.toggle('open');
+      btn.textContent = `Advanced settings ${isOpen ? '▲' : '▼'}`;
+    });
+
+    // Help system
+    document.getElementById('help-btn').addEventListener('click', () => openHelp('overview'));
+    document.getElementById('help-close-btn').addEventListener('click', () => {
+      document.getElementById('help-overlay').classList.add('hidden');
+    });
+
+    // Volume slider
+    const volSlider = document.getElementById('settings-volume');
+    const volValue  = document.getElementById('settings-volume-value');
+    if (volSlider) {
+      volSlider.addEventListener('input', e => {
+        masterVolume = parseInt(e.target.value, 10) / 100;
+        volValue.textContent = e.target.value + '%';
+        localStorage.setItem('scorched-volume', e.target.value);
+      });
+      const savedVol = localStorage.getItem('scorched-volume');
+      if (savedVol) {
+        masterVolume = parseInt(savedVol, 10) / 100;
+        volSlider.value = savedVol;
+        volValue.textContent = savedVol + '%';
+      }
+    }
+
     // Randomise terrain dropdown and generate initial battle name on page load
     randomizeTerrain();
   }
@@ -830,6 +1068,7 @@ const Game = (() => {
   }
 
   function drawParticles() {
+    if (!enableDebris) return;
     if (!particles.length || Math.abs(wind) < 0.5) return;
     // Use a darker colour on blue-sky backgrounds so debris is visible
     const dustColour = bgType === 'stars' ? '#8a6040' : '#3a2010';
@@ -1001,7 +1240,7 @@ const Game = (() => {
     } else {
       arrowEl.textContent = wind > 0 ? '▶' : '◀';
     }
-    kmhEl.innerHTML = `${kmh} km/h <span style="font-size:0.85em;font-weight:normal;opacity:0.80">· ${desc}</span>`;
+    kmhEl.innerHTML = `${kmh} km/h <span style="font-size:1em;font-weight:bold;opacity:0.80">· ${desc}</span>`;
   }
 
   // ── Game loop (drives particle animation during AIM / DROPPING) ─────────
@@ -1014,7 +1253,7 @@ const Game = (() => {
       if (state === 'DROPPING') {
         updateDroppers();
         redraw();
-      } else if (state === 'AIM') {
+      } else if (state === 'AIM' || state === 'BOMBING') {
         redraw();
       }
       gameLoopId = requestAnimationFrame(loop);
@@ -1079,7 +1318,7 @@ const Game = (() => {
       const el = document.getElementById('power');
       el.value = Math.max(1, parseInt(el.value, 10) - 1);
       document.getElementById('power-value').textContent = el.value;
-    } else if (e.key === ' ' || e.key === 'Enter') {
+    } else if (e.key === ' ') {
       e.preventDefault();
       onFire();
     }
@@ -1184,16 +1423,44 @@ const Game = (() => {
       ? Math.max(0.1, parseFloat(document.getElementById('opt-gravity-ms2').value) || 9.8)
       : parseFloat(gravSel);
 
+    // Read new advanced settings
+    balloonMaxWindKmh    = parseInt(document.getElementById('opt-balloon-wind').value, 10) || 20;
+    shotWrap             = document.getElementById('opt-shot-wrap').value === 'on';
+    enableDebris         = document.getElementById('opt-debris').value !== 'off';
+    cloudDensity         = document.getElementById('opt-cloud-density').value;
+    postApocalypse       = document.getElementById('opt-post-apocalypse').value === 'on';
+    maxTanksOnScreen     = parseInt(document.getElementById('opt-max-tanks').value, 10) || 6;
+    interestRate         = Math.max(0, Math.min(20, parseInt(document.getElementById('opt-interest-rate').value, 10) || 5)) / 100;
+    weaponPriceInflation = document.getElementById('opt-price-inflation').value === 'on';
+    weaponPrices         = {};
+    scoreMode            = document.getElementById('opt-score-mode').value;
+    roundPurchases       = {};
+
+    // Validate maxTanksOnScreen vs player count
+    const nPlayers = playerDefs.length;
+    if (maxTanksOnScreen % nPlayers !== 0) {
+      const lower = Math.floor(maxTanksOnScreen / nPlayers) * nPlayers || nPlayers;
+      const upper = Math.ceil(maxTanksOnScreen / nPlayers) * nPlayers;
+      const correction = Math.abs(lower - maxTanksOnScreen) <= Math.abs(upper - maxTanksOnScreen) ? lower : upper;
+      const yes = confirm(`Max tanks on screen (${maxTanksOnScreen}) is not a multiple of player count (${nPlayers}).\n\nCorrect to ${correction}?`);
+      if (yes) {
+        maxTanksOnScreen = correction;
+        document.getElementById('opt-max-tanks').value = correction;
+      }
+    }
+
     players = playerDefs.map((def, i) => ({
-      id:        i,
-      name:      def.name || `Player ${i + 1}`,
-      aiType:    def.type !== 'human' ? def.type : null,
-      colour:    PLAYER_COLOURS[i % PLAYER_COLOURS.length],
-      hp:        100,
-      lives:     tanksPerPlayer,
-      cash:      startCash,
-      inventory: Shop.initialInventory(),
-      score:     0,
+      id:          i,
+      name:        def.name || `Player ${i + 1}`,
+      aiType:      def.type !== 'human' ? def.type : null,
+      colour:      PLAYER_COLOURS[i % PLAYER_COLOURS.length],
+      hp:          100,
+      lives:       def.tanks || tanksPerPlayer,
+      totalTanks:  def.tanks || tanksPerPlayer,
+      cash:        startCash,
+      inventory:   Shop.initialInventory(),
+      score:       0,
+      killHistory: [],
       x: 0, y: 0,
       aiMemory:  {},
       lastAttacker: null,
@@ -1257,16 +1524,30 @@ const Game = (() => {
       else p.hp = 0;
     });
 
+    // Reset turn cycle tracking
+    turnCycle          = 1;
+    turnsThisCycle     = 0;
+    livingAtCycleStart = players.filter(p => p.lives > 0).length;
+
     Terrain.generate(canvas.width, canvas.height, terrainProfile);
     placeRanks();
 
-    // Spawn 0-2 balloons at round start if conditions are right
-    const startBalloons = Math.floor(Math.random() * 3);
+    // Spawn 0 or 1 balloon at round start (40% chance)
+    const startBalloons = Math.random() < 0.4 ? 1 : 0;
     for (let i = 0; i < startBalloons; i++) maybeSpawnBalloon();
 
     redraw();
 
     activeIdx = 0;
+
+    if (postApocalypse) {
+      beginBombardment(() => {
+        redraw();
+        beginBuyPhase();
+      });
+      return;
+    }
+
     beginBuyPhase();
   }
 
@@ -1285,9 +1566,12 @@ const Game = (() => {
   let buyQueue = [];
 
   function beginBuyPhase() {
-    buyQueue = players.filter(p => p.lives > 0 && p.hp > 0 && !p.aiType).slice();
+    // AI auto-buys; humans can open the shop manually via the Shop button
     players.filter(p => p.lives > 0 && p.aiType).forEach(p => autoBuy(p));
-    nextBuy();
+    // Reset round purchases for inflation tracking
+    roundPurchases = {};
+    // Jump straight to drop phase — human players use the Shop button during aim
+    beginDropPhase();
   }
 
   function autoBuy(player) {
@@ -1302,12 +1586,14 @@ const Game = (() => {
     }
   }
 
-  function nextBuy() {
-    if (!buyQueue.length) {
-      beginDropPhase();
-      return;
-    }
-    Shop.open(buyQueue.shift(), nextBuy);
+  function openShopForPlayer(player) {
+    Shop.open(player, () => {
+      // After shop closes, re-show HUD
+      showHUD();
+    }, (weaponId, qty) => {
+      // Track purchases for price inflation
+      roundPurchases[weaponId] = (roundPurchases[weaponId] || 0) + qty;
+    });
   }
 
   // ── Parachute drop-in phase ───────────────────────────────────────────────
@@ -1394,12 +1680,37 @@ const Game = (() => {
 
   function showHUD() {
     const player = players[activeIdx];
-    document.getElementById('hud').classList.remove('hidden', 'inactive');
+    document.getElementById('hud').classList.remove('invisible', 'inactive');
     document.getElementById('player-name').textContent   = player.name;
     document.getElementById('player-health').textContent = `HP: ${player.hp}`;
     document.getElementById('player-cash').textContent   = `$${player.cash}`;
-    document.getElementById('player-lives').textContent  =
-      '▪'.repeat(player.lives) + '·'.repeat(Math.max(0, tanksPerPlayer - player.lives));
+    document.getElementById('player-score').textContent  = `Score: ${player.score}`;
+    document.getElementById('turn-cycle-display').textContent = `Round ${turnCycle}`;
+
+    // Life icons with kill history tooltips
+    const totalTanks = player.totalTanks || tanksPerPlayer;
+    if (totalTanks > 10) {
+      document.getElementById('player-lives').innerHTML =
+        `<span class="lives-count">${player.lives}/${totalTanks}</span>`;
+    } else {
+      const history = player.killHistory || [];
+      let livesHTML = '';
+      for (let i = 0; i < player.lives; i++) {
+        livesHTML += `<span class="life-icon alive" title="Alive">■</span>`;
+      }
+      const deadCount = totalTanks - player.lives;
+      for (let i = 0; i < deadCount; i++) {
+        const h = history[i];
+        const tip = h ? `Killed by ${h.killedBy} in Round ${h.inCycle}` : 'Destroyed';
+        livesHTML += `<span class="life-icon dead" title="${tip}">✕</span>`;
+      }
+      document.getElementById('player-lives').innerHTML = livesHTML;
+    }
+
+    // Show/hide shop button based on AI status
+    const shopBtn = document.getElementById('shop-btn');
+    if (shopBtn) shopBtn.classList.toggle('hidden', !!player.aiType);
+
     updateWindDisplay();
     drawWindsock();
     labelShowTime    = Date.now();
@@ -1494,6 +1805,12 @@ const Game = (() => {
     player.lastWeaponId    = weaponId;
 
     Shop.consume(player, weaponId);
+    playSound('fire');
+
+    if (weapon.bounce) {
+      animateBounceShot(player, angleDeg, power, weapon);
+      return;
+    }
 
     animateShot(player, angleDeg, power, weapon);
   }
@@ -1510,10 +1827,17 @@ const Game = (() => {
       wind, gravity,
       canvasWidth: canvas.width, canvasHeight: canvas.height,
       onStep(px, py) {
+        // Shot wrap at left/right edges
+        if (shotWrap) {
+          while (px < 0) px += canvas.width;
+          while (px > canvas.width) px -= canvas.width;
+        }
+
         trail.push({ x: px, y: py });
 
-        // Off-screen: stop
-        if (px < 0 || px > canvas.width || py > canvas.height + 50) return false;
+        // Off-screen: stop (when no wrap, still stop at edges)
+        if (!shotWrap && (px < 0 || px > canvas.width)) return false;
+        if (py > canvas.height + 50) return false;
 
         // Ground impact
         if (py >= Terrain.groundAt(px)) {
@@ -1523,7 +1847,7 @@ const Game = (() => {
 
         // Direct tank hit
         const hit = players.find(p =>
-          p.hp > 0 && Math.hypot(p.x - px, p.y - py) < 10
+          p.hp > 0 && Math.hypot(p.x - px, p.y - py) < 16
         );
         if (hit) {
           impact = { x: px, y: py, tankHit: hit };
@@ -1587,6 +1911,8 @@ const Game = (() => {
       const balloon = impact.balloonHit;
       const amount  = (1 + Math.floor(Math.random() * 5)) * 1000;
       shooter.cash += amount;
+      if (scoreMode === 'kills-bonuses') shooter.score += 25;
+      playSound('balloon');
       // Refresh cash in HUD in case it's visible
       document.getElementById('player-cash').textContent = `$${shooter.cash}`;
 
@@ -1649,6 +1975,13 @@ const Game = (() => {
       if (p.hp <= 0) {
         p.hp = 0;
         killedThisRound.push({ killer: shooter.id, victim: p.id });
+        // Kill scoring
+        if (scoreMode === 'kills' || scoreMode === 'kills-bonuses') {
+          shooter.score += 10;
+        }
+        // Track kill history for life icon tooltips
+        p.killHistory = p.killHistory || [];
+        p.killHistory.push({ killedBy: shooter.name, inRound: round, inCycle: turnCycle });
       }
     });
 
@@ -1678,7 +2011,7 @@ const Game = (() => {
         trail.push({ x: px, y: py });
         if (px < 0 || px > canvas.width || py > canvas.height + 50) return false;
         if (py >= Terrain.groundAt(px)) { impact = { x: px, y: py }; return false; }
-        const hit = players.find(p => p.hp > 0 && Math.hypot(p.x - px, p.y - py) < 10);
+        const hit = players.find(p => p.hp > 0 && Math.hypot(p.x - px, p.y - py) < 16);
         if (hit) { impact = { x: px, y: py }; return false; }
       }
     });
@@ -1711,6 +2044,7 @@ const Game = (() => {
 
   // Simple radial explosion flash
   function drawExplosion(x, y, radius, done) {
+    playSound('explosion');
     let r = 4;
     function frame() {
       redraw();
@@ -1809,6 +2143,131 @@ const Game = (() => {
     requestAnimationFrame(step);
   }
 
+  // ── Bounce Round animation ────────────────────────────────────────────────
+  function animateBounceShot(shooter, angleDeg, power, weapon) {
+    const PX_PER_M   = canvas.width / Physics.FIELD_WIDTH_M;
+    const DT         = 0.1;
+    const MAX_SPEED_MS = 90;
+    const WIND_DRAG  = 0.040;
+
+    let xm = shooter.x / PX_PER_M;
+    let ym = (canvas.height - shooter.y) / PX_PER_M;
+    const SPEED = MAX_SPEED_MS * power / 100;
+    const rad = angleDeg * Math.PI / 180;
+    let vx = Math.cos(rad) * SPEED;
+    let vy = Math.sin(rad) * SPEED;
+    const windMs  = wind / 70 * 27.78;
+    const windAcc = windMs * WIND_DRAG;
+
+    const trail = [];
+    let impact = null;
+    let bounces = 0;
+    const MAX_BOUNCES = 5;
+
+    for (let i = 0; i < 3000 && bounces <= MAX_BOUNCES; i++) {
+      vx += windAcc * DT;
+      vy -= gravity * DT;
+      xm += vx * DT;
+      ym += vy * DT;
+
+      const cpx = xm * PX_PER_M;
+      const cpy = canvas.height - ym * PX_PER_M;
+
+      // Bounce off walls
+      if (cpx < 0)              { xm = 0; vx = Math.abs(vx); bounces++; }
+      else if (cpx > canvas.width) { xm = canvas.width / PX_PER_M; vx = -Math.abs(vx); bounces++; }
+
+      // Bounce off ceiling
+      if (cpy < 0) { ym = canvas.height / PX_PER_M; vy = -Math.abs(vy); bounces++; }
+
+      const fpx = xm * PX_PER_M;
+      const fpy = canvas.height - ym * PX_PER_M;
+
+      trail.push({ x: fpx, y: fpy });
+
+      if (fpy > canvas.height + 50) break;
+      if (fpy >= Terrain.groundAt(fpx)) { impact = { x: fpx, y: fpy }; break; }
+      const hit = players.find(p => p.hp > 0 && Math.hypot(p.x - fpx, p.y - fpy) < 16);
+      if (hit) { impact = { x: fpx, y: fpy, tankHit: hit }; break; }
+    }
+
+    let trailIdx = 0;
+    const STEP = 2;
+    function frame() {
+      redraw();
+      ctx.strokeStyle = '#44ccff'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      const start = Math.max(0, trailIdx - 30);
+      ctx.moveTo(trail[start].x, trail[start].y);
+      for (let i = start + 1; i <= trailIdx; i++) ctx.lineTo(trail[i].x, trail[i].y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(trail[trailIdx].x, trail[trailIdx].y, 3, 0, Math.PI * 2);
+      ctx.fillStyle = '#44ccff'; ctx.fill();
+      trailIdx = Math.min(trailIdx + STEP, trail.length - 1);
+      if (trailIdx < trail.length - 1) requestAnimationFrame(frame);
+      else onImpact(weapon, impact, shooter);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // ── Post-Apocalypse pre-battle bombardment ────────────────────────────────
+  function beginBombardment(done) {
+    state = 'BOMBING';
+    const NUM_BOMBS  = 10;
+    const INTERVAL   = 400;  // ms between each bomb
+    let dropped = 0;
+
+    function dropBomb() {
+      if (dropped >= NUM_BOMBS) {
+        placeRanks();
+        done();
+        return;
+      }
+      dropped++;
+
+      // Random target on-screen
+      const targetX = canvas.width  * (0.08 + Math.random() * 0.84);
+      const targetY = Terrain.groundAt(targetX);
+      // Start from a random edge position high above
+      const startX  = Math.random() < 0.5 ? -50 : canvas.width + 50;
+      const startY  = -50;
+
+      // Animate a simple linear path
+      const steps  = 40;
+      let   step   = 0;
+      const dxS    = (targetX - startX) / steps;
+      const dyS    = (targetY - startY) / steps;
+      let   bx     = startX, by = startY;
+
+      function animBomb() {
+        step++;
+        bx += dxS;
+        by += dyS;
+        redraw();
+        // Draw bomb projectile
+        ctx.beginPath();
+        ctx.arc(bx, by, 5, 0, Math.PI * 2);
+        ctx.fillStyle = '#ff4400';
+        ctx.fill();
+
+        if (step < steps) {
+          requestAnimationFrame(animBomb);
+        } else {
+          // Impact
+          Terrain.carve(targetX, targetY, 90);
+          drawExplosion(targetX, targetY, 90, () => {
+            placeRanks();
+            setTimeout(dropBomb, INTERVAL);
+          });
+        }
+      }
+      requestAnimationFrame(animBomb);
+    }
+
+    dropBomb();
+  }
+
   // ── Turn / round management ───────────────────────────────────────────────
   function nextTurn() {
     evolveWind();
@@ -1824,6 +2283,14 @@ const Game = (() => {
       return;
     }
 
+    // Track turn cycle
+    turnsThisCycle++;
+    if (turnsThisCycle >= living.length) {
+      turnCycle++;
+      turnsThisCycle = 0;
+      livingAtCycleStart = living.length;
+    }
+
     activeIdx = (activeIdx + 1) % players.length;
     advanceToLivingPlayer();
     state = 'AIM';
@@ -1834,9 +2301,26 @@ const Game = (() => {
     state = 'ENDROUND';
 
     const survivors = players.filter(p => p.hp > 0);
-    Shop.applyPayouts(players, survivors, killedThisRound);
+    Shop.applyPayouts(players, survivors, killedThisRound, interestRate);
 
-    if (battleWinner) battleWinner.score++;
+    // Apply scoring based on scoreMode
+    if (battleWinner && scoreMode === 'battle-wins') battleWinner.score++;
+    if (scoreMode === 'kills-bonuses') {
+      survivors.forEach(p => { p.score += 5; });
+    }
+
+    // Apply weapon price inflation
+    if (weaponPriceInflation) {
+      Object.entries(roundPurchases).forEach(([id, qty]) => {
+        const base = Weapons.getPrice(id);
+        if (qty > 0) {
+          Weapons.setPriceOverride(id, Math.round(base * (1 + 0.05 * qty)));
+        } else if (qty < 0) {
+          Weapons.setPriceOverride(id, Math.round(base * (1 + 0.025 * qty)));
+        }
+      });
+      roundPurchases = {};
+    }
 
     // Deduct a tank from every player who died this battle
     players.forEach(p => { if (p.hp <= 0 && p.lives > 0) p.lives--; });
@@ -1863,7 +2347,7 @@ const Game = (() => {
     saveBtn.classList.toggle('hidden', matchOver);
     saveBtn.textContent = 'Save Game';
 
-    // Scores: show lives remaining (tank pips) + cash
+    // Scores: show lives remaining (tank pips) + cash + score
     const scoresEl = document.getElementById('round-scores');
     scoresEl.innerHTML = '';
     players
@@ -1874,7 +2358,7 @@ const Game = (() => {
         const row   = document.createElement('div');
         row.className = 'score-row';
         row.innerHTML = `<span style="color:${p.colour}">${p.name}</span>
-                         <span>${pips} &nbsp;$${p.cash}</span>`;
+                         <span>${pips} &nbsp;$${p.cash} &nbsp;Score:${p.score}</span>`;
         scoresEl.appendChild(row);
       });
 
@@ -1893,6 +2377,7 @@ const Game = (() => {
   function endGame() {
     document.getElementById('round-end-overlay').classList.add('hidden');
     document.getElementById('menu-overlay').classList.remove('hidden');
+    document.getElementById('hud').classList.add('invisible');
     state = 'MENU';
     stopGameLoop();
     randomizeTerrain(); // fresh name for next game

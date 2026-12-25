@@ -208,7 +208,7 @@ const Terrain = (() => {
   // ── Render: ground only (sky drawn separately by game.js) ─────────────────
   // This allows wind debris to be layered between sky and ground.
   function drawGround(ctx) {
-    // Ground shape
+    // ── Main ground body ────────────────────────────────────────────────────
     ctx.beginPath();
     ctx.moveTo(0, canvasHeight);
     for (let x = 0; x < width; x++) {
@@ -217,18 +217,40 @@ const Terrain = (() => {
     ctx.lineTo(width, canvasHeight);
     ctx.closePath();
 
-    const ground = ctx.createLinearGradient(0, canvasHeight * 0.5, 0, canvasHeight);
-    ground.addColorStop(0, '#5c3a1e');
-    ground.addColorStop(1, '#3a2010');
+    const ground = ctx.createLinearGradient(0, canvasHeight * 0.3, 0, canvasHeight);
+    ground.addColorStop(0,    '#6b4a1e');
+    ground.addColorStop(0.3,  '#4a3010');
+    ground.addColorStop(0.65, '#382208');
+    ground.addColorStop(1,    '#2a1800');
     ctx.fillStyle = ground;
     ctx.fill();
 
-    // Grass line
+    // ── Topsoil band (25px below surface) ───────────────────────────────────
+    ctx.beginPath();
+    ctx.moveTo(0, heights[0]);
+    for (let x = 0; x < width; x++) ctx.lineTo(x, heights[x]);
+    ctx.lineTo(width - 1, heights[width - 1] + 25);
+    for (let x = width - 1; x >= 0; x--) ctx.lineTo(x, heights[x] + 25);
+    ctx.closePath();
+    const soil = ctx.createLinearGradient(0, 0, 0, canvasHeight);
+    soil.addColorStop(0, '#7a5225');
+    soil.addColorStop(1, '#5a3815');
+    ctx.fillStyle = soil;
+    ctx.fill();
+
+    // ── Surface grass ────────────────────────────────────────────────────────
     ctx.beginPath();
     ctx.moveTo(0, heights[0]);
     for (let x = 1; x < width; x++) ctx.lineTo(x, heights[x]);
-    ctx.strokeStyle = '#4a7a30';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#5a9030';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(0, heights[0] + 1);
+    for (let x = 1; x < width; x++) ctx.lineTo(x, heights[x] + 1);
+    ctx.strokeStyle = '#406820';
+    ctx.lineWidth = 1.5;
     ctx.stroke();
   }
 

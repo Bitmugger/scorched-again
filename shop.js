@@ -33,13 +33,27 @@ const Shop = (() => {
 
   // Attempt to buy a weapon for a player.
   // Returns true on success, false if insufficient cash or weapon unknown.
-  function buy(player, weaponId) {
+  function buy(player, weaponId, onTransaction) {
     const weapon = Weapons.get(weaponId);
     if (!weapon || weapon.unlimited) return false;
-    if (player.cash < weapon.cost)  return false;
+    const price = Weapons.getPrice(weaponId);
+    if (player.cash < price)  return false;
 
-    player.cash -= weapon.cost;
+    player.cash -= price;
     player.inventory[weaponId] = (player.inventory[weaponId] || 0) + 1;
+    if (onTransaction) onTransaction(weaponId, 1);
+    return true;
+  }
+
+  // Sell a weapon back for half its cost.
+  function sell(player, weaponId, onTransaction) {
+    const weapon = Weapons.get(weaponId);
+    if (!weapon || weapon.unlimited) return false;
+    if (!player.inventory[weaponId]) return false;
+    player.inventory[weaponId]--;
+    if (player.inventory[weaponId] <= 0) delete player.inventory[weaponId];
+    player.cash += Math.floor(Weapons.getPrice(weaponId) / 2);
+    if (onTransaction) onTransaction(weaponId, -1);
     return true;
   }
 
@@ -60,7 +74,8 @@ const Shop = (() => {
 
   // Render the shop UI for a player.
   // Calls onDone() when the player clicks Done.
-  function open(player, onDone) {
+  // onTransaction(weaponId, qty) is called on each buy/sell (optional).
+  function open(player, onDone, onTransaction) {
     const overlay    = document.getElementById('shop-overlay');
     const nameEl     = document.getElementById('shop-player-name');
     const cashEl     = document.getElementById('shop-cash');
@@ -82,18 +97,32 @@ const Shop = (() => {
           ? (player.inventory[w.id] || 0)
           : (w.unlimited ? '∞' : (player.inventory[w.id] || 0));
 
+        const price = Weapons.getPrice(w.id);
+
         div.innerHTML =
           `<span class="item-name">${w.name}</span>` +
-          `<span class="item-cost">$${w.cost}</span>` +
+          `<span class="item-cost">$${price}</span>` +
           `<span class="item-owned">${owned}</span>`;
 
-        const btn = document.createElement('button');
-        btn.textContent = 'Buy';
-        btn.disabled = player.cash < w.cost;
-        btn.addEventListener('click', () => {
-          if (buy(player, w.id)) refresh();
+        const buyBtn = document.createElement('button');
+        buyBtn.textContent = 'Buy';
+        buyBtn.disabled = player.cash < price;
+        buyBtn.addEventListener('click', () => {
+          if (buy(player, w.id, onTransaction)) refresh();
         });
-        div.appendChild(btn);
+        div.appendChild(buyBtn);
+
+        if (!w.unlimited) {
+          const sellBtn = document.createElement('button');
+          sellBtn.textContent = 'Sell';
+          sellBtn.className = 'shop-sell-btn';
+          sellBtn.disabled = !(player.inventory[w.id] > 0);
+          sellBtn.addEventListener('click', () => {
+            if (sell(player, w.id, onTransaction)) refresh();
+          });
+          div.appendChild(sellBtn);
+        }
+
         itemsEl.appendChild(div);
       });
     }
@@ -107,5 +136,5 @@ const Shop = (() => {
     };
   }
 
-  return { applyPayouts, buy, consume, initialInventory, open };
+  return { applyPayouts, buy, sell, consume, initialInventory, open };
 })();

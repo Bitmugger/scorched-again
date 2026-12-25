@@ -60,6 +60,10 @@ const Weapons = (() => {
       name: 'Digger', cost: 150,
       radius: 20, damage: 30, burrow: true, burrowDepth: 100
     },
+    'bounce-round': {
+      name: 'Bounce Round', cost: 25,
+      radius: 20, damage: 40, bounce: true
+    },
     // ── Utilities (not fired, applied to self) ──
     'parachute': {
       name: 'Parachute', cost: 25, utility: true, count: 1
@@ -95,5 +99,22 @@ const Weapons = (() => {
     return Math.round(weapon.damage * (1 - dist / weapon.radius));
   }
 
-  return { get, shopList, damageAt };
+  // Price overrides for weapon inflation — returns overridden price or base cost.
+  let _priceOverrides = {};
+
+  function getPrice(id) {
+    const w = get(id);
+    if (!w) return 0;
+    return _priceOverrides[id] !== undefined ? _priceOverrides[id] : w.cost;
+  }
+
+  function setPriceOverride(id, price) {
+    _priceOverrides[id] = price;
+  }
+
+  function clearPriceOverrides() {
+    _priceOverrides = {};
+  }
+
+  return { get, shopList, damageAt, getPrice, setPriceOverride, clearPriceOverrides };
 })();

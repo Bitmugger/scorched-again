@@ -14,12 +14,14 @@
   <canvas id="game-canvas"></canvas>
 
   <!-- HUD (visible during AIM state) -->
-  <div id="hud" class="hidden">
+  <div id="hud" class="invisible">
     <div id="player-banner">
       <span id="player-name"></span>
       <span id="player-health"></span>
       <span id="player-cash"></span>
       <span id="player-lives"></span>
+      <span id="player-score"></span>
+      <span id="turn-cycle-display"></span>
     </div>
     <div id="wind-display">
       <canvas id="windsock-canvas" width="70" height="50"></canvas>
@@ -45,6 +47,7 @@
         <input type="range" id="power" min="1" max="100" value="50">
       </div>
       <select id="weapon-select"></select>
+      <button id="shop-btn">Shop</button>
       <button id="fire-btn">Fire</button>
       <button id="surrender-btn">Surrender</button>
       <button id="settings-btn">Settings</button>
@@ -120,6 +123,14 @@
         </div>
       </div>
 
+      <h3>Volume</h3>
+      <div id="settings-volume-row">
+        <label>Master Volume
+          <input type="range" id="settings-volume" min="0" max="100" value="50">
+        </label>
+        <span id="settings-volume-value">50%</span>
+      </div>
+
       <div id="settings-actions">
         <button id="settings-apply-btn">Apply &amp; Close</button>
       </div>
@@ -171,21 +182,19 @@
             <option value="chaos">Chaos</option>
           </select>
         </label>
-        <label>Gravity
-          <select id="opt-gravity">
-            <option value="1.62">Moon (1.6 m/s²)</option>
-            <option value="9.8" selected>Earth (9.8 m/s²)</option>
-            <option value="19.6">Heavy (19.6 m/s²)</option>
-            <option value="24.8">Jupiter (24.8 m/s²)</option>
-            <option value="custom">Custom</option>
-          </select>
-        </label>
         <label>Background
           <select id="opt-background">
             <option value="random" selected>Random</option>
             <option value="stars">Stars</option>
             <option value="sunny">Sunny</option>
-            <option value="cloudy">Cloudy</option>
+            <option value="stormy">Stormy</option>
+          </select>
+        </label>
+        <label>Scoring
+          <select id="opt-score-mode">
+            <option value="battle-wins" selected>Battle Wins</option>
+            <option value="kills">Kills</option>
+            <option value="kills-bonuses">Kills + Bonuses</option>
           </select>
         </label>
         <label>Starting Money
@@ -216,8 +225,8 @@
           <button id="regen-name-btn" title="Generate a new name">↺</button>
         </div>
       </div>
-      <details id="advanced-config">
-        <summary>Advanced settings</summary>
+      <div id="advanced-config">
+        <button id="advanced-toggle-btn" class="advanced-toggle">Advanced settings ▼</button>
         <div id="advanced-opts">
           <label>Min wind (km/h)
             <input type="number" id="opt-wind-min" min="0" max="100" value="0">
@@ -225,16 +234,81 @@
           <label>Max wind (km/h)
             <input type="number" id="opt-wind-max" min="0" max="100" value="30">
           </label>
+          <label>Gravity
+            <select id="opt-gravity">
+              <option value="1.62">Moon (1.6 m/s²)</option>
+              <option value="9.8" selected>Earth (9.8 m/s²)</option>
+              <option value="19.6">Heavy (19.6 m/s²)</option>
+              <option value="24.8">Jupiter (24.8 m/s²)</option>
+              <option value="custom">Custom</option>
+            </select>
+          </label>
           <label>Gravity (m/s²)
             <input type="number" id="opt-gravity-ms2" min="0.1" max="200" step="0.1" value="9.8">
           </label>
+          <label>Balloon max wind (km/h)
+            <input type="number" id="opt-balloon-wind" min="0" max="100" value="20">
+          </label>
+          <label>Shot wrap
+            <select id="opt-shot-wrap">
+              <option value="off" selected>Off</option>
+              <option value="on">On</option>
+            </select>
+          </label>
+          <label>Debris
+            <select id="opt-debris">
+              <option value="on" selected>On</option>
+              <option value="off">Off</option>
+            </select>
+          </label>
+          <label>Cloud density
+            <select id="opt-cloud-density">
+              <option value="light" selected>Light</option>
+              <option value="medium">Medium</option>
+              <option value="heavy">Heavy</option>
+              <option value="off">Off</option>
+            </select>
+          </label>
+          <label>Post Apocalypse
+            <select id="opt-post-apocalypse">
+              <option value="off" selected>Off</option>
+              <option value="on">On</option>
+            </select>
+          </label>
+          <label>Max tanks on screen
+            <input type="number" id="opt-max-tanks" min="2" max="40" value="6">
+          </label>
+          <label>Interest rate (%)
+            <input type="number" id="opt-interest-rate" min="0" max="20" value="5">
+          </label>
+          <label>Weapon price inflation
+            <select id="opt-price-inflation">
+              <option value="off" selected>Off</option>
+              <option value="on">On</option>
+            </select>
+          </label>
         </div>
-      </details>
+      </div>
       <div id="menu-actions">
         <button id="start-btn">Start Game</button>
         <button id="load-game-btn">Load Game</button>
+        <button id="help-btn">Help</button>
       </div>
       <div id="save-list" class="hidden"></div>
+    </div>
+  </div>
+
+  <!-- Help overlay -->
+  <div id="help-overlay" class="hidden">
+    <div id="help-panel">
+      <h2>Help</h2>
+      <div id="help-tabs">
+        <button class="help-tab active" data-tab="overview">Overview</button>
+        <button class="help-tab" data-tab="scoring">Scoring</button>
+        <button class="help-tab" data-tab="weapons">Weapons</button>
+      </div>
+      <div id="help-content"></div>
+      <button id="help-close-btn">Close</button>
     </div>
   </div>
 
