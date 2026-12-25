@@ -477,6 +477,92 @@ const Game = (() => {
     document.getElementById('surrender-dialog').classList.remove('hidden');
   }
 
+  // ── In-game settings panel ────────────────────────────────────────────────
+  const WIND_PRESETS_S = { none: [0,0], mild: [0,30], strong: [10,60], gale: [30,100] };
+
+  function openSettingsPanel() {
+    if (state !== 'AIM') return;
+
+    // Populate player rows
+    const rows = document.getElementById('settings-player-rows');
+    rows.innerHTML = '';
+    players.forEach((p, i) => {
+      const row = document.createElement('div');
+      row.className = 'player-row';
+
+      const label = document.createElement('span');
+      label.textContent = p.name;
+      label.style.flex  = '1';
+      label.style.color = p.colour;
+
+      const sel = document.createElement('select');
+      [{ v: 'human', l: 'Human' }, ...AI.list().map(a => ({ v: a.id, l: a.label }))]
+        .forEach(opt => {
+          const o = document.createElement('option');
+          o.value = opt.v; o.textContent = opt.l;
+          if ((p.aiType || 'human') === opt.v) o.selected = true;
+          sel.appendChild(o);
+        });
+      sel.dataset.playerIdx = i;
+
+      row.appendChild(label);
+      row.appendChild(sel);
+      rows.appendChild(row);
+    });
+
+    // Populate wind preset — find which preset matches current min/max (if any)
+    const windSel = document.getElementById('settings-wind-preset');
+    const matchW  = Object.entries(WIND_PRESETS_S).find(
+      ([, v]) => v[0] === windMinKmh && v[1] === windMaxKmh
+    );
+    windSel.value = matchW ? matchW[0] : 'custom';
+    document.getElementById('settings-wind-min').value = windMinKmh;
+    document.getElementById('settings-wind-max').value = windMaxKmh;
+    document.getElementById('settings-wind-custom')
+      .classList.toggle('hidden', windSel.value !== 'custom');
+
+    // Populate gravity preset
+    const gravSel = document.getElementById('settings-gravity-preset');
+    const knownG  = ['1.62','9.8','19.6','24.8'];
+    gravSel.value = knownG.includes(String(gravity)) ? String(gravity) : 'custom';
+    document.getElementById('settings-gravity-ms2').value = gravity;
+    document.getElementById('settings-gravity-custom')
+      .classList.toggle('hidden', gravSel.value !== 'custom');
+
+    document.getElementById('settings-overlay').classList.remove('hidden');
+  }
+
+  function applySettings() {
+    // Apply player type changes
+    document.getElementById('settings-player-rows').querySelectorAll('select').forEach(sel => {
+      const i = parseInt(sel.dataset.playerIdx, 10);
+      players[i].aiType = sel.value !== 'human' ? sel.value : null;
+    });
+
+    // Apply wind changes
+    const windSel = document.getElementById('settings-wind-preset').value;
+    if (windSel !== 'custom') {
+      const p  = WIND_PRESETS_S[windSel] || [0, 30];
+      windMinKmh = p[0]; windMaxKmh = p[1];
+    } else {
+      windMinKmh = Math.max(0, parseInt(document.getElementById('settings-wind-min').value,  10) || 0);
+      windMaxKmh = Math.max(windMinKmh, parseInt(document.getElementById('settings-wind-max').value, 10) || 30);
+    }
+    // Reroll wind immediately with new settings
+    wind = randomInitialWind();
+    updateWindDisplay();
+    drawWindsock();
+
+    // Apply gravity changes
+    const gravSel = document.getElementById('settings-gravity-preset').value;
+    gravity = gravSel === 'custom'
+      ? Math.max(0.1, parseFloat(document.getElementById('settings-gravity-ms2').value) || 9.8)
+      : parseFloat(gravSel);
+
+    document.getElementById('settings-overlay').classList.add('hidden');
+    redraw();
+  }
+
   function executeSurrender() {
     if (state !== 'AIM') return;
     state = 'FIRE';
@@ -653,6 +739,22 @@ const Game = (() => {
     });
     document.getElementById('surrender-cancel').addEventListener('click', () => {
       document.getElementById('surrender-dialog').classList.add('hidden');
+    });
+
+    // ── In-game settings panel ─────────────────────────────────────────────
+    document.getElementById('settings-btn').addEventListener('click', openSettingsPanel);
+    document.getElementById('settings-apply-btn').addEventListener('click', applySettings);
+
+    // Wind preset → show/hide custom inputs
+    document.getElementById('settings-wind-preset').addEventListener('change', e => {
+      document.getElementById('settings-wind-custom')
+        .classList.toggle('hidden', e.target.value !== 'custom');
+    });
+
+    // Gravity preset → show/hide custom input
+    document.getElementById('settings-gravity-preset').addEventListener('change', e => {
+      document.getElementById('settings-gravity-custom')
+        .classList.toggle('hidden', e.target.value !== 'custom');
     });
     document.getElementById('next-round-btn').addEventListener('click', startRound);
     document.getElementById('save-game-btn').addEventListener('click', saveGame);

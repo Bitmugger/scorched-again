@@ -46,6 +46,7 @@
       <select id="weapon-select"></select>
       <button id="fire-btn">Fire</button>
       <button id="surrender-btn">Surrender</button>
+      <button id="settings-btn">Settings</button>
     </div>
   </div>
 
@@ -67,6 +68,59 @@
       <div class="surrender-actions">
         <button id="surrender-confirm">Yes, I give up</button>
         <button id="surrender-cancel">Fight on!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-game settings overlay -->
+  <div id="settings-overlay" class="hidden">
+    <div id="settings-panel">
+      <h2>Settings</h2>
+
+      <h3>Players</h3>
+      <div id="settings-player-rows"></div>
+
+      <h3>Wind</h3>
+      <div id="settings-wind-row">
+        <label>Preset
+          <select id="settings-wind-preset">
+            <option value="none">None</option>
+            <option value="mild">Mild</option>
+            <option value="strong">Strong</option>
+            <option value="gale">Gale</option>
+            <option value="custom">Custom</option>
+          </select>
+        </label>
+        <div id="settings-wind-custom" class="hidden">
+          <label>Min km/h
+            <input type="number" id="settings-wind-min" min="0" max="100" value="0">
+          </label>
+          <label>Max km/h
+            <input type="number" id="settings-wind-max" min="0" max="100" value="30">
+          </label>
+        </div>
+      </div>
+
+      <h3>Gravity</h3>
+      <div id="settings-gravity-row">
+        <label>Preset
+          <select id="settings-gravity-preset">
+            <option value="1.62">Moon (1.6 m/s²)</option>
+            <option value="9.8">Earth (9.8 m/s²)</option>
+            <option value="19.6">Heavy (19.6 m/s²)</option>
+            <option value="24.8">Jupiter (24.8 m/s²)</option>
+            <option value="custom">Custom</option>
+          </select>
+        </label>
+        <div id="settings-gravity-custom" class="hidden">
+          <label>Gravity m/s²
+            <input type="number" id="settings-gravity-ms2" min="0.1" max="200" step="0.1" value="9.8">
+          </label>
+        </div>
+      </div>
+
+      <div id="settings-actions">
+        <button id="settings-apply-btn">Apply &amp; Close</button>
       </div>
     </div>
   </div>

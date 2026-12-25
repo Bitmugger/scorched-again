@@ -568,3 +568,81 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   border-bottom: 1px solid var(--ui-border);
   font-size: 0.9em;
 }
+
+/* ── In-game settings overlay ── */
+#settings-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.72);
+  z-index: 20;
+}
+
+#settings-panel {
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-border);
+  padding: 28px 36px;
+  min-width: 340px;
+  max-width: 540px;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+#settings-player-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+#settings-wind-row,
+#settings-gravity-row {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  margin-bottom: 4px;
+}
+
+#settings-wind-row label,
+#settings-gravity-row label,
+#settings-wind-custom label,
+#settings-gravity-custom label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85em;
+}
+
+#settings-wind-row select,
+#settings-gravity-row select {
+  background: var(--btn-bg);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-border);
+  padding: 4px 8px;
+  font-family: inherit;
+}
+
+#settings-wind-custom,
+#settings-gravity-custom {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+#settings-wind-min,
+#settings-wind-max,
+#settings-gravity-ms2 {
+  background: var(--btn-bg);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-border);
+  padding: 4px 8px;
+  font-family: inherit;
+  width: 90px;
+}
+
+#settings-actions { margin-top: 20px; }
+#settings-apply-btn { padding: 9px 24px; font-size: 1em; }
+#settings-btn { font-size: 0.85em; opacity: 0.8; }
