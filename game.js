@@ -136,18 +136,52 @@ const Game = (() => {
       bgClouds = [];
     } else if (bgType === 'cloudy') {
       bgStars = [];
-      // Build puff-cluster clouds confined to the top 25% of the canvas
-      bgClouds = Array.from({ length: 4 + Math.floor(Math.random() * 4) }, () => {
-        const x     = Math.random() * canvas.width;
-        const y     = canvas.height * (0.03 + Math.random() * 0.19);
-        const baseR = 35 + Math.random() * 55;
-        const puffs = Array.from({ length: 3 + Math.floor(Math.random() * 3) }, () => ({
-          dx: (Math.random() - 0.5) * baseR * 1.4,
-          dy: (Math.random() - 0.5) * baseR * 0.45,
-          r:  baseR * (0.5 + Math.random() * 0.65),
-        }));
+      // Puff-cluster clouds in the top 25% of the canvas.
+      // Each cloud: a central "body" row of large puffs + a cap row on top + a
+      // few smaller bumps underneath, giving a recognisable cumulus silhouette.
+      bgClouds = Array.from({ length: 4 + Math.floor(Math.random() * 5) }, () => {
+        const x    = Math.random() * canvas.width;
+        const y    = canvas.height * (0.04 + Math.random() * 0.18);
+        const base = 28 + Math.random() * 42;   // base puff radius
+        const n    = 3 + Math.floor(Math.random() * 3); // body puffs
+        const puffs = [];
+
+        // Body row — overlapping circles spread horizontally
+        for (let i = 0; i < n; i++) {
+          const spread = (i - (n - 1) / 2) * base * 1.1;
+          puffs.push({
+            dx:  spread + (Math.random() - 0.5) * base * 0.3,
+            dy:  (Math.random() - 0.5) * base * 0.25,
+            r:   base * (0.75 + Math.random() * 0.5),
+            lit: 0.95 + Math.random() * 0.05,  // bright top-body puffs
+          });
+        }
+
+        // Cap puffs — smaller, sit above the body centre
+        const caps = 1 + Math.floor(Math.random() * 3);
+        for (let i = 0; i < caps; i++) {
+          const spread = (i - (caps - 1) / 2) * base * 0.75;
+          puffs.push({
+            dx:  spread + (Math.random() - 0.5) * base * 0.2,
+            dy:  -(base * (0.55 + Math.random() * 0.4)),
+            r:   base * (0.45 + Math.random() * 0.35),
+            lit: 1.0,  // brightest at the top
+          });
+        }
+
+        // Underside wisps — slightly grey/darker
+        const wisps = Math.floor(Math.random() * 3);
+        for (let i = 0; i < wisps; i++) {
+          puffs.push({
+            dx:  (Math.random() - 0.5) * base * n * 0.7,
+            dy:  base * (0.35 + Math.random() * 0.3),
+            r:   base * (0.25 + Math.random() * 0.2),
+            lit: 0.80 + Math.random() * 0.08,  // slightly grey underneath
+          });
+        }
+
         const maxR = Math.max(...puffs.map(p => Math.abs(p.dx) + p.r));
-        return { x, y, puffs, alpha: 0.72 + Math.random() * 0.22, maxR };
+        return { x, y, puffs, alpha: 0.82 + Math.random() * 0.14, maxR };
       });
     } else { // sunny
       bgStars = [];
@@ -178,11 +212,13 @@ const Game = (() => {
       });
       ctx.globalAlpha = 1;
     } else if (bgType === 'cloudy' && bgClouds.length) {
-      // Draw puff-cluster clouds; they sit in front of the sky but behind terrain
+      // Draw puff-cluster clouds behind terrain.
+      // Each puff has a 'lit' factor (1.0 = bright white cap, ~0.80 = grey wisp).
       bgClouds.forEach(c => {
         ctx.globalAlpha = c.alpha;
-        ctx.fillStyle   = '#eef3f8';
         c.puffs.forEach(puff => {
+          const L = Math.round(puff.lit * 245);
+          ctx.fillStyle = `rgb(${L},${L},${Math.min(255, L + 10)})`;
           ctx.beginPath();
           ctx.arc(c.x + puff.dx, c.y + puff.dy, puff.r, 0, Math.PI * 2);
           ctx.fill();
