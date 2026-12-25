@@ -16,7 +16,7 @@
 const Weapons = (() => {
   const REGISTRY = {
     'baby-missile': {
-      name: 'Baby Missile', cost: 0, unlimited: true,
+      name: 'Basic Tonk Round', cost: 0, unlimited: true,
       radius: 18, damage: 25
     },
     'missile': {

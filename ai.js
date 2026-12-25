@@ -69,26 +69,25 @@ const AI = (() => {
   }
 
   // ── Spoiler ────────────────────────────────────────────────────────────────
-  // Iterative solver: fires test trajectories in a simplified sim to home in on target.
+  // Iterative solver: fires test trajectories using the real physics engine.
   function spoiler(state, player) {
     const target = pickTarget(state, player);
     if (!target) return moron(state, player);
 
-    const { wind, gravity } = state.env;
-    const DT = 0.5, SPEED = 0.6, MAX_TICKS = 4000;
-
     function landX(angleDeg, power) {
-      const rad = angleDeg * Math.PI / 180;
-      let vx = Math.cos(rad) * power * SPEED;
-      let vy = -Math.sin(rad) * power * SPEED;
-      let px = player.x, py = player.y;
-      for (let i = 0; i < MAX_TICKS; i++) {
-        vx += wind * DT; vy += gravity * DT;
-        px += vx * DT;   py += vy * DT;
-        if (py >= state.terrain.groundAt(px)) return px;
-        if (px < 0 || px > state.canvasWidth) return px;
-      }
-      return px;
+      let result = player.x;
+      Physics.simulate({
+        x: player.x, y: player.y, angleDeg, power,
+        wind:        state.env.wind,
+        gravity:     state.env.gravity,
+        canvasWidth:  state.canvasWidth,
+        canvasHeight: state.canvasHeight,
+        onStep(px, py) {
+          if (py >= state.terrain.groundAt(px)) { result = px; return false; }
+          if (px < 0 || px > state.canvasWidth)  { result = px; return false; }
+        }
+      });
+      return result;
     }
 
     // Grid search over angles; pick closest landing

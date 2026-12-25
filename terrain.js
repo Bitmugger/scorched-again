@@ -1,56 +1,213 @@
 // Scorched Again — destructible terrain
 // Heights array: heights[x] = canvas Y coordinate of the ground surface at column x.
 // Smaller Y = higher ground (canvas origin is top-left).
+//
+// draw() is intentionally split into drawGround() — sky is handled by game.js
+// so wind debris can be layered between sky and ground.
 
 const Terrain = (() => {
   let heights = [];   // length === canvas.width
   let width = 0;
   let canvasHeight = 0;
 
-  // Midpoint displacement (diamond-square in 1D) for natural-looking hills.
-  function generate(w, h) {
-    width = w;
-    canvasHeight = h;
-    heights = new Float32Array(w);
+  // ── Shared helpers ────────────────────────────────────────────────────────
 
-    const baseline = h * 0.6;   // average ground level
-    const roughness = 0.55;
+  // Smooth cosine bump centred at cx.
+  //   dx < 0  → uses leftW as the half-width
+  //   dx >= 0 → uses rightW
+  // Returns a value in [0, amplitude]; 0 outside the half-width zone.
+  function bumpAt(x, cx, leftW, rightW, amplitude) {
+    const dx    = x - cx;
+    const halfW = dx < 0 ? leftW : rightW;
+    if (halfW <= 0 || Math.abs(dx) >= halfW) return 0;
+    const t = Math.abs(dx) / halfW;
+    return amplitude * (1 + Math.cos(Math.PI * t)) * 0.5;
+  }
 
-    // Seed endpoints
-    heights[0]     = baseline + (Math.random() - 0.5) * h * 0.3;
-    heights[w - 1] = baseline + (Math.random() - 0.5) * h * 0.3;
-
-    let step = w - 1;
-    let scale = h * 0.4;
-
-    while (step > 1) {
-      const half = step >> 1;
-      for (let x = 0; x < w - 1; x += step) {
-        const mid = x + half;
-        heights[mid] = (heights[x] + heights[x + step]) / 2
-                     + (Math.random() - 0.5) * scale;
-        // Clamp so ground stays on screen with some headroom
-        heights[mid] = Math.max(h * 0.15, Math.min(h * 0.9, heights[mid]));
-      }
-      step = half;
-      scale *= roughness;
-    }
-
-    // Fill any gaps left by integer rounding
+  // Overlay gentle sine-wave noise to roughen smooth sections.
+  // Uses three harmonics with random phases and a base frequency between 2–5.
+  function addNoise(arr, w, amplitude) {
+    const f1 = 2 + Math.random() * 3;
+    const p1 = Math.random() * Math.PI * 2;
+    const p2 = Math.random() * Math.PI * 2;
+    const p3 = Math.random() * Math.PI * 2;
     for (let x = 0; x < w; x++) {
-      if (!heights[x]) heights[x] = baseline;
+      const t = x / (w - 1);
+      arr[x] += amplitude * (
+        0.50 * Math.sin(t * Math.PI * 2 * f1       + p1) +
+        0.30 * Math.sin(t * Math.PI * 2 * f1 * 2   + p2) +
+        0.20 * Math.sin(t * Math.PI * 2 * f1 * 4   + p3)
+      );
     }
   }
 
-  // Draw terrain onto ctx. Sky is a gradient; ground is a solid fill below the heightmap.
-  function draw(ctx) {
-    // Sky gradient
-    const sky = ctx.createLinearGradient(0, 0, 0, canvasHeight);
-    sky.addColorStop(0, '#0a0a1a');
-    sky.addColorStop(1, '#1a1a3a');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, width, canvasHeight);
+  function clamp(arr, w, minPx, maxPx) {
+    for (let x = 0; x < w; x++) arr[x] = Math.max(minPx, Math.min(maxPx, arr[x]));
+  }
 
+  // Lightly-hilly baseline — used as the starting canvas for Mountains and Canyon
+  // so that inter-feature terrain is rolling rather than dead flat.
+  //   baseline : centre Y in pixels
+  //   n        : number of small bumps
+  //   ampMin/Max : amplitude range as fraction of h
+  function hillyBase(w, h, baseline, n, ampMin, ampMax) {
+    const arr = new Float32Array(w).fill(baseline);
+    for (let i = 0; i < n; i++) {
+      const segW     = w / n;
+      const cx       = segW * i + segW * (0.10 + Math.random() * 0.80);
+      const amplitude = h * (ampMin + Math.random() * (ampMax - ampMin));
+      const lW       = w * (0.05 + Math.random() * 0.14);
+      const rW       = w * (0.05 + Math.random() * 0.14);
+      for (let x = 0; x < w; x++) {
+        arr[x] -= bumpAt(x, cx, lW, rW, amplitude); // push surface UP
+      }
+    }
+    return arr;
+  }
+
+  // ── Mountains ─────────────────────────────────────────────────────────────
+  // 1–3 large peaks on a gently rolling base; each with an independent left
+  // and right slope width, giving asymmetric steepness.
+  function genMountains(w, h) {
+    const baseline = h * 0.74;
+    const numPeaks = 1 + Math.floor(Math.random() * 3);   // 1–3
+
+    // Lightly hilly background (3–8 % amplitude) so inter-peak terrain rolls
+    const arr = hillyBase(w, h, baseline, 3 + Math.floor(Math.random() * 4), 0.03, 0.08);
+
+    for (let i = 0; i < numPeaks; i++) {
+      const segW      = w / numPeaks;
+      const cx        = segW * i + segW * (0.15 + Math.random() * 0.70);
+      const peakY     = h * (0.07 + Math.random() * 0.22); // 7–29 % from top of canvas
+      const amplitude = baseline - peakY;                   // rise above baseline
+      const leftW     = w * (0.07 + Math.random() * 0.18); // 7–25 % of map width
+      const rightW    = w * (0.07 + Math.random() * 0.18); // asymmetric slope
+
+      for (let x = 0; x < w; x++) {
+        const rise = bumpAt(x, cx, leftW, rightW, amplitude);
+        if (rise > 0) arr[x] = Math.min(arr[x], baseline - rise); // push surface UP (lower Y)
+      }
+    }
+
+    addNoise(arr, w, h * 0.020);
+    clamp(arr, w, h * 0.06, h * 0.90);
+    return arr;
+  }
+
+  // ── Canyon ────────────────────────────────────────────────────────────────
+  // 1–3 deep valleys cut into a gently undulating high plateau.
+  function genCanyon(w, h) {
+    const baseline   = h * 0.27;
+    const numValleys = 1 + Math.floor(Math.random() * 3);  // 1–3
+
+    // Mildly hilly plateau (2–5 % amplitude) for natural inter-valley terrain
+    const arr = hillyBase(w, h, baseline, 2 + Math.floor(Math.random() * 3), 0.02, 0.05);
+
+    for (let i = 0; i < numValleys; i++) {
+      const segW      = w / numValleys;
+      const cx        = segW * i + segW * (0.15 + Math.random() * 0.70);
+      const valleyY   = h * (0.60 + Math.random() * 0.22); // 60–82 % from top (deep floor)
+      const amplitude = valleyY - baseline;                  // drop below baseline
+      const leftW     = w * (0.05 + Math.random() * 0.14);  // 5–19 % of width (can be sheer)
+      const rightW    = w * (0.05 + Math.random() * 0.14);
+
+      for (let x = 0; x < w; x++) {
+        const drop = bumpAt(x, cx, leftW, rightW, amplitude);
+        if (drop > 0) arr[x] = Math.max(arr[x], baseline + drop); // push surface DOWN (higher Y)
+      }
+    }
+
+    addNoise(arr, w, h * 0.015);
+    clamp(arr, w, h * 0.08, h * 0.92);
+    return arr;
+  }
+
+  // ── Hilly ─────────────────────────────────────────────────────────────────
+  // 3–8 moderate hills on a sloped baseline.
+  // The baseline tilts left-to-right (or right-to-left) so the two edges are
+  // never at the same height — slope magnitude is 5–20 % of canvas height.
+  function genHilly(w, h) {
+    const numHills = 3 + Math.floor(Math.random() * 6);    // 3–8
+
+    const slopeMag = h * (0.05 + Math.random() * 0.15);    // 5–20 % height difference
+    const leftBase = h * (0.60 + Math.random() * 0.08);    // 60–68 % from top
+    const sign     = Math.random() < 0.5 ? 1 : -1;
+    const arr      = new Float32Array(w);
+    for (let x = 0; x < w; x++) {
+      arr[x] = leftBase + sign * slopeMag * (x / (w - 1));
+    }
+
+    for (let i = 0; i < numHills; i++) {
+      const segW      = w / numHills;
+      const cx        = segW * i + segW * (0.10 + Math.random() * 0.80);
+      const amplitude = h * (0.06 + Math.random() * 0.12); // 6–18 % of h
+      const leftW     = w * (0.04 + Math.random() * 0.10);
+      const rightW    = w * (0.04 + Math.random() * 0.10);
+      for (let x = 0; x < w; x++) {
+        arr[x] -= bumpAt(x, cx, leftW, rightW, amplitude);
+      }
+    }
+
+    addNoise(arr, w, h * 0.015);
+    clamp(arr, w, h * 0.22, h * 0.86);
+    return arr;
+  }
+
+  // ── Plains & Chaos (midpoint displacement) ────────────────────────────────
+  const MD_PROFILES = {
+    plains: { baseline: 0.72, scale: 0.10, roughness: 0.35, minY: 0.52, maxY: 0.88 },
+    chaos:  { baseline: 0.55, scale: 0.45, roughness: 0.75, minY: 0.08, maxY: 0.92 },
+  };
+
+  function genMidpoint(w, h, prof) {
+    const N        = 512;
+    const pts      = new Float32Array(N + 1);
+    const baseline = h * prof.baseline;
+    const minPx    = h * prof.minY;
+    const maxPx    = h * prof.maxY;
+
+    pts[0] = baseline + (Math.random() - 0.5) * h * prof.scale * 0.5;
+    pts[N] = baseline + (Math.random() - 0.5) * h * prof.scale * 0.5;
+
+    let step = N, scale = h * prof.scale;
+    while (step > 1) {
+      const half = step >> 1;
+      for (let x = 0; x < N; x += step) {
+        const mid = x + half;
+        pts[mid] = (pts[x] + pts[x + step]) / 2 + (Math.random() - 0.5) * scale;
+        pts[mid] = Math.max(minPx, Math.min(maxPx, pts[mid]));
+      }
+      step = half;
+      scale *= prof.roughness;
+    }
+
+    const arr = new Float32Array(w);
+    for (let x = 0; x < w; x++) {
+      const t = (x / (w - 1)) * N;
+      const i = Math.min(Math.floor(t), N - 1);
+      const f = t - i;
+      arr[x] = pts[i] * (1 - f) + pts[i + 1] * f;
+    }
+    return arr;
+  }
+
+  // ── Entry point ───────────────────────────────────────────────────────────
+  function generate(w, h, profileName) {
+    width        = w;
+    canvasHeight = h;
+    switch (profileName) {
+      case 'mountains': heights = genMountains(w, h); break;
+      case 'canyon':    heights = genCanyon(w, h);    break;
+      case 'hilly':     heights = genHilly(w, h);     break;
+      case 'plains':    heights = genMidpoint(w, h, MD_PROFILES.plains); break;
+      case 'chaos':     heights = genMidpoint(w, h, MD_PROFILES.chaos);  break;
+      default:          heights = genHilly(w, h);
+    }
+  }
+
+  // ── Render: ground only (sky drawn separately by game.js) ─────────────────
+  // This allows wind debris to be layered between sky and ground.
+  function drawGround(ctx) {
     // Ground shape
     ctx.beginPath();
     ctx.moveTo(0, canvasHeight);
@@ -75,36 +232,29 @@ const Terrain = (() => {
     ctx.stroke();
   }
 
-  // Carve a circular crater centred at (cx, cy) with the given radius.
-  // Any column within the circle has its surface raised by the chord height at that x.
+  // ── Carve / fill ──────────────────────────────────────────────────────────
   function carve(cx, cy, radius) {
     const r2 = radius * radius;
     const x0 = Math.max(0, Math.floor(cx - radius));
     const x1 = Math.min(width - 1, Math.ceil(cx + radius));
-
     for (let x = x0; x <= x1; x++) {
-      const dx = x - cx;
+      const dx  = x - cx;
       const dy2 = r2 - dx * dx;
       if (dy2 < 0) continue;
-      const dy = Math.sqrt(dy2);
-      // The top of the crater arc at this column
-      const arcTop = cy - dy;
-      // If the arc top is above the current surface, raise the surface
+      const arcTop = cy - Math.sqrt(dy2);
       if (arcTop < heights[x]) {
         heights[x] = Math.max(arcTop, canvasHeight * 0.1);
       }
     }
   }
 
-  // Fill a circular area with dirt (defensive weapon).
   function fill(cx, cy, radius) {
     const r2 = radius * radius;
     const x0 = Math.max(0, Math.floor(cx - radius));
     const x1 = Math.min(width - 1, Math.ceil(cx + radius));
-
     for (let x = x0; x <= x1; x++) {
-      const dx = x - cx;
-      const dy2 = r2 - dx * dx;
+      const dx        = x - cx;
+      const dy2       = r2 - dx * dx;
       if (dy2 < 0) continue;
       const arcBottom = cy + Math.sqrt(dy2);
       if (arcBottom > heights[x]) {
@@ -113,12 +263,15 @@ const Terrain = (() => {
     }
   }
 
-  // Returns the ground Y at a given x (clamped to valid range).
   function groundAt(x) {
     const xi = Math.round(x);
     if (xi < 0 || xi >= width) return canvasHeight;
     return heights[xi];
   }
 
-  return { generate, draw, carve, fill, groundAt };
+  function profileNames() {
+    return ['mountains', 'hilly', 'plains', 'canyon', 'chaos'];
+  }
+
+  return { generate, drawGround, carve, fill, groundAt, profileNames };
 })();

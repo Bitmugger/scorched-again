@@ -12,10 +12,349 @@ const Game = (() => {
   let activeIdx = 0;
   let round = 1;
   let totalRounds = 5;
-  let wind = 0;
-  let windLevel = 1;
-  let gravity = 1;
+  let wind       = 0;
+  let windMinKmh = 0;   // km/h; replaces windLevel
+  let windMaxKmh = 30;
+  let gravity    = 1;
   let killedThisRound = [];
+  let terrainProfile = 'hilly';
+  let aimInternal = 90;   // 0 = right, 90 = up, 179 = left
+  let aimDir      = 'R'; // 'R' or 'L' — independent direction, matters at exactly 90°
+  let particles       = [];
+  let gameLoopId      = null;
+  let labelShowTime   = 0;      // Date.now() when current turn started
+  let shiftHeld       = false;
+  let shiftReleaseTime = null;  // Date.now() when Shift was last released
+
+  // ── Battle name ───────────────────────────────────────────────────────────
+  let battleName          = '';
+  let generatedBattleName = '';
+
+  // ── Background ────────────────────────────────────────────────────────────
+  let bgType   = 'stars'; // 'stars' | 'sunny' | 'cloudy'
+  let bgStars  = [];
+  let bgClouds = [];
+
+  // ── Surrender state ───────────────────────────────────────────────────────
+  let surrenderPending = false;
+  let surrenderTimer   = null;
+
+  // ── Save/load ─────────────────────────────────────────────────────────────
+  const SAVE_KEY = 'scorched-again-saves';
+
+  // ── Battle name generator ─────────────────────────────────────────────────
+  function generateBattleName(profile) {
+    const r = arr => arr[Math.floor(Math.random() * arr.length)];
+
+    const tn = r(({
+      mountains: ['Peak','Summit','Crag','Pinnacle','Spire','Crown','Ridge','Throne','Citadel','Escarpment','Heights','Rampart'],
+      canyon:    ['Hollow','Gulch','Gorge','Chasm','Abyss','Ravine','Rift','Maw','Cleft','Gully','Depths','Cut'],
+      hilly:     ['Hill','Rise','Knoll','Mound','Bluff','Heath','Brow','Tor','Fell','Downs','Slope','Moorland'],
+      plains:    ['Plain','Flats','Basin','Steppe','Moor','Waste','Expanse','Lowlands','Range','Steppes','Drift'],
+      chaos:     ['Ruin','Crucible','Inferno','Maelstrom','Void','Wreckage','Carnage','Hellscape','Fracture','Pyre'],
+    })[profile] || ['Ground','Land','Territory','Wasteland','Field']);
+
+    const adj = r(['Iron','Blood','Thunder','Dark','Broken','Crimson','Ash','Stone','Black','Steel','Ghost','Forsaken','Ancient','Shattered','Grim','Blasted','Howling','Burning','Frozen','Cursed','Lost','Scarred','Jagged','Hollow','Dread','Bitter','Fallen','Dire','Ruined','Desolate','Bleak','Withered','Sunken','Scorched','Wrathful','Nameless']);
+
+    const nm = r(['Gorgon','Morn','Drake','Keld','Vex','Thane','Raven','Soren','Holt','Brak','Vorn','Ashen','Dusk','Kane','Thorn','Marr','Fang','Blane','Corvin','Vael','Rael','Dorn','Krath','Sable','Creel','Mael','Thresh','Mord','Frell','Skade','Blunt','Grue','Usk','Wraith']);
+
+    const templates = [
+      () => `The Battle of ${adj} ${tn}`,
+      () => `The Battle of ${nm}'s ${tn}`,
+      () => `The Siege of ${adj} ${tn}`,
+      () => `The Siege of ${nm}'s ${tn}`,
+      () => `The Fall of ${adj} ${tn}`,
+      () => `The Fall of ${nm}'s ${tn}`,
+      () => `The Assault on ${adj} ${tn}`,
+      () => `Operation ${adj} ${nm}`,
+      () => `Operation ${adj} ${tn}`,
+      () => `Operation ${nm}`,
+      () => `The Last Stand at ${adj} ${tn}`,
+      () => `The Last Stand at ${nm}'s ${tn}`,
+      () => `The ${nm} Conflict`,
+      () => `The ${adj} ${tn} Conflict`,
+      () => `The ${adj} Reckoning`,
+      () => `${nm}'s Folly`,
+      () => `${nm}'s Last Gambit`,
+      () => `No Quarter at ${adj} ${tn}`,
+      () => `No Quarter at ${nm}'s ${tn}`,
+      () => `Death at ${adj} ${tn}`,
+      () => `Carnage at ${adj} ${tn}`,
+      () => `Blood on ${nm}'s ${tn}`,
+      () => `${adj} ${tn}: The Final Hour`,
+      () => `${adj} ${tn}: No Quarter`,
+      () => `${adj} ${tn}: Last Blood`,
+      () => `${nm}'s ${tn}: The Final Hour`,
+      () => `The ${adj} Siege`,
+      () => `The ${adj} Crucible`,
+      () => `The ${adj} Gambit`,
+      () => `The Hour of ${adj} ${tn}`,
+      () => `Into the ${adj} ${tn}`,
+      () => `Beyond the ${adj} ${tn}`,
+      () => `Ash and ${tn}`,
+      () => `${adj} ${tn} Burns`,
+      () => `Twilight at ${adj} ${tn}`,
+      () => `The ${nm} Offensive`,
+      () => `The ${adj} ${tn} Campaign`,
+      () => `The Ruin of ${nm}'s ${tn}`,
+      () => `Scorched ${tn}`,
+      () => `${nm}'s ${adj} ${tn}`,
+    ];
+
+    return r(templates)();
+  }
+
+  function regenBattleName() {
+    const profile = document.getElementById('opt-terrain').value || 'hilly';
+    generatedBattleName = generateBattleName(profile);
+    const input = document.getElementById('opt-battle-name');
+    input.value = '';
+    input.placeholder = generatedBattleName;
+  }
+
+  function randomizeTerrain() {
+    const profiles = Terrain.profileNames();
+    const sel = document.getElementById('opt-terrain');
+    sel.value = profiles[Math.floor(Math.random() * profiles.length)];
+    regenBattleName();
+  }
+
+  // ── Background generator ──────────────────────────────────────────────────
+  function generateBackground() {
+    const types = ['stars', 'sunny', 'cloudy'];
+    const sel   = document.getElementById('opt-background');
+    const pref  = sel ? sel.value : 'random';
+    bgType = pref === 'random' ? types[Math.floor(Math.random() * 3)] : pref;
+
+    if (bgType === 'stars') {
+      bgStars = Array.from({ length: 130 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height * 0.75,
+        r: 0.5 + Math.random() * 1.5,
+        a: 0.4 + Math.random() * 0.6,
+      }));
+      bgClouds = [];
+    } else if (bgType === 'cloudy') {
+      bgClouds = Array.from({ length: 5 + Math.floor(Math.random() * 4) }, () => ({
+        x: Math.random() * canvas.width,
+        y: canvas.height * (0.03 + Math.random() * 0.32),
+        rx: 55 + Math.random() * 110,
+        ry: 18 + Math.random() * 38,
+        alpha: 0.10 + Math.random() * 0.14,
+      }));
+      bgStars = [];
+    } else { // sunny
+      bgStars = [];
+      bgClouds = [];
+    }
+  }
+
+  function drawSky() {
+    const sky = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    if (bgType === 'sunny') {
+      sky.addColorStop(0,   '#1a4a90');
+      sky.addColorStop(0.5, '#3a7ac0');
+      sky.addColorStop(1,   '#70b0e0');
+    } else if (bgType === 'cloudy') {
+      sky.addColorStop(0, '#28363f');
+      sky.addColorStop(1, '#56717f');
+    } else { // stars
+      sky.addColorStop(0, '#0a0a1a');
+      sky.addColorStop(1, '#1a1a3a');
+    }
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    if (bgType === 'stars' && bgStars.length) {
+      bgStars.forEach(s => {
+        ctx.globalAlpha = s.a;
+        ctx.fillStyle   = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+    } else if (bgType === 'cloudy' && bgClouds.length) {
+      bgClouds.forEach(c => {
+        ctx.globalAlpha = c.alpha;
+        ctx.fillStyle   = '#c8d8e8';
+        ctx.beginPath();
+        ctx.ellipse(c.x, c.y, c.rx, c.ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // ── Surrender logic ───────────────────────────────────────────────────────
+  const SURRENDER_REMARKS = [
+    "Rumour has it cowards live longer. Sometimes.",
+    "Your enemies will tell this story for years.",
+    "Tactical retreat. That's what we'll call it.",
+    "Bold move — mostly in a 'completely wrong direction' kind of way.",
+    "History is written by the survivors. You will not be writing it.",
+    "Every legend needs a cautionary tale. Congratulations.",
+    "On the bright side, you can't do worse next time.",
+    "They say discretion is the better part of valour. They are wrong.",
+    "Your tank thanks you. It was not looking forward to the explosion.",
+    "Statistical inevitability finally catches up.",
+    "Even the most glorious defeat beats this. Usually.",
+    "Some call it strategy. Others call it Thursday.",
+    "Future generations will not speak of this. By choice.",
+    "Wise? Possibly. Impressive? Absolutely not.",
+    "The battlefield salutes your departure with indifference.",
+    "An elegant solution to the problem of trying.",
+    "Your tank's feelings have been recorded. They are complicated.",
+  ];
+
+  function onSurrender() {
+    if (state !== 'AIM') return;
+
+    const living  = players.filter(p => p.hp > 0);
+    const others  = living.filter(p => p.id !== players[activeIdx].id);
+    const remark  = SURRENDER_REMARKS[Math.floor(Math.random() * SURRENDER_REMARKS.length)];
+    let full;
+
+    if (others.length === 1) {
+      full = `${remark} This hands the win to ${others[0].name}. Hope it was worth it.`;
+    } else if (others.length === 0) {
+      full = `${remark} Nobody wins. Everyone loses. Impressive achievement.`;
+    } else {
+      full = remark;
+    }
+
+    document.getElementById('surrender-remark').textContent = full;
+    document.getElementById('surrender-dialog').classList.remove('hidden');
+  }
+
+  function executeSurrender() {
+    if (state !== 'AIM') return;
+    state = 'FIRE';
+    document.getElementById('hud').classList.add('hidden');
+
+    const player = players[activeIdx];
+    player.hp = 0;
+    killedThisRound.push({ killer: null, victim: player.id });
+
+    drawExplosion(player.x, player.y, 30, () => {
+      players.forEach(p => { if (p.hp > 0) p.y = Terrain.groundAt(p.x) - 8; });
+      const living = players.filter(p => p.hp > 0);
+      if (living.length <= 1) {
+        endRound(living[0] || null);
+      } else {
+        evolveWind();
+        activeIdx = (activeIdx + 1) % players.length;
+        advanceToLivingPlayer();
+        state = 'AIM';
+        showHUD();
+      }
+    });
+  }
+
+  // ── Save / Load ───────────────────────────────────────────────────────────
+  function saveGame() {
+    const save = {
+      v:             1,
+      battleName:    battleName,
+      savedAt:       new Date().toISOString(),
+      savedRound:    round,     // round that just ended
+      totalRounds:   totalRounds,
+      gravity:       gravity,
+      windMinKmh:    windMinKmh,
+      windMaxKmh:    windMaxKmh,
+      terrainProfile: terrainProfile,
+      players: players.map(p => ({
+        id:        p.id,
+        name:      p.name,
+        aiType:    p.aiType,
+        colour:    p.colour,
+        score:     p.score,
+        cash:      p.cash,
+        inventory: { ...p.inventory },
+      })),
+    };
+
+    const saves = JSON.parse(localStorage.getItem(SAVE_KEY) || '[]');
+    saves.unshift(save);
+    saves.splice(10); // keep latest 10
+    localStorage.setItem(SAVE_KEY, JSON.stringify(saves));
+
+    const btn = document.getElementById('save-game-btn');
+    btn.textContent = '✓ Saved';
+    setTimeout(() => { btn.textContent = 'Save Game'; }, 2000);
+  }
+
+  function getSaves() {
+    return JSON.parse(localStorage.getItem(SAVE_KEY) || '[]');
+  }
+
+  function renderSaveList() {
+    const saves  = getSaves();
+    const list   = document.getElementById('save-list');
+    list.innerHTML = '';
+
+    if (!saves.length) {
+      list.innerHTML = '<div class="save-empty">No saved games found.</div>';
+      return;
+    }
+
+    saves.forEach((save, i) => {
+      const entry  = document.createElement('div');
+      entry.className = 'save-entry';
+
+      const when  = new Date(save.savedAt).toLocaleString(undefined, {
+        month: 'short', day: 'numeric', year: 'numeric',
+        hour: 'numeric', minute: '2-digit',
+      });
+
+      entry.innerHTML = `
+        <div class="save-info">
+          <strong>${save.battleName || 'Untitled Battle'}</strong>
+          <span>${when} · After round ${save.savedRound} of ${save.totalRounds}</span>
+        </div>
+        <div class="save-actions">
+          <button class="load-btn">Load</button>
+          <button class="delete-btn">×</button>
+        </div>`;
+
+      entry.querySelector('.load-btn').addEventListener('click', () => doLoadGame(save));
+      entry.querySelector('.delete-btn').addEventListener('click', () => {
+        const all = getSaves();
+        all.splice(i, 1);
+        localStorage.setItem(SAVE_KEY, JSON.stringify(all));
+        renderSaveList();
+      });
+
+      list.appendChild(entry);
+    });
+  }
+
+  function doLoadGame(save) {
+    battleName      = save.battleName    || '';
+    round           = save.savedRound + 1; // start the next round
+    totalRounds     = save.totalRounds;
+    gravity         = save.gravity;
+    windMinKmh      = save.windMinKmh;
+    windMaxKmh      = save.windMaxKmh;
+    terrainProfile  = save.terrainProfile;
+
+    players = save.players.map(p => ({
+      ...p,
+      hp:               100,
+      shield:           0,
+      x:                0,
+      y:                0,
+      aiMemory:         {},
+      lastAttacker:     null,
+      _preferredTarget: null,
+    }));
+
+    document.getElementById('menu-overlay').classList.add('hidden');
+    document.getElementById('save-list').classList.add('hidden');
+    startGameLoop();
+    generateBackground();
+    startRound();
+  }
 
   // ── Boot ──────────────────────────────────────────────────────────────────
   function init() {
@@ -23,25 +362,375 @@ const Game = (() => {
     ctx    = canvas.getContext('2d');
 
     resizeCanvas();
-    window.addEventListener('resize', resizeCanvas);
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(resizeCanvas, 250);
+    });
 
     buildMenu();
     document.getElementById('start-btn').addEventListener('click', startGame);
-    document.getElementById('fire-btn').addEventListener('click', onFire);
-    document.getElementById('next-round-btn').addEventListener('click', startRound);
 
-    document.getElementById('angle').addEventListener('input', e => {
-      document.getElementById('angle-value').textContent = e.target.value;
+    // Wind preset → populate min/max; editing min/max → switch to Custom
+    const WIND_PRESETS = { none: [0,0], mild: [0,30], strong: [10,60], gale: [30,100] };
+    document.getElementById('opt-wind-preset').addEventListener('change', e => {
+      const p = WIND_PRESETS[e.target.value];
+      if (p) {
+        document.getElementById('opt-wind-min').value = p[0];
+        document.getElementById('opt-wind-max').value = p[1];
+      }
     });
+    ['opt-wind-min','opt-wind-max'].forEach(id => {
+      document.getElementById(id).addEventListener('input', () => {
+        document.getElementById('opt-wind-preset').value = 'custom';
+      });
+    });
+
+    // Gravity: preset populates the custom input; editing input → Custom
+    document.getElementById('opt-gravity').addEventListener('change', e => {
+      if (e.target.value !== 'custom') {
+        document.getElementById('opt-gravity-ms2').value = e.target.value;
+      }
+    });
+    document.getElementById('opt-gravity-ms2').addEventListener('input', () => {
+      document.getElementById('opt-gravity').value = 'custom';
+    });
+    document.getElementById('fire-btn').addEventListener('click', onFire);
+    document.getElementById('surrender-btn').addEventListener('click', onSurrender);
+    document.getElementById('surrender-confirm').addEventListener('click', () => {
+      document.getElementById('surrender-dialog').classList.add('hidden');
+      executeSurrender();
+    });
+    document.getElementById('surrender-cancel').addEventListener('click', () => {
+      document.getElementById('surrender-dialog').classList.add('hidden');
+    });
+    document.getElementById('next-round-btn').addEventListener('click', startRound);
+    document.getElementById('save-game-btn').addEventListener('click', saveGame);
+    document.getElementById('load-game-btn').addEventListener('click', () => {
+      const list = document.getElementById('save-list');
+      if (list.classList.contains('hidden')) {
+        renderSaveList();
+        list.classList.remove('hidden');
+      } else {
+        list.classList.add('hidden');
+      }
+    });
+    document.getElementById('regen-name-btn').addEventListener('click', regenBattleName);
+    document.getElementById('opt-terrain').addEventListener('change', regenBattleName);
+
+    document.getElementById('angle').addEventListener('input', onAngleSlider);
     document.getElementById('power').addEventListener('input', e => {
       document.getElementById('power-value').textContent = e.target.value;
     });
+    document.getElementById('angle-indicator').addEventListener('click', flipAimDir);
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keyup', e => {
+      if (e.key === 'Shift') {
+        shiftHeld        = false;
+        shiftReleaseTime = Date.now();
+      }
+    });
+
+    // Randomise terrain dropdown and generate initial battle name on page load
+    randomizeTerrain();
+  }
+
+  // ── Particle system ───────────────────────────────────────────────────────
+  function makeParticle(randomX) {
+    const entryX = wind >= 0 ? -10 : canvas.width + 10;
+    const baseY  = Math.random() * canvas.height * 0.52;
+    return {
+      x:    randomX ? Math.random() * canvas.width : entryX,
+      y:    baseY,
+      baseY,                            // centre of vertical oscillation
+      w:    3 + Math.random() * 5,      // 3–8 px wide
+      h:    1.5 + Math.random() * 1.5,  // 1.5–3 px tall
+      rot:  Math.random() * Math.PI,
+      spd:  0.5 + Math.random() * 0.9,
+      opa:  0.3 + Math.random() * 0.4,  // 0.3–0.7
+      phase: Math.random() * Math.PI * 2,  // sine-wave start phase
+      freq:  0.02 + Math.random() * 0.04, // oscillation cycles per frame
+    };
+  }
+
+  function initParticles() {
+    particles = Array.from({ length: 13 }, () => makeParticle(true));
+  }
+
+  function updateParticles() {
+    if (!canvas || Math.abs(wind) < 0.5) return;
+    const dx        = wind * 0.1;                       // horizontal px/frame
+    const amplitude = Math.min(Math.abs(wind) / 70, 1) * 8; // vertical bob height (0–8 px)
+    particles.forEach(p => {
+      p.x     += dx * p.spd;
+      p.phase += p.freq;
+      p.y      = p.baseY + Math.sin(p.phase) * amplitude * p.spd;
+      p.rot   += wind * 0.002 * p.spd;
+      // Respawn at the upwind edge when particle exits
+      if (p.x < -15)               { p.x = canvas.width + 10;  p.baseY = Math.random() * canvas.height * 0.52; p.y = p.baseY; }
+      if (p.x > canvas.width + 15) { p.x = -10;                p.baseY = Math.random() * canvas.height * 0.52; p.y = p.baseY; }
+    });
+  }
+
+  function drawParticles() {
+    if (!particles.length || Math.abs(wind) < 0.5) return;
+    ctx.save();
+    particles.forEach(p => {
+      ctx.globalAlpha = p.opa;
+      ctx.fillStyle = '#8a6040';
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+    });
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  // ── Windsock ──────────────────────────────────────────────────────────────
+  function drawWindsock() {
+    const ws = document.getElementById('windsock-canvas');
+    if (!ws) return;
+    const wc = ws.getContext('2d');
+    const W  = ws.width, H = ws.height;
+    wc.clearRect(0, 0, W, H);
+
+    const kmh = Physics.windKmh(wind);
+    const dir = wind >= 0 ? 1 : -1;
+    // Quantise to 10 states (0 = calm, 9 = full gale)
+    const st  = Math.min(9, Math.floor(kmh / 10));
+    const t   = st / 9;
+
+    const px   = W / 2;
+    const topY = H * 0.12;
+    const botY = H * 0.95;
+
+    // Pole
+    wc.strokeStyle = '#999';
+    wc.lineWidth = 2;
+    wc.beginPath();
+    wc.moveTo(px, botY);
+    wc.lineTo(px, topY);
+    wc.stroke();
+
+    // Mounting ring
+    wc.beginPath();
+    wc.arc(px, topY, 4, 0, Math.PI * 2);
+    wc.strokeStyle = '#bbb';
+    wc.lineWidth = 1.5;
+    wc.stroke();
+
+    // Sock angle in canvas coords (y+ is down):
+    //   t=0 (calm)  → π/2 (sock hangs straight down)
+    //   t=1 (gale)  → 0 (sock extends right) or π (sock extends left)
+    const angle = dir === 1
+      ? (Math.PI / 2) * (1 - t)
+      : (Math.PI / 2) + (Math.PI / 2) * t;
+
+    const sockLen = H * 0.56;
+    const openR   = H * 0.14;
+    const closedR = H * 0.035;
+
+    const ax   = px, ay = topY;
+    const tipX = ax + Math.cos(angle) * sockLen;
+    const tipY = ay + Math.sin(angle) * sockLen;
+
+    // Unit vector perpendicular to sock axis
+    const perpX = -Math.sin(angle);
+    const perpY =  Math.cos(angle);
+
+    const o1x = ax + perpX * openR,     o1y = ay + perpY * openR;
+    const o2x = ax - perpX * openR,     o2y = ay - perpY * openR;
+    const c1x = tipX + perpX * closedR, c1y = tipY + perpY * closedR;
+    const c2x = tipX - perpX * closedR, c2y = tipY - perpY * closedR;
+
+    // Orange gradient along sock length
+    const grad = wc.createLinearGradient(ax, ay, tipX, tipY);
+    grad.addColorStop(0,    '#e06030');
+    grad.addColorStop(0.45, '#c03010');
+    grad.addColorStop(0.55, '#ff8844');
+    grad.addColorStop(1,    '#ffaa66');
+
+    wc.beginPath();
+    wc.moveTo(o1x, o1y);
+    wc.lineTo(c1x, c1y);
+    wc.lineTo(c2x, c2y);
+    wc.lineTo(o2x, o2y);
+    wc.closePath();
+    wc.fillStyle = grad;
+    wc.fill();
+    wc.strokeStyle = 'rgba(255,120,60,0.6)';
+    wc.lineWidth = 1;
+    wc.stroke();
+
+    // Three white stripe marks perpendicular to sock axis
+    for (let i = 1; i <= 3; i++) {
+      const f  = i / 4;
+      const sx = ax + Math.cos(angle) * sockLen * f;
+      const sy = ay + Math.sin(angle) * sockLen * f;
+      const sr = openR * (1 - f) + closedR * f;
+      wc.beginPath();
+      wc.moveTo(sx + perpX * sr, sy + perpY * sr);
+      wc.lineTo(sx - perpX * sr, sy - perpY * sr);
+      wc.strokeStyle = 'rgba(255,255,255,0.45)';
+      wc.lineWidth = 1.5;
+      wc.stroke();
+    }
+  }
+
+  // ── Tank label opacity ────────────────────────────────────────────────────
+  // Labels show for 5 s at turn start, fade over 1 s.
+  // Shift held = full opacity; Shift released = fade from that moment.
+  function getLabelOpacity() {
+    if (shiftHeld) return 1;
+    if (shiftReleaseTime !== null) {
+      // Stay full for 2 s after Shift release, then fade over 1 s
+      const elapsed = (Date.now() - shiftReleaseTime) / 1000;
+      if (elapsed < 2) return 1;
+      const f = elapsed - 2;
+      return f < 1 ? 1 - f : 0;
+    }
+    const elapsed = (Date.now() - labelShowTime) / 1000;
+    if (elapsed < 5) return 1;
+    const f = elapsed - 5;
+    return f < 1 ? 1 - f : 0;
+  }
+
+  // ── Wind simulation ───────────────────────────────────────────────────────
+  const KMH_TO_PHYS = 70 / 100;  // 100 km/h → 70 physics units (max gale)
+
+  function randomInitialWind() {
+    const minP = windMinKmh * KMH_TO_PHYS;
+    const maxP = windMaxKmh * KMH_TO_PHYS;
+    if (maxP === 0) return 0;
+    const mag  = minP + Math.random() * (maxP - minP);
+    return (Math.random() < 0.5 ? 1 : -1) * mag;
+  }
+
+  // Called after each shot resolves. Applies a small bounded random walk so
+  // wind drifts gradually — direction changes are possible but never abrupt.
+  function evolveWind() {
+    const maxP     = windMaxKmh * KMH_TO_PHYS;
+    const minP     = windMinKmh * KMH_TO_PHYS;
+    if (maxP === 0) return;
+    const maxDelta = maxP * 0.2;  // at most 20 % of max range per shot
+    wind += (Math.random() * 2 - 1) * maxDelta;
+    // Clamp to configured magnitude ceiling
+    wind = Math.max(-maxP, Math.min(maxP, wind));
+    // Enforce minimum magnitude if set
+    if (minP > 0 && Math.abs(wind) < minP) {
+      wind = wind >= 0 ? minP : -minP;
+    }
+  }
+
+  // ── Wind display ──────────────────────────────────────────────────────────
+  function updateWindDisplay() {
+    const kmh     = Math.round(Physics.windKmh(wind));
+    const arrowEl = document.getElementById('wind-arrow');
+    const kmhEl   = document.getElementById('wind-kmh');
+    if (kmh < 2) {
+      arrowEl.textContent = '';
+      kmhEl.textContent   = 'calm';
+    } else {
+      arrowEl.textContent = wind > 0 ? '▶' : '◀';
+      kmhEl.textContent   = `${kmh} km/h`;
+    }
+  }
+
+  // ── Game loop (drives particle animation during AIM) ──────────────────────
+  function startGameLoop() {
+    if (gameLoopId) return;
+    (function loop() {
+      updateParticles();
+      if (state === 'AIM') redraw();
+      gameLoopId = requestAnimationFrame(loop);
+    })();
+  }
+
+  function stopGameLoop() {
+    if (gameLoopId) { cancelAnimationFrame(gameLoopId); gameLoopId = null; }
+  }
+
+  // ── Aim helpers ───────────────────────────────────────────────────────────
+  // Bidirectional slider: value 1 (hard left) = firing left, value 90 = straight up,
+  // value 179 (hard right) = firing right.  Formula: aimInternal = 180 − sliderValue.
+  function updateAimDisplay() {
+    const disp = aimInternal <= 90 ? aimInternal : 180 - aimInternal;
+    // Derive direction from angle position — no separate state required
+    aimDir = aimInternal <= 90 ? 'R' : 'L';
+    document.getElementById('angle-readout').textContent = disp + '°';
+    document.getElementById('angle').value = 180 - aimInternal;  // map to slider position
+    document.getElementById('angle-dir-l').classList.toggle('active', aimDir === 'L');
+    document.getElementById('angle-dir-r').classList.toggle('active', aimDir === 'R');
+    redraw();
+  }
+
+  function flipAimDir() {
+    if (state !== 'AIM') return;
+    // Mirror across vertical axis; at exactly 90° nudge left so flip is visible
+    aimInternal = aimInternal === 90 ? 91 : 180 - aimInternal;
+    updateAimDisplay();
+  }
+
+  function onAngleSlider(e) {
+    // Slider position → aimInternal: centre (90) = straight up
+    aimInternal = Math.max(1, Math.min(179, 180 - parseInt(e.target.value, 10)));
+    updateAimDisplay();
+  }
+
+  function onKeyDown(e) {
+    if (e.key === 'Shift') {
+      shiftHeld        = true;
+      shiftReleaseTime = null;
+      return;
+    }
+    if (state !== 'AIM') return;
+    if (players[activeIdx] && players[activeIdx].aiType) return;
+
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      aimInternal = Math.min(179, aimInternal + 1);
+      updateAimDisplay();
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      aimInternal = Math.max(1, aimInternal - 1);
+      updateAimDisplay();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      const el = document.getElementById('power');
+      el.value = Math.min(100, parseInt(el.value, 10) + 1);
+      document.getElementById('power-value').textContent = el.value;
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      const el = document.getElementById('power');
+      el.value = Math.max(1, parseInt(el.value, 10) - 1);
+      document.getElementById('power-value').textContent = el.value;
+    } else if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      onFire();
+    }
   }
 
   function resizeCanvas() {
     canvas.width  = canvas.clientWidth;
     canvas.height = canvas.clientHeight;
-    if (state !== 'MENU') redraw();
+
+    if (state === 'MENU') return;
+
+    if (state === 'AIM' || state === 'ENDROUND') {
+      // Full refresh: new canvas size means new terrain, background, and particle positions
+      Terrain.generate(canvas.width, canvas.height, terrainProfile);
+      generateBackground();
+      initParticles();
+      placeRanks();
+      if (state === 'AIM') {
+        updateAimDisplay();
+        updateWindDisplay();
+        drawWindsock();
+      }
+    }
+
+    redraw();
   }
 
   // ── Menu ──────────────────────────────────────────────────────────────────
@@ -107,9 +796,19 @@ const Game = (() => {
   ];
 
   function startGame() {
-    totalRounds = parseInt(document.getElementById('opt-rounds').value, 10) || 5;
-    windLevel   = parseInt(document.getElementById('opt-wind').value, 10);
-    gravity     = parseFloat(document.getElementById('opt-gravity').value);
+    totalRounds    = parseInt(document.getElementById('opt-rounds').value, 10) || 5;
+    terrainProfile = document.getElementById('opt-terrain').value || 'hilly';
+    const nameInput  = document.getElementById('opt-battle-name').value.trim();
+    battleName       = nameInput || generatedBattleName;
+    const startCash  = parseInt(document.getElementById('opt-starting-cash').value, 10) || 0;
+    const packBudget = parseInt(document.getElementById('opt-weapon-pack').value, 10) || 0;
+    generateBackground();
+    windMinKmh  = Math.max(0, parseInt(document.getElementById('opt-wind-min').value, 10) || 0);
+    windMaxKmh  = Math.max(windMinKmh, parseInt(document.getElementById('opt-wind-max').value, 10) || 30);
+    const gravSel = document.getElementById('opt-gravity').value;
+    gravity = gravSel === 'custom'
+      ? Math.max(0.1, parseFloat(document.getElementById('opt-gravity-ms2').value) || 9.8)
+      : parseFloat(gravSel);
 
     players = playerDefs.map((def, i) => ({
       id:        i,
@@ -117,7 +816,7 @@ const Game = (() => {
       aiType:    def.type !== 'human' ? def.type : null,
       colour:    PLAYER_COLOURS[i % PLAYER_COLOURS.length],
       hp:        100,
-      cash:      1000,
+      cash:      startCash,
       inventory: Shop.initialInventory(),
       score:     0,
       x: 0, y: 0,   // set per-round in placetanks()
@@ -127,21 +826,58 @@ const Game = (() => {
     }));
 
     round = 1;
+    giveStarterPack(packBudget);
     document.getElementById('menu-overlay').classList.add('hidden');
+    startGameLoop();
     startRound();
+  }
+
+  // Give every player the same randomly-assembled weapon pack worth up to `budget`.
+  // Pack value is not deducted from their cash.
+  function giveStarterPack(budget) {
+    if (!budget || budget <= 0) return;
+
+    const pool = Weapons.shopList().filter(w => !w.utility && w.cost <= budget);
+    if (!pool.length) return;
+
+    // Fisher-Yates shuffle
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+
+    // Fill up to budget, picking random quantities (1-3 of each)
+    const pack = {};
+    let remaining = budget;
+    for (const w of pool) {
+      if (w.cost > remaining) continue;
+      const maxQty = Math.min(3, Math.floor(remaining / w.cost));
+      const qty    = 1 + Math.floor(Math.random() * maxQty);
+      pack[w.id]   = qty;
+      remaining   -= w.cost * qty;
+      if (remaining < Math.min(...pool.map(x => x.cost))) break;
+    }
+
+    // Apply identical pack to every player
+    players.forEach(p => {
+      Object.entries(pack).forEach(([id, qty]) => {
+        p.inventory[id] = (p.inventory[id] || 0) + qty;
+      });
+    });
   }
 
   // ── Round lifecycle ───────────────────────────────────────────────────────
   function startRound() {
     document.getElementById('round-end-overlay').classList.add('hidden');
 
-    wind = Physics.randomWind(windLevel);
+    wind = randomInitialWind();
     killedThisRound = [];
+    initParticles();
 
     // Reset HP for the new round
     players.forEach(p => { p.hp = 100; p.shield = 0; });
 
-    Terrain.generate(canvas.width, canvas.height);
+    Terrain.generate(canvas.width, canvas.height, terrainProfile);
     placeRanks();
     redraw();
 
@@ -210,8 +946,25 @@ const Game = (() => {
     document.getElementById('player-name').textContent = player.name;
     document.getElementById('player-health').textContent = `HP: ${player.hp}`;
     document.getElementById('player-cash').textContent = `$${player.cash}`;
-    document.getElementById('wind-value').textContent = Physics.windLabel(wind);
+    updateWindDisplay();
+    drawWindsock();
+    labelShowTime    = Date.now();
+    shiftReleaseTime = null;
     populateWeaponSelect(player);
+
+    // Restore this player's last aim settings (or defaults on first turn)
+    aimInternal = player.lastAimInternal !== undefined ? player.lastAimInternal : 90;
+    const lastPower = player.lastPower !== undefined ? player.lastPower : 50;
+    document.getElementById('power').value = lastPower;
+    document.getElementById('power-value').textContent = lastPower;
+    updateAimDisplay();
+
+    // Restore last weapon selection
+    if (player.lastWeaponId) {
+      const sel = document.getElementById('weapon-select');
+      const opt = sel.querySelector(`option[value="${player.lastWeaponId}"]`);
+      if (opt) sel.value = player.lastWeaponId;
+    }
 
     // AI takes its turn automatically after a short delay
     if (player.aiType) {
@@ -230,7 +983,7 @@ const Game = (() => {
       sel.appendChild(o);
     };
 
-    addOpt('baby-missile', 'Baby Missile (∞)');
+    addOpt('baby-missile', `${Weapons.get('baby-missile').name} (∞)`);
 
     Object.keys(player.inventory).forEach(id => {
       const w = Weapons.get(id);
@@ -244,9 +997,9 @@ const Game = (() => {
     const snapshot = buildStateSnapshot();
     const shot = AI.choose(snapshot, player);
 
-    document.getElementById('angle').value = Math.round(shot.angleDeg);
+    aimInternal = Math.max(1, Math.min(179, Math.round(shot.angleDeg)));
+    updateAimDisplay();
     document.getElementById('power').value = Math.round(shot.power);
-    document.getElementById('angle-value').textContent = Math.round(shot.angleDeg);
     document.getElementById('power-value').textContent = Math.round(shot.power);
 
     // Set weapon if the AI chose one and it's available
@@ -262,9 +1015,10 @@ const Game = (() => {
   function buildStateSnapshot() {
     return {
       players,
-      env:         { wind, gravity },
-      terrain:     Terrain,
-      canvasWidth: canvas.width,
+      env:          { wind, gravity },
+      terrain:      Terrain,
+      canvasWidth:  canvas.width,
+      canvasHeight: canvas.height,
     };
   }
 
@@ -275,10 +1029,15 @@ const Game = (() => {
     document.getElementById('hud').classList.add('hidden');
 
     const player    = players[activeIdx];
-    const angleDeg  = parseFloat(document.getElementById('angle').value);
+    const angleDeg  = aimInternal;
     const power     = parseFloat(document.getElementById('power').value);
     const weaponId  = document.getElementById('weapon-select').value;
     const weapon    = Weapons.get(weaponId) || Weapons.get('baby-missile');
+
+    // Remember settings for this player's next turn
+    player.lastAimInternal = aimInternal;
+    player.lastPower       = power;
+    player.lastWeaponId    = weaponId;
 
     Shop.consume(player, weaponId);
 
@@ -295,6 +1054,7 @@ const Game = (() => {
     Physics.simulate({
       x: px0, y: py0, angleDeg, power,
       wind, gravity,
+      canvasWidth: canvas.width, canvasHeight: canvas.height,
       onStep(px, py) {
         trail.push({ x: px, y: py });
 
@@ -320,7 +1080,7 @@ const Game = (() => {
 
     // Animate trail frame by frame
     let trailIdx = 0;
-    const STEP = 3;
+    const STEP = 2;  // frames advanced per rAF tick — reduced for slower visual flight
 
     function frame() {
       redraw();
@@ -423,6 +1183,7 @@ const Game = (() => {
     Physics.simulate({
       x, y, angleDeg, power,
       wind, gravity,
+      canvasWidth: canvas.width, canvasHeight: canvas.height,
       onStep(px, py) {
         trail.push({ x: px, y: py });
         if (px < 0 || px > canvas.width || py > canvas.height + 50) return false;
@@ -480,6 +1241,7 @@ const Game = (() => {
 
   // ── Turn / round management ───────────────────────────────────────────────
   function nextTurn() {
+    evolveWind();
     redraw();
 
     const living = players.filter(p => p.hp > 0);
@@ -505,6 +1267,12 @@ const Game = (() => {
     const overlay = document.getElementById('round-end-overlay');
     document.getElementById('round-end-title').textContent =
       winner ? `${winner.name} wins round ${round}!` : `Round ${round} — draw`;
+    document.getElementById('round-battle-name').textContent = battleName;
+
+    // Show Save button when there are rounds left to play
+    const saveBtn = document.getElementById('save-game-btn');
+    saveBtn.classList.toggle('hidden', round >= totalRounds);
+    saveBtn.textContent = 'Save Game';
 
     const scoresEl = document.getElementById('round-scores');
     scoresEl.innerHTML = '';
@@ -533,16 +1301,19 @@ const Game = (() => {
 
   function endGame() {
     document.getElementById('round-end-overlay').classList.add('hidden');
-    // For now, restart to the menu
     document.getElementById('menu-overlay').classList.remove('hidden');
     state = 'MENU';
+    stopGameLoop();
+    randomizeTerrain(); // fresh name for next game
   }
 
   // ── Render ────────────────────────────────────────────────────────────────
   function redraw() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    Terrain.draw(ctx);
-    drawTanks();
+    drawSky();           // sky gradient + stars/clouds
+    drawParticles();     // debris floats in the sky, behind the ground
+    Terrain.drawGround(ctx); // ground shape + grass on top of debris
+    drawTanks();         // tanks on top of everything
   }
 
   function drawTanks() {
@@ -556,10 +1327,8 @@ const Game = (() => {
       ctx.fillStyle = p.colour;
       ctx.fillRect(x - 12, y - 6, 24, 10);
 
-      // Turret barrel (angle from HUD)
-      const angle = isActive
-        ? parseFloat(document.getElementById('angle').value)
-        : 90;
+      // Turret barrel — use live aimInternal for active player, else point up
+      const angle = isActive ? aimInternal : 90;
       const rad = angle * Math.PI / 180;
       const bx = Math.cos(rad) * 16;
       const by = -Math.sin(rad) * 16;
@@ -575,18 +1344,27 @@ const Game = (() => {
       ctx.arc(x, y - 3, 5, Math.PI, 0);
       ctx.fill();
 
-      // HP bar
-      const barW = 28, barH = 4;
-      ctx.fillStyle = '#333';
-      ctx.fillRect(x - barW / 2, y - 16, barW, barH);
-      ctx.fillStyle = p.hp > 50 ? '#60e060' : p.hp > 25 ? '#e0c060' : '#e06060';
-      ctx.fillRect(x - barW / 2, y - 16, barW * (p.hp / 100), barH);
+      // Name label and HP bar — fades after 5 s, Shift to reveal
+      const lopa = getLabelOpacity();
+      if (lopa > 0) {
+        ctx.save();
+        ctx.globalAlpha = lopa;
 
-      // Name label
-      ctx.fillStyle = isActive ? p.colour : 'rgba(255,255,255,0.5)';
-      ctx.font = '10px Courier New';
-      ctx.textAlign = 'center';
-      ctx.fillText(p.name, x, y - 20);
+        // HP bar
+        const barW = 28, barH = 4;
+        ctx.fillStyle = '#333';
+        ctx.fillRect(x - barW / 2, y - 36, barW, barH);
+        ctx.fillStyle = p.hp > 50 ? '#60e060' : p.hp > 25 ? '#e0c060' : '#e06060';
+        ctx.fillRect(x - barW / 2, y - 36, barW * (p.hp / 100), barH);
+
+        // Name label
+        ctx.fillStyle = isActive ? p.colour : 'rgba(255,255,255,0.7)';
+        ctx.font = '10px Courier New';
+        ctx.textAlign = 'center';
+        ctx.fillText(p.name, x, y - 40);
+
+        ctx.restore();
+      }
     });
   }
 
