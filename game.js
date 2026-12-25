@@ -247,7 +247,7 @@ const Game = (() => {
   function executeSurrender() {
     if (state !== 'AIM') return;
     state = 'FIRE';
-    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('hud').classList.add('inactive');
 
     const player = players[activeIdx];
     player.hp = 0;
@@ -970,7 +970,7 @@ const Game = (() => {
 
   function showHUD() {
     const player = players[activeIdx];
-    document.getElementById('hud').classList.remove('hidden');
+    document.getElementById('hud').classList.remove('hidden', 'inactive');
     document.getElementById('player-name').textContent = player.name;
     document.getElementById('player-health').textContent = `HP: ${player.hp}`;
     document.getElementById('player-cash').textContent = `$${player.cash}`;
@@ -1054,7 +1054,7 @@ const Game = (() => {
   function onFire() {
     if (state !== 'AIM') return;
     state = 'FIRE';
-    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('hud').classList.add('inactive');
 
     const player    = players[activeIdx];
     const angleDeg  = aimInternal;
