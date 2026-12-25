@@ -135,14 +135,20 @@ const Game = (() => {
       }));
       bgClouds = [];
     } else if (bgType === 'cloudy') {
-      bgClouds = Array.from({ length: 5 + Math.floor(Math.random() * 4) }, () => ({
-        x: Math.random() * canvas.width,
-        y: canvas.height * (0.03 + Math.random() * 0.32),
-        rx: 55 + Math.random() * 110,
-        ry: 18 + Math.random() * 38,
-        alpha: 0.10 + Math.random() * 0.14,
-      }));
       bgStars = [];
+      // Build puff-cluster clouds confined to the top 25% of the canvas
+      bgClouds = Array.from({ length: 4 + Math.floor(Math.random() * 4) }, () => {
+        const x     = Math.random() * canvas.width;
+        const y     = canvas.height * (0.03 + Math.random() * 0.19);
+        const baseR = 35 + Math.random() * 55;
+        const puffs = Array.from({ length: 3 + Math.floor(Math.random() * 3) }, () => ({
+          dx: (Math.random() - 0.5) * baseR * 1.4,
+          dy: (Math.random() - 0.5) * baseR * 0.45,
+          r:  baseR * (0.5 + Math.random() * 0.65),
+        }));
+        const maxR = Math.max(...puffs.map(p => Math.abs(p.dx) + p.r));
+        return { x, y, puffs, alpha: 0.72 + Math.random() * 0.22, maxR };
+      });
     } else { // sunny
       bgStars = [];
       bgClouds = [];
@@ -151,16 +157,13 @@ const Game = (() => {
 
   function drawSky() {
     const sky = ctx.createLinearGradient(0, 0, 0, canvas.height);
-    if (bgType === 'sunny') {
+    if (bgType === 'stars') {
+      sky.addColorStop(0, '#0a0a1a');
+      sky.addColorStop(1, '#1a1a3a');
+    } else { // sunny or cloudy — both get a blue sky
       sky.addColorStop(0,   '#1a4a90');
       sky.addColorStop(0.5, '#3a7ac0');
       sky.addColorStop(1,   '#70b0e0');
-    } else if (bgType === 'cloudy') {
-      sky.addColorStop(0, '#28363f');
-      sky.addColorStop(1, '#56717f');
-    } else { // stars
-      sky.addColorStop(0, '#0a0a1a');
-      sky.addColorStop(1, '#1a1a3a');
     }
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -175,15 +178,29 @@ const Game = (() => {
       });
       ctx.globalAlpha = 1;
     } else if (bgType === 'cloudy' && bgClouds.length) {
+      // Draw puff-cluster clouds; they sit in front of the sky but behind terrain
       bgClouds.forEach(c => {
         ctx.globalAlpha = c.alpha;
-        ctx.fillStyle   = '#c8d8e8';
-        ctx.beginPath();
-        ctx.ellipse(c.x, c.y, c.rx, c.ry, 0, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillStyle   = '#eef3f8';
+        c.puffs.forEach(puff => {
+          ctx.beginPath();
+          ctx.arc(c.x + puff.dx, c.y + puff.dy, puff.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
       });
       ctx.globalAlpha = 1;
     }
+  }
+
+  // Drift clouds with the wind each frame; wraps at screen edges
+  function updateClouds() {
+    if (bgType !== 'cloudy' || !bgClouds.length || Math.abs(wind) < 0.5) return;
+    const dx = wind * 0.02;
+    bgClouds.forEach(c => {
+      c.x += dx;
+      if (dx > 0 && c.x - c.maxR > canvas.width) c.x = -c.maxR;
+      if (dx < 0 && c.x + c.maxR < 0)            c.x = canvas.width + c.maxR;
+    });
   }
 
   // ── Surrender logic ───────────────────────────────────────────────────────
@@ -474,10 +491,12 @@ const Game = (() => {
 
   function drawParticles() {
     if (!particles.length || Math.abs(wind) < 0.5) return;
+    // Use a darker colour on blue-sky backgrounds so debris is visible
+    const dustColour = bgType === 'stars' ? '#8a6040' : '#3a2010';
     ctx.save();
     particles.forEach(p => {
       ctx.globalAlpha = p.opa;
-      ctx.fillStyle = '#8a6040';
+      ctx.fillStyle = dustColour;
       ctx.translate(p.x, p.y);
       ctx.rotate(p.rot);
       ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
@@ -628,13 +647,21 @@ const Game = (() => {
     const kmh     = Math.round(Physics.windKmh(wind));
     const arrowEl = document.getElementById('wind-arrow');
     const kmhEl   = document.getElementById('wind-kmh');
+
+    const desc = kmh === 0 ? 'calm'
+               : kmh <= 10 ? 'light'
+               : kmh <= 20 ? 'breezy'
+               : kmh <= 40 ? 'windy'
+               : kmh <= 60 ? 'strong'
+               : kmh <= 80 ? 'gale'
+               : 'storm';
+
     if (kmh < 2) {
       arrowEl.textContent = '';
-      kmhEl.textContent   = 'calm';
     } else {
       arrowEl.textContent = wind > 0 ? '▶' : '◀';
-      kmhEl.textContent   = `${kmh} km/h`;
     }
+    kmhEl.innerHTML = `${kmh} km/h <span style="font-size:0.65em;font-weight:normal;opacity:0.72">· ${desc}</span>`;
   }
 
   // ── Game loop (drives particle animation during AIM) ──────────────────────
@@ -642,6 +669,7 @@ const Game = (() => {
     if (gameLoopId) return;
     (function loop() {
       updateParticles();
+      updateClouds();
       if (state === 'AIM') redraw();
       gameLoopId = requestAnimationFrame(loop);
     })();
@@ -1173,7 +1201,13 @@ const Game = (() => {
       if (p.hp > 0) p.y = Terrain.groundAt(p.x) - 8;
     });
 
-    drawExplosion(ix, iy, weapon.radius, () => nextTurn());
+    drawExplosion(ix, iy, weapon.radius, () => {
+      if (weapon.ejecta) {
+        spawnEjecta(ix, iy, weapon.ejecta, nextTurn);
+      } else {
+        nextTurn();
+      }
+    });
   }
 
   function animateSub(shooter, angleDeg, power, weapon, x, y, done) {
@@ -1237,6 +1271,83 @@ const Game = (() => {
       else { redraw(); done(); }
     }
     requestAnimationFrame(frame);
+  }
+
+  // ── Explosion ejecta (physics-driven debris particles) ────────────────────
+  // Spawns mass-weighted particles that arc through the air, affected by wind
+  // and gravity, then deposit heavier pieces onto the terrain on landing.
+  //
+  //   cx, cy         : impact point in canvas pixels
+  //   opts.count     : number of particles
+  //   opts.maxHeightM: peak height in metres (scaled to canvas)
+  //   opts.dustFraction: fraction of particles that are light dust (rest = rocks)
+  //   done()         : called when all particles have settled
+  function spawnEjecta(cx, cy, opts, done) {
+    const { count = 22, maxHeightM = 50, dustFraction = 0.60 } = opts;
+    const PX_PER_M    = canvas.width / Physics.FIELD_WIDTH_M;
+    const maxHeightPx = maxHeightM * PX_PER_M;
+
+    const G_BASE  = 0.35;    // px/frame² gravity for heaviest rock
+    const W_BASE  = 0.004;   // wind → extra px/frame² per unit / mass
+
+    const ejecta = Array.from({ length: count }, () => {
+      const isDust = Math.random() < dustFraction;
+      const mass   = isDust
+        ? 0.05 + Math.random() * 0.15   // dust: 0.05–0.20
+        : 0.30 + Math.random() * 0.70;  // rocks: 0.30–1.00
+
+      const hFrac = 0.2 + Math.random() * 0.8;
+      const targH = maxHeightPx * hFrac;
+      const gEff  = G_BASE * (0.4 + 0.6 * mass);
+      const speed = Math.sqrt(2 * gEff * targH);
+
+      // Launch in an upward hemisphere; heavier rocks spray less horizontally
+      const angle  = Math.random() * Math.PI;
+      const hScale = 1 - mass * 0.4;
+      const vx0    = Math.cos(angle) * speed * hScale;
+      const vy0    = -Math.abs(Math.sin(angle)) * speed; // upward in canvas
+
+      const r   = isDust ? 1 + Math.random() * 1.5 : 1.5 + Math.random() * 3;
+      const hue = isDust ? 30 + Math.floor(Math.random() * 25) : 20 + Math.floor(Math.random() * 20);
+      const lit = isDust ? 55 + Math.floor(Math.random() * 20) : 22 + Math.floor(Math.random() * 15);
+      const col = `hsla(${hue},45%,${lit}%,${isDust ? 0.80 : 0.92})`;
+
+      return { x: cx, y: cy, vx: vx0, vy: vy0, mass, isDust, r, col, settled: false };
+    });
+
+    function step() {
+      let allSettled = true;
+      ejecta.forEach(p => {
+        if (p.settled) return;
+        p.vy += G_BASE * (0.4 + 0.6 * p.mass);
+        p.vx += wind * W_BASE / p.mass;
+        p.x  += p.vx;
+        p.y  += p.vy;
+
+        if (p.y >= Terrain.groundAt(p.x) || p.x < -20 || p.x > canvas.width + 20) {
+          if (!p.isDust && p.x >= 0 && p.x < canvas.width) {
+            Terrain.deposit(p.x, p.r * 0.8);
+          }
+          p.settled = true;
+        } else {
+          allSettled = false;
+        }
+      });
+
+      redraw();
+      ejecta.forEach(p => {
+        if (p.settled) return;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = p.col;
+        ctx.fill();
+      });
+
+      if (allSettled) { redraw(); done(); }
+      else requestAnimationFrame(step);
+    }
+
+    requestAnimationFrame(step);
   }
 
   // ── Turn / round management ───────────────────────────────────────────────

@@ -269,9 +269,22 @@ const Terrain = (() => {
     return heights[xi];
   }
 
+  // Raise terrain at column x by heightPx (simulate debris deposit).
+  // Spreads to adjacent columns with falloff so the deposit looks natural.
+  function deposit(x, heightPx) {
+    const xi = Math.round(x);
+    if (xi < 0 || xi >= width) return;
+    heights[xi] = Math.max(canvasHeight * 0.05, heights[xi] - heightPx);
+    const spread = [[1, 0.40], [2, 0.15]];
+    spread.forEach(([d, f]) => {
+      if (xi - d >= 0)     heights[xi - d] = Math.max(canvasHeight * 0.05, heights[xi - d] - heightPx * f);
+      if (xi + d < width)  heights[xi + d] = Math.max(canvasHeight * 0.05, heights[xi + d] - heightPx * f);
+    });
+  }
+
   function profileNames() {
     return ['mountains', 'hilly', 'plains', 'canyon', 'chaos'];
   }
 
-  return { generate, drawGround, carve, fill, groundAt, profileNames };
+  return { generate, drawGround, carve, fill, groundAt, profileNames, deposit };
 })();

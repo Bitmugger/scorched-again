@@ -17,7 +17,8 @@ const Weapons = (() => {
   const REGISTRY = {
     'baby-missile': {
       name: 'Basic Tonk Round', cost: 0, unlimited: true,
-      radius: 18, damage: 25
+      radius: 18, damage: 25,
+      ejecta: { count: 22, maxHeightM: 50, dustFraction: 0.60 }
     },
     'missile': {
       name: 'Missile', cost: 10,
