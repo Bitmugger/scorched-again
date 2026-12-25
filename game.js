@@ -35,6 +35,21 @@ const Game = (() => {
   let bgStars  = [];
   let bgClouds = [];
 
+  // ── Hot air balloons ──────────────────────────────────────────────────────
+  let balloons         = [];
+  let floatingMessages = [];
+
+  const BALLOON_PALETTES = [
+    ['#e03020', '#f8f8f0'],           // red & white
+    ['#2050d0', '#f0d020'],           // blue & yellow
+    ['#30a030', '#f8f8f0'],           // green & white
+    ['#e06010', '#1a3080'],           // orange & navy
+    ['#c020a0', '#f0f040'],           // magenta & yellow
+    ['#e03020', '#f0d020', '#2050d0'],// red / yellow / blue
+    ['#20a080', '#f0f0f0'],           // teal & white
+    ['#e08020', '#6020c0'],           // amber & purple
+  ];
+
   // ── Surrender state ───────────────────────────────────────────────────────
   let surrenderPending = false;
   let surrenderTimer   = null;
@@ -231,12 +246,194 @@ const Game = (() => {
   // Drift clouds with the wind each frame; wraps at screen edges
   function updateClouds() {
     if (bgType !== 'cloudy' || !bgClouds.length || Math.abs(wind) < 0.5) return;
-    const dx = wind * 0.02;
+    const dx = wind * 0.08;  // match debris particle drift speed
     bgClouds.forEach(c => {
       c.x += dx;
       if (dx > 0 && c.x - c.maxR > canvas.width) c.x = -c.maxR;
       if (dx < 0 && c.x + c.maxR < 0)            c.x = canvas.width + c.maxR;
     });
+  }
+
+  // ── Hot air balloon system ────────────────────────────────────────────────
+
+  function maybeSpawnBalloon() {
+    if (bgType !== 'sunny' && bgType !== 'cloudy') return;
+    if (Physics.windKmh(wind) >= 20) return;
+    if (balloons.filter(b => b.state === 'float').length >= 3) return;
+    const palette = BALLOON_PALETTES[Math.floor(Math.random() * BALLOON_PALETTES.length)];
+    balloons.push({
+      x:        canvas.width  * (0.08 + Math.random() * 0.84),
+      y:        canvas.height * (0.06 + Math.random() * 0.28),
+      vy:       0,
+      state:    'float',   // 'float' | 'falling' | 'landed'
+      bobPhase: Math.random() * Math.PI * 2,
+      bobAmp:   4 + Math.random() * 5,
+      palette,
+    });
+  }
+
+  function updateBalloons() {
+    // Age and cull floating messages each frame
+    floatingMessages.forEach(m => m.age++);
+    floatingMessages = floatingMessages.filter(m => m.age < m.maxAge);
+
+    if (!balloons.length) return;
+    const driftX = wind * 0.07;    // slightly slower than clouds
+    balloons.forEach(b => {
+      if (b.state !== 'float') return;
+
+      b.x        += driftX;
+      b.bobPhase += 0.022;
+
+      // Terrain avoidance: if the basket would be within 70px of the ground, ascend
+      const groundBelow  = Terrain.groundAt(b.x);
+      const basketBottom = b.y + 32;
+      if (groundBelow - basketBottom < 70) {
+        b.vy -= 0.30;
+      } else if (b.y > canvas.height * 0.44) {
+        b.vy -= 0.18;              // too low — push up
+      } else if (b.y < canvas.height * 0.07) {
+        b.vy += 0.10;              // too high — push down
+      } else {
+        b.vy *= 0.90;              // dampen towards neutral
+      }
+
+      b.vy  = Math.max(-2.2, Math.min(1.2, b.vy));
+      b.y  += b.vy;
+      b.y   = Math.max(canvas.height * 0.04, Math.min(canvas.height * 0.47, b.y));
+
+      // Wrap at screen edges
+      if (b.x < -60) b.x = canvas.width  + 60;
+      if (b.x > canvas.width + 60) b.x   = -60;
+    });
+  }
+
+  // Draw one balloon at its current position.
+  // The bob offset is cosmetic only (not used for collision).
+  function drawBalloon(b) {
+    const bx = Math.round(b.x);
+    const by = Math.round(b.y + Math.sin(b.bobPhase) * (b.bobAmp * 0.25));
+    const rx = 20, ry = 27;    // envelope semi-axes
+
+    // ── Envelope with vertical colour stripes (clipped to ellipse) ──────
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(bx, by, rx, ry, 0, 0, Math.PI * 2);
+    ctx.clip();
+
+    const cols   = b.palette;
+    const nS     = cols.length * 2;
+    const sw     = (rx * 2) / nS;
+    for (let i = 0; i < nS; i++) {
+      ctx.fillStyle = cols[i % cols.length];
+      ctx.fillRect(bx - rx + i * sw, by - ry, sw + 0.5, ry * 2);
+    }
+
+    // Top gleam
+    const gleam = ctx.createRadialGradient(bx - 7, by - 12, 1, bx - 4, by - 9, 13);
+    gleam.addColorStop(0, 'rgba(255,255,255,0.50)');
+    gleam.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = gleam;
+    ctx.fillRect(bx - rx, by - ry, rx * 2, ry * 2);
+
+    ctx.restore();
+
+    // Envelope outline
+    ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+    ctx.lineWidth   = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(bx, by, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // ── Ropes ────────────────────────────────────────────────────────────
+    const ropeTopY  = by + ry * 0.55;
+    const basketY   = by + ry + 7;
+    const basketW   = 12;
+    const ropeAnch  = [[-rx * 0.45, -basketW * 0.5], [rx * 0.45, basketW * 0.5],
+                       [-rx * 0.45,  basketW * 0.5], [rx * 0.45, -basketW * 0.5]];
+    ctx.strokeStyle = 'rgba(90,55,10,0.75)';
+    ctx.lineWidth   = 0.9;
+    ropeAnch.forEach(([ex, bx2]) => {
+      ctx.beginPath();
+      ctx.moveTo(bx + ex, ropeTopY);
+      ctx.lineTo(bx + bx2, basketY);
+      ctx.stroke();
+    });
+
+    // ── Basket ───────────────────────────────────────────────────────────
+    ctx.fillStyle   = '#7a5215';
+    ctx.fillRect(bx - basketW / 2, basketY, basketW, 8);
+    ctx.strokeStyle = 'rgba(0,0,0,0.38)';
+    ctx.lineWidth   = 1;
+    ctx.strokeRect(bx - basketW / 2, basketY, basketW, 8);
+    // Wicker lines
+    ctx.strokeStyle = 'rgba(0,0,0,0.20)';
+    ctx.lineWidth   = 0.6;
+    for (const ly of [basketY + 2.5, basketY + 5]) {
+      ctx.beginPath();
+      ctx.moveTo(bx - basketW / 2, ly);
+      ctx.lineTo(bx + basketW / 2, ly);
+      ctx.stroke();
+    }
+  }
+
+  function drawBalloons() {
+    balloons.forEach(b => {
+      if (b.state !== 'landed') drawBalloon(b);
+    });
+  }
+
+  // Floating on-canvas messages (prize announcements etc.)
+  function drawMessages() {
+    if (!floatingMessages.length) return;
+    floatingMessages.forEach(m => {
+      const t     = m.age / m.maxAge;
+      const alpha = t < 0.55 ? 1 : 1 - (t - 0.55) / 0.45;
+      const y     = m.y - m.age * 0.35;   // float upward over time
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font        = 'bold 13px Courier New';
+      ctx.textAlign   = 'center';
+      ctx.lineWidth   = 3;
+      ctx.strokeStyle = 'rgba(0,0,0,0.65)';
+      ctx.fillStyle   = m.colour || '#ffd700';
+      ctx.strokeText(m.text, m.x, y);
+      ctx.fillText(m.text, m.x, y);
+      ctx.restore();
+    });
+  }
+
+  // Animate a balloon falling after being shot; calls done() when it lands.
+  function animateBalloonFall(balloon, done) {
+    balloon.state = 'falling';
+    let vy = -0.8;    // brief upward kick from the hit
+    let vx = wind * 0.015;
+
+    function step() {
+      vy += 0.35;     // gravity
+      vx *= 0.97;     // slight drag
+      balloon.x += vx + wind * 0.004;
+      balloon.y += vy;
+
+      // Wrap edges
+      if (balloon.x < -70) balloon.x = canvas.width  + 70;
+      if (balloon.x > canvas.width + 70) balloon.x   = -70;
+
+      const groundY = Terrain.groundAt(balloon.x);
+      if (balloon.y + 35 >= groundY) {
+        balloon.state = 'landed';
+        balloons = balloons.filter(b => b !== balloon);
+        redraw();
+        done();
+        return;
+      }
+
+      redraw();
+      requestAnimationFrame(step);
+    }
+
+    requestAnimationFrame(step);
   }
 
   // ── Surrender logic ───────────────────────────────────────────────────────
@@ -706,6 +903,7 @@ const Game = (() => {
     (function loop() {
       updateParticles();
       updateClouds();
+      updateBalloons();
       if (state === 'AIM') redraw();
       gameLoopId = requestAnimationFrame(loop);
     })();
@@ -937,12 +1135,19 @@ const Game = (() => {
     wind = randomInitialWind();
     killedThisRound = [];
     initParticles();
+    balloons        = [];
+    floatingMessages = [];
 
     // Reset HP for the new round
     players.forEach(p => { p.hp = 100; p.shield = 0; });
 
     Terrain.generate(canvas.width, canvas.height, terrainProfile);
     placeRanks();
+
+    // Spawn 0-2 balloons at round start if conditions are right
+    const startBalloons = Math.floor(Math.random() * 3);
+    for (let i = 0; i < startBalloons; i++) maybeSpawnBalloon();
+
     redraw();
 
     activeIdx = 0;
@@ -1139,6 +1344,15 @@ const Game = (() => {
           impact = { x: px, y: py, tankHit: hit };
           return false;
         }
+
+        // Balloon hit — 30px collision radius covers envelope + basket
+        const balloonHit = balloons.find(b =>
+          b.state === 'float' && Math.hypot(b.x - px, b.y - py) < 30
+        );
+        if (balloonHit) {
+          impact = { x: px, y: py, balloonHit };
+          return false;
+        }
       }
     });
 
@@ -1180,6 +1394,27 @@ const Game = (() => {
   function onImpact(weapon, impact, shooter) {
     if (!impact) {
       nextTurn();
+      return;
+    }
+
+    // Balloon hit: nullify the shot, award prize, animate fall
+    if (impact.balloonHit) {
+      const balloon = impact.balloonHit;
+      const amount  = (1 + Math.floor(Math.random() * 5)) * 1000;
+      shooter.cash += amount;
+      // Refresh cash in HUD in case it's visible
+      document.getElementById('player-cash').textContent = `$${shooter.cash}`;
+
+      floatingMessages.push({
+        text:   `${shooter.name} shoots down the balloon! +$${amount.toLocaleString()}!`,
+        x:      balloon.x,
+        y:      balloon.y - 40,
+        age:    0,
+        maxAge: 230,
+        colour: '#ffd700',
+      });
+
+      animateBalloonFall(balloon, nextTurn);
       return;
     }
 
@@ -1392,6 +1627,10 @@ const Game = (() => {
   // ── Turn / round management ───────────────────────────────────────────────
   function nextTurn() {
     evolveWind();
+
+    // 25% chance to drift in a new balloon each turn if conditions allow
+    if (Math.random() < 0.25) maybeSpawnBalloon();
+
     redraw();
 
     const living = players.filter(p => p.hp > 0);
@@ -1460,10 +1699,12 @@ const Game = (() => {
   // ── Render ────────────────────────────────────────────────────────────────
   function redraw() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    drawSky();           // sky gradient + stars/clouds
-    drawParticles();     // debris floats in the sky, behind the ground
-    Terrain.drawGround(ctx); // ground shape + grass on top of debris
-    drawTanks();         // tanks on top of everything
+    drawSky();               // sky gradient + stars/clouds
+    drawParticles();         // wind debris in the sky
+    drawBalloons();          // balloons behind terrain (high altitude)
+    Terrain.drawGround(ctx); // ground shape + grass
+    drawTanks();             // tanks on the ground
+    drawMessages();          // prize/event messages on top of everything
   }
 
   // Draw a single tank at canvas coords (x, y) where y is ~8px above the terrain.
