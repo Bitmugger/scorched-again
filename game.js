@@ -1430,52 +1430,146 @@ const Game = (() => {
     drawTanks();         // tanks on top of everything
   }
 
+  // Draw a single tank at canvas coords (x, y) where y is ~8px above the terrain.
+  // Layers (back to front): tracks → hull → barrel → turret dome → labels.
+  function drawTankBody(x, y, colour, angle) {
+    const rad = angle * Math.PI / 180;
+    x = Math.round(x); y = Math.round(y);
+
+    // ── Tracks ──────────────────────────────────────────────────────────────
+    // Rounded dark band; wheel nubs along the bottom edge.
+    ctx.fillStyle = '#28281e';
+    ctx.beginPath();
+    ctx.roundRect(x - 15, y, 30, 7, 3);
+    ctx.fill();
+
+    // Individual road-wheel nubs (5 small discs peaking below the track)
+    ctx.fillStyle = '#1c1c14';
+    for (let i = 0; i < 5; i++) {
+      const wx = x - 11 + i * 5.5;
+      ctx.beginPath();
+      ctx.arc(wx, y + 6, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Thin highlight strip along the top of the track
+    ctx.fillStyle = 'rgba(255,255,255,0.09)';
+    ctx.beginPath();
+    ctx.roundRect(x - 14, y + 1, 28, 2, 1);
+    ctx.fill();
+
+    // ── Hull body (slight trapezoid — wider at base) ───────────────────────
+    const hBot = y;          // hull bottom flush with track top
+    const hTop = y - 10;    // hull top
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.moveTo(x - 14, hBot);
+    ctx.lineTo(x + 14, hBot);
+    ctx.lineTo(x + 11, hTop);
+    ctx.lineTo(x - 11, hTop);
+    ctx.closePath();
+    ctx.fill();
+
+    // Hull top-face highlight (lit from above)
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.beginPath();
+    ctx.moveTo(x - 11, hTop);
+    ctx.lineTo(x + 11, hTop);
+    ctx.lineTo(x + 9,  hTop + 3);
+    ctx.lineTo(x - 9,  hTop + 3);
+    ctx.closePath();
+    ctx.fill();
+
+    // Hull lower shadow band
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.beginPath();
+    ctx.moveTo(x - 14, hBot);
+    ctx.lineTo(x + 14, hBot);
+    ctx.lineTo(x + 11, hBot - 3);
+    ctx.lineTo(x - 11, hBot - 3);
+    ctx.closePath();
+    ctx.fill();
+
+    // ── Barrel (drawn before the turret dome so dome sits over its base) ───
+    const pivotY = hTop - 1;
+    ctx.save();
+    ctx.translate(x, pivotY);
+    ctx.rotate(Math.PI / 2 - rad);  // 90° aimInternal → straight up
+
+    // Main shaft
+    ctx.fillStyle = colour;
+    ctx.fillRect(-1.5, -17, 3, 17);
+
+    // Muzzle brake (wider cap at the tip)
+    ctx.fillRect(-2.5, -17, 5, 3.5);
+
+    // Shadow along one side of the barrel for depth
+    ctx.fillStyle = 'rgba(0,0,0,0.30)';
+    ctx.fillRect(0.5, -13, 1.2, 11);
+
+    ctx.restore();
+
+    // ── Turret dome ──────────────────────────────────────────────────────────
+    // Flat ring base first so the barrel root is hidden
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.ellipse(x, pivotY, 10, 3.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Upper dome (half-ellipse)
+    ctx.beginPath();
+    ctx.ellipse(x, pivotY, 10, 8, 0, Math.PI, 0);
+    ctx.fill();
+
+    // Top-left gleam
+    ctx.fillStyle = 'rgba(255,255,255,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(x - 3, pivotY - 3, 5, 3.5, -0.3, Math.PI, 0);
+    ctx.fill();
+
+    // Lower rim shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.20)';
+    ctx.beginPath();
+    ctx.ellipse(x, pivotY, 10, 3.5, 0, Math.PI, 0);
+    ctx.fill();
+
+    // Crisp outline
+    ctx.strokeStyle = 'rgba(0,0,0,0.30)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.ellipse(x, pivotY, 10, 8, 0, Math.PI, 0);
+    ctx.stroke();
+  }
+
   function drawTanks() {
+    const lopa = getLabelOpacity();
+
     players.forEach(p => {
       if (p.hp <= 0) return;
 
       const x = p.x, y = p.y;
       const isActive = state === 'AIM' && players[activeIdx] === p;
+      const angle    = isActive ? aimInternal : 90;
 
-      // Hull
-      ctx.fillStyle = p.colour;
-      ctx.fillRect(x - 12, y - 6, 24, 10);
-
-      // Turret barrel — use live aimInternal for active player, else point up
-      const angle = isActive ? aimInternal : 90;
-      const rad = angle * Math.PI / 180;
-      const bx = Math.cos(rad) * 16;
-      const by = -Math.sin(rad) * 16;
-      ctx.strokeStyle = p.colour;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(x, y - 3);
-      ctx.lineTo(x + bx, y - 3 + by);
-      ctx.stroke();
-
-      // Turret dome
-      ctx.beginPath();
-      ctx.arc(x, y - 3, 5, Math.PI, 0);
-      ctx.fill();
+      drawTankBody(x, y, p.colour, angle);
 
       // Name label and HP bar — fades after 5 s, Shift to reveal
-      const lopa = getLabelOpacity();
       if (lopa > 0) {
         ctx.save();
         ctx.globalAlpha = lopa;
 
         // HP bar
-        const barW = 28, barH = 4;
-        ctx.fillStyle = '#333';
-        ctx.fillRect(x - barW / 2, y - 36, barW, barH);
+        const barW = 32, barH = 4;
+        ctx.fillStyle = '#222';
+        ctx.fillRect(x - barW / 2, y - 38, barW, barH);
         ctx.fillStyle = p.hp > 50 ? '#60e060' : p.hp > 25 ? '#e0c060' : '#e06060';
-        ctx.fillRect(x - barW / 2, y - 36, barW * (p.hp / 100), barH);
+        ctx.fillRect(x - barW / 2, y - 38, barW * (p.hp / 100), barH);
 
         // Name label
         ctx.fillStyle = isActive ? p.colour : 'rgba(255,255,255,0.7)';
         ctx.font = '10px Courier New';
         ctx.textAlign = 'center';
-        ctx.fillText(p.name, x, y - 40);
+        ctx.fillText(p.name, x, y - 42);
 
         ctx.restore();
       }
