@@ -156,7 +156,7 @@ const Terrain = (() => {
   // ── Plains & Chaos (midpoint displacement) ────────────────────────────────
   const MD_PROFILES = {
     plains: { baseline: 0.72, scale: 0.10, roughness: 0.35, minY: 0.52, maxY: 0.88 },
-    chaos:  { baseline: 0.55, scale: 0.45, roughness: 0.75, minY: 0.08, maxY: 0.92 },
+    chaos:  { baseline: 0.55, scale: 0.32, roughness: 0.62, minY: 0.12, maxY: 0.90 },
   };
 
   function genMidpoint(w, h, prof) {

@@ -661,7 +661,7 @@ const Game = (() => {
     } else {
       arrowEl.textContent = wind > 0 ? '▶' : '◀';
     }
-    kmhEl.innerHTML = `${kmh} km/h <span style="font-size:0.65em;font-weight:normal;opacity:0.72">· ${desc}</span>`;
+    kmhEl.innerHTML = `${kmh} km/h <span style="font-size:0.85em;font-weight:normal;opacity:0.80">· ${desc}</span>`;
   }
 
   // ── Game loop (drives particle animation during AIM) ──────────────────────
@@ -1312,7 +1312,10 @@ const Game = (() => {
       const lit = isDust ? 55 + Math.floor(Math.random() * 20) : 22 + Math.floor(Math.random() * 15);
       const col = `hsla(${hue},45%,${lit}%,${isDust ? 0.80 : 0.92})`;
 
-      return { x: cx, y: cy, vx: vx0, vy: vy0, mass, isDust, r, col, settled: false };
+      // Start just above the terrain surface so the first groundAt() check
+      // doesn't immediately settle every particle (#39).
+      const originY = Math.min(cy, Terrain.groundAt(cx) - 2);
+      return { x: cx, y: originY, vx: vx0, vy: vy0, mass, isDust, r, col, settled: false };
     });
 
     function step() {

@@ -18,7 +18,7 @@ const Weapons = (() => {
     'baby-missile': {
       name: 'Basic Tonk Round', cost: 0, unlimited: true,
       radius: 18, damage: 25,
-      ejecta: { count: 22, maxHeightM: 50, dustFraction: 0.60 }
+      ejecta: { count: 28, maxHeightM: 120, dustFraction: 0.60 }
     },
     'missile': {
       name: 'Missile', cost: 10,
