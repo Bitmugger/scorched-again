@@ -1,7 +1,7 @@
 // Scorched Again — main game controller
 //
 // State machine:
-//   MENU → CONFIG (inline in MENU) → BUY → AIM → FIRE → RESOLVE → BUY | ENDROUND → ENDGAME
+//   MENU → CONFIG (inline in MENU) → BUY → DROPPING → AIM → FIRE → RESOLVE → BUY | ENDROUND → ENDGAME
 
 const Game = (() => {
 
@@ -49,6 +49,9 @@ const Game = (() => {
     ['#20a080', '#f0f0f0'],           // teal & white
     ['#e08020', '#6020c0'],           // amber & purple
   ];
+
+  // ── Parachute drop-in state ──────────────────────────────────────────────
+  let droppers = [];   // per-player { p, dropY, vx, vy, wobblePhase, delay, done }
 
   // ── Surrender state ───────────────────────────────────────────────────────
   let surrenderPending = false;
@@ -1001,14 +1004,19 @@ const Game = (() => {
     kmhEl.innerHTML = `${kmh} km/h <span style="font-size:0.85em;font-weight:normal;opacity:0.80">· ${desc}</span>`;
   }
 
-  // ── Game loop (drives particle animation during AIM) ──────────────────────
+  // ── Game loop (drives particle animation during AIM / DROPPING) ─────────
   function startGameLoop() {
     if (gameLoopId) return;
     (function loop() {
       updateParticles();
       updateClouds();
       updateBalloons();
-      if (state === 'AIM') redraw();
+      if (state === 'DROPPING') {
+        updateDroppers();
+        redraw();
+      } else if (state === 'AIM') {
+        redraw();
+      }
       gameLoopId = requestAnimationFrame(loop);
     })();
   }
@@ -1296,10 +1304,77 @@ const Game = (() => {
 
   function nextBuy() {
     if (!buyQueue.length) {
-      beginAimPhase();
+      beginDropPhase();
       return;
     }
     Shop.open(buyQueue.shift(), nextBuy);
+  }
+
+  // ── Parachute drop-in phase ───────────────────────────────────────────────
+  function beginDropPhase() {
+    state = 'DROPPING';
+
+    // Position tanks just above the top of the screen; each will fall to its
+    // terrain-computed y position.  placeRanks() already set p.x and p.y, so
+    // we just need a temporary drop y-coordinate per dropper.
+    const active = players.filter(p => p.lives > 0);
+    droppers = active.map((p, i) => {
+      const startY = -70 - i * 15;
+      p.y = startY;  // move tank off-screen immediately
+      return {
+        p,
+        dropY:        startY,
+        vx:           0,
+        vy:           0.6,
+        wobblePhase:  Math.random() * Math.PI * 2,
+        delay:        i * 18,         // frame delay before this tank starts moving
+        frameCount:   0,
+        done:         false,
+      };
+    });
+  }
+
+  function updateDroppers() {
+    if (!droppers.length) return;
+
+    const windPx    = wind * 0.012;  // subtle horizontal drift from wind
+    const terminalV = 3.5;           // px/frame top speed
+    const gravity_d = 0.08;          // px/frame² drop acceleration
+
+    droppers.forEach(d => {
+      if (d.done) return;
+
+      d.frameCount++;
+      if (d.frameCount <= d.delay) return;  // still waiting
+
+      // Accelerate downward, drift sideways with wind + wobble
+      d.vy = Math.min(d.vy + gravity_d, terminalV);
+      d.vx += (windPx - d.vx) * 0.04;        // lag toward wind speed
+      d.wobblePhase += 0.07;
+
+      d.dropY += d.vy;
+      d.p.x  += d.vx + Math.sin(d.wobblePhase) * 0.4;
+
+      // Clamp x to canvas so wind doesn't push off-screen
+      d.p.x = Math.max(20, Math.min(canvas.width - 20, d.p.x));
+
+      const groundY = Terrain.groundAt(d.p.x) - 8;
+
+      if (d.dropY >= groundY) {
+        // Landed — snap to terrain
+        d.dropY = groundY;
+        d.p.y   = groundY;
+        d.done  = true;
+      } else {
+        d.p.y = d.dropY;
+      }
+    });
+
+    // All down? Transition to aim phase.
+    if (droppers.every(d => d.done)) {
+      droppers = [];
+      beginAimPhase();
+    }
   }
 
   // ── Aim phase ─────────────────────────────────────────────────────────────
@@ -1945,8 +2020,63 @@ const Game = (() => {
     ctx.stroke();
   }
 
+  // Draw a parachute above a tank at canvas (x, y).
+  // canopyRx/canopyRy controls the ellipse size; sway offsets the whole chute sideways.
+  function drawParachute(x, y, colour, canopyRx, canopyRy, sway) {
+    const topY    = y - canopyRy - 42;   // top of canopy above the tank
+    const centreX = x + sway;
+
+    // Canopy fill — semi-transparent white with a colour tint at the crown
+    const grad = ctx.createRadialGradient(centreX, topY + canopyRy * 0.3, 0, centreX, topY + canopyRy * 0.5, canopyRx);
+    grad.addColorStop(0, colour);
+    grad.addColorStop(0.4, 'rgba(255,255,255,0.90)');
+    grad.addColorStop(1, 'rgba(255,255,255,0.65)');
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(centreX, topY + canopyRy, canopyRx, canopyRy, 0, Math.PI, 0);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Panel dividers (3 ribs on the visible face)
+    ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+    ctx.lineWidth = 1;
+    for (let i = -1; i <= 1; i++) {
+      const ribX = centreX + (canopyRx * 0.45) * i;
+      ctx.beginPath();
+      ctx.moveTo(ribX, topY + canopyRy);
+      ctx.quadraticCurveTo(centreX + (canopyRx * 0.15) * i, topY + canopyRy * 0.4, centreX, topY + canopyRy * 0.1);
+      ctx.stroke();
+    }
+
+    // Canopy outline
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(centreX, topY + canopyRy, canopyRx, canopyRy, 0, Math.PI, 0);
+    ctx.closePath();
+    ctx.stroke();
+
+    // 4 ropes from canopy rim corners down to tank top
+    const ropeAnchors = [-0.9, -0.4, 0.4, 0.9];
+    ctx.strokeStyle = 'rgba(200,200,200,0.75)';
+    ctx.lineWidth = 0.8;
+    ropeAnchors.forEach(t => {
+      ctx.beginPath();
+      ctx.moveTo(centreX + canopyRx * t, topY + canopyRy);
+      ctx.lineTo(x, y - 18);
+      ctx.stroke();
+    });
+
+    ctx.restore();
+  }
+
   function drawTanks() {
     const lopa = getLabelOpacity();
+
+    // Build a quick lookup of which players are still dropping
+    const droppingSet = new Set(droppers.filter(d => !d.done).map(d => d.p));
 
     players.forEach(p => {
       if (p.hp <= 0) return;
@@ -1954,6 +2084,17 @@ const Game = (() => {
       const x = p.x, y = p.y;
       const isActive = state === 'AIM' && players[activeIdx] === p;
       const angle    = isActive ? aimInternal : 90;
+
+      // Find this player's dropper (if still in DROPPING state)
+      const dropper = droppingSet.has(p)
+        ? droppers.find(d => d.p === p)
+        : null;
+
+      if (dropper) {
+        // Draw parachute behind the tank body
+        const sway = Math.sin(dropper.wobblePhase) * 5;
+        drawParachute(x, y, p.colour, 26, 16, sway);
+      }
 
       drawTankBody(x, y, p.colour, angle);
 
