@@ -11,11 +11,11 @@ const Game = (() => {
   let players = [];
   let activeIdx = 0;
   let round = 1;
-  let totalRounds = 5;
-  let wind       = 0;
-  let windMinKmh = 0;   // km/h; replaces windLevel
-  let windMaxKmh = 30;
-  let gravity    = 1;
+  let wind          = 0;
+  let windMinKmh    = 0;   // km/h
+  let windMaxKmh    = 30;
+  let gravity       = 1;
+  let tanksPerPlayer = 3;  // lives per player; game ends when a player runs out
   let killedThisRound = [];
   let terrainProfile = 'hilly';
   let aimInternal = 90;   // 0 = right, 90 = up, 179 = left
@@ -590,14 +590,14 @@ const Game = (() => {
   // ── Save / Load ───────────────────────────────────────────────────────────
   function saveGame() {
     const save = {
-      v:             1,
-      battleName:    battleName,
-      savedAt:       new Date().toISOString(),
-      savedRound:    round,     // round that just ended
-      totalRounds:   totalRounds,
-      gravity:       gravity,
-      windMinKmh:    windMinKmh,
-      windMaxKmh:    windMaxKmh,
+      v:              1,
+      battleName:     battleName,
+      savedAt:        new Date().toISOString(),
+      savedRound:     round,
+      tanksPerPlayer: tanksPerPlayer,
+      gravity:        gravity,
+      windMinKmh:     windMinKmh,
+      windMaxKmh:     windMaxKmh,
       terrainProfile: terrainProfile,
       players: players.map(p => ({
         id:        p.id,
@@ -605,6 +605,7 @@ const Game = (() => {
         aiType:    p.aiType,
         colour:    p.colour,
         score:     p.score,
+        lives:     p.lives,
         cash:      p.cash,
         inventory: { ...p.inventory },
       })),
@@ -646,7 +647,7 @@ const Game = (() => {
       entry.innerHTML = `
         <div class="save-info">
           <strong>${save.battleName || 'Untitled Battle'}</strong>
-          <span>${when} · After round ${save.savedRound} of ${save.totalRounds}</span>
+          <span>${when} · After battle ${save.savedRound} · ${save.tanksPerPlayer || '?'} tank${save.tanksPerPlayer !== 1 ? 's' : ''} each</span>
         </div>
         <div class="save-actions">
           <button class="load-btn">Load</button>
@@ -668,7 +669,7 @@ const Game = (() => {
   function doLoadGame(save) {
     battleName      = save.battleName    || '';
     round           = save.savedRound + 1; // start the next round
-    totalRounds     = save.totalRounds;
+    tanksPerPlayer  = save.tanksPerPlayer || 3;
     gravity         = save.gravity;
     windMinKmh      = save.windMinKmh;
     windMaxKmh      = save.windMaxKmh;
@@ -678,6 +679,7 @@ const Game = (() => {
       ...p,
       hp:               100,
       shield:           0,
+      lives:            p.lives !== undefined ? p.lives : tanksPerPlayer,
       x:                0,
       y:                0,
       aiMemory:         {},
@@ -1160,7 +1162,7 @@ const Game = (() => {
   ];
 
   function startGame() {
-    totalRounds    = parseInt(document.getElementById('opt-rounds').value, 10) || 5;
+    tanksPerPlayer = parseInt(document.getElementById('opt-tanks').value, 10) || 3;
     terrainProfile = document.getElementById('opt-terrain').value || 'hilly';
     const nameInput  = document.getElementById('opt-battle-name').value.trim();
     battleName       = nameInput || generatedBattleName;
@@ -1180,10 +1182,11 @@ const Game = (() => {
       aiType:    def.type !== 'human' ? def.type : null,
       colour:    PLAYER_COLOURS[i % PLAYER_COLOURS.length],
       hp:        100,
+      lives:     tanksPerPlayer,
       cash:      startCash,
       inventory: Shop.initialInventory(),
       score:     0,
-      x: 0, y: 0,   // set per-round in placetanks()
+      x: 0, y: 0,
       aiMemory:  {},
       lastAttacker: null,
       _preferredTarget: null,
@@ -1240,8 +1243,11 @@ const Game = (() => {
     balloons        = [];
     floatingMessages = [];
 
-    // Reset HP for the new round
-    players.forEach(p => { p.hp = 100; p.shield = 0; });
+    // Reset HP only for players who still have tanks
+    players.forEach(p => {
+      if (p.lives > 0) { p.hp = 100; p.shield = 0; }
+      else p.hp = 0;
+    });
 
     Terrain.generate(canvas.width, canvas.height, terrainProfile);
     placeRanks();
@@ -1257,12 +1263,13 @@ const Game = (() => {
   }
 
   function placeRanks() {
-    const n = players.length;
-    players.forEach((p, i) => {
-      // Spread tanks evenly across the map, avoiding the edges
-      const margin = canvas.width * 0.08;
+    // Only place players who still have tanks
+    const active = players.filter(p => p.lives > 0);
+    const n      = active.length;
+    const margin = canvas.width * 0.08;
+    active.forEach((p, i) => {
       p.x = margin + ((canvas.width - margin * 2) / (n - 1 || 1)) * i;
-      p.y = Terrain.groundAt(p.x) - 8;   // sit on the surface
+      p.y = Terrain.groundAt(p.x) - 8;
     });
   }
 
@@ -1270,9 +1277,8 @@ const Game = (() => {
   let buyQueue = [];
 
   function beginBuyPhase() {
-    buyQueue = players.filter(p => p.hp > 0 && !p.aiType).slice();
-    // AI players buy automatically
-    players.filter(p => p.aiType).forEach(p => autoBuy(p));
+    buyQueue = players.filter(p => p.lives > 0 && p.hp > 0 && !p.aiType).slice();
+    players.filter(p => p.lives > 0 && p.aiType).forEach(p => autoBuy(p));
     nextBuy();
   }
 
@@ -1305,7 +1311,7 @@ const Game = (() => {
 
   function advanceToLivingPlayer() {
     let tries = 0;
-    while (players[activeIdx].hp <= 0 && tries < players.length) {
+    while ((players[activeIdx].hp <= 0 || players[activeIdx].lives <= 0) && tries < players.length) {
       activeIdx = (activeIdx + 1) % players.length;
       tries++;
     }
@@ -1314,9 +1320,11 @@ const Game = (() => {
   function showHUD() {
     const player = players[activeIdx];
     document.getElementById('hud').classList.remove('hidden', 'inactive');
-    document.getElementById('player-name').textContent = player.name;
+    document.getElementById('player-name').textContent   = player.name;
     document.getElementById('player-health').textContent = `HP: ${player.hp}`;
-    document.getElementById('player-cash').textContent = `$${player.cash}`;
+    document.getElementById('player-cash').textContent   = `$${player.cash}`;
+    document.getElementById('player-lives').textContent  =
+      '▪'.repeat(player.lives) + '·'.repeat(Math.max(0, tanksPerPlayer - player.lives));
     updateWindDisplay();
     drawWindsock();
     labelShowTime    = Date.now();
@@ -1747,43 +1755,60 @@ const Game = (() => {
     showHUD();
   }
 
-  function endRound(winner) {
+  function endRound(battleWinner) {
     state = 'ENDROUND';
 
     const survivors = players.filter(p => p.hp > 0);
     Shop.applyPayouts(players, survivors, killedThisRound);
 
-    if (winner) winner.score++;
+    if (battleWinner) battleWinner.score++;
+
+    // Deduct a tank from every player who died this battle
+    players.forEach(p => { if (p.hp <= 0 && p.lives > 0) p.lives--; });
+
+    // Who still has tanks?
+    const inMatch = players.filter(p => p.lives > 0);
+    const matchOver = inMatch.length <= 1;
 
     const overlay = document.getElementById('round-end-overlay');
-    document.getElementById('round-end-title').textContent =
-      winner ? `${winner.name} wins round ${round}!` : `Round ${round} — draw`;
+    if (matchOver) {
+      const matchWinner = inMatch[0] || null;
+      document.getElementById('round-end-title').textContent =
+        matchWinner ? `${matchWinner.name} wins the match!` : 'Match over — no survivors';
+    } else {
+      document.getElementById('round-end-title').textContent =
+        battleWinner
+          ? `${battleWinner.name} wins battle ${round}!`
+          : `Battle ${round} — draw`;
+    }
     document.getElementById('round-battle-name').textContent = battleName;
 
-    // Show Save button when there are rounds left to play
+    // Save button: available whenever match isn't over
     const saveBtn = document.getElementById('save-game-btn');
-    saveBtn.classList.toggle('hidden', round >= totalRounds);
+    saveBtn.classList.toggle('hidden', matchOver);
     saveBtn.textContent = 'Save Game';
 
+    // Scores: show lives remaining (tank pips) + cash
     const scoresEl = document.getElementById('round-scores');
     scoresEl.innerHTML = '';
     players
       .slice()
-      .sort((a, b) => b.score - a.score)
+      .sort((a, b) => b.lives - a.lives || b.score - a.score)
       .forEach(p => {
-        const row = document.createElement('div');
+        const pips  = '▪'.repeat(p.lives) + (p.lives === 0 ? '— eliminated' : '');
+        const row   = document.createElement('div');
         row.className = 'score-row';
         row.innerHTML = `<span style="color:${p.colour}">${p.name}</span>
-                         <span>${p.score} wins · $${p.cash}</span>`;
+                         <span>${pips} &nbsp;$${p.cash}</span>`;
         scoresEl.appendChild(row);
       });
 
     const nextBtn = document.getElementById('next-round-btn');
-    if (round >= totalRounds) {
-      nextBtn.textContent = 'View Final Scores';
+    if (matchOver) {
+      nextBtn.textContent = 'Back to Menu';
       nextBtn.onclick = endGame;
     } else {
-      nextBtn.textContent = 'Next Round';
+      nextBtn.textContent = 'Next Battle';
       nextBtn.onclick = () => { round++; startRound(); };
     }
 
