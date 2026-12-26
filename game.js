@@ -76,6 +76,10 @@ const Game = (() => {
   // ── Active sweep animations ──────────────────────────────────────────────
   let activeSweeps = [];
 
+  // ── Tank death sequence state ────────────────────────────────────────────
+  let diedThisTurn = [];
+  let terrain_charred = null; // Uint8Array, set on terrain generate
+
   // ── Active mud / napalm flows ────────────────────────────────────────────
   let activeMud    = null;   // Float32Array during animation, null otherwise
   let activeNapalm = null;   // Float32Array during animation, null otherwise
@@ -669,9 +673,10 @@ const Game = (() => {
     player.killHistory = player.killHistory || [];
     player.killHistory.push({ killedBy: 'Surrender', inRound: round, inCycle: turnCycle });
 
+    player.alive = false;
     drawExplosion(player.x, player.y, 30, () => {
-      players.forEach(p => { if (p.hp > 0) p.y = Terrain.groundAt(p.x) - 8; });
-      const living = players.filter(p => p.hp > 0);
+      players.forEach(p => { if (p.hp > 0 && p.alive !== false) p.y = Terrain.groundAt(p.x) - 8; });
+      const living = players.filter(p => p.hp > 0 && p.alive !== false);
       if (living.length <= 1) {
         endRound(living[0] || null);
       } else {
@@ -1571,8 +1576,8 @@ const Game = (() => {
 
     // Reset HP only for players who still have tanks
     players.forEach(p => {
-      if (p.lives > 0) { p.hp = 100; p.shield = 0; }
-      else p.hp = 0;
+      if (p.lives > 0) { p.hp = 100; p.shield = 0; p.alive = true; p.burning = false; }
+      else { p.hp = 0; p.alive = false; }
     });
 
     // Reset turn cycle tracking
@@ -1581,6 +1586,8 @@ const Game = (() => {
     livingAtCycleStart = players.filter(p => p.lives > 0).length;
 
     Terrain.generate(canvas.width, canvas.height, terrainProfile);
+    terrain_charred = new Uint8Array(canvas.width);
+    diedThisTurn = [];
     placeRanks();
 
     // Spawn 0 or 1 balloon at round start (40% chance)
@@ -1795,7 +1802,7 @@ const Game = (() => {
 
   function advanceToLivingPlayer() {
     let tries = 0;
-    while ((players[activeIdx].hp <= 0 || players[activeIdx].lives <= 0) && tries < players.length) {
+    while ((players[activeIdx].hp <= 0 || players[activeIdx].lives <= 0 || players[activeIdx].alive === false) && tries < players.length) {
       activeIdx = (activeIdx + 1) % players.length;
       tries++;
     }
@@ -2887,6 +2894,217 @@ const Game = (() => {
     dropBomb();
   }
 
+  // ── Charred terrain rendering ───────────────────────────────────────────
+  function drawCharredTerrain() {
+    if (!terrain_charred) return;
+    ctx.fillStyle = '#1a1a14';
+    for (var col = 0; col < canvas.width; col++) {
+      if (terrain_charred[col]) {
+        var groundY = Terrain.groundAt(col);
+        ctx.fillRect(col, groundY, 1, 5);
+      }
+    }
+  }
+
+  // ── Tank death explosion sequence ─────────────────────────────────────────
+  function collectNewlyDead() {
+    var newDead = [];
+    players.forEach(function(p, i) {
+      if (p.hp <= 0 && p.alive !== false && !diedThisTurn.includes(i)) {
+        newDead.push(i);
+      }
+    });
+    return newDead;
+  }
+
+  function processDiedThisTurn(done) {
+    if (diedThisTurn.length === 0) {
+      done();
+      return;
+    }
+    var idx = diedThisTurn.shift();
+    var player = players[idx];
+    if (!player || player.alive === false) {
+      processDiedThisTurn(done);
+      return;
+    }
+    runDeathSequence(player, function() {
+      // Re-check for chain reactions
+      var newDead = collectNewlyDead();
+      newDead.forEach(function(i) { diedThisTurn.push(i); });
+      processDiedThisTurn(done);
+    });
+  }
+
+  function runDeathSequence(player, done) {
+    // Step 1: Burn (0.8s)
+    player.burning = true;
+    redraw();
+    setTimeout(function() {
+      player.burning = false;
+
+      // Step 2: Inventory launch
+      var pool = Object.keys(player.inventory).filter(function(id) {
+        return id !== 'repair-kit' && id !== 'repair-kit-super';
+      });
+      var weaponId = pool.length ? pool[Math.floor(Math.random() * pool.length)] : 'baby-missile';
+      var weapon = Weapons.get(weaponId) || Weapons.get('baby-missile');
+      var angle = 85 + Math.random() * 5;
+      var side = Math.random() < 0.5 ? 1 : -1;
+      var launchAngle = side === 1 ? angle : (180 - angle);
+      var power = 1 + Math.random() * 19;
+
+      // Launch the projectile (simplified - just simulate and show trail)
+      var trail = [];
+      var impact = null;
+      Physics.simulate({
+        x: player.x, y: player.y, angleDeg: launchAngle, power: power,
+        wind: wind, gravity: gravity,
+        canvasWidth: canvas.width, canvasHeight: canvas.height,
+        onStep: function(px, py) {
+          trail.push({ x: px, y: py });
+          if (px < 0 || px > canvas.width || py > canvas.height + 50) return false;
+          if (py >= Terrain.groundAt(px)) { impact = { x: px, y: py }; return false; }
+        }
+      });
+
+      // Animate the launched projectile
+      var trailIdx = 0;
+      function launchFrame() {
+        redraw();
+        ctx.strokeStyle = '#ff6600';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        var start = Math.max(0, trailIdx - 20);
+        ctx.moveTo(trail[start].x, trail[start].y);
+        for (var i = start + 1; i <= trailIdx; i++) ctx.lineTo(trail[i].x, trail[i].y);
+        ctx.stroke();
+        trailIdx = Math.min(trailIdx + 3, trail.length - 1);
+        if (trailIdx < trail.length - 1) {
+          requestAnimationFrame(launchFrame);
+        } else {
+          // Projectile landed — apply impact damage
+          if (impact && weapon.radius) {
+            Terrain.carve(impact.x, impact.y, weapon.radius || 18);
+            players.forEach(function(p) {
+              if (p.hp <= 0 || p.alive === false) return;
+              var dist = Math.hypot(p.x - impact.x, p.y - impact.y);
+              var dmg = Weapons.damageAt(weapon, dist);
+              if (dmg > 0) {
+                var actualDmg = dmg;
+                if (p.shield > 0) {
+                  var absorbed = Math.min(p.shield, dmg);
+                  p.shield -= absorbed;
+                  actualDmg -= absorbed;
+                }
+                p.hp -= actualDmg;
+                if (p.hp <= 0) {
+                  p.hp = 0;
+                  killedThisRound.push({ killer: player.id, victim: p.id });
+                  p.killHistory = p.killHistory || [];
+                  p.killHistory.push({ killedBy: player.name + ' (death)', inRound: round, inCycle: turnCycle });
+                }
+              }
+            });
+            players.forEach(function(p) {
+              if (p.hp <= 0) return;
+              var groundY = Terrain.groundAt(p.x) - 8;
+              if (p.y >= groundY - 2) p.y = groundY;
+            });
+          }
+          doSelfDetonation();
+        }
+      }
+
+      if (trail.length > 0) {
+        requestAnimationFrame(launchFrame);
+      } else {
+        doSelfDetonation();
+      }
+
+      function doSelfDetonation() {
+        // Step 3: Self detonation
+        var detonPool = pool.length ? pool : ['baby-missile'];
+        var detonId = detonPool[Math.floor(Math.random() * detonPool.length)];
+        var detonWeapon = Weapons.get(detonId) || Weapons.get('baby-missile');
+        var PX_PER_M = canvas.width / 1000;
+        var detonR = (detonWeapon.radius || 18) * (detonWeapon.radius > 100 ? 1 : 1);
+
+        Terrain.carve(player.x, player.y, detonR);
+        players.forEach(function(p) {
+          if (p.hp <= 0 || p.alive === false) return;
+          var dist = Math.hypot(p.x - player.x, p.y - player.y);
+          var dmg = Weapons.damageAt(detonWeapon, dist);
+          if (dmg > 0) {
+            var actualDmg = dmg;
+            if (p.shield > 0) {
+              var absorbed = Math.min(p.shield, dmg);
+              p.shield -= absorbed;
+              actualDmg -= absorbed;
+            }
+            p.hp -= actualDmg;
+            if (p.hp <= 0) {
+              p.hp = 0;
+              killedThisRound.push({ killer: player.id, victim: p.id });
+              p.killHistory = p.killHistory || [];
+              p.killHistory.push({ killedBy: player.name + ' (death)', inRound: round, inCycle: turnCycle });
+            }
+          }
+        });
+
+        // Mushroom cloud for nuke-tier
+        if (detonWeapon.mushroom) {
+          var wId = detonR >= 200 ? 'mega-nuke' : detonR >= 110 ? 'nuke' : 'baby-nuke';
+          spawnMushroomCloud(player.x, player.y, wId);
+        }
+
+        drawExplosion(player.x, player.y, detonR, function() {
+          // Step 4: Terrain charring
+          if (terrain_charred) {
+            for (var dx = -15; dx <= 15; dx++) {
+              var col = Math.round(player.x) + dx;
+              if (col >= 0 && col < canvas.width) terrain_charred[col] = 1;
+            }
+          }
+
+          // Step 5: Remove tank
+          player.hp = 0;
+          player.alive = false;
+
+          // Snap remaining tanks
+          players.forEach(function(p) {
+            if (p.hp <= 0) return;
+            var groundY = Terrain.groundAt(p.x) - 8;
+            if (p.y >= groundY - 2) p.y = groundY;
+          });
+
+          redraw();
+          done();
+        });
+      }
+    }, 800);
+  }
+
+  // Draw burning flames on a tank
+  function drawBurningFlames(x, y) {
+    var t = Date.now() * 0.01;
+    ctx.save();
+    for (var i = 0; i < 4; i++) {
+      var fx = x + Math.sin(t + i * 1.5) * 6;
+      var fy = y - 14 - Math.abs(Math.sin(t * 0.7 + i)) * 12;
+      var fr = 3 + Math.random() * 2;
+      var grad = ctx.createRadialGradient(fx, fy, 0, fx, fy, fr);
+      grad.addColorStop(0, 'rgba(255,255,100,0.9)');
+      grad.addColorStop(0.5, 'rgba(255,100,20,0.7)');
+      grad.addColorStop(1, 'rgba(255,30,0,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   // ── Mine Field split animation ──────────────────────────────────────────
   function animateMineFieldSplit(shooter, weapon, apexX, apexY, parentVx) {
     const PX_PER_M = canvas.width / 1000;
@@ -3169,12 +3387,26 @@ const Game = (() => {
     // Check mine proximity after resolution
     checkMineProximity();
 
+    // Collect newly dead tanks and process death sequences
+    var newDead = collectNewlyDead();
+    if (newDead.length > 0) {
+      newDead.forEach(function(i) { diedThisTurn.push(i); });
+      processDiedThisTurn(function() {
+        checkFallDamage(function() { continueNextTurn(); });
+      });
+      return;
+    }
+
+    continueNextTurn();
+  }
+
+  function continueNextTurn() {
     // 25% chance to drift in a new balloon each turn if conditions allow
     if (Math.random() < 0.25) maybeSpawnBalloon();
 
     redraw();
 
-    const living = players.filter(p => p.hp > 0);
+    const living = players.filter(p => p.hp > 0 && p.alive !== false);
     if (living.length <= 1) {
       endRound(living[0] || null);
       return;
@@ -3199,7 +3431,7 @@ const Game = (() => {
   function endRound(battleWinner) {
     state = 'ENDROUND';
 
-    const survivors = players.filter(p => p.hp > 0);
+    const survivors = players.filter(p => p.hp > 0 && p.alive !== false);
     Shop.applyPayouts(players, survivors, killedThisRound, interestRate);
 
     // Apply scoring based on scoreMode
@@ -3637,6 +3869,7 @@ const Game = (() => {
     Terrain.drawGround(ctx); // ground shape + grass
     drawMud();               // mud flow layer (before tanks)
     drawNapalmLayer();       // napalm fire layer (before tanks)
+    drawCharredTerrain();    // charred ground from tank deaths
     drawMines();             // mines between terrain and tanks
     drawTanks();             // tanks on the ground
     drawSweeps();            // sweep pulse animations
@@ -3816,7 +4049,7 @@ const Game = (() => {
     const fallerChuteSet = new Set(fallers.filter(f => !f.done && f.p.activeChuteId && Weapons.get(f.p.activeChuteId) && (f.p.inventory[f.p.activeChuteId] > 0)).map(f => f.p));
 
     players.forEach(p => {
-      if (p.hp <= 0) return;
+      if ((p.hp <= 0 && !p.burning) || p.alive === false) return;
 
       const x = p.x, y = p.y;
       const isActive = state === 'AIM' && players[activeIdx] === p;
@@ -3840,6 +4073,11 @@ const Game = (() => {
       }
 
       drawTankBody(x, y, p.colour, angle);
+
+      // Draw burning flames
+      if (p.burning) {
+        drawBurningFlames(x, y);
+      }
 
       // Name label and HP bar — fades after 5 s, Shift to reveal
       if (lopa > 0) {
