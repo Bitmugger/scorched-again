@@ -20,7 +20,7 @@ const REGISTRY = {
       ejecta: { count: 28, maxHeightM: 120, dustFraction: 0.60 }
     },
     'missile': {
-      name: 'Missile', cost: 10, category: 'weapons',
+      name: 'High Explosive Tank Round', cost: 10, category: 'weapons',
       radius: 28, damage: 50
     },
     'baby-nuke': {
@@ -68,7 +68,7 @@ const REGISTRY = {
       napalm: true, napalmVolume: 6000, napalmDmgPerPx: 0.15, napalmRadiusMPerPx: 7
     },
     'deaths-head': {
-      name: "Death's Head", cost: 750, category: 'weapons',
+      name: 'Armageddon', cost: 750, category: 'weapons',
       radius: 220, damage: 400
     },
     'roller-s': {
@@ -96,11 +96,11 @@ const REGISTRY = {
       fill: true, radius: 55, damage: 0
     },
     'mud-bomb-s': {
-      name: 'Mud Bomb', cost: 70, category: 'terrain',
+      name: 'Muddy Mirtle', cost: 70, category: 'terrain',
       mudFlow: true, mudVolume: 1200, damage: 0
     },
     'mud-bomb-l': {
-      name: 'Heavy Mud Bomb', cost: 140, category: 'terrain',
+      name: 'Muddy Mirtle Mark 2', cost: 140, category: 'terrain',
       mudFlow: true, mudVolume: 2800, damage: 0
     },
     'baby-digger': {
@@ -166,7 +166,7 @@ const REGISTRY = {
       name: 'Smart Parachute', cost: 45, utility: true, category: 'defence', chute: true, chuteThreshold: 0.10, chuteReduction: 0.80
     },
     'chute-smart-deluxe': {
-      name: 'Smart Deluxe Parachute', cost: 80, utility: true, category: 'defence', chute: true, chuteThreshold: 0.05, chuteReduction: 1.00
+      name: 'Smart Parachute Mark 2', cost: 80, utility: true, category: 'defence', chute: true, chuteThreshold: 0.05, chuteReduction: 1.00
     },
     // ── Utilities (not fired, applied to self) ──
     'fuel': {
@@ -189,7 +189,7 @@ const REGISTRY = {
     },
     // ── Fire Control Systems ──
     'fsc-spotter': {
-      name: 'Ballistic Computer Mark 1', cost: 80, utility: true, category: 'fire-control',
+      name: 'Ballistic Computer', cost: 80, utility: true, category: 'fire-control',
       fsc: true, fscNoise: { wind: 15, pos: 75 }, fscTries: 20
     },
     'fsc-ballistic': {

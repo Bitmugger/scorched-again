@@ -8,7 +8,7 @@ const INFO = {
     demoAngle: 45,
   },
   'missile': {
-    desc: "A proper explosive round with a larger blast radius and twice the punch of the basic round. The first upgrade most commanders reach for.",
+    desc: "The High Explosive Tank Round packs a proper warhead — larger blast radius and twice the punch of the basic round. The first upgrade most commanders reach for.",
     tips: ["Deals respectable splash damage to nearby targets.", "Only slightly more expensive than the basic round — always worth buying a few.", "Good all-rounder for mid-range engagements."],
     demoAngle: 45,
   },
@@ -68,7 +68,7 @@ const INFO = {
     demoAngle: 50,
   },
   'deaths-head': {
-    desc: "The Death's Head detonates with a 220-metre radius — the largest blast radius of any single warhead. It was designed for one purpose only.",
+    desc: "Armageddon detonates with a 220-metre radius — the largest blast radius of any single warhead. It was designed for one purpose only.",
     tips: ["Nothing within 100 metres of ground zero survives a direct hit.", "Incredibly expensive; save it for a critical moment when you need to erase everything.", "Even a near miss deals substantial damage."],
     demoAngle: 55,
   },
@@ -103,12 +103,12 @@ const INFO = {
     demoAngle: 55,
   },
   'mud-bomb-s': {
-    desc: "Explodes into a river of heavy mud that flows across the battlefield. Mud flowing over a tank buries it slowly, dealing contact damage.",
+    desc: "Muddy Mirtle explodes into a river of heavy mud that flows across the battlefield. Mud flowing over a tank buries it slowly, dealing contact damage.",
     tips: ["Aim above the target and let the mud flow down onto it.", "More effective on sloped terrain where the mud can flow a distance.", "Cheap and surprisingly effective as a pressure weapon."],
     demoAngle: 50,
   },
   'mud-bomb-l': {
-    desc: "The Heavy Mud Bomb releases a substantially larger mud flow. A well-aimed hit can bury an entire section of the battlefield.",
+    desc: "Muddy Mirtle Mark 2 releases a substantially larger mud flow. A well-aimed hit can bury an entire section of the battlefield.",
     tips: ["The mud volume is large enough to reach tanks far below the impact point.", "Can bury mines, which will then trigger when the terrain is later disturbed.", "Combined with high terrain, this can completely cover an enemy position."],
     demoAngle: 50,
   },
@@ -195,7 +195,7 @@ const INFO = {
     tips: ["Excellent when you're already damaged — prevents the final insult of fall damage killing you.", "Pairs well with repair kits for a resilient defensive build.", "Automatically triggers when you're most vulnerable."],
   },
   'chute-smart-deluxe': {
-    desc: "The Smart Deluxe Parachute deploys when HP is below 5% and eliminates all fall damage. The last line of defence for a nearly-destroyed tank.",
+    desc: "The Smart Parachute Mark 2 deploys when HP is below 5% and eliminates all fall damage. The last line of defence for a nearly-destroyed tank.",
     tips: ["Saves you in genuinely desperate situations.", "Combine with a Super Repair Kit for a remarkable comeback strategy.", "Very situation-specific, but can be a game-changer at the right moment."],
   },
   'fuel': {
@@ -223,8 +223,8 @@ const INFO = {
     tips: ["Save this for a truly desperate situation — it's too expensive to use casually.", "If you can survive to the next buy phase, the Super Repair Kit can bring you back from the brink.", "Consider buying this when you have more cash than weapons worth purchasing."],
   },
   'fsc-spotter': {
-    desc: "The Ballistic Computer Mark 1 uses imprecise triangulation data to calculate a firing solution. It's better than pure guesswork, but the solution still has significant error.",
-    tips: ["The Mark 1 gives you a rough angle/power setting — a starting point, not a guarantee.", "Useful when you have no idea of the range or elevation.", "Upgrade to Mark 2 or 3 for dramatically improved accuracy."],
+    desc: "The Ballistic Computer uses imprecise triangulation data to calculate a firing solution. It's better than pure guesswork, but the solution still has significant error.",
+    tips: ["Gives you a rough angle/power setting — a starting point, not a guarantee.", "Useful when you have no idea of the range or elevation.", "Upgrade to Mark 2 or 3 for dramatically improved accuracy."],
   },
   'fsc-ballistic': {
     desc: "The Ballistic Computer Mark 2 provides a substantially more accurate firing solution, with refined wind and position data.",

@@ -887,6 +887,9 @@ import {
 
   // ── Tank name pool ────────────────────────────────────────────────────────
   // ~70 % North American / British, ~30 % other cultures (Latin alphabet only)
+  // ── RESERVED — do not add these names (they are weapon/NPC names) ──
+  // 'Mirtle'  → Muddy Mirtle (weapon)
+  // 'Dan'     → Dirty Dan (weapon)
   const TANK_NAMES = [
     // North American / British — male
     'James','Oliver','William','Henry','George','Jack','Charlie','Thomas','Arthur','Harry',
