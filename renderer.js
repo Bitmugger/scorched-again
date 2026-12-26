@@ -1209,6 +1209,5 @@ export {
   drawParachute,
   drawTanks,
   drawBombs,
-  spawnDamageNumber,
   MUSHROOM_SCALES,
 };
