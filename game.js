@@ -52,6 +52,7 @@ import {
   saveGame, getSaves, renderSaveList, doLoadGame,
   openHelp, openEquipmentOverlay, startFuelMove, handleFuelMove, endFuelMove,
   enterFscTargetPick, runFscSolver, openPassiveEquipOverlay,
+  showWeaponInfo, closeWeaponInfo,
 } from './ui.js';
 
   // ── State — all mutable state now lives in G (from state.js) ──────────────
@@ -435,6 +436,15 @@ import {
       document.getElementById('surrender-dialog').classList.add('hidden');
     });
 
+    // ── Shop item info panel (event delegation on #shop-items) ────────────
+    document.getElementById('shop-items').addEventListener('click', e => {
+      const item = e.target.closest('.shop-item');
+      if (!item || e.target.tagName === 'BUTTON') return; // let Buy/Sell through
+      const wid = item.dataset.weaponId;
+      if (wid) showWeaponInfo(wid);
+    });
+    document.getElementById('shop-overlay').addEventListener('shop-closed', closeWeaponInfo);
+
     // ── In-game settings panel ─────────────────────────────────────────────
     document.getElementById('settings-btn').addEventListener('click', openSettingsPanel);
     document.getElementById('settings-apply-btn').addEventListener('click', applySettings);
@@ -562,7 +572,9 @@ import {
       const ov = document.getElementById('help-overlay');
       ov.classList.remove('slide-in');
       setTimeout(() => ov.classList.add('hidden'), 450);
+      closeWeaponInfo();
     });
+    document.getElementById('weapon-info-close').addEventListener('click', closeWeaponInfo);
 
     // Volume slider
     const volSlider = document.getElementById('settings-volume');

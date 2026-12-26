@@ -9,6 +9,8 @@ import * as AI from './ai.js';
 import * as Shop from './shop.js';
 import * as Terrain from './terrain.js';
 import * as Physics from './physics.js';
+import * as WeaponInfo from './weapon-info.js';
+import * as Demo from './demo.js';
 import { G } from './state.js';
 import { redraw, drawWindsock, generateBackground } from './renderer.js';
 import { drawExplosion } from './animations.js';
@@ -279,6 +281,70 @@ function doLoadGame(save) {
   generateBackground();
   startRound();
 }
+// ── Weapon info panel ─────────────────────────────────────────────────────
+let _infoActiveId = null;
+
+export function showWeaponInfo(weaponId) {
+  const panel   = document.getElementById('weapon-info-panel');
+  const nameEl  = document.getElementById('weapon-info-name');
+  const statsEl = document.getElementById('weapon-info-stats');
+  const descEl  = document.getElementById('weapon-info-desc');
+  const tipsEl  = document.getElementById('weapon-info-tips');
+  const canvas  = document.getElementById('weapon-demo-canvas');
+
+  Demo.stop();
+
+  const weapon = Weapons.get(weaponId);
+  if (!weapon) return;
+
+  const info = WeaponInfo.getInfo(weaponId);
+
+  nameEl.textContent = weapon.name;
+  descEl.textContent = info?.desc || '';
+
+  // Stats
+  const stats = WeaponInfo.getStatSummary(weapon);
+  statsEl.innerHTML = stats.map(s =>
+    `<span class="weapon-stat-badge"><span class="stat-label">${s.label}</span>${s.value}</span>`
+  ).join('');
+
+  // Tips
+  tipsEl.innerHTML = '';
+  (info?.tips || []).forEach(tip => {
+    const li = document.createElement('li');
+    li.textContent = tip;
+    tipsEl.appendChild(li);
+  });
+
+  // Demo canvas
+  if (WeaponInfo.hasDemoAnimation(weapon)) {
+    canvas.style.display = 'block';
+    Demo.start(canvas, weaponId);
+  } else {
+    canvas.style.display = 'none';
+  }
+
+  // Highlight selected row in help table
+  document.querySelectorAll('.help-weapon-row').forEach(r =>
+    r.classList.toggle('selected', r.dataset.weaponId === weaponId));
+  // Highlight selected item in shop
+  document.querySelectorAll('.shop-item').forEach(r =>
+    r.classList.toggle('info-active', r.dataset.weaponId === weaponId));
+
+  _infoActiveId = weaponId;
+  panel.classList.remove('hidden');
+}
+
+export function closeWeaponInfo() {
+  Demo.stop();
+  document.getElementById('weapon-info-panel').classList.add('hidden');
+  document.querySelectorAll('.help-weapon-row, .shop-item').forEach(r => {
+    r.classList.remove('selected');
+    r.classList.remove('info-active');
+  });
+  _infoActiveId = null;
+}
+
 // ── Help system ───────────────────────────────────────────────────────────
 function openHelp(tab) {
   const overlay = document.getElementById('help-overlay');
@@ -443,7 +509,7 @@ function renderHelpTab(tab) {
       }).join('');
 
       function buildRow(w) {
-        return '<tr><td>' + w.name + '</td><td>' +
+        return '<tr class="help-weapon-row" data-weapon-id="' + w.id + '"><td>' + w.name + '</td><td>' +
           (w.unlimited ? 'Free' : '$' + w.cost) + '</td><td>' +
           dmgRating(w.damage || w.mineDamage) + '</td><td>' +
           radRating(w.radius || (w.mineRadius || 0) || (w.sweepRadius || 0)) + '</td><td>' +
@@ -496,6 +562,10 @@ function renderHelpTab(tab) {
             else { sortState.col = col; sortState.dir = 1; }
             renderAll(el.querySelector('#weapons-search')?.value || '');
           });
+        });
+        // Weapon row click → info panel
+        container.querySelectorAll('.help-weapon-row').forEach(row => {
+          row.addEventListener('click', () => showWeaponInfo(row.dataset.weaponId));
         });
       }
     }
@@ -965,4 +1035,5 @@ export {
   saveGame, getSaves, renderSaveList, doLoadGame,
   openHelp, openEquipmentOverlay, startFuelMove, handleFuelMove, endFuelMove,
   enterFscTargetPick, runFscSolver, openPassiveEquipOverlay,
+  showWeaponInfo, closeWeaponInfo,
 };

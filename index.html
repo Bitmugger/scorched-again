@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scorched Again</title>
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 
@@ -412,6 +412,20 @@
     </div>
   </div>
 
+  <!-- Weapon info panel (floats over help / shop) -->
+  <div id="weapon-info-panel" class="hidden">
+    <div id="weapon-info-inner">
+      <div id="weapon-info-header">
+        <span id="weapon-info-name"></span>
+        <button id="weapon-info-close">✕</button>
+      </div>
+      <div id="weapon-info-stats"></div>
+      <p id="weapon-info-desc"></p>
+      <ul id="weapon-info-tips"></ul>
+      <canvas id="weapon-demo-canvas" width="460" height="180"></canvas>
+    </div>
+  </div>
+
   <!-- Help overlay -->
   <div id="help-overlay" class="hidden">
     <div id="help-panel">
@@ -431,6 +445,6 @@
 
 </div>
 
-<script type="module" src="game.js?v=6"></script>
+<script type="module" src="game.js?v=7"></script>
 </body>
 </html>

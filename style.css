@@ -1095,3 +1095,104 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   align-items: center;
   gap: 6px;
 }
+
+/* ── Weapon info panel ── */
+#weapon-info-panel {
+  position: fixed;
+  top: 50%;
+  right: 24px;
+  transform: translateY(-50%);
+  width: 500px;
+  max-width: calc(100vw - 48px);
+  max-height: 90vh;
+  background: var(--panel-bg);
+  border: 1px solid var(--ui-border);
+  border-radius: 8px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+  overflow-y: auto;
+  z-index: 400;
+  display: flex;
+  flex-direction: column;
+}
+#weapon-info-panel.hidden { display: none !important; }
+
+#weapon-info-inner {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#weapon-info-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+#weapon-info-name {
+  font-size: 1.1em;
+  font-weight: bold;
+  color: var(--accent);
+}
+
+#weapon-info-close {
+  background: transparent;
+  border: none;
+  color: var(--fg);
+  opacity: 0.6;
+  font-size: 1.1em;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+#weapon-info-close:hover { opacity: 1; }
+
+#weapon-info-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.weapon-stat-badge {
+  font-size: 0.78em;
+  background: rgba(255,255,255,0.08);
+  border: 1px solid var(--ui-border);
+  border-radius: 4px;
+  padding: 2px 8px;
+  opacity: 0.9;
+}
+.weapon-stat-badge .stat-label {
+  opacity: 0.6;
+  margin-right: 4px;
+}
+
+#weapon-info-desc {
+  margin: 0;
+  font-size: 0.88em;
+  line-height: 1.5;
+  opacity: 0.9;
+}
+
+#weapon-info-tips {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.82em;
+  opacity: 0.75;
+}
+#weapon-info-tips li { margin-bottom: 3px; }
+
+#weapon-demo-canvas {
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+  border: 1px solid var(--ui-border);
+  display: block;
+}
+
+/* Make weapon rows in help table clickable */
+.help-weapon-row { cursor: pointer; }
+.help-weapon-row:hover { background: rgba(255,255,255,0.05); }
+.help-weapon-row.selected { background: rgba(255, 200, 80, 0.08); border-left: 2px solid var(--accent); }
+
+/* Make shop items clickable for info */
+.shop-item { cursor: pointer; }
+.shop-item.info-active { background: rgba(255,200,80,0.08); border-color: var(--accent); }

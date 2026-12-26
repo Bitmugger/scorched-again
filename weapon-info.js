@@ -1,0 +1,334 @@
+// Scorched Again — weapon descriptions, tips, and demo configuration
+// Used by the Help panel and Shop info drawer.
+
+const INFO = {
+  'baby-missile': {
+    desc: "The humble workhorse of tank-to-tank diplomacy. Every commander starts with an unlimited supply of these. Don't be embarrassed to use them — a kill is a kill.",
+    tips: ["Aim for a 45° angle for maximum range.", "In low-gravity environments this round travels much further — adjust your power down.", "Great for close-range harassment when you can't afford better."],
+    demoAngle: 45,
+  },
+  'missile': {
+    desc: "A proper explosive round with a larger blast radius and twice the punch of the basic round. The first upgrade most commanders reach for.",
+    tips: ["Deals respectable splash damage to nearby targets.", "Only slightly more expensive than the basic round — always worth buying a few.", "Good all-rounder for mid-range engagements."],
+    demoAngle: 45,
+  },
+  'baby-nuke': {
+    desc: "A compact nuclear warhead that carves a satisfying crater and sends a distinctive mushroom cloud skyward. Your enemies will notice.",
+    tips: ["The blast radius is large enough to threaten tanks 50m away.", "Watch the mushroom cloud — it's your signal to reload.", "Often one-shots lightly shielded opponents."],
+    demoAngle: 42,
+  },
+  'nuke': {
+    desc: "The workhorse of mass-destruction ordnance. Detonates with a wide killing radius that can reshape the battlefield in one shot.",
+    tips: ["Can destroy terrain cover that enemies are hiding behind.", "Best fired at a moderate angle — you want it to come down steeply.", "One well-placed Nuke can end a defensive turtle strategy."],
+    demoAngle: 50,
+  },
+  'mega-nuke': {
+    desc: "What you fire when you're done with subtlety. The Mega Nuke detonates in a catastrophic 200-metre radius fireball. Few things survive this.",
+    tips: ["The blast radius is so large you can fire nearly vertically overhead and still catch exposed tanks.", "Best saved for grouped enemies or fortified positions.", "One of the most decisive single-shot weapons in the game."],
+    demoAngle: 55,
+  },
+  'mirv-3-light': {
+    desc: "Climbs to altitude then splits into three independently-falling warheads. Covers a wide arc of the battlefield in a single shot.",
+    tips: ["The split happens at the trajectory apex — aim for high angles to control where it fans out.", "Great for enemies hiding behind terrain you can't reach with a flat shot.", "Three separate explosions means triple chances of a hit."],
+    demoAngle: 65,
+  },
+  'mirv-3-heavy': {
+    desc: "Three heavy re-entry vehicles, each hitting harder than a standard Missile. Dangerous against anything caught in its spread.",
+    tips: ["Heavier warheads = deeper craters. Good for destabilising high-ground defenders.", "Pairs well with shields of your own — fire over their cover.", "One MIRV-3 Heavy can often finish off a weakened tank."],
+    demoAngle: 65,
+  },
+  'mirv-5-light': {
+    desc: "Five warheads fan out from a single launch, blanketing an area with smaller but persistent explosions. Hard to dodge when aimed right.",
+    tips: ["Wide spread makes it ideal for targeting groups of closely packed enemies.", "Fire at high angles to maximise the fan spread.", "Five chances to hit is five times the fun."],
+    demoAngle: 65,
+  },
+  'mirv-5-heavy': {
+    desc: "Five heavy warheads. This is the kind of weapon that ends arguments. Clears a wide killing field with devastating force.",
+    tips: ["Devastating against two or more enemies in the same area.", "High-angle shots create a wider landing footprint.", "Save it for when you have a clear shot and can afford to let it rip."],
+    demoAngle: 65,
+  },
+  'napalm-s': {
+    desc: "Bursts on impact and spills burning liquid fire downhill across the terrain. Cheap, nasty, and surprisingly effective against tanks sitting in depressions.",
+    tips: ["Aim above the target — the napalm flows toward the lowest point.", "Less effective on flat ground; best where terrain slopes toward your enemy.", "Useful for forcing tanks off high ground."],
+    demoAngle: 48,
+  },
+  'napalm': {
+    desc: "A larger napalm payload that flows further and burns hotter. The napalm river will seek out anything that sits below the impact point.",
+    tips: ["The fire flows like water — aim uphill from your target.", "Can torch multiple tanks if they're spread along a valley.", "Leaves the terrain scorched but passable."],
+    demoAngle: 48,
+  },
+  'napalm-l': {
+    desc: "Heavy Napalm unleashes a torrent of burning material that flows a considerable distance. A valley full of enemies has nowhere to run.",
+    tips: ["A well-aimed Heavy Napalm can flow through an entire valley, hitting everyone in it.", "High damage per pixel makes it one of the most cost-effective area weapons.", "Terrain slopes determine flow — learn the landscape before you fire."],
+    demoAngle: 50,
+  },
+  'napalm-inferno': {
+    desc: "The Inferno is a catastrophic napalm strike that floods entire sections of the battlefield in burning liquid. Absolutely devastating when aimed at a depression.",
+    tips: ["Point this at the lowest terrain point in your enemy cluster.", "The sheer volume of napalm makes precise aiming less critical.", "One Inferno can determine the outcome of a round."],
+    demoAngle: 50,
+  },
+  'deaths-head': {
+    desc: "The Death's Head detonates with a 220-metre radius — the largest blast radius of any single warhead. It was designed for one purpose only.",
+    tips: ["Nothing within 100 metres of ground zero survives a direct hit.", "Incredibly expensive; save it for a critical moment when you need to erase everything.", "Even a near miss deals substantial damage."],
+    demoAngle: 55,
+  },
+  'roller-s': {
+    desc: "The Pebble Roller lands and rolls downhill until it hits something or runs out of steam. Frustrating for enemies hiding just around a corner.",
+    tips: ["Aim above your target and let the terrain do the work.", "Loses speed quickly — best for short-range rolling shots.", "Roll it into a depression and let it sit next to the enemy."],
+    demoAngle: 35,
+  },
+  'roller-m': {
+    desc: "The Roller covers more ground before stopping, making it effective for reaching enemies tucked behind slopes or at the bottom of hills.",
+    tips: ["A rolling weapon hugs the terrain — it goes where flat shots can't.", "The larger blast radius means you don't need a direct hit.", "Combo with a terrain weapon to build a ramp and control the roll path."],
+    demoAngle: 38,
+  },
+  'roller-l': {
+    desc: "The Boulder crashes down, rolls hard, and delivers a bruising explosion wherever it comes to rest. Momentum keeps this round moving for a long time.",
+    tips: ["Use steep downhill terrain to build speed — the faster it rolls, the further it travels.", "Excellent for clearing tanks out of valleys.", "The impact radius is large enough to damage nearby tanks."],
+    demoAngle: 40,
+  },
+  'roller-xl': {
+    desc: "The Avalanche is a massive rolling projectile that barely slows down. It will travel across half the battlefield if the terrain cooperates.",
+    tips: ["Aim from a high elevation for maximum roll distance.", "The Avalanche barely slows on gentle slopes — it can cross almost flat terrain.", "Absolutely devastating when it rolls through an occupied valley."],
+    demoAngle: 42,
+  },
+  'dirt-ball-s': {
+    desc: "Builds terrain rather than destroying it. Use Dirt Balls to construct cover for yourself or block enemies from moving.",
+    tips: ["Fire at close range to build a wall between you and an aggressive enemy.", "Dump terrain into depressions to give yourself a better firing platform.", "No damage on impact — purely a terrain shaping tool."],
+    demoAngle: 55,
+  },
+  'dirt-ball-l': {
+    desc: "The Heavy Dirt Ball raises a larger mound of terrain on impact. Build bigger fortifications or fill in those troublesome craters.",
+    tips: ["Great for rebuilding after a Nuke levels your cover.", "Drop it in a pit near an enemy tank to raise them up and expose them.", "Combine with the small version for more precise earthworks."],
+    demoAngle: 55,
+  },
+  'mud-bomb-s': {
+    desc: "Explodes into a river of heavy mud that flows across the battlefield. Mud flowing over a tank buries it slowly, dealing contact damage.",
+    tips: ["Aim above the target and let the mud flow down onto it.", "More effective on sloped terrain where the mud can flow a distance.", "Cheap and surprisingly effective as a pressure weapon."],
+    demoAngle: 50,
+  },
+  'mud-bomb-l': {
+    desc: "The Heavy Mud Bomb releases a substantially larger mud flow. A well-aimed hit can bury an entire section of the battlefield.",
+    tips: ["The mud volume is large enough to reach tanks far below the impact point.", "Can bury mines, which will then trigger when the terrain is later disturbed.", "Combined with high terrain, this can completely cover an enemy position."],
+    demoAngle: 50,
+  },
+  'baby-digger': {
+    desc: "A small burrowing projectile that digs into terrain before detonating below the surface. Excellent for undermining tanks sitting on a crest.",
+    tips: ["The underground explosion lifts terrain directly above the blast.", "Can destroy tanks that are sitting on the surface by blasting them upward.", "Combines well with follow-up rounds once the terrain is loosened."],
+    demoAngle: 43,
+  },
+  'digger': {
+    desc: "The Digger bores deeper and explodes harder than the Baby Digger. The underground detonation creates a substantial crater that can swallow nearby tanks.",
+    tips: ["Aim at the base of a slope where an enemy is sitting — the digger will burrow under their position.", "The upward blast force can send tanks flying, triggering fall damage.", "More effective in mountains and canyon terrain where the depth of soil is greater."],
+    demoAngle: 43,
+  },
+  'bounce-round': {
+    desc: "Bounces off terrain rather than detonating on impact, allowing it to reach enemies tucked behind walls and in valleys inaccessible to direct fire.",
+    tips: ["Takes practice to judge the bounce angle — start by aiming at steep slopes.", "One well-judged bounce can deliver an explosion behind a fortified position.", "In Bounce Edge mode the round also ricochets off screen edges."],
+    demoAngle: 30,
+  },
+  'betty-s': {
+    desc: "The Bouncing Betty skips across the battlefield before detonating, potentially hitting the same tank multiple times if it's unlucky enough to be in the bounce path.",
+    tips: ["Each bounce is another chance to deal damage.", "Best against targets in depressions where there's nowhere to run.", "Relatively cheap for a multi-hit weapon."],
+    demoAngle: 35,
+  },
+  'betty-l': {
+    desc: "The Heavy Betty hits harder on each bounce and maintains momentum for longer. A single Heavy Betty can bounce its way across half the map.",
+    tips: ["More damage per bounce means fewer bounces needed to finish the job.", "Great for forcing heavy-shielded enemies to burn through their protection.", "Pairs well with shields of your own — fire without fear of the blowback."],
+    demoAngle: 35,
+  },
+  'betty-chain': {
+    desc: "The Chain Betty bounces more than the standard model, creating a chain of detonations that can punish any tank unlucky enough to be in its path.",
+    tips: ["More bounces means more coverage — aim for open terrain next to enemies.", "The bounce pattern is semi-random, so a wide area gets hit.", "Excellent for enemies bunched close together."],
+    demoAngle: 35,
+  },
+  'betty-super': {
+    desc: "The Super Betty is the ultimate bouncing weapon — maximum bounces, maximum damage per hit. When this thing starts jumping, everyone on the battlefield worries.",
+    tips: ["Treat it like a tactical area-denial weapon rather than a precision shot.", "The more bounces it gets, the more damage it deals in total.", "Best value when aimed into a group of two or more enemies."],
+    demoAngle: 35,
+  },
+  'sweeper-s': {
+    desc: "Fires a sweeping arc that detonates any mine within range on impact. Clear a safe path before advancing a tank across mined terrain.",
+    tips: ["Use before moving a tank through terrain you suspect is mined.", "The sweep radius is small — fire directly at the mine area.", "Cheap and essential when enemies favour Mine Field strategies."],
+    demoAngle: 45,
+  },
+  'sweeper-l': {
+    desc: "The Heavy Mine Sweeper clears a larger radius, making it practical to clear a wide area in a single shot.",
+    tips: ["Covers twice the radius of the standard sweeper — one shot can clear a heavily mined zone.", "If you're not sure exactly where the mines are, the larger radius gives you more margin.", "Consider buying one before entering a later round against an enemy who favours mines."],
+    demoAngle: 45,
+  },
+  'minefield-3-light': {
+    desc: "Disperses three light proximity mines around the impact zone. Any tank that moves into range will trigger a detonation.",
+    tips: ["Lay mines in a bottleneck where enemies must pass.", "Mines persist across turns — set them early and let them work for you.", "Light mines are cheaper; use them to mine wide areas."],
+    demoAngle: 55,
+  },
+  'minefield-3-heavy': {
+    desc: "Three heavy mines, each capable of one-shotting a lightly armoured tank. A well-placed heavy minefield is a serious deterrent.",
+    tips: ["Heavy mines are powerful enough to threaten even shielded tanks.", "Place near high-value targets or chokepoints.", "The lifespan is short — lay them when you expect enemy movement soon."],
+    demoAngle: 55,
+  },
+  'minefield-5-light': {
+    desc: "Five light mines spread across a wider arc. This covers more ground than the smaller version, making it harder for enemies to find a safe path.",
+    tips: ["Wider spread = more coverage = more paranoid enemies.", "Combine with a few heavy mines to create a mixed minefield.", "The best defence is a minefield between you and everyone else."],
+    demoAngle: 55,
+  },
+  'minefield-5-heavy': {
+    desc: "Five heavy mines. The most comprehensive minefield available. Once this is down, the entire approach is compromised.",
+    tips: ["The wide spread with heavy mines makes this exceptionally threatening.", "Best laid at the start of a round before enemies can establish positions.", "If you can afford this, it usually pays for itself."],
+    demoAngle: 55,
+  },
+  // ── Equipment ──────────────────────────────────────────────────────────────
+  'chute-standard': {
+    desc: "A standard parachute automatically deploys on every drop-in and during significant falls. Reduces impact damage substantially.",
+    tips: ["Essential if you're playing in high-gravity environments.", "Always buy at least one parachute — the fall damage reduction can keep you alive.", "Stacks with other defensive items."],
+  },
+  'chute-deluxe': {
+    desc: "The Deluxe Parachute eliminates all fall damage on every drop and fall. Never lose HP to a stumble again.",
+    tips: ["Complete immunity to fall damage — worth the price in mountainous terrain.", "Frees you to take riskier terrain positions without fear of self-damage.", "Best value in heavy-gravity or mountainous settings."],
+  },
+  'chute-emergency': {
+    desc: "Only deploys if the fall would otherwise be lethal. Saves you from killing yourself but won't help with minor falls.",
+    tips: ["The cheapest full-fall protection — a safety net for catastrophic drops only.", "Good value if you're mostly safe but want insurance against accidents.", "Doesn't help with repeated minor fall damage over time."],
+  },
+  'chute-smart': {
+    desc: "Deploys when HP drops below 10%. Protects you when you can least afford to lose more HP from a fall.",
+    tips: ["Excellent when you're already damaged — prevents the final insult of fall damage killing you.", "Pairs well with repair kits for a resilient defensive build.", "Automatically triggers when you're most vulnerable."],
+  },
+  'chute-smart-deluxe': {
+    desc: "The Smart Deluxe Parachute deploys when HP is below 5% and eliminates all fall damage. The last line of defence for a nearly-destroyed tank.",
+    tips: ["Saves you in genuinely desperate situations.", "Combine with a Super Repair Kit for a remarkable comeback strategy.", "Very situation-specific, but can be a game-changer at the right moment."],
+  },
+  'fuel': {
+    desc: "A Fuel Can lets you drive your tank across the terrain before firing. Reposition to a better firing angle, dodge incoming fire, or seize the high ground.",
+    tips: ["Move before firing to get a clear line of sight.", "Uphill movement costs more fuel — plan your route.", "Can be used to escape a surrounded position or close range on a distant enemy."],
+  },
+  'shield': {
+    desc: "Absorbs incoming damage before it hits your tank's HP. Each shield unit absorbs one point of explosive damage.",
+    tips: ["Buy early — shields are most valuable when you have full HP to protect.", "Stack multiple shields for a tougher defensive posture.", "Shields don't regenerate — spend your Recharge Battery to restore HP."],
+  },
+  'deflector': {
+    desc: "The Deflector Shield provides HP-absorbing protection and deflects incoming projectiles that would otherwise hit directly.",
+    tips: ["More expensive than a standard shield but provides additional deflection.", "Great against precision shooters — your shield blocks and deflects their best shots.", "Best combined with a battery to maximise durability."],
+  },
+  'battery': {
+    desc: "The Recharge Battery restores 50 points of shield charge. Use it when your shields have been depleted by sustained fire.",
+    tips: ["Don't forget to use this between rounds if your shields are depleted.", "More cost-effective than buying a new shield in later rounds.", "Combine with a Deflector Shield for a highly resilient tank."],
+  },
+  'repair-kit': {
+    desc: "Restores 5 HP directly to your tank. A small but cheap way to stay healthy when you've taken a grazing hit.",
+    tips: ["Cheap enough to buy several per round.", "Best used proactively — repair before you're critically low.", "Combines well with shields to maintain both defences."],
+  },
+  'repair-kit-super': {
+    desc: "The Super Repair Kit restores a full 100 HP — a complete emergency rebuild for a heavily damaged tank. Expensive but potentially match-saving.",
+    tips: ["Save this for a truly desperate situation — it's too expensive to use casually.", "If you can survive to the next buy phase, the Super Repair Kit can bring you back from the brink.", "Consider buying this when you have more cash than weapons worth purchasing."],
+  },
+  'fsc-spotter': {
+    desc: "The Ballistic Computer Mark 1 uses imprecise triangulation data to calculate a firing solution. It's better than pure guesswork, but the solution still has significant error.",
+    tips: ["The Mark 1 gives you a rough angle/power setting — a starting point, not a guarantee.", "Useful when you have no idea of the range or elevation.", "Upgrade to Mark 2 or 3 for dramatically improved accuracy."],
+  },
+  'fsc-ballistic': {
+    desc: "The Ballistic Computer Mark 2 provides a substantially more accurate firing solution, with refined wind and position data.",
+    tips: ["Mark 2 gives you a much tighter firing solution — usually within one or two corrections.", "Worth the upgrade over Mark 1 when cash allows.", "Best when combined with a steady hand to fine-tune the solution."],
+  },
+  'fsc-firecontrol': {
+    desc: "The Mark 3 Fire Control System provides near-perfect firing solutions with minimal wind and position error. Click a target and trust the computer.",
+    tips: ["The Mark 3 is as close to auto-aim as this game gets.", "Still requires you to click the target accurately.", "Absolutely devastating in the hands of a patient commander."],
+  },
+};
+
+// Return info object for a weapon ID, or null.
+export function getInfo(weaponId) {
+  return INFO[weaponId] || null;
+}
+
+// Stat summary for the info panel: returns array of { label, value } pairs.
+export function getStatSummary(weapon) {
+  if (!weapon) return [];
+  const stats = [];
+
+  if (weapon.cost > 0) {
+    stats.push({ label: 'Cost', value: '$' + weapon.cost });
+  } else if (weapon.unlimited) {
+    stats.push({ label: 'Cost', value: 'Free' });
+  }
+
+  if (weapon.damage) {
+    const d = weapon.damage;
+    const tier = d >= 300 ? 'Extreme' : d >= 150 ? 'High' : d >= 70 ? 'Medium' : 'Low';
+    stats.push({ label: 'Damage', value: tier + ' (' + d + ' hp)' });
+  } else if (weapon.mineDamage) {
+    const d = weapon.mineDamage;
+    const tier = d >= 80 ? 'High' : d >= 50 ? 'Medium' : 'Low';
+    stats.push({ label: 'Mine Damage', value: tier + ' (' + d + ' hp)' });
+  }
+
+  if (weapon.radius) {
+    const r = weapon.radius;
+    const tier = r >= 180 ? 'Massive' : r >= 100 ? 'Large' : r >= 50 ? 'Medium' : 'Small';
+    stats.push({ label: 'Blast Radius', value: tier });
+  } else if (weapon.mineRadius) {
+    stats.push({ label: 'Mine Radius', value: weapon.mineRadius + ' m' });
+  } else if (weapon.sweepRadius) {
+    const r = weapon.sweepRadius;
+    const tier = r >= 100 ? 'Large' : 'Small';
+    stats.push({ label: 'Sweep Radius', value: tier });
+  }
+
+  if (weapon.warheads) {
+    stats.push({ label: 'Warheads', value: weapon.warheads });
+  }
+
+  if (weapon.mineCount) {
+    stats.push({ label: 'Mine Count', value: weapon.mineCount });
+  }
+
+  if (weapon.mineLifespan) {
+    stats.push({ label: 'Lifespan', value: weapon.mineLifespan + ' rounds' });
+  }
+
+  if (weapon.shieldHp) {
+    stats.push({ label: 'Shield HP', value: weapon.shieldHp });
+  }
+
+  if (weapon.repairHp) {
+    stats.push({ label: 'Repairs', value: '+' + weapon.repairHp + ' HP' });
+  }
+
+  if (weapon.recharge) {
+    stats.push({ label: 'Recharges', value: '+' + weapon.recharge + ' shield' });
+  }
+
+  if (weapon.moves) {
+    const m = Math.round(weapon.moves / 60 * 1000); // px→m approx
+    stats.push({ label: 'Movement', value: '~' + weapon.moves + ' units' });
+  }
+
+  if (weapon.chuteReduction != null) {
+    stats.push({ label: 'Fall Protection', value: Math.round(weapon.chuteReduction * 100) + '%' });
+  }
+
+  if (weapon.fsc && weapon.fscNoise) {
+    const acc = weapon.fscNoise.pos;
+    const tier = acc <= 10 ? 'Excellent' : acc <= 30 ? 'Good' : 'Rough';
+    stats.push({ label: 'Accuracy', value: tier });
+  }
+
+  if (weapon.napalmVolume) {
+    const tier = weapon.napalmVolume >= 5000 ? 'Massive' : weapon.napalmVolume >= 2000 ? 'Heavy' : weapon.napalmVolume >= 1000 ? 'Medium' : 'Light';
+    stats.push({ label: 'Flow Volume', value: tier });
+  }
+
+  return stats;
+}
+
+// Whether this weapon type warrants a mini-battlefield demo.
+export function hasDemoAnimation(weapon) {
+  if (!weapon) return false;
+  // Utility/passive items: no demo
+  if (weapon.utility) return false;
+  // Terrain-only: no live projectile demo makes sense
+  if (weapon.fill) return false;
+  if (weapon.mudFlow) return false;
+  // Everything else fired is demonstrable
+  return true;
+}

@@ -145,6 +145,7 @@ export function initialInventory() {
       catItems.forEach(w => {
         const div = document.createElement('div');
         div.className = 'shop-item';
+        div.dataset.weaponId = w.id;
 
         const ownedQty  = _shopPlayer.inventory[w.id] || 0;
         const owned     = w.unlimited ? '∞' : ownedQty;
@@ -218,6 +219,8 @@ export function initialInventory() {
         b.classList.toggle('active', b.dataset.tab === 'weapons'));
       overlay.querySelectorAll('.shop-mode-btn').forEach(b =>
         b.classList.toggle('active', b.dataset.mode === 'buy'));
+      // Notify that shop closed (ui.js listens to close weapon info panel)
+      overlay.dispatchEvent(new CustomEvent('shop-closed'));
       const cb = _shopOnDone;
       _shopPlayer = null; _shopOnDone = null; _shopOnTx = null;
       if (cb) cb();
