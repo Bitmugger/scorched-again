@@ -70,6 +70,9 @@ const Game = (() => {
     ['#e08020', '#6020c0'],           // amber & purple
   ];
 
+  // ── Mushroom cloud state ──────────────────────────────────────────────────
+  let mushrooms = [];  // { cx, cy, scale, startTime, duration }
+
   // ── Fall damage state ─────────────────────────────────────────────────────
   let fallers = [];    // per-tank { p, startY, vy, done }
 
@@ -2293,6 +2296,13 @@ const Game = (() => {
       }
     });
 
+    // Spawn mushroom cloud for nuclear weapons
+    if (weapon.mushroom) {
+      // Determine weapon ID from scale constants
+      const wId = weapon.radius >= 200 ? 'mega-nuke' : weapon.radius >= 110 ? 'nuke' : 'baby-nuke';
+      spawnMushroomCloud(ix, iy, wId);
+    }
+
     drawExplosion(ix, iy, weapon.radius, () => {
       const afterExplosion = () => {
         checkFallDamage(nextTurn);
@@ -2695,6 +2705,109 @@ const Game = (() => {
     randomizeTerrain(); // fresh name for next game
   }
 
+  // ── Mushroom cloud ────────────────────────────────────────────────────────
+  const MUSHROOM_SCALES = {
+    'baby-nuke': 0.55,
+    'nuke':      1.0,
+    'mega-nuke': 1.6,
+  };
+
+  function spawnMushroomCloud(cx, cy, weaponId) {
+    const scale = MUSHROOM_SCALES[weaponId] || 1.0;
+    mushrooms.push({
+      cx, cy, scale,
+      startTime: Date.now(),
+      duration: 3500, // 3.5 seconds
+    });
+  }
+
+  function drawMushroomCloud(mc) {
+    const elapsed = (Date.now() - mc.startTime) / mc.duration;
+    if (elapsed > 1) return false; // done
+
+    const progress = Math.min(1, elapsed);
+    const scale = mc.scale;
+    const cx = mc.cx;
+    const cy = mc.cy;
+
+    // Overall alpha: full until 0.75, then fade
+    const alpha = progress < 0.75 ? 1.0 : 1.0 - (progress - 0.75) / 0.25;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    // Phase 1 (0–0.3): rising fireball
+    if (progress < 0.6) {
+      const fireP = Math.min(1, progress / 0.3);
+      const fireR = 20 * scale + 40 * scale * fireP;
+      const fireY = cy - progress * 280 * scale;
+      const grad = ctx.createRadialGradient(cx, fireY, 0, cx, fireY, fireR);
+      grad.addColorStop(0, 'rgba(255,255,220,0.95)');
+      grad.addColorStop(0.3, 'rgba(255,180,50,0.85)');
+      grad.addColorStop(0.7, 'rgba(255,100,20,0.6)');
+      grad.addColorStop(1, 'rgba(180,40,10,0)');
+      ctx.beginPath();
+      ctx.arc(cx, fireY, fireR, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+    }
+
+    // Phase 2 (0.2–0.7): cap forms — flattened ellipse
+    if (progress >= 0.2 && progress <= 1.0) {
+      const capP = Math.min(1, (progress - 0.2) / 0.5);
+      const capW = 80 * scale * capP;
+      const capH = capW * 0.55;
+      const capY = cy - 280 * scale * Math.min(1, progress / 0.6);
+      const capGrad = ctx.createRadialGradient(cx, capY, 0, cx, capY, capW);
+      capGrad.addColorStop(0, 'rgba(255,255,200,0.9)');
+      capGrad.addColorStop(0.3, 'rgba(255,160,40,0.8)');
+      capGrad.addColorStop(0.7, 'rgba(200,60,10,0.6)');
+      capGrad.addColorStop(1, 'rgba(100,30,10,0)');
+      ctx.beginPath();
+      ctx.ellipse(cx, capY, capW, capH, 0, 0, Math.PI * 2);
+      ctx.fillStyle = capGrad;
+      ctx.fill();
+    }
+
+    // Phase 3 (0.3–1.0): stem — tapered trapezoid
+    if (progress >= 0.3) {
+      const stemP = Math.min(1, (progress - 0.3) / 0.7);
+      const capY = cy - 280 * scale * Math.min(1, progress / 0.6);
+      const baseW = 40 * scale * 0.25;
+      const waistW = 40 * scale * 0.10;
+      const stemAlpha = alpha * 0.7;
+      ctx.globalAlpha = stemAlpha;
+      ctx.beginPath();
+      ctx.moveTo(cx - baseW, cy);
+      ctx.lineTo(cx + baseW, cy);
+      ctx.lineTo(cx + waistW, capY + 20 * scale);
+      ctx.lineTo(cx - waistW, capY + 20 * scale);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(140,50,10,0.6)';
+      ctx.fill();
+      ctx.globalAlpha = alpha;
+    }
+
+    // Phase 4 (0.2–0.5): dust ring
+    if (progress >= 0.2 && progress <= 0.8) {
+      const ringP = Math.min(1, (progress - 0.2) / 0.3);
+      const ringR = 80 * scale * 2.5 * ringP;
+      const ringAlpha = alpha * (1 - ringP) * 0.4;
+      ctx.globalAlpha = ringAlpha;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, ringR, ringR * 0.15, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#c8a060';
+      ctx.fill();
+      ctx.globalAlpha = alpha;
+    }
+
+    ctx.restore();
+    return true; // still active
+  }
+
+  function drawMushrooms() {
+    mushrooms = mushrooms.filter(mc => drawMushroomCloud(mc));
+  }
+
   // ── Render ────────────────────────────────────────────────────────────────
   function redraw() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -2703,6 +2816,7 @@ const Game = (() => {
     drawBalloons();          // balloons behind terrain (high altitude)
     Terrain.drawGround(ctx); // ground shape + grass
     drawTanks();             // tanks on the ground
+    drawMushrooms();         // mushroom clouds above everything
     drawMessages();          // prize/event messages on top of everything
   }
 

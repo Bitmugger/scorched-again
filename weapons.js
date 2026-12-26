@@ -26,11 +26,15 @@ const Weapons = (() => {
     },
     'baby-nuke': {
       name: 'Baby Nuke', cost: 60,
-      radius: 55, damage: 90
+      radius: 55, damage: 90, mushroom: true
     },
     'nuke': {
       name: 'Nuke', cost: 200,
-      radius: 110, damage: 180
+      radius: 110, damage: 180, mushroom: true
+    },
+    'mega-nuke': {
+      name: 'Mega Nuke', cost: 600,
+      radius: 200, damage: 320, mushroom: true
     },
     'mirv-3-light': {
       name: 'MIRV-3', cost: 180,
