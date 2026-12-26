@@ -386,18 +386,81 @@ function renderHelpTab(tab) {
       if (w.roller) return 'Rolls downhill after impact';
       return 'Standard explosive projectile';
     }
+    function weaponSubcat(w) {
+      if (w.utility) {
+        if (w.fsc)      return 'Firing Solutions';
+        if (w.chute)    return 'Parachutes';
+        if (w.moves)    return 'Mobility';
+        if (w.shieldHp || w.recharge) return 'Shields & Armour';
+        if (w.repairHp) return 'Repair & Recovery';
+        return 'Other';
+      }
+      if (w.sweep)    return 'Mine Sweepers';
+      if (w.mineField) return 'Mine Fields';
+      if (w.betty)    return 'Cluster & Chain';
+      if (w.warheads) return 'Cluster & Chain';
+      if (w.napalm)   return 'Incendiary';
+      if (w.fill || w.mudFlow || w.burrow) return 'Terrain Shapers';
+      if (w.category === 'terrain') return 'Terrain Shapers';
+      if (w.mushroom) return 'Area Blast';
+      if (w.radius >= 110) return 'Area Blast';
+      if (w.bounce || w.roller) return 'Direct Fire';
+      return 'Direct Fire';
+    }
 
     var allWeapons = [{ id: 'baby-missile', ...Weapons.get('baby-missile'), unlimited: true }]
       .concat(Weapons.shopList());
 
-    var rows = allWeapons.map(function(w) {
-      return '<tr><td>' + w.name + '</td><td>' +
-        (w.unlimited ? 'Free' : '$' + w.cost) + '</td><td>' +
-        dmgRating(w.damage || w.mineDamage) + '</td><td>' +
-        radRating(w.radius || (w.mineRadius ? w.mineRadius : 0) || (w.sweepRadius ? w.sweepRadius : 0)) + '</td><td>' +
-        weaponDesc(w) + '</td></tr>';
-    }).join('');
-    el.innerHTML = '<table><tr><th>Weapon</th><th>Cost</th><th>Damage</th><th>Radius</th><th>Effect</th></tr>' + rows + '</table>';
+    // Split into Weapons (fired) and Equipment (utility)
+    var firedWeapons = allWeapons.filter(w => !w.utility);
+    var equipment    = allWeapons.filter(w =>  w.utility);
+
+    function buildTable(items) {
+      if (!items.length) return '';
+      // Group by subcategory
+      var subgroups = {};
+      items.forEach(w => {
+        var sc = weaponSubcat(w);
+        if (!subgroups[sc]) subgroups[sc] = [];
+        subgroups[sc].push(w);
+      });
+      var html = '<table><tr><th>Name</th><th>Cost</th><th>Damage</th><th>Radius</th><th>Effect</th></tr>';
+      Object.keys(subgroups).forEach(sc => {
+        html += '<tr><td colspan="5" class="help-subcat">' + sc + '</td></tr>';
+        subgroups[sc].forEach(w => {
+          html += '<tr><td>' + w.name + '</td><td>' +
+            (w.unlimited ? 'Free' : '$' + w.cost) + '</td><td>' +
+            dmgRating(w.damage || w.mineDamage) + '</td><td>' +
+            radRating(w.radius || (w.mineRadius || 0) || (w.sweepRadius || 0)) + '</td><td>' +
+            weaponDesc(w) + '</td></tr>';
+        });
+      });
+      html += '</table>';
+      return html;
+    }
+
+    function renderFiltered(query) {
+      var q = query.toLowerCase();
+      var fw = q ? firedWeapons.filter(w => w.name.toLowerCase().includes(q) || weaponSubcat(w).toLowerCase().includes(q)) : firedWeapons;
+      var eq = q ? equipment.filter(w => w.name.toLowerCase().includes(q) || weaponSubcat(w).toLowerCase().includes(q)) : equipment;
+      var container = el.querySelector('#weapons-list-body');
+      if (container) {
+        container.innerHTML =
+          '<h3 style="margin:0 0 6px;color:var(--accent)">Weapons</h3>' + buildTable(fw) +
+          '<h3 style="margin:16px 0 6px;color:var(--accent)">Equipment</h3>' + buildTable(eq);
+      }
+    }
+
+    el.innerHTML =
+      '<div style="margin-bottom:8px"><input type="text" id="weapons-search" placeholder="Search weapons &amp; equipment…" style="width:100%;background:var(--btn-bg);color:var(--ui-text);border:1px solid var(--ui-border);padding:4px 8px;border-radius:3px;font-family:inherit"></div>' +
+      '<div id="weapons-list-body">' +
+        '<h3 style="margin:0 0 6px;color:var(--accent)">Weapons</h3>' + buildTable(firedWeapons) +
+        '<h3 style="margin:16px 0 6px;color:var(--accent)">Equipment</h3>' + buildTable(equipment) +
+      '</div>';
+
+    // Wire up live search after insertion
+    var searchEl = el.querySelector('#weapons-search');
+    if (searchEl) searchEl.addEventListener('input', e => renderFiltered(e.target.value));
   } else if (tab === 'computers') {
     el.innerHTML = `
       <p>When you add a computer player you can choose its personality. Each personality has a distinct playstyle, accuracy, and tactical preference.</p>

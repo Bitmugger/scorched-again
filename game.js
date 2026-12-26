@@ -389,7 +389,7 @@ import {
         document.getElementById('opt-environment').value = 'custom';
       });
     });
-    ['opt-balloon-wind','opt-max-tanks','opt-interest-rate'].forEach(id => {
+    ['opt-tanks','opt-balloon-wind','opt-max-tanks','opt-interest-rate'].forEach(id => {
       document.getElementById(id).addEventListener('input', () => {
         document.getElementById('opt-environment').value = 'custom';
       });
@@ -431,6 +431,30 @@ import {
     // ── In-game settings panel ─────────────────────────────────────────────
     document.getElementById('settings-btn').addEventListener('click', openSettingsPanel);
     document.getElementById('settings-apply-btn').addEventListener('click', applySettings);
+
+    // ── Quit Battle ────────────────────────────────────────────────────────
+    document.getElementById('quit-battle-btn').addEventListener('click', () => {
+      if (G.state === 'MENU') return;
+      document.getElementById('quit-dialog').classList.remove('hidden');
+    });
+    document.getElementById('quit-cancel').addEventListener('click', () => {
+      document.getElementById('quit-dialog').classList.add('hidden');
+    });
+    document.getElementById('quit-confirm').addEventListener('click', () => {
+      document.getElementById('quit-dialog').classList.add('hidden');
+      // Hide all battle overlays and return to menu without recording a winner
+      document.getElementById('top-bar').classList.add('invisible');
+      document.getElementById('hud').classList.add('invisible');
+      document.getElementById('round-end-overlay').classList.add('hidden');
+      document.getElementById('shop-overlay').classList.add('hidden');
+      document.getElementById('equipment-overlay').classList.add('hidden');
+      document.getElementById('passive-equip-overlay').classList.add('hidden');
+      document.getElementById('surrender-dialog').classList.add('hidden');
+      document.getElementById('settings-overlay').classList.add('hidden');
+      G.state = 'MENU';
+      G.players = [];
+      document.getElementById('menu-overlay').classList.remove('hidden');
+    });
 
     // Wind preset → show/hide custom inputs
     document.getElementById('settings-wind-preset').addEventListener('change', e => {

@@ -19,7 +19,10 @@
       <span id="top-turn-cycle"></span>
     </div>
     <div id="top-bar-centre" id="top-player-tiles"></div>
-    <div id="top-bar-right"><!-- reserved for future wind summary --></div>
+    <div id="top-bar-right">
+      <button id="settings-btn" class="top-bar-btn">Settings</button>
+      <button id="quit-battle-btn" class="top-bar-btn top-bar-quit">Quit</button>
+    </div>
   </div>
 
   <!-- Game canvas -->
@@ -64,7 +67,6 @@
       <button id="passive-equip-btn">Passive</button>
       <button id="fire-btn">Fire</button>
       <button id="surrender-btn">Surrender</button>
-      <button id="settings-btn">Settings</button>
     </div>
   </div>
 
@@ -75,6 +77,18 @@
       <p>Cash: $<span id="shop-cash"></span></p>
       <div id="shop-items"></div>
       <button id="shop-done-btn">Done</button>
+    </div>
+  </div>
+
+  <!-- Quit battle confirmation dialog -->
+  <div id="quit-dialog" class="hidden">
+    <div id="quit-panel">
+      <h2>Quit Battle?</h2>
+      <p>The battle will end with no winner. You'll return to the main menu.</p>
+      <div class="surrender-actions">
+        <button id="quit-confirm">Yes, quit</button>
+        <button id="quit-cancel">Keep playing</button>
+      </div>
     </div>
   </div>
 
@@ -194,9 +208,6 @@
           <button id="add-player-btn">+ Add Player</button>
         </div>
         <div id="game-options">
-          <label>Tanks
-            <input type="number" id="opt-tanks" min="1" max="20" value="3">
-          </label>
           <label>Environment
             <select id="opt-environment">
               <option value="random" selected>Random</option>
@@ -348,6 +359,9 @@
             </select>
           </label>
           <h4 style="width:100%;margin:12px 0 4px;color:var(--accent)">Economy</h4>
+          <label>Max tanks per player
+            <input type="number" id="opt-tanks" min="1" max="12" value="3">
+          </label>
           <label>Max tanks on screen
             <input type="number" id="opt-max-tanks" min="2" max="40" value="6">
           </label>
