@@ -29,6 +29,7 @@ export const G = {
   enableDebris: true,
   cloudDensity: 'light',
   postApocalypse: false,
+  dropOrder: 'grouped',
   maxTanksOnScreen: 6,
   interestRate: 0.05,
   weaponPriceInflation: false,

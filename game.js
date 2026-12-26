@@ -234,11 +234,13 @@ import {
     return r(templates)();
   }
 
-  function regenBattleName() {
+  // setVal: true  → also write to input.value (regen button, initial load)
+  //         false → only update placeholder (auto-triggered by terrain change)
+  function regenBattleName(setVal) {
     const profile = document.getElementById('opt-terrain').value || 'hilly';
     G.generatedBattleName = generateBattleName(profile);
     const input = document.getElementById('opt-battle-name');
-    // Only update the placeholder — never clear a name the user has already typed
+    if (setVal) input.value = G.generatedBattleName;
     input.placeholder = G.generatedBattleName;
   }
 
@@ -246,7 +248,7 @@ import {
     const profiles = Terrain.profileNames();
     const sel = document.getElementById('opt-terrain');
     sel.value = profiles[Math.floor(Math.random() * profiles.length)];
-    regenBattleName();
+    regenBattleName(true);  // initial page load — populate the field with a name
   }
 
   // ── Background generator ──────────────────────────────────────────────────
@@ -382,7 +384,7 @@ import {
 
     // Any advanced setting change → mark environment as Custom
     ['opt-terrain','opt-background','opt-cloud-density','opt-shot-wrap',
-     'opt-post-apocalypse','opt-flying-craft','opt-debris','opt-price-inflation'].forEach(id => {
+     'opt-post-apocalypse','opt-flying-craft','opt-debris','opt-drop-order','opt-price-inflation'].forEach(id => {
       document.getElementById(id).addEventListener('change', () => {
         document.getElementById('opt-environment').value = 'custom';
       });
@@ -452,7 +454,7 @@ import {
         list.classList.add('hidden');
       }
     });
-    document.getElementById('regen-name-btn').addEventListener('click', regenBattleName);
+    document.getElementById('regen-name-btn').addEventListener('click', () => regenBattleName(true));
     document.getElementById('opt-terrain').addEventListener('change', regenBattleName);
 
     document.getElementById('angle').addEventListener('input', onAngleSlider);
@@ -499,7 +501,9 @@ import {
     // Help system
     document.getElementById('help-btn').addEventListener('click', () => openHelp('overview'));
     document.getElementById('help-close-btn').addEventListener('click', () => {
-      document.getElementById('help-overlay').classList.add('hidden');
+      const ov = document.getElementById('help-overlay');
+      ov.classList.remove('slide-in');
+      setTimeout(() => ov.classList.add('hidden'), 450);
     });
 
     // Volume slider
@@ -884,6 +888,7 @@ import {
     G.enableDebris         = document.getElementById('opt-debris').value !== 'off';
     G.cloudDensity         = document.getElementById('opt-cloud-density').value;
     G.postApocalypse       = document.getElementById('opt-post-apocalypse').value === 'on';
+    G.dropOrder            = document.getElementById('opt-drop-order').value || 'grouped';
     G.maxTanksOnScreen     = parseInt(document.getElementById('opt-max-tanks').value, 10) || 6;
     G.interestRate         = Math.max(0, Math.min(20, parseInt(document.getElementById('opt-interest-rate').value, 10) || 5)) / 100;
     G.weaponPriceInflation = document.getElementById('opt-price-inflation').value === 'on';
@@ -1056,7 +1061,23 @@ import {
 
     redraw();
 
-    G.activeIdx = 0;
+    // Round 1: randomise starting player and tank so the first shot is never predictably player 0.
+    // Later rounds keep the existing order (player 0 always opens the round).
+    if (G.round === 1) {
+      const living = G.players.filter(p => p.lives > 0);
+      if (living.length > 0) {
+        const sp = living[Math.floor(Math.random() * living.length)];
+        G.activeIdx = G.players.indexOf(sp);
+        const aliveRoster = sp.tankRoster.filter(t => t.alive && t.hp > 0);
+        if (aliveRoster.length > 0) {
+          sp.activeTankIdx = sp.tankRoster.indexOf(
+            aliveRoster[Math.floor(Math.random() * aliveRoster.length)]
+          );
+        }
+      }
+    } else {
+      G.activeIdx = 0;
+    }
 
     if (G.postApocalypse) {
       beginBombardment(() => {
@@ -1072,10 +1093,30 @@ import {
   function placeRanks() {
     // Only place players who still have tanks
     const active = G.players.filter(p => p.lives > 0);
-    const n      = active.length;
     const margin = G.canvas.width * 0.08;
     const usableWidth = G.canvas.width - margin * 2;
 
+    if (G.dropOrder === 'random') {
+      // Flatten all alive tanks, assign evenly-spaced x positions, then shuffle
+      const allTanks = [];
+      active.forEach(p => p.tankRoster.forEach(t => { if (t.alive) allTanks.push(t); }));
+      const total = allTanks.length;
+      const positions = Array.from({ length: total }, (_, i) =>
+        margin + usableWidth * (i + 1) / (total + 1)
+      );
+      for (let i = positions.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [positions[i], positions[j]] = [positions[j], positions[i]];
+      }
+      allTanks.forEach((t, i) => {
+        t.x = positions[i];
+        t.y = Terrain.groundAt(t.x) - 8;
+      });
+      return;
+    }
+
+    // Grouped (default): each player gets an equal zone of the battlefield
+    const n = active.length;
     active.forEach((p, i) => {
       const zoneStart = margin + (usableWidth / n) * i;
       const zoneEnd   = margin + (usableWidth / n) * (i + 1);

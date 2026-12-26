@@ -742,6 +742,13 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   justify-content: center;
   background: rgba(0,0,0,0.6);
   z-index: 30;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s ease;
+}
+#help-overlay.slide-in {
+  opacity: 1;
+  pointer-events: all;
 }
 
 #help-panel {
@@ -752,6 +759,11 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   max-width: 640px;
   max-height: 80vh;
   overflow-y: auto;
+  transform: translateY(20px);
+  transition: transform 0.45s ease;
+}
+#help-overlay.slide-in #help-panel {
+  transform: translateY(0);
 }
 
 #help-tabs {
@@ -776,6 +788,39 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 #help-content th { color: var(--accent); }
 
 #help-close-btn { margin-top: 8px; }
+
+/* ── AI personality cards (Computers help tab) ── */
+.ai-cards { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+
+.ai-card {
+  background: rgba(255,255,255,0.04);
+  border: 1px solid var(--ui-border);
+  border-radius: 5px;
+  padding: 8px 12px;
+}
+
+.ai-card p { margin: 4px 0; }
+
+.ai-card-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.ai-name { font-weight: bold; font-size: 1.0em; color: var(--accent); }
+
+.ai-difficulty {
+  font-size: 0.72em;
+  padding: 1px 7px;
+  border-radius: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.ai-difficulty.easy         { background: rgba(96,224,96,0.18);  color: #80e880; border: 1px solid #60e06040; }
+.ai-difficulty.medium       { background: rgba(224,192,96,0.18); color: #e8d080; border: 1px solid #e0c06040; }
+.ai-difficulty.hard         { background: rgba(224,96,96,0.18);  color: #e88080; border: 1px solid #e0606040; }
+.ai-difficulty.unpredictable{ background: rgba(192,96,224,0.18); color: #cc88e8; border: 1px solid #c060e040; }
 
 /* ── Shop sell button ── */
 .shop-sell-btn { color: var(--danger); border-color: var(--danger); padding: 2px 6px; font-size: 0.75em; }

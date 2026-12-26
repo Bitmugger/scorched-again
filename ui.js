@@ -283,6 +283,10 @@ function doLoadGame(save) {
 function openHelp(tab) {
   const overlay = document.getElementById('help-overlay');
   overlay.classList.remove('hidden');
+  // Trigger slide-in transition after display:none is cleared
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => overlay.classList.add('slide-in'));
+  });
   renderHelpTab(tab || 'overview');
 
   document.querySelectorAll('.help-tab').forEach(btn => {
@@ -394,6 +398,68 @@ function renderHelpTab(tab) {
         weaponDesc(w) + '</td></tr>';
     }).join('');
     el.innerHTML = '<table><tr><th>Weapon</th><th>Cost</th><th>Damage</th><th>Radius</th><th>Effect</th></tr>' + rows + '</table>';
+  } else if (tab === 'computers') {
+    el.innerHTML = `
+      <p>When you add a computer player you can choose its personality. Each personality has a distinct playstyle, accuracy, and tactical preference.</p>
+      <div class="ai-cards">
+
+        <div class="ai-card">
+          <div class="ai-card-header"><span class="ai-name">Recruit</span><span class="ai-difficulty easy">Easy</span></div>
+          <p><em>Fresh out of training. Enthusiastic but wayward.</em></p>
+          <p><strong>Style:</strong> Picks a random target and fires with poor aim (up to ±100 m, ±20 km/h wind error). Switches to a new random target after 3 consecutive misses.</p>
+          <p><strong>Tips:</strong> Recruit is mostly harmless but occasionally lands a lucky shot. Great for introducing new players — it creates activity without dominating.</p>
+        </div>
+
+        <div class="ai-card">
+          <div class="ai-card-header"><span class="ai-name">Grunt</span><span class="ai-difficulty medium">Medium</span></div>
+          <p><em>Steady, methodical, and closer to accurate than you'd like.</em></p>
+          <p><strong>Style:</strong> Always targets the closest enemy. Fires with moderate noise (±50 m, ±10 km/h). Switches target after 3 misses. Chooses the heaviest weapon it can afford.</p>
+          <p><strong>Tips:</strong> Stay mobile. Grunt's bracket-and-correct approach means it gets more accurate over time. It won't change targets unless it has to — use that predictability against it.</p>
+        </div>
+
+        <div class="ai-card">
+          <div class="ai-card-header"><span class="ai-name">Ricochet</span><span class="ai-difficulty medium">Medium</span></div>
+          <p><em>A specialist who loves unorthodox angles.</em></p>
+          <p><strong>Style:</strong> Prefers Bounce Rounds when available, using high precision with them (±10 m). Falls back to Grunt-level aim with standard weapons.</p>
+          <p><strong>Tips:</strong> If Ricochet is using Bounce Rounds, expect shots from unexpected directions. Terrain carving can limit its bounce paths. Buy it out of Bounce Rounds and it becomes a standard Grunt.</p>
+        </div>
+
+        <div class="ai-card">
+          <div class="ai-card-header"><span class="ai-name">Wildcard</span><span class="ai-difficulty medium">Medium</span></div>
+          <p><em>Unpredictable by design — you never know which version shows up.</em></p>
+          <p><strong>Style:</strong> Randomly chooses Grunt or Ricochet tactics on each engagement. Mode can change after 3 misses.</p>
+          <p><strong>Tips:</strong> You can't rely on consistent behaviour. Watch what weapon it selects — that hints at which mode it's currently running. Difficulty is effectively "medium but surprising".</p>
+        </div>
+
+        <div class="ai-card">
+          <div class="ai-card-header"><span class="ai-name">Berserker</span><span class="ai-difficulty unpredictable">Unpredictable</span></div>
+          <p><em>All rage, no plan. Switches target the moment something goes wrong.</em></p>
+          <p><strong>Style:</strong> Switches target after every single miss (not 3). Poor aim (±100 m). Has a 25% chance to target a random player instead of the closest. Chaos is the strategy.</p>
+          <p><strong>Tips:</strong> You might not even be in its sights. Berserker is a danger to everyone on the field, including itself. In multiplayer it's a wildcard disruptor — stay low and let it cause havoc.</p>
+        </div>
+
+        <div class="ai-card">
+          <div class="ai-card-header"><span class="ai-name">Wrecker</span><span class="ai-difficulty medium">Medium–Hard</span></div>
+          <p><em>Interested in the landscape as much as in you.</em></p>
+          <p><strong>Style:</strong> Targets the closest enemy but has a 25% chance per shot (up to 3 in a row) of using a terrain weapon — Napalm, Mud, Dirt, etc. Decent aim (±50 m).</p>
+          <p><strong>Tips:</strong> Wrecker will bury you or carve away your cover. Keep moving and don't rely on terrain protection. Its terrain phases are burst-style — if it starts reshaping the land, expect 2–3 more in a row.</p>
+        </div>
+
+        <div class="ai-card">
+          <div class="ai-card-header"><span class="ai-name">Marksman</span><span class="ai-difficulty hard">Hard</span></div>
+          <p><em>Patient. Precise. Occasionally perfect.</em></p>
+          <p><strong>Style:</strong> Targets the closest enemy with Grunt-level aim, but has a 25% chance of a mathematically perfect solve (zero error). Once it enters perfect mode it stays there until it hits.</p>
+          <p><strong>Tips:</strong> Marksman is the most dangerous personality at close range. When it locks on with a perfect solve, there is no avoiding the shot — destroy it first or use a Shield.</p>
+        </div>
+
+        <div class="ai-card">
+          <div class="ai-card-header"><span class="ai-name">Random Computer</span><span class="ai-difficulty unpredictable">Variable</span></div>
+          <p><em>A mystery box. Even the computer doesn't know what it is yet.</em></p>
+          <p><strong>Style:</strong> Secretly picks one of the 7 personalities above at the start of each battle and plays as that type for the entire game. Its true identity is never revealed.</p>
+          <p><strong>Tips:</strong> Watch the first few shots carefully — the aim error and target-switching behaviour will give away its type. Treat it as an unknown threat until you've identified it.</p>
+        </div>
+
+      </div>`;
   } else if (tab === 'history') {
     var history = [];
     try { history = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); } catch (e) {}
