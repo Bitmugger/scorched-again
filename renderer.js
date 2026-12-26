@@ -828,6 +828,47 @@ function drawMushrooms() {
   G.mushrooms = G.mushrooms.filter(mc => drawMushroomCloud(mc));
 }
 
+// ── Floating damage numbers ───────────────────────────────────────────────
+// 60 fps × 2 s = 120 frames
+const DAMAGE_NUMBER_LIFE = 120;
+
+export function spawnDamageNumber(x, y, amount, isSelf) {
+  if (!G.floatingDamageNumbers) G.floatingDamageNumbers = [];
+  // Offset numbers that land very close to each other so they don't fully overlap.
+  const nearby = G.floatingDamageNumbers.filter(n => Math.abs(n.x - x) < 24 && n.age < 20);
+  const offsetX = nearby.length * 20 - nearby.length * 10;
+  G.floatingDamageNumbers.push({ x: x + offsetX, y, amount, isSelf, age: 0, maxAge: DAMAGE_NUMBER_LIFE });
+}
+
+function drawDamageNumbers() {
+  if (!G.floatingDamageNumbers || !G.floatingDamageNumbers.length) return;
+  const ctx = G.ctx;
+  ctx.save();
+  ctx.font = 'bold 22px sans-serif';
+  ctx.textAlign = 'center';
+
+  G.floatingDamageNumbers = G.floatingDamageNumbers.filter(n => {
+    const progress = n.age / n.maxAge;      // 0 → 1
+    const alpha = Math.max(0, 1 - progress);
+    const floatY = n.y - progress * 60;     // rise 60 px over lifetime
+
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = n.isSelf ? '#ffaa00' : '#ff4444';
+    // Outline for readability
+    ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+    ctx.lineWidth = 3;
+    const label = `-${Math.round(n.amount)}`;
+    ctx.strokeText(label, n.x, floatY);
+    ctx.fillText(label, n.x, floatY);
+
+    n.age++;
+    return n.age < n.maxAge;
+  });
+
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
 function redraw() {
   G.ctx.clearRect(0, 0, G.canvas.width, G.canvas.height);
   drawSky();               // sky gradient + stars/clouds
@@ -845,6 +886,7 @@ function redraw() {
   drawMushrooms();         // mushroom clouds above everything
   drawMessages();          // prize/event messages on top of everything
   drawActiveTankMarker();  // active-tank chevrons on top of everything
+  drawDamageNumbers();     // floating damage numbers — topmost layer
 }
 
 function drawActiveTankMarker() {
@@ -1167,5 +1209,6 @@ export {
   drawParachute,
   drawTanks,
   drawBombs,
+  spawnDamageNumber,
   MUSHROOM_SCALES,
 };

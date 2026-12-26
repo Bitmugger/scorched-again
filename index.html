@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scorched Again</title>
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 
@@ -142,7 +142,7 @@
     <div id="settings-panel">
       <h2>Settings</h2>
 
-      <h3>Players</h3>
+      <h3>Teams</h3>
       <div id="settings-player-rows"></div>
 
       <h3>Wind</h3>
@@ -237,9 +237,9 @@
       <p class="subtitle">The mother of all web games.</p>
       <div id="main-opts">
         <div id="player-setup">
-          <h3>Players</h3>
+          <h3>Teams</h3>
           <div id="player-rows"></div>
-          <button id="add-player-btn">+ Add Player</button>
+          <button id="add-player-btn">+ Add Team</button>
         </div>
         <div id="game-options">
           <label>Environment
@@ -392,13 +392,15 @@
               <option value="random">Random</option>
             </select>
           </label>
-          <h4 style="width:100%;margin:12px 0 4px;color:var(--accent)">Economy</h4>
-          <label>Max tanks per player
+          <h4 style="width:100%;margin:12px 0 4px;color:var(--accent)">Battle Roster</h4>
+          <label>Max tanks per team
             <input type="number" id="opt-tanks" min="1" max="12" value="3">
           </label>
           <label>Max tanks on screen
             <input type="number" id="opt-max-tanks" min="2" max="40" value="6">
           </label>
+          <p style="width:100%;font-size:0.78em;opacity:0.6;margin:2px 0 4px">Battlefield cap: 12 tanks total at once.</p>
+          <h4 style="width:100%;margin:12px 0 4px;color:var(--accent)">Economy</h4>
           <label>Rewards
             <select id="opt-reward-mode">
               <option value="fixed" selected>Fixed ($1,000)</option>
@@ -411,8 +413,8 @@
           </label>
           <label>Equipment Price Inflation
             <select id="opt-price-inflation">
-              <option value="off" selected>Off</option>
-              <option value="on">On</option>
+              <option value="off">Off</option>
+              <option value="on" selected>On</option>
             </select>
           </label>
         </div>
@@ -441,7 +443,7 @@
       <div id="help-tabs">
         <button class="help-tab active" data-tab="overview">Overview</button>
         <button class="help-tab" data-tab="environments">Environments</button>
-        <button class="help-tab" data-tab="scoring">Scoring</button>
+        <button class="help-tab" data-tab="scoring">Scoring / Economy</button>
         <button class="help-tab" data-tab="weapons">Weapons</button>
         <button class="help-tab" data-tab="computers">Computers</button>
         <button class="help-tab" data-tab="history">History</button>
@@ -453,6 +455,6 @@
 
 </div>
 
-<script type="module" src="game.js?v=9"></script>
+<script type="module" src="game.js?v=10"></script>
 </body>
 </html>

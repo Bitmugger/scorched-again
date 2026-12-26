@@ -4,9 +4,8 @@
 //   { angleDeg, power, weaponId }
 // where state is the full game state snapshot passed by game.js.
 //
-// Original archetypes: Moron, Shooter, Tosser, Spoiler, Cyborg
-// New personalities: Grunt, Ricochet, Recruit, Wildcard, Berserker, Wrecker, Marksman
-// Plus: Random Computer (resolves to one of the 7 new types at game start)
+// Personalities: Grunt, Ricochet, Recruit, Wildcard, Berserker, Wrecker, Marksman
+// Plus: Random Computer (resolves to one of the 7 types at game start)
 
   // ── Shared helpers ────────────────────────────────────────────────────────
 
@@ -130,9 +129,8 @@ export function nearestObstacleX(state, player, firingAngleDeg) {
     return { angleDeg: clearAngle, power: 20 + Math.random() * 20, weaponId: clearerWeapon || 'baby-missile' };
   }
 
-  // ── Original archetypes ────────────────────────────────────────────────────
-
-  function moron(state, player) {
+  // ── Fallback for unknown types ─────────────────────────────────────────────
+  function randomFire(state, player) {
     return {
       angleDeg: Math.random() * 178 + 1,
       power:    Math.random() * 99  + 1,
@@ -140,51 +138,7 @@ export function nearestObstacleX(state, player, firingAngleDeg) {
     };
   }
 
-  function shooter(state, player) {
-    const target = pickTarget(state, player);
-    if (!target) return moron(state, player);
-    const dx = target.x - player.x;
-    const dy = player.y - target.y;
-    let angleDeg = Math.atan2(dy, Math.abs(dx)) * 180 / Math.PI;
-    if (dx < 0) angleDeg = 180 - angleDeg;
-    return { angleDeg, power: 50 + Math.random() * 20, weaponId: 'baby-missile' };
-  }
-
-  function tosser(state, player) {
-    const target = pickTarget(state, player);
-    if (!target) return moron(state, player);
-    const mem = player.aiMemory || (player.aiMemory = { angleDeg: 90, power: 50, lastDeltaX: null });
-    if (mem.lastDeltaX !== null) {
-      if (Math.abs(mem.lastDeltaX) > 20) {
-        mem.power = Math.min(100, Math.max(1, mem.power + (mem.lastDeltaX > 0 ? 3 : -3)));
-      }
-    }
-    const dx = target.x - player.x;
-    const dy = player.y - target.y;
-    let baseAngle = Math.atan2(dy, Math.abs(dx)) * 180 / Math.PI;
-    if (dx < 0) baseAngle = 180 - baseAngle;
-    mem.angleDeg = baseAngle + (Math.random() - 0.5) * 10;
-    return { angleDeg: Math.max(1, Math.min(179, mem.angleDeg)), power: mem.power, weaponId: 'baby-missile' };
-  }
-
-  function spoiler(state, player) {
-    const target = pickTarget(state, player);
-    if (!target) return moron(state, player);
-    return solveWithNoise(state, player, target, 0, 0, 'baby-missile');
-  }
-
-  function cyborg(state, player) {
-    if (player.lastAttacker) {
-      const attacker = state.players.find(p => p.id === player.lastAttacker);
-      if (attacker && attacker.hp > 0) player._preferredTarget = attacker.id;
-    } else {
-      const weakest = state.players.filter(p => p.id !== player.id && p.hp > 0).sort((a, b) => a.hp - b.hp)[0];
-      if (weakest) player._preferredTarget = weakest.id;
-    }
-    return spoiler(state, player);
-  }
-
-  // ── New personalities ──────────────────────────────────────────────────────
+  // ── Personalities ──────────────────────────────────────────────────────────
 
   function ensureMemory(player) {
     if (!player.aiMemory || typeof player.aiMemory !== 'object') player.aiMemory = {};
@@ -375,18 +329,13 @@ export function nearestObstacleX(state, player, firingAngleDeg) {
 
   // ── Public API ─────────────────────────────────────────────────────────────
 export const ARCHETYPES = {
-    moron:      { label: 'Moron',      fn: moron },
-    shooter:    { label: 'Shooter',    fn: shooter },
-    tosser:     { label: 'Tosser',     fn: tosser },
-    spoiler:    { label: 'Spoiler',    fn: spoiler },
-    cyborg:     { label: 'Cyborg',     fn: cyborg },
-    grunt:      { label: 'Grunt',      fn: grunt },
-    ricochet:   { label: 'Ricochet',   fn: ricochet },
-    recruit:    { label: 'Recruit',    fn: recruit },
-    wildcard:   { label: 'Wildcard',   fn: wildcard },
-    berserker:  { label: 'Berserker',  fn: berserker },
-    wrecker:    { label: 'Wrecker',    fn: wrecker },
-    marksman:   { label: 'Marksman',   fn: marksman },
+    grunt:      { label: 'Grunt',           fn: grunt },
+    ricochet:   { label: 'Ricochet',        fn: ricochet },
+    recruit:    { label: 'Recruit',         fn: recruit },
+    wildcard:   { label: 'Wildcard',        fn: wildcard },
+    berserker:  { label: 'Berserker',       fn: berserker },
+    wrecker:    { label: 'Wrecker',         fn: wrecker },
+    marksman:   { label: 'Marksman',        fn: marksman },
     'random-cpu': { label: 'Random Computer', fn: null },
   };
 
@@ -402,8 +351,8 @@ export function choose(state, player) {
       player.aiType = mem.resolvedType;
     }
 
-    const arch = ARCHETYPES[player.aiType] || ARCHETYPES.moron;
-    if (!arch.fn) return moron(state, player);
+    const arch = ARCHETYPES[player.aiType] || ARCHETYPES.recruit;
+    if (!arch.fn) return randomFire(state, player);
     const shot = arch.fn(state, player);
     // Check terrain occlusion before firing
     const covered = handleCovered(state, player, shot.angleDeg);

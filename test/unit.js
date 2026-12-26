@@ -344,13 +344,22 @@ console.log('\nAI.list():');
 
 test('returns expected archetypes', () => {
   const list = AI.list();
-  assert.ok(list.length >= 5, `should have at least 5 archetypes, got ${list.length}`);
+  assert.ok(list.length >= 7, `should have at least 7 archetypes, got ${list.length}`);
   const ids = list.map(a => a.id);
-  assert.ok(ids.includes('moron'), 'should include moron');
-  assert.ok(ids.includes('shooter'), 'should include shooter');
-  assert.ok(ids.includes('tosser'), 'should include tosser');
-  assert.ok(ids.includes('spoiler'), 'should include spoiler');
-  assert.ok(ids.includes('cyborg'), 'should include cyborg');
+  assert.ok(ids.includes('grunt'),      'should include grunt');
+  assert.ok(ids.includes('ricochet'),   'should include ricochet');
+  assert.ok(ids.includes('recruit'),    'should include recruit');
+  assert.ok(ids.includes('wildcard'),   'should include wildcard');
+  assert.ok(ids.includes('berserker'),  'should include berserker');
+  assert.ok(ids.includes('wrecker'),    'should include wrecker');
+  assert.ok(ids.includes('marksman'),   'should include marksman');
+  assert.ok(ids.includes('random-cpu'), 'should include random-cpu');
+  // Legacy personalities removed:
+  assert.ok(!ids.includes('moron'),   'moron should be removed');
+  assert.ok(!ids.includes('shooter'), 'shooter should be removed');
+  assert.ok(!ids.includes('tosser'),  'tosser should be removed');
+  assert.ok(!ids.includes('spoiler'), 'spoiler should be removed');
+  assert.ok(!ids.includes('cyborg'),  'cyborg should be removed');
 });
 
 test('each archetype has id and label', () => {

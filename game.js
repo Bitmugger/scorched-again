@@ -31,6 +31,7 @@ import {
   drawBurningFlames, drawSweeps, drawMines, drawMud, drawNapalmLayer,
   spawnMushroomCloud, drawMushrooms, redraw,
   drawActiveTankMarker, drawTankBody, drawParachute, drawTanks,
+  spawnDamageNumber,
   MUSHROOM_SCALES,
 } from './renderer.js';
 import {
@@ -99,6 +100,11 @@ import {
       }
       tank.hp -= actualDmg;
       p.lastAttacker = shooter ? shooter.id : null;
+      // Floating damage number
+      if (actualDmg > 0) {
+        const isSelf = !!(shooter && shooter.id === p.id);
+        spawnDamageNumber(tank.x, tank.y - 20, actualDmg, isSelf);
+      }
       if (tank.hp <= 0) {
         tank.hp = 0;
         tank.alive = false;
@@ -846,8 +852,8 @@ import {
 
   // ── Menu ──────────────────────────────────────────────────────────────────
   const DEFAULT_PLAYERS = [
-    { name: 'Player 1', type: 'human' },
-    { name: 'Player 2', type: 'human' },
+    { name: 'Team 1', type: 'human' },
+    { name: 'Team 2', type: 'human' },
   ];
 
   let playerDefs = DEFAULT_PLAYERS.map(p => ({ ...p }));
@@ -908,7 +914,7 @@ import {
 
     document.getElementById('add-player-btn').onclick = () => {
       if (playerDefs.length < 10) {
-        playerDefs.push({ name: `Player ${playerDefs.length + 1}`, type: 'human' });
+        playerDefs.push({ name: `Team ${playerDefs.length + 1}`, type: 'human' });
         buildMenu();
       }
     };
@@ -1007,7 +1013,7 @@ import {
       const lower = Math.floor(G.maxTanksOnScreen / nPlayers) * nPlayers || nPlayers;
       const upper = Math.ceil(G.maxTanksOnScreen / nPlayers) * nPlayers;
       const correction = Math.abs(lower - G.maxTanksOnScreen) <= Math.abs(upper - G.maxTanksOnScreen) ? lower : upper;
-      const yes = confirm(`Max tanks on screen (${maxTanksOnScreen}) is not a multiple of player count (${nPlayers}).\n\nCorrect to ${correction}?`);
+      const yes = confirm(`Max tanks on screen (${G.maxTanksOnScreen}) is not a multiple of player count (${nPlayers}).\n\nCorrect to ${correction}?`);
       if (yes) {
         G.maxTanksOnScreen = correction;
         document.getElementById('opt-max-tanks').value = correction;
@@ -1017,7 +1023,7 @@ import {
     G.players = playerDefs.map((def, i) => {
       const p = {
         id:          i,
-        name:        def.name || `Player ${i + 1}`,
+        name:        def.name || `Team ${i + 1}`,
         aiType:      def.type !== 'human' ? def.type : null,
         colour:      PLAYER_COLOURS[i % PLAYER_COLOURS.length],
         lives:       def.tanks || G.tanksPerPlayer,

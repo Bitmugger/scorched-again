@@ -104,4 +104,7 @@ export const G = {
   fuelMoving: false,
   fuelUsed: 0,
   fuelMax: 0,
+
+  // ── Floating damage numbers ──
+  floatingDamageNumbers: [],   // { x, y, amount, isSelf, age, maxAge }
 };

@@ -371,18 +371,19 @@ function renderHelpTab(tab) {
       <p>Scorched Again is a turn-based artillery game. Players take turns aiming and firing at each other. The last tank standing wins the battle.</p>
       <h3>How it works</h3>
       <ul style="margin:8px 0 0 16px;line-height:1.8">
-        <li><strong>Turn</strong> — one player aims and fires once</li>
-        <li><strong>Round</strong> — every living player takes one turn (a full cycle)</li>
-        <li><strong>Battle</strong> — all rounds until one player (or none) is left standing</li>
+        <li><strong>Turn</strong> — one team aims and fires once</li>
+        <li><strong>Round</strong> — every living team takes one turn (a full cycle)</li>
+        <li><strong>Battle</strong> — all rounds until one team (or none) is left standing</li>
       </ul>
-      <p style="margin-top:8px">Each player has a number of tanks (lives). Lose a tank each time you are eliminated in a battle. The game continues with new battles until only one player has tanks remaining.</p>
+      <p style="margin-top:8px">Each team has a number of tanks (lives). Lose a tank each time you are eliminated in a battle. The game continues with new battles until only one team has tanks remaining.</p>
       <h3>Controls</h3>
       <ul style="margin:8px 0 0 16px;line-height:1.8">
         <li>Arrow Left/Right — adjust aim angle</li>
         <li>Arrow Up/Down — adjust power</li>
         <li>Space — fire</li>
-        <li>Click the angle display — flip direction</li>
-        <li>Shop button — buy/sell equipment between turns</li>
+        <li>Tab — cycle tank focus forward (your tanks)</li>
+        <li>Shift-Tab — cycle tank focus backward</li>
+        <li>Hold Shift — reveal all tank names and health bars</li>
       </ul>
       <h3>Economy</h3>
       <p>Earn cash by killing enemies (+$500) and surviving a battle (+$200). Spend it at the Shop on weapons and equipment.</p>`;
@@ -413,10 +414,25 @@ function renderHelpTab(tab) {
   } else if (tab === 'scoring') {
     el.innerHTML = `
       <p>Three scoring modes are available. Points are tallied across the battle.</p>
+      <h3>Scoring</h3>
       <ul style="margin:8px 0 0 16px;line-height:1.8">
         <li><strong>Kills</strong> — +100 per enemy tank destroyed, +250 for aircraft/balloons, −100 for destroying your own tank (unless Self-Destruct is used).</li>
         <li><strong>Damage</strong> — +1 point per HP of damage dealt to enemy tanks, +250 for aircraft/balloons, −100 for self-kill.</li>
         <li><strong>Money</strong> — Score equals total kill reward cash earned. Destroying your own tank deducts what that kill would have been worth.</li>
+        <li><strong>Self-Destruct</strong> — Destroys your tank but awards no kill or score to any enemy.</li>
+      </ul>
+      <h3>Economy</h3>
+      <ul style="margin:8px 0 0 16px;line-height:1.8">
+        <li><strong>Interest</strong> — Applied to cash on hand at the end of each round (default 5%). Example: $1,000 at 5% → $1,050 next round.</li>
+        <li><strong>Kill Rewards</strong> — Three modes:
+          <ul style="margin:4px 0 0 16px;line-height:1.8">
+            <li><em>Fixed</em> — $1,000 per kill, every round.</li>
+            <li><em>Progressive (kills)</em> — Reward scales with the total kill count this match. Caps at $5,000 per kill.</li>
+            <li><em>Progressive (rounds)</em> — Reward scales with the current round number. Caps at $5,000 per kill.</li>
+          </ul>
+        </li>
+        <li>Destroying your own tank still increments the kill counter but pays out nothing.</li>
+        <li>The current kill reward value is shown in the top status bar during battle.</li>
       </ul>`;
   } else if (tab === 'weapons') {
     function dmgRating(d) {
@@ -541,7 +557,7 @@ function renderHelpTab(tab) {
     if (searchEl) searchEl.addEventListener('input', e => renderAll(e.target.value));
   } else if (tab === 'computers') {
     el.innerHTML = `
-      <p>When you add a computer player you can choose its personality. Each personality has a distinct playstyle, accuracy, and tactical preference.</p>
+      <p>When you add a computer team you can choose its personality. Each personality has a distinct playstyle, accuracy, and tactical preference.</p>
       <div class="ai-cards">
 
         <div class="ai-card">

@@ -8,7 +8,7 @@ import * as Weapons from './weapons.js';
 import * as Terrain from './terrain.js';
 import * as Physics from './physics.js';
 import { G } from './state.js';
-import { redraw, spawnMushroomCloud } from './renderer.js';
+import { redraw, spawnMushroomCloud, spawnDamageNumber } from './renderer.js';
 import {
   applySplashDamage, forEachTank, findTankAt, snapTanksToTerrain,
   checkMineBurial, checkMineSupport, placeRanks, applyFallDamage, playSound,
@@ -1359,6 +1359,10 @@ function animateNapalmFlow(impactX, weapon, shooter, done) {
         }
         tank.hp -= actualDmg;
         p.lastAttacker = shooter.id;
+        // Floating damage number for napalm tick
+        if (actualDmg > 0) {
+          spawnDamageNumber(tank.x, tank.y - 20, actualDmg, shooter.id === p.id);
+        }
         if (tank.hp <= 0) {
           tank.hp = 0;
           tank.alive = false;
