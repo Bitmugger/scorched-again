@@ -831,6 +831,9 @@ function drawMushrooms() {
 // ── Floating damage numbers ───────────────────────────────────────────────
 // 60 fps × 2 s = 120 frames
 const DAMAGE_NUMBER_LIFE = 120;
+// NOTE: spawnDamageNumber uses `export function` above — do NOT also list it
+// in the export{} block at the bottom of this file or it will be a duplicate
+// export SyntaxError that kills the entire module graph silently.
 
 export function spawnDamageNumber(x, y, amount, isSelf) {
   if (!G.floatingDamageNumbers) G.floatingDamageNumbers = [];
