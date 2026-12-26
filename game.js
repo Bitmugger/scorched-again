@@ -42,7 +42,7 @@ const Game = (() => {
 
   // ── Extended state variables ──────────────────────────────────────────────
   let balloonMaxWindKmh  = 20;
-  let shotWrap           = false;
+  let shotWrap           = 'off';
   let enableDebris       = true;
   let cloudDensity       = 'light';
   let postApocalypse     = false;
@@ -1575,7 +1575,7 @@ const Game = (() => {
 
     // Read new advanced settings
     balloonMaxWindKmh    = parseInt(document.getElementById('opt-balloon-wind').value, 10) || 20;
-    shotWrap             = document.getElementById('opt-shot-wrap').value === 'on';
+    shotWrap             = document.getElementById('opt-shot-wrap').value;
     enableDebris         = document.getElementById('opt-debris').value !== 'off';
     cloudDensity         = document.getElementById('opt-cloud-density').value;
     postApocalypse       = document.getElementById('opt-post-apocalypse').value === 'on';
@@ -2401,10 +2401,15 @@ const Game = (() => {
       wind, gravity,
       canvasWidth: canvas.width, canvasHeight: canvas.height,
       onStep(px, py, vx_ms, vy_ms) {
-        // Shot wrap at left/right edges
-        if (shotWrap) {
+        // Shot edge modes: wrap, bounce, or fall off
+        if (shotWrap === 'wrap') {
           while (px < 0) px += canvas.width;
           while (px > canvas.width) px -= canvas.width;
+        } else if (shotWrap === 'bounce') {
+          if (px <= 0 || px >= canvas.width) {
+            vx_ms = -vx_ms;
+            px = px <= 0 ? -px : 2 * canvas.width - px;
+          }
         }
 
         trail.push({ x: px, y: py });
@@ -2416,8 +2421,8 @@ const Game = (() => {
         }
         prevVy = vy_ms;
 
-        // Off-screen: stop (when no wrap, still stop at edges)
-        if (!shotWrap && (px < 0 || px > canvas.width)) return false;
+        // Off-screen: stop (when no wrap/bounce, stop at edges)
+        if (shotWrap === 'off' && (px < 0 || px > canvas.width)) return false;
         if (py > canvas.height + 50) return false;
 
         // Ground impact
