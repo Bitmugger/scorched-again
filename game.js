@@ -949,6 +949,15 @@ const Game = (() => {
       document.getElementById('opt-gravity').value = 'custom';
     });
     document.getElementById('fire-btn').addEventListener('click', onFire);
+    document.getElementById('use-equipment-btn').addEventListener('click', () => {
+      if (state !== 'AIM') return;
+      const player = players[activeIdx];
+      if (!player || player.aiType) return;
+      openEquipmentOverlay(player);
+    });
+    document.getElementById('equipment-close-btn').addEventListener('click', () => {
+      document.getElementById('equipment-overlay').classList.add('hidden');
+    });
     document.getElementById('shop-btn').addEventListener('click', () => {
       if (state !== 'AIM') return;
       const player = players[activeIdx];
@@ -995,6 +1004,11 @@ const Game = (() => {
 
     document.getElementById('angle').addEventListener('input', onAngleSlider);
     document.getElementById('power').addEventListener('input', e => {
+      // Enforce power cap
+      if (state === 'AIM' && players[activeIdx]) {
+        const maxPower = Math.max(20, players[activeIdx].hp);
+        if (parseInt(e.target.value) > maxPower) e.target.value = maxPower;
+      }
       document.getElementById('power-value').textContent = e.target.value;
     });
     document.getElementById('angle-indicator').addEventListener('click', flipAimDir);
@@ -1322,7 +1336,8 @@ const Game = (() => {
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       const el = document.getElementById('power');
-      el.value = Math.min(100, parseInt(el.value, 10) + 1);
+      const maxPower = Math.max(20, players[activeIdx].hp);
+      el.value = Math.min(maxPower, parseInt(el.value, 10) + 1);
       document.getElementById('power-value').textContent = el.value;
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -1789,9 +1804,11 @@ const Game = (() => {
       document.getElementById('player-lives').innerHTML = livesHTML;
     }
 
-    // Show/hide shop button based on AI status
+    // Show/hide shop and equipment buttons based on AI status
     const shopBtn = document.getElementById('shop-btn');
     if (shopBtn) shopBtn.classList.toggle('hidden', !!player.aiType);
+    const equipBtn = document.getElementById('use-equipment-btn');
+    if (equipBtn) equipBtn.classList.toggle('hidden', !!player.aiType);
 
     updateWindDisplay();
     drawWindsock();
@@ -1806,6 +1823,9 @@ const Game = (() => {
     document.getElementById('power-value').textContent = lastPower;
     updateAimDisplay();
 
+    // Apply power cap based on HP
+    updatePowerCap(player);
+
     // Restore last weapon selection
     if (player.lastWeaponId) {
       const sel = document.getElementById('weapon-select');
@@ -1817,6 +1837,89 @@ const Game = (() => {
     if (player.aiType) {
       setTimeout(() => aiTakeTurn(player), 800);
     }
+  }
+
+  // ── Power cap based on HP ──────────────────────────────────────────────────
+  function updatePowerCap(player) {
+    const maxPower = Math.max(20, player.hp);
+    const powerSlider = document.getElementById('power');
+    powerSlider.max = maxPower;
+    if (parseInt(powerSlider.value) > maxPower) {
+      powerSlider.value = maxPower;
+      document.getElementById('power-value').textContent = maxPower;
+    }
+    // Visual gradient: blue up to maxPower%, grey above
+    const maxPct = (maxPower / 100) * 100;
+    powerSlider.style.background = `linear-gradient(to right, #4a9eff 0%, #4a9eff ${maxPct}%, #444 ${maxPct}%, #444 100%)`;
+  }
+
+  // ── Equipment overlay ────────────────────────────────────────────────────
+  function openEquipmentOverlay(player) {
+    const overlay = document.getElementById('equipment-overlay');
+    const itemsEl = document.getElementById('equipment-items');
+    overlay.classList.remove('hidden');
+
+    function refresh() {
+      itemsEl.innerHTML = '';
+      // List utility items that have repairHp
+      const repairItems = Object.keys(player.inventory).filter(id => {
+        const w = Weapons.get(id);
+        return w && w.utility && w.repairHp;
+      });
+
+      if (repairItems.length === 0) {
+        itemsEl.innerHTML = '<p style="opacity:0.6;font-size:0.85em">No repair equipment available.</p>';
+        return;
+      }
+
+      repairItems.forEach(id => {
+        const w = Weapons.get(id);
+        const qty = player.inventory[id] || 0;
+        const div = document.createElement('div');
+        div.className = 'equip-item';
+
+        div.innerHTML = `<span class="item-name">${w.name}</span><span class="item-qty">x${qty}</span>`;
+
+        const useBtn = document.createElement('button');
+        useBtn.textContent = 'Use';
+        useBtn.disabled = qty <= 0 || player.hp >= 100;
+        useBtn.addEventListener('click', () => {
+          if (player.hp >= 100) return;
+          player.hp = Math.min(100, player.hp + w.repairHp);
+          Shop.consume(player, id);
+          document.getElementById('player-health').textContent = `HP: ${player.hp}`;
+          updatePowerCap(player);
+          refresh();
+        });
+        div.appendChild(useBtn);
+
+        // Repair Max button for standard repair kits
+        if (w.repairHp < 100 && qty > 1) {
+          const maxBtn = document.createElement('button');
+          maxBtn.textContent = 'Repair Max';
+          const needed = Math.ceil((100 - player.hp) / w.repairHp);
+          maxBtn.disabled = player.hp >= 100;
+          maxBtn.addEventListener('click', () => {
+            if (player.hp >= 100) return;
+            const kitsNeeded = Math.ceil((100 - player.hp) / w.repairHp);
+            const available = player.inventory[id] || 0;
+            const toUse = Math.min(kitsNeeded, available);
+            for (let i = 0; i < toUse; i++) {
+              player.hp = Math.min(100, player.hp + w.repairHp);
+              Shop.consume(player, id);
+            }
+            document.getElementById('player-health').textContent = `HP: ${player.hp}`;
+            updatePowerCap(player);
+            refresh();
+          });
+          div.appendChild(maxBtn);
+        }
+
+        itemsEl.appendChild(div);
+      });
+    }
+
+    refresh();
   }
 
   function populateWeaponSelect(player) {
@@ -1841,13 +1944,31 @@ const Game = (() => {
   }
 
   function aiTakeTurn(player) {
+    // AI uses repair kits if HP < 60
+    if (player.hp < 60) {
+      // Try super repair kit first
+      if (player.inventory['repair-kit-super'] > 0) {
+        player.hp = Math.min(100, player.hp + 100);
+        Shop.consume(player, 'repair-kit-super');
+        document.getElementById('player-health').textContent = `HP: ${player.hp}`;
+        updatePowerCap(player);
+      } else if (player.inventory['repair-kit'] > 0) {
+        player.hp = Math.min(100, player.hp + 5);
+        Shop.consume(player, 'repair-kit');
+        document.getElementById('player-health').textContent = `HP: ${player.hp}`;
+        updatePowerCap(player);
+      }
+    }
+
     const snapshot = buildStateSnapshot();
     const shot = AI.choose(snapshot, player);
 
     aimInternal = Math.max(1, Math.min(179, Math.round(shot.angleDeg)));
     updateAimDisplay();
-    document.getElementById('power').value = Math.round(shot.power);
-    document.getElementById('power-value').textContent = Math.round(shot.power);
+    const maxPower = Math.max(20, player.hp);
+    const aiPower = Math.min(maxPower, Math.round(shot.power));
+    document.getElementById('power').value = aiPower;
+    document.getElementById('power-value').textContent = aiPower;
 
     // Set weapon if the AI chose one and it's available
     const sel = document.getElementById('weapon-select');

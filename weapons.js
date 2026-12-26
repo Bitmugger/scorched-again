@@ -80,6 +80,12 @@ const Weapons = (() => {
     'battery': {
       name: 'Recharge Battery', cost: 60, utility: true, recharge: 50
     },
+    'repair-kit': {
+      name: 'Repair Kit', cost: 45, utility: true, repairHp: 5
+    },
+    'repair-kit-super': {
+      name: 'Super Repair Kit', cost: 540, utility: true, repairHp: 100
+    },
   };
 
   function get(id) {
