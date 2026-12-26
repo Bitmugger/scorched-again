@@ -2305,6 +2305,13 @@ const Game = (() => {
 
     drawExplosion(ix, iy, weapon.radius, () => {
       const afterExplosion = () => {
+        // Betty: chain bounce after explosion
+        if (weapon.betty) {
+          animateBettyChain(shooter, weapon, ix, iy, 1, power, 1, () => {
+            checkFallDamage(nextTurn);
+          });
+          return;
+        }
         checkFallDamage(nextTurn);
       };
       if (weapon.ejecta) {
@@ -2313,6 +2320,138 @@ const Game = (() => {
         afterExplosion();
       }
     });
+  }
+
+  // ── Bouncing Betty chain animation ───────────────────────────────────────
+  function animateBettyChain(shooter, weapon, fromX, fromY, generation, power, lastHorizDir, done) {
+    const MAX_GEN = 6;
+    // Check if chain continues
+    if (generation >= MAX_GEN || Math.random() > weapon.bettyP) {
+      done();
+      return;
+    }
+
+    // 20% chance to reverse direction
+    const dirMult = Math.random() < 0.2 ? -1 : 1;
+    const horizDir = dirMult * lastHorizDir;
+
+    // Diminishing parameters
+    const dmgScale = Math.pow(0.85, generation);
+    const radScale = Math.pow(0.90, generation);
+    const pwrScale = Math.pow(0.80, generation);
+
+    const subDamage = Math.round(weapon.damage * dmgScale);
+    const subRadius = Math.round(weapon.radius * radScale);
+    const subPower  = Math.max(1, Math.round(power * pwrScale));
+
+    // Launch angle: 60-80 degrees from horizontal
+    const launchAngle = 60 + Math.random() * 20;
+    const angleDeg = horizDir > 0 ? launchAngle : (180 - launchAngle);
+
+    // Trail colour shifts per generation
+    const trailColours = ['#ffcc00', '#ff8800', '#ff4400', '#ff4400', '#ff4400', '#ff4400'];
+    const trailColour = trailColours[Math.min(generation, trailColours.length - 1)];
+
+    // Simulate sub-projectile
+    const trail = [];
+    let impact = null;
+
+    Physics.simulate({
+      x: fromX, y: fromY, angleDeg, power: subPower,
+      wind, gravity,
+      canvasWidth: canvas.width, canvasHeight: canvas.height,
+      onStep(px, py) {
+        trail.push({ x: px, y: py });
+        if (px < 0 || px > canvas.width || py > canvas.height + 50) return false;
+        if (py >= Terrain.groundAt(px)) { impact = { x: px, y: py }; return false; }
+        const hit = players.find(p => p.hp > 0 && Math.hypot(p.x - px, p.y - py) < 16);
+        if (hit) { impact = { x: px, y: py }; return false; }
+      }
+    });
+
+    // Animate
+    let idx = 0;
+    function frame() {
+      redraw();
+
+      // Draw bounce spark at origin
+      if (idx < 8) {
+        ctx.save();
+        ctx.globalAlpha = 1 - idx / 8;
+        ctx.fillStyle = '#fff';
+        for (let r = 0; r < 5; r++) {
+          const ang = (r / 5) * Math.PI * 2 + idx * 0.3;
+          const len = 6 + idx * 2;
+          ctx.fillRect(fromX + Math.cos(ang) * len - 1, fromY + Math.sin(ang) * len - 1, 2, 2);
+        }
+        ctx.restore();
+      }
+
+      // Draw trail
+      const opacity = Math.max(0.3, 1 - generation * 0.15);
+      ctx.globalAlpha = opacity;
+      ctx.strokeStyle = trailColour;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      const start = Math.max(0, idx - 20);
+      if (trail.length > start) {
+        ctx.moveTo(trail[start].x, trail[start].y);
+        for (let i = start + 1; i <= Math.min(idx, trail.length - 1); i++) {
+          ctx.lineTo(trail[i].x, trail[i].y);
+        }
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      idx = Math.min(idx + 3, trail.length - 1);
+
+      if (idx < trail.length - 1) {
+        requestAnimationFrame(frame);
+      } else {
+        // Impact
+        if (impact) {
+          Terrain.carve(impact.x, impact.y, subRadius);
+          // Apply damage
+          players.forEach(p => {
+            if (p.hp <= 0) return;
+            const dist = Math.hypot(p.x - impact.x, p.y - impact.y);
+            // Use linear falloff with sub-parameters
+            const dmg = dist >= subRadius ? 0 : Math.round(subDamage * (1 - dist / subRadius));
+            if (dmg <= 0) return;
+            let actualDmg = dmg;
+            if (p.shield > 0) {
+              const absorbed = Math.min(p.shield, dmg);
+              p.shield -= absorbed;
+              actualDmg -= absorbed;
+            }
+            p.hp -= actualDmg;
+            p.lastAttacker = shooter.id;
+            if (p.hp <= 0) {
+              p.hp = 0;
+              killedThisRound.push({ killer: shooter.id, victim: p.id });
+              if (scoreMode === 'kills' || scoreMode === 'kills-bonuses') shooter.score += 10;
+              p.killHistory = p.killHistory || [];
+              p.killHistory.push({ killedBy: shooter.name, inRound: round, inCycle: turnCycle });
+            }
+          });
+          // Snap tanks
+          players.forEach(p => {
+            if (p.hp <= 0) return;
+            const groundY = Terrain.groundAt(p.x) - 8;
+            if (p.y >= groundY - 2) p.y = groundY;
+          });
+
+          drawExplosion(impact.x, impact.y, subRadius, () => {
+            // Determine new horizontal direction from last trajectory
+            const newDir = trail.length > 1 ? (trail[trail.length - 1].x > trail[0].x ? 1 : -1) : horizDir;
+            animateBettyChain(shooter, weapon, impact.x, impact.y, generation + 1, power, newDir, done);
+          });
+        } else {
+          done();
+        }
+      }
+    }
+    requestAnimationFrame(frame);
   }
 
   function animateSub(shooter, angleDeg, power, weapon, x, y, done) {

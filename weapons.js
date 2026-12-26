@@ -80,6 +80,23 @@ const Weapons = (() => {
       name: 'Bounce Round', cost: 25,
       radius: 20, damage: 40, bounce: true
     },
+    // ── Bouncing Betty variants ──
+    'betty-s': {
+      name: 'Bouncing Betty', cost: 110,
+      radius: 20, damage: 45, betty: true, bettyP: 0.75
+    },
+    'betty-l': {
+      name: 'Heavy Betty', cost: 200,
+      radius: 28, damage: 70, betty: true, bettyP: 0.75
+    },
+    'betty-chain': {
+      name: 'Chain Betty', cost: 180,
+      radius: 20, damage: 45, betty: true, bettyP: 0.82
+    },
+    'betty-super': {
+      name: 'Super Betty', cost: 340,
+      radius: 28, damage: 70, betty: true, bettyP: 0.82
+    },
     // ── Utilities (not fired, applied to self) ──
     'parachute': {
       name: 'Parachute', cost: 25, utility: true, count: 1
