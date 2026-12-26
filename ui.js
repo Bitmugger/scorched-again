@@ -16,7 +16,7 @@ import { redraw, drawWindsock, generateBackground } from './renderer.js';
 import { drawExplosion } from './animations.js';
 import {
   snapTanksToTerrain, findTankAt,
-  endRound, evolveWind, advanceToLivingPlayer, showHUD,
+  endRound, nextTurn, evolveWind, advanceToLivingPlayer, showHUD,
   startRound, startGameLoop, randomInitialWind, updateWindDisplay,
   checkMineProximity, updateAimDisplay, updatePowerCap,
 } from './game.js';
@@ -670,7 +670,7 @@ function openEquipmentOverlay(player) {
     // List utility items that have repairHp, fuel, shields, recharge, or FSC
     const usableItems = Object.keys(player.inventory).filter(id => {
       const w = Weapons.get(id);
-      return w && w.utility && (w.repairHp || w.moves || w.shieldHp || w.recharge || w.fsc);
+      return w && w.utility && (w.repairHp || w.moves || w.shieldHp || w.recharge || w.fsc || w.selfDestruct);
     });
 
     if (usableItems.length === 0) {
@@ -727,6 +727,29 @@ function openEquipmentOverlay(player) {
           G.fscWeaponId = id;
           document.getElementById('equipment-overlay').classList.add('hidden');
           enterFscTargetPick(player);
+        });
+      } else if (w.selfDestruct) {
+        useBtn.disabled = false;
+        useBtn.addEventListener('click', () => {
+          document.getElementById('equipment-overlay').classList.add('hidden');
+          // Mark tank as self-destructed, trigger death without penalty
+          const tank = player.tankRoster[player.activeTankIdx];
+          if (tank && tank.alive) {
+            tank.hp = 0;
+            tank.alive = false;
+            G.killedThisRound.push({ killer: player.id, victim: player.id, selfDestruct: true });
+            G.floatingMessages.push({
+              text: `${player.name} self-destructs!`,
+              x: tank.x, y: tank.y - 40, age: 0, maxAge: 150, colour: '#ff8844',
+            });
+            // Check if round is now over (only 1 player left), else nextTurn
+            const living = G.players.filter(p => p.alive);
+            if (living.length <= 1) {
+              endRound(living[0] || null);
+            } else {
+              nextTurn();
+            }
+          }
         });
       } else {
         useBtn.disabled = true;

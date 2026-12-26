@@ -200,6 +200,10 @@ const REGISTRY = {
       name: 'Ballistic Computer Mark 3', cost: 500, utility: true, category: 'fire-control',
       fsc: true, fscNoise: { wind: 1, pos: 5 }, fscTries: 100
     },
+    'self-destruct': {
+      name: 'Self-Destruct', cost: 0, unlimited: true, utility: true,
+      category: 'defence', selfDestruct: true,
+    },
   };
 
 export function get(id) {

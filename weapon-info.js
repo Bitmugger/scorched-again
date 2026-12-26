@@ -234,6 +234,10 @@ const INFO = {
     desc: "The Mark 3 Fire Control System provides near-perfect firing solutions with minimal wind and position error. Click a target and trust the computer.",
     tips: ["The Mark 3 is as close to auto-aim as this game gets.", "Still requires you to click the target accurately.", "Absolutely devastating in the hands of a patient commander."],
   },
+  'self-destruct': {
+    desc: "When all hope is lost, go out on your own terms. Self-Destruct destroys your tank without awarding the enemy a kill or points. Free and always available.",
+    tips: ["Use when you're about to be destroyed anyway — deny the enemy the kill reward and score.", "In Money scoring mode, self-destructing saves you from your opponent gaining cash.", "No explosion radius — only your own tank is affected."],
+  },
 };
 
 // Return info object for a weapon ID, or null.
