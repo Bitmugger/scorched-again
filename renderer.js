@@ -345,15 +345,55 @@ function drawAlienShip(b) {
   G.ctx.fill();
   G.ctx.restore();
 
-  // Laser beam (cosmetic)
+  // Laser cone (cosmetic) — angled -15..+15° from vertical, widens toward terrain
   if (b.laserActive) {
+    const CONE_HALF = 6 * Math.PI / 180;   // ±6° cone half-angle
+    const ox = sx, oy = sy + 6;            // origin: underside of ship
+    const ex = b.laserEndX ?? sx;
+    const ey = b.laserEndY ?? (b.laserY ?? oy + 80);
+    const centerRad = (b.laserAngleDeg || 0) * Math.PI / 180;
+    const dist = Math.hypot(ex - ox, ey - oy);
+
+    // Left and right edge endpoints
+    const lx = ox + Math.sin(centerRad - CONE_HALF) * dist;
+    const ly = oy + Math.cos(centerRad - CONE_HALF) * dist;
+    const rx = ox + Math.sin(centerRad + CONE_HALF) * dist;
+    const ry = oy + Math.cos(centerRad + CONE_HALF) * dist;
+
     G.ctx.save();
-    G.ctx.strokeStyle = 'rgba(100,255,100,0.6)';
-    G.ctx.lineWidth = 2;
+
+    // Filled cone body — fades outward with a radial-like gradient via clip
+    const grad = G.ctx.createLinearGradient(ox, oy, ex, ey);
+    grad.addColorStop(0,   'rgba(140,255,140,0.55)');
+    grad.addColorStop(0.4, 'rgba(100,255,100,0.25)');
+    grad.addColorStop(1,   'rgba(80,255,80,0.05)');
     G.ctx.beginPath();
-    G.ctx.moveTo(sx, sy + 6);
-    G.ctx.lineTo(sx, b.laserY);
+    G.ctx.moveTo(ox, oy);
+    G.ctx.lineTo(lx, ly);
+    G.ctx.lineTo(rx, ry);
+    G.ctx.closePath();
+    G.ctx.fillStyle = grad;
+    G.ctx.fill();
+
+    // Edge lines
+    G.ctx.strokeStyle = 'rgba(120,255,120,0.45)';
+    G.ctx.lineWidth = 1;
+    G.ctx.beginPath();
+    G.ctx.moveTo(ox, oy); G.ctx.lineTo(lx, ly);
+    G.ctx.moveTo(ox, oy); G.ctx.lineTo(rx, ry);
     G.ctx.stroke();
+
+    // Bright center beam
+    const cgrad = G.ctx.createLinearGradient(ox, oy, ex, ey);
+    cgrad.addColorStop(0,   'rgba(200,255,200,0.9)');
+    cgrad.addColorStop(1,   'rgba(80,255,80,0.2)');
+    G.ctx.strokeStyle = cgrad;
+    G.ctx.lineWidth = 1.5;
+    G.ctx.beginPath();
+    G.ctx.moveTo(ox, oy);
+    G.ctx.lineTo(ex, ey);
+    G.ctx.stroke();
+
     G.ctx.restore();
   }
 }

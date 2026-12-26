@@ -204,12 +204,26 @@ function updateBalloons() {
       if (b.y > groundY - 50) b.y = groundY - 50;
       b.y = Math.max(G.canvas.height * 0.04, Math.min(G.canvas.height * 0.35, b.y));
 
-      // Occasional laser (cosmetic)
+      // Occasional laser cone (cosmetic)
       b.laserTimer++;
       if (!b.laserActive && b.laserTimer > 120 + Math.random() * 180) {
         b.laserActive = true;
         b.laserTimer = 0;
-        b.laserY = Terrain.groundAt(b.x);
+        // Random angle -15..+15 degrees from vertical (downward)
+        const angleDeg = Math.random() * 30 - 15;
+        b.laserAngleDeg = angleDeg;
+        // Trace center beam to terrain contact
+        const sinA = Math.sin(angleDeg * Math.PI / 180);
+        const cosA = Math.cos(angleDeg * Math.PI / 180);
+        let tx = b.x, ty = b.y + 6;
+        for (let s = 0; s < 1200; s++) {
+          tx += sinA * 2;
+          ty += cosA * 2;
+          if (tx < 0 || tx > G.canvas.width || ty > G.canvas.height) break;
+          if (ty >= Terrain.groundAt(tx)) break;
+        }
+        b.laserEndX = tx;
+        b.laserEndY = ty;
       }
       if (b.laserActive && b.laserTimer > 15) {
         b.laserActive = false;
