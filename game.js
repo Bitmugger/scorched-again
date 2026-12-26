@@ -227,6 +227,7 @@ const Game = (() => {
         // For stormy: use grey tones
         const isStormy = bgType === 'stormy';
         const baseAlpha = isStormy ? 0.70 + Math.random() * 0.20 : 0.82 + Math.random() * 0.14;
+        const maxR = puffs.reduce((m, p) => Math.max(m, Math.abs(p.dx) + p.r), 0);
         return { x, y, puffs, alpha: baseAlpha, maxR, stormy: isStormy };
       });
     } else {
