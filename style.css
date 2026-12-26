@@ -814,3 +814,48 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 .equip-item .item-name { flex: 1; font-size: 0.85em; }
 .equip-item .item-qty { opacity: 0.7; font-size: 0.8em; }
 .equip-item button { padding: 2px 8px; font-size: 0.8em; }
+
+/* ── Passive equipment overlay ── */
+#passive-equip-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0,0,0,0.6);
+  z-index: 25;
+}
+
+#passive-equip-panel {
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-border);
+  padding: 28px 36px;
+  min-width: 320px;
+  max-width: 480px;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+#passive-equip-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.passive-equip-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 1px solid var(--ui-border);
+  font-size: 0.85em;
+}
+
+.passive-equip-row label {
+  flex: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

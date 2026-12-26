@@ -968,6 +968,15 @@ const Game = (() => {
     document.getElementById('equipment-close-btn').addEventListener('click', () => {
       document.getElementById('equipment-overlay').classList.add('hidden');
     });
+    document.getElementById('passive-equip-btn').addEventListener('click', () => {
+      if (state !== 'AIM') return;
+      const player = players[activeIdx];
+      if (!player || player.aiType) return;
+      openPassiveEquipOverlay(player);
+    });
+    document.getElementById('passive-equip-close-btn').addEventListener('click', () => {
+      document.getElementById('passive-equip-overlay').classList.add('hidden');
+    });
     document.getElementById('shop-btn').addEventListener('click', () => {
       if (state !== 'AIM') return;
       const player = players[activeIdx];
@@ -1501,6 +1510,8 @@ const Game = (() => {
       aiMemory:  {},
       lastAttacker: null,
       _preferredTarget: null,
+      activeChuteId: null,
+      chuteUsedThisTurn: false,
     }));
 
     round = 1;
@@ -1733,13 +1744,14 @@ const Game = (() => {
         if (f.p.y >= groundY) {
           f.p.y = groundY;
           f.done = true;
-          // Apply fall damage
+          // Apply fall damage (parachute may reduce)
           const PX_PER_M = canvas.width / 1000;
           const fallHeight_m = (groundY - f.startY) / PX_PER_M;
           const damage = Math.floor(fallHeight_m * (gravity / 9.8) * 1.5);
           if (damage > 0 && f.p.hp > 0) {
-            // Fall damage bypasses shields
-            f.p.hp = Math.max(0, f.p.hp - damage);
+            // Fall damage bypasses shields; parachute may reduce
+            f.chuteDeployed = applyFallDamage(f.p, damage);
+            f.p.hp = Math.max(0, f.p.hp);
             if (f.p.hp <= 0) {
               f.p.hp = 0;
               // Award kill to last attacker if any
@@ -1787,6 +1799,7 @@ const Game = (() => {
 
   function showHUD() {
     const player = players[activeIdx];
+    player.chuteUsedThisTurn = false;
     document.getElementById('hud').classList.remove('invisible', 'inactive');
     document.getElementById('player-name').textContent   = player.name;
     document.getElementById('player-health').textContent = `HP: ${player.hp}`;
@@ -1819,6 +1832,8 @@ const Game = (() => {
     if (shopBtn) shopBtn.classList.toggle('hidden', !!player.aiType);
     const equipBtn = document.getElementById('use-equipment-btn');
     if (equipBtn) equipBtn.classList.toggle('hidden', !!player.aiType);
+    const passiveBtn = document.getElementById('passive-equip-btn');
+    if (passiveBtn) passiveBtn.classList.toggle('hidden', !!player.aiType);
 
     updateWindDisplay();
     drawWindsock();
@@ -1930,6 +1945,91 @@ const Game = (() => {
     }
 
     refresh();
+  }
+
+  // ── Passive equipment overlay (parachutes) ──────────────────────────────
+  function openPassiveEquipOverlay(player) {
+    const overlay = document.getElementById('passive-equip-overlay');
+    const itemsEl = document.getElementById('passive-equip-items');
+    overlay.classList.remove('hidden');
+
+    itemsEl.innerHTML = '';
+
+    // Find owned parachute types
+    const chuteTypes = Object.keys(player.inventory).filter(id => {
+      const w = Weapons.get(id);
+      return w && w.chute;
+    });
+
+    // "None" option
+    const noneRow = document.createElement('div');
+    noneRow.className = 'passive-equip-row';
+    const noneLabel = document.createElement('label');
+    const noneRadio = document.createElement('input');
+    noneRadio.type = 'radio';
+    noneRadio.name = 'passive-chute';
+    noneRadio.value = '';
+    noneRadio.checked = !player.activeChuteId;
+    noneRadio.addEventListener('change', () => { player.activeChuteId = null; });
+    noneLabel.appendChild(noneRadio);
+    noneLabel.appendChild(document.createTextNode(' None'));
+    noneRow.appendChild(noneLabel);
+    itemsEl.appendChild(noneRow);
+
+    chuteTypes.forEach(id => {
+      const w = Weapons.get(id);
+      const qty = player.inventory[id] || 0;
+      const row = document.createElement('div');
+      row.className = 'passive-equip-row';
+      const label = document.createElement('label');
+      const radio = document.createElement('input');
+      radio.type = 'radio';
+      radio.name = 'passive-chute';
+      radio.value = id;
+      radio.checked = player.activeChuteId === id;
+      radio.addEventListener('change', () => { player.activeChuteId = id; });
+      label.appendChild(radio);
+      label.appendChild(document.createTextNode(` ${w.name} (x${qty})`));
+      row.appendChild(label);
+      itemsEl.appendChild(row);
+    });
+
+    if (chuteTypes.length === 0) {
+      const msg = document.createElement('p');
+      msg.style.opacity = '0.6';
+      msg.style.fontSize = '0.85em';
+      msg.textContent = 'No parachutes in inventory. Buy some at the Shop.';
+      itemsEl.appendChild(msg);
+    }
+  }
+
+  // ── Parachute fall damage integration ──────────────────────────────────
+  function applyFallDamage(player, rawDamage) {
+    const chuteId = player.activeChuteId;
+    const chute = chuteId ? Weapons.get(chuteId) : null;
+    if (!chute || !(player.inventory[chuteId] > 0)) {
+      player.hp -= rawDamage;
+      return false; // no chute deployed
+    }
+
+    var deploys = false;
+    if (chute.chuteAlways) deploys = true;
+    if (chute.chuteOnLethal && rawDamage >= player.hp) deploys = true;
+    if (chute.chuteThreshold && rawDamage / 100 > chute.chuteThreshold) deploys = true;
+
+    if (deploys) {
+      if (!player.chuteUsedThisTurn) {
+        player.inventory[chuteId]--;
+        if (player.inventory[chuteId] <= 0) delete player.inventory[chuteId];
+        player.chuteUsedThisTurn = true;
+      }
+      var finalDamage = Math.round(rawDamage * (1 - chute.chuteReduction));
+      player.hp -= finalDamage;
+      return true; // chute deployed
+    } else {
+      player.hp -= rawDamage;
+      return false;
+    }
   }
 
   function populateWeaponSelect(player) {
@@ -3401,6 +3501,8 @@ const Game = (() => {
 
     // Build a quick lookup of which players are still dropping
     const droppingSet = new Set(droppers.filter(d => !d.done).map(d => d.p));
+    // Build a quick lookup of which players are actively falling with chute
+    const fallerChuteSet = new Set(fallers.filter(f => !f.done && f.p.activeChuteId && Weapons.get(f.p.activeChuteId) && (f.p.inventory[f.p.activeChuteId] > 0)).map(f => f.p));
 
     players.forEach(p => {
       if (p.hp <= 0) return;
@@ -3418,6 +3520,12 @@ const Game = (() => {
         // Draw parachute behind the tank body
         const sway = Math.sin(dropper.wobblePhase) * 5;
         drawParachute(x, y, p.colour, 26, 16, sway);
+      }
+
+      // Draw parachute during fall damage with equipped chute
+      if (fallerChuteSet.has(p)) {
+        const sway = Math.sin(Date.now() * 0.005) * 4;
+        drawParachute(x, y, p.colour, 24, 14, sway);
       }
 
       drawTankBody(x, y, p.colour, angle);

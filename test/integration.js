@@ -201,6 +201,8 @@ function createMockBrowser(elementValues) {
     'opt-price-inflation', 'start-btn', 'load-game-btn', 'help-btn',
     'save-list', 'help-overlay', 'help-panel', 'help-tabs', 'help-content',
     'help-close-btn', 'battle-name-section', 'use-equipment-btn',
+    'passive-equip-btn', 'passive-equip-overlay', 'passive-equip-panel',
+    'passive-equip-items', 'passive-equip-close-btn',
   ];
 
   for (const id of knownIds) {

@@ -121,10 +121,23 @@ const Weapons = (() => {
       name: 'Super Betty', cost: 340,
       radius: 28, damage: 70, betty: true, bettyP: 0.82
     },
-    // ── Utilities (not fired, applied to self) ──
-    'parachute': {
-      name: 'Parachute', cost: 25, utility: true, count: 1
+    // ── Parachute variants ──
+    'chute-standard': {
+      name: 'Parachute', cost: 25, utility: true, chute: true, chuteAlways: true, chuteReduction: 0.80
     },
+    'chute-deluxe': {
+      name: 'Deluxe Parachute', cost: 60, utility: true, chute: true, chuteAlways: true, chuteReduction: 1.00
+    },
+    'chute-emergency': {
+      name: 'Emergency Parachute', cost: 40, utility: true, chute: true, chuteOnLethal: true, chuteReduction: 0.50
+    },
+    'chute-smart': {
+      name: 'Smart Parachute', cost: 45, utility: true, chute: true, chuteThreshold: 0.10, chuteReduction: 0.80
+    },
+    'chute-smart-deluxe': {
+      name: 'Smart Deluxe Parachute', cost: 80, utility: true, chute: true, chuteThreshold: 0.05, chuteReduction: 1.00
+    },
+    // ── Utilities (not fired, applied to self) ──
     'fuel': {
       name: 'Fuel Can', cost: 30, utility: true, moves: 60
     },
