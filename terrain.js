@@ -5,10 +5,9 @@
 // draw() is intentionally split into drawGround() — sky is handled by game.js
 // so wind debris can be layered between sky and ground.
 
-const Terrain = (() => {
-  let heights = [];   // length === canvas.width
-  let width = 0;
-  let canvasHeight = 0;
+let heights = [];   // length === canvas.width
+let width = 0;
+let canvasHeight = 0;
 
   // ── Shared helpers ────────────────────────────────────────────────────────
 
@@ -192,7 +191,7 @@ const Terrain = (() => {
   }
 
   // ── Entry point ───────────────────────────────────────────────────────────
-  function generate(w, h, profileName) {
+export function generate(w, h, profileName) {
     width        = w;
     canvasHeight = h;
     switch (profileName) {
@@ -207,7 +206,7 @@ const Terrain = (() => {
 
   // ── Render: ground only (sky drawn separately by game.js) ─────────────────
   // This allows wind debris to be layered between sky and ground.
-  function drawGround(ctx) {
+export function drawGround(ctx) {
     // ── Main ground body ────────────────────────────────────────────────────
     ctx.beginPath();
     ctx.moveTo(0, canvasHeight);
@@ -255,7 +254,7 @@ const Terrain = (() => {
   }
 
   // ── Carve / fill ──────────────────────────────────────────────────────────
-  function carve(cx, cy, radius) {
+export function carve(cx, cy, radius) {
     const r2 = radius * radius;
     const x0 = Math.max(0, Math.floor(cx - radius));
     const x1 = Math.min(width - 1, Math.ceil(cx + radius));
@@ -270,7 +269,7 @@ const Terrain = (() => {
     }
   }
 
-  function fill(cx, cy, radius) {
+export function fill(cx, cy, radius) {
     const r2 = radius * radius;
     const x0 = Math.max(0, Math.floor(cx - radius));
     const x1 = Math.min(width - 1, Math.ceil(cx + radius));
@@ -285,7 +284,7 @@ const Terrain = (() => {
     }
   }
 
-  function groundAt(x) {
+export function groundAt(x) {
     const xi = Math.round(x);
     if (xi < 0 || xi >= width) return canvasHeight;
     return heights[xi];
@@ -293,7 +292,7 @@ const Terrain = (() => {
 
   // Raise terrain at column x by heightPx (simulate debris deposit).
   // Spreads to adjacent columns with falloff so the deposit looks natural.
-  function deposit(x, heightPx) {
+export function deposit(x, heightPx) {
     const xi = Math.round(x);
     if (xi < 0 || xi >= width) return;
     heights[xi] = Math.max(canvasHeight * 0.05, heights[xi] - heightPx);
@@ -304,9 +303,6 @@ const Terrain = (() => {
     });
   }
 
-  function profileNames() {
+export function profileNames() {
     return ['mountains', 'hilly', 'plains', 'canyon', 'chaos'];
   }
-
-  return { generate, drawGround, carve, fill, groundAt, profileNames, deposit };
-})();

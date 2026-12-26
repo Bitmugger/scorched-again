@@ -11,10 +11,8 @@
 // Wind force: (wind_ms × WIND_DRAG) m/s²
 //   100 km/h → 27.78 m/s → ×0.040 → 1.11 m/s² → ~100 m drift on max shot (10 % width)
 
-const Physics = (() => {
-
-  const FIELD_WIDTH_M  = 1000;   // metres
-  const FIELD_HEIGHT_M = 600;
+export const FIELD_WIDTH_M  = 1000;   // metres
+export const FIELD_HEIGHT_M = 600;
   const MAX_SPEED_MS   = 90;     // m/s at power = 100
   const WIND_DRAG      = 0.040;  // s⁻¹  (lateral drag coefficient; doubled for perceptible effect)
 
@@ -30,7 +28,7 @@ const Physics = (() => {
   //
   // onStep(px, py, vx_ms, vy_ms) called each tick in canvas-pixel coords.
   // Return false from onStep to stop early.
-  function simulate({ x, y, angleDeg, power, wind, gravity,
+export function simulate({ x, y, angleDeg, power, wind, gravity,
                       canvasWidth, canvasHeight, onStep }) {
     const PX_PER_M  = canvasWidth / FIELD_WIDTH_M;
     const DT        = 0.1;    // seconds per tick
@@ -72,14 +70,14 @@ const Physics = (() => {
   }
 
   // Format wind as km/h (70 internal units = 100 km/h).
-  function windLabel(wind) {
+export function windLabel(wind) {
     const kmh = Math.round(windKmh(wind));
     if (kmh < 2) return 'calm';
     return wind > 0 ? `→ ${kmh} km/h` : `← ${kmh} km/h`;
   }
 
   // Raw km/h magnitude for external callers (windsock, etc.).
-  function windKmh(wind) {
+export function windKmh(wind) {
     return Math.min(Math.abs(wind) / 70 * 100, 100);
   }
 
@@ -88,7 +86,7 @@ const Physics = (() => {
   // onLand(px, py, idx) called when each sub-projectile hits terrain.
   // onStep(px, py, idx) called each tick for rendering (optional).
   // Returns array of trails for rendering.
-  function splitAtApex({ apexX, apexY, numProjectiles, parentVx,
+export function splitAtApex({ apexX, apexY, numProjectiles, parentVx,
                          spreadDeg, kickSpeed,
                          wind, gravity, canvasWidth, canvasHeight,
                          terrainGroundAt, onLand, onStep }) {
@@ -151,5 +149,3 @@ const Physics = (() => {
     return trails;
   }
 
-  return { simulate, splitAtApex, windLabel, windKmh, FIELD_WIDTH_M, FIELD_HEIGHT_M };
-})();

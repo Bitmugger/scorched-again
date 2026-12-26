@@ -6,14 +6,12 @@
 //   - Interest accrues on held cash between rounds (rate configurable)
 //   - Weapons bought here are added to inventory and persist across rounds
 
-const Shop = (() => {
-
-  const DEFAULT_INTEREST_RATE = 0.05;   // 5% per round
+const DEFAULT_INTEREST_RATE = 0.05;   // 5% per round
 
   // Apply end-of-round payouts to all players.
   // survivors : array of player objects who survived the round
   // killers   : array of { killer, victim } pairs
-  function applyPayouts(players, survivors, killers, interestRate) {
+export function applyPayouts(players, survivors, killers, interestRate) {
     const rate = interestRate ?? DEFAULT_INTEREST_RATE;
 
     players.forEach(player => {
@@ -33,7 +31,7 @@ const Shop = (() => {
 
   // Attempt to buy a weapon for a player.
   // Returns true on success, false if insufficient cash or weapon unknown.
-  function buy(player, weaponId, onTransaction) {
+export function buy(player, weaponId, onTransaction) {
     const weapon = Weapons.get(weaponId);
     if (!weapon || weapon.unlimited) return false;
     const price = Weapons.getPrice(weaponId);
@@ -46,7 +44,7 @@ const Shop = (() => {
   }
 
   // Sell a weapon back for half its cost.
-  function sell(player, weaponId, onTransaction) {
+export function sell(player, weaponId, onTransaction) {
     const weapon = Weapons.get(weaponId);
     if (!weapon || weapon.unlimited) return false;
     if (!player.inventory[weaponId]) return false;
@@ -59,7 +57,7 @@ const Shop = (() => {
 
   // Consume one use of a weapon from inventory.
   // Baby Missile is always available; for others we decrement the count.
-  function consume(player, weaponId) {
+export function consume(player, weaponId) {
     if (weaponId === 'baby-missile') return true;
     if (!player.inventory[weaponId]) return false;
     player.inventory[weaponId]--;
@@ -68,14 +66,14 @@ const Shop = (() => {
   }
 
   // Build the initial inventory for a fresh player.
-  function initialInventory() {
+export function initialInventory() {
     return {};   // only baby-missile, which is unlimited and needs no entry
   }
 
   // Render the shop UI for a player.
   // Calls onDone() when the player clicks Done.
   // onTransaction(weaponId, qty) is called on each buy/sell (optional).
-  function open(player, onDone, onTransaction) {
+export function open(player, onDone, onTransaction) {
     const overlay    = document.getElementById('shop-overlay');
     const nameEl     = document.getElementById('shop-player-name');
     const cashEl     = document.getElementById('shop-cash');
@@ -164,5 +162,3 @@ const Shop = (() => {
     };
   }
 
-  return { applyPayouts, buy, sell, consume, initialInventory, open };
-})();

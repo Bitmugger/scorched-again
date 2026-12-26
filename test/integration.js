@@ -300,9 +300,26 @@ function createMockBrowser(elementValues) {
   };
 }
 
+// Strip ES module syntax for vm compatibility
+function stripModuleSyntax(code) {
+  code = code.replace(/^export\s+default\s+/gm, '');
+  code = code.replace(/^export\s+/gm, '');
+  code = code.replace(/^import\s+.*?from\s+['"][^'"]*['"]\s*;?\s*$/gm, '');
+  return code;
+}
+
+// Namespace assignments to append after stripping ES module syntax
+const NAMESPACE_SHIMS = {
+  'weapons.js': 'var Weapons = { get, shopList, damageAt, getPrice, setPriceOverride, clearPriceOverrides };',
+  'terrain.js': 'var Terrain = { generate, drawGround, carve, fill, groundAt, profileNames, deposit };',
+  'physics.js': 'var Physics = { simulate, splitAtApex, windLabel, windKmh, FIELD_WIDTH_M, FIELD_HEIGHT_M };',
+  'ai.js':      'var AI = { choose, list, ARCHETYPES, isCovered, nearestObstacleX };',
+  'shop.js':    'var Shop = { applyPayouts, buy, sell, consume, initialInventory, open };',
+  'game.js':    'var Game = { init };',
+};
+
 // ── Load game into vm context ───────────────────────────────────────────────
 function loadGame(mockBrowser, rngSeed) {
-  const originalRandom = Math.random;
   let seededRandom = null;
 
   if (rngSeed !== undefined) {
@@ -366,12 +383,14 @@ function loadGame(mockBrowser, rngSeed) {
   const files = ['weapons.js', 'terrain.js', 'physics.js', 'ai.js', 'shop.js', 'game.js'];
   for (const f of files) {
     let code = fs.readFileSync(path.join(ROOT, f), 'utf8');
-    // Replace top-level `const X =` with `var X =` so they become global properties in the vm
-    code = code.replace(/^const (\w+)\s*=/m, 'var $1 =');
+    // Strip ES module syntax for vm compatibility
+    code = stripModuleSyntax(code);
+    // Append namespace shim so module references work in sandbox
+    if (NAMESPACE_SHIMS[f]) code += '\n' + NAMESPACE_SHIMS[f];
     vm.runInContext(code, ctx, { filename: f });
   }
 
-  // Trigger the load event (Game.init is called on window load)
+  // Trigger the load event (init is called on window load)
   if (mockBrowser.globalListeners['load']) {
     mockBrowser.globalListeners['load'].forEach(h => h());
   }

@@ -10,7 +10,11 @@ const ROOT = path.join(__dirname, '..');
 
 // Load source files in a minimal context (no DOM needed for pure functions)
 function loadModule(filename) {
-  const code = fs.readFileSync(path.join(ROOT, filename), 'utf8');
+  let code = fs.readFileSync(path.join(ROOT, filename), 'utf8');
+  // Strip ES module syntax for vm compatibility
+  code = code.replace(/^export\s+default\s+/gm, '');
+  code = code.replace(/^export\s+/gm, '');
+  code = code.replace(/^import\s+.*?from\s+['"][^'"]*['"]\s*;?\s*$/gm, '');
   return code;
 }
 
@@ -46,6 +50,15 @@ function createSandbox() {
   return sandbox;
 }
 
+// Namespace assignments to append after stripping ES module syntax
+const NAMESPACE_SHIMS = {
+  'weapons.js': 'var Weapons = { get, shopList, damageAt, getPrice, setPriceOverride, clearPriceOverrides };',
+  'terrain.js': 'var Terrain = { generate, drawGround, carve, fill, groundAt, profileNames, deposit };',
+  'physics.js': 'var Physics = { simulate, splitAtApex, windLabel, windKmh, FIELD_WIDTH_M, FIELD_HEIGHT_M };',
+  'ai.js':      'var AI = { choose, list, ARCHETYPES, isCovered, nearestObstacleX };',
+  'shop.js':    'var Shop = { applyPayouts, buy, sell, consume, initialInventory, open };',
+};
+
 // Load core modules into sandbox
 function loadCore() {
   const sandbox = createSandbox();
@@ -54,11 +67,10 @@ function loadCore() {
   // Load in dependency order
   const files = ['weapons.js', 'terrain.js', 'physics.js', 'ai.js', 'shop.js'];
   for (const f of files) {
-    const code = loadModule(f);
-    // Wrap const declarations so they become global properties in the sandbox
-    // The source files use `const X = (() => { ... })()` pattern
-    const wrappedCode = code.replace(/^const (\w+)\s*=/m, 'var $1 =');
-    vm.runInContext(wrappedCode, ctx, { filename: f });
+    let code = loadModule(f);
+    // Append namespace shim so game.js-style Weapons.get() calls work in sandbox
+    if (NAMESPACE_SHIMS[f]) code += '\n' + NAMESPACE_SHIMS[f];
+    vm.runInContext(code, ctx, { filename: f });
   }
 
   return { ctx, sandbox };

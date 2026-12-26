@@ -17,7 +17,11 @@
 // Rule: "How is the battle going?" → top bar.
 //       "What should I fire?" → bottom HUD.
 
-const Game = (() => {
+import * as Weapons from './weapons.js';
+import * as Terrain from './terrain.js';
+import * as Physics from './physics.js';
+import * as AI from './ai.js';
+import * as Shop from './shop.js';
 
   // ── State ────────────────────────────────────────────────────────────────
   let canvas, ctx;
@@ -5132,7 +5136,4 @@ const Game = (() => {
     });
   }
 
-  return { init };
-})();
-
-window.addEventListener('load', Game.init);
+window.addEventListener('load', init);

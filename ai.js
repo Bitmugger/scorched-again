@@ -8,8 +8,6 @@
 // New personalities: Grunt, Ricochet, Recruit, Wildcard, Berserker, Wrecker, Marksman
 // Plus: Random Computer (resolves to one of the 7 new types at game start)
 
-const AI = (() => {
-
   // ── Shared helpers ────────────────────────────────────────────────────────
 
   function pickTarget(state, player) {
@@ -98,7 +96,7 @@ const AI = (() => {
   }
 
   // ── Terrain occlusion ("Covered" mechanic) ──────────────────────────────
-  function isCovered(state, player, firingAngleDeg) {
+export function isCovered(state, player, firingAngleDeg) {
     const PX_PER_M = state.canvasWidth / 1000;
     const barrelY = player.y - 12;
     const dir = firingAngleDeg <= 90 ? 1 : -1;
@@ -110,7 +108,7 @@ const AI = (() => {
     return false;
   }
 
-  function nearestObstacleX(state, player, firingAngleDeg) {
+export function nearestObstacleX(state, player, firingAngleDeg) {
     const PX_PER_M = state.canvasWidth / 1000;
     const dir = firingAngleDeg <= 90 ? 1 : -1;
     for (let dm = 1; dm <= 10; dm++) {
@@ -376,7 +374,7 @@ const AI = (() => {
   }
 
   // ── Public API ─────────────────────────────────────────────────────────────
-  const ARCHETYPES = {
+export const ARCHETYPES = {
     moron:      { label: 'Moron',      fn: moron },
     shooter:    { label: 'Shooter',    fn: shooter },
     tosser:     { label: 'Tosser',     fn: tosser },
@@ -394,7 +392,7 @@ const AI = (() => {
 
   const NEW_TYPES = ['grunt', 'ricochet', 'recruit', 'wildcard', 'berserker', 'wrecker', 'marksman'];
 
-  function choose(state, player) {
+export function choose(state, player) {
     // Random Computer: resolve on first call
     if (player.aiType === 'random-cpu') {
       const mem = ensureMemory(player);
@@ -413,9 +411,6 @@ const AI = (() => {
     return shot;
   }
 
-  function list() {
+export function list() {
     return Object.entries(ARCHETYPES).map(([id, a]) => ({ id, label: a.label }));
   }
-
-  return { choose, list, ARCHETYPES, isCovered, nearestObstacleX };
-})();

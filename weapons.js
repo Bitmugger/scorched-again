@@ -13,8 +13,7 @@
 //   shieldHp  : for shields
 //   moves     : for fuel cans, pixels of tank movement
 
-const Weapons = (() => {
-  const REGISTRY = {
+const REGISTRY = {
     'baby-missile': {
       name: 'Basic Tonk Round', cost: 0, unlimited: true, category: 'weapons',
       radius: 18, damage: 25,
@@ -176,41 +175,52 @@ const Weapons = (() => {
     'repair-kit-super': {
       name: 'Super Repair Kit', cost: 540, utility: true, category: 'defence', repairHp: 100
     },
+    // ── Firing Solution Computers ──
+    'fsc-spotter': {
+      name: 'Spotter', cost: 80, utility: true, category: 'utility',
+      fsc: true, fscNoise: { wind: 15, pos: 75 }, fscTries: 20
+    },
+    'fsc-ballistic': {
+      name: 'Ballistic Computer', cost: 200, utility: true, category: 'utility',
+      fsc: true, fscNoise: { wind: 5, pos: 25 }, fscTries: 50
+    },
+    'fsc-firecontrol': {
+      name: 'Fire Control System', cost: 500, utility: true, category: 'utility',
+      fsc: true, fscNoise: { wind: 1, pos: 5 }, fscTries: 100
+    },
   };
 
-  function get(id) {
+export function get(id) {
     return REGISTRY[id] || null;
   }
 
   // All weapons suitable for the shop (non-utility first, then utilities).
-  function shopList() {
+export function shopList() {
     return Object.entries(REGISTRY)
       .filter(([, w]) => !w.unlimited)
       .map(([id, w]) => ({ id, ...w }));
   }
 
   // Damage at a given distance from ground zero (linear falloff to radius).
-  function damageAt(weapon, dist) {
+export function damageAt(weapon, dist) {
     if (dist >= weapon.radius) return 0;
     return Math.round(weapon.damage * (1 - dist / weapon.radius));
   }
 
   // Price overrides for weapon inflation — returns overridden price or base cost.
-  let _priceOverrides = {};
+let _priceOverrides = {};
 
-  function getPrice(id) {
+export function getPrice(id) {
     const w = get(id);
     if (!w) return 0;
     return _priceOverrides[id] !== undefined ? _priceOverrides[id] : w.cost;
   }
 
-  function setPriceOverride(id, price) {
+export function setPriceOverride(id, price) {
     _priceOverrides[id] = price;
   }
 
-  function clearPriceOverrides() {
+export function clearPriceOverrides() {
     _priceOverrides = {};
   }
 
-  return { get, shopList, damageAt, getPrice, setPriceOverride, clearPriceOverrides };
-})();
