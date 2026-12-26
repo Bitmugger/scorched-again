@@ -121,6 +121,19 @@ const Weapons = (() => {
       name: 'Super Betty', cost: 340,
       radius: 28, damage: 70, betty: true, bettyP: 0.82
     },
+    // ── Mine Field variants ──
+    'minefield-3-light': {
+      name: 'Light Mine Field', cost: 90, mineField: true, mineCount: 3, mineType: 'light', mineDamage: 55, mineRadius: 25, mineLifespan: 3
+    },
+    'minefield-3-heavy': {
+      name: 'Heavy Mine Field', cost: 160, mineField: true, mineCount: 3, mineType: 'heavy', mineDamage: 95, mineRadius: 40, mineLifespan: 4
+    },
+    'minefield-5-light': {
+      name: 'Light Mine Field (Wide)', cost: 130, mineField: true, mineCount: 5, mineType: 'light', mineDamage: 55, mineRadius: 25, mineLifespan: 3
+    },
+    'minefield-5-heavy': {
+      name: 'Heavy Mine Field (Wide)', cost: 230, mineField: true, mineCount: 5, mineType: 'heavy', mineDamage: 95, mineRadius: 40, mineLifespan: 4
+    },
     // ── Parachute variants ──
     'chute-standard': {
       name: 'Parachute', cost: 25, utility: true, chute: true, chuteAlways: true, chuteReduction: 0.80

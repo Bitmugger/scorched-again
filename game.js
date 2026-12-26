@@ -1561,6 +1561,7 @@ const Game = (() => {
 
     wind = randomInitialWind();
     killedThisRound = [];
+    activeMines     = [];
     initParticles();
     balloons        = [];
     floatingMessages = [];
@@ -2212,6 +2213,17 @@ const Game = (() => {
 
       trailIdx = Math.min(trailIdx + STEP, trail.length - 1);
 
+      // Mine Field: split at apex
+      if (weapon.mineField && apexIdx >= 0 && trailIdx >= apexIdx) {
+        const ap = trail[apexIdx];
+        ctx.beginPath();
+        ctx.arc(ap.x, ap.y, 10, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(200,200,200,0.8)';
+        ctx.fill();
+        animateMineFieldSplit(shooter, weapon, ap.x, ap.y, apexVx);
+        return;
+      }
+
       // MIRV: split at apex
       if (weapon.warheads && apexIdx >= 0 && trailIdx >= apexIdx) {
         const ap = trail[apexIdx];
@@ -2858,9 +2870,247 @@ const Game = (() => {
     dropBomb();
   }
 
+  // ── Mine Field split animation ──────────────────────────────────────────
+  function animateMineFieldSplit(shooter, weapon, apexX, apexY, parentVx) {
+    const PX_PER_M = canvas.width / 1000;
+    const subTrails = Physics.splitAtApex({
+      apexX, apexY,
+      numProjectiles: weapon.mineCount,
+      parentVx,
+      spreadDeg: weapon.mineCount >= 5 ? 55 : 40,
+      kickSpeed: 18,
+      wind, gravity,
+      canvasWidth: canvas.width,
+      canvasHeight: canvas.height,
+      terrainGroundAt: (x) => Terrain.groundAt(x),
+    });
+
+    let subIdx = 0;
+    const maxLen = Math.max(...subTrails.map(s => s.trail.length));
+    let pending = weapon.mineCount;
+    const resolved = new Array(weapon.mineCount).fill(false);
+
+    function subFrame() {
+      redraw();
+
+      subTrails.forEach((s, si) => {
+        const end = Math.min(subIdx, s.trail.length - 1);
+        if (end < 1) return;
+        ctx.strokeStyle = '#aaaaaa';
+        ctx.globalAlpha = 0.7;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        const start = Math.max(0, end - 20);
+        ctx.moveTo(s.trail[start].x, s.trail[start].y);
+        for (var i = start + 1; i <= end; i++) ctx.lineTo(s.trail[i].x, s.trail[i].y);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+
+        if (!resolved[si] && end >= s.trail.length - 1 && s.landed) {
+          resolved[si] = true;
+          const lp = s.trail[s.trail.length - 1];
+          const landX = lp.x;
+          const landY = lp.y;
+
+          // Check if a tank is within 8m of landing
+          const triggerR = 8 * PX_PER_M;
+          const hitTank = players.find(p => p.hp > 0 && Math.hypot(p.x - landX, p.y - landY) < triggerR);
+
+          if (hitTank) {
+            // Direct hit: apply Basic Tank Round stats (25 HP, 18m radius)
+            var directRadius = 18 * PX_PER_M;
+            Terrain.carve(landX, landY, directRadius);
+            players.forEach(function(p) {
+              if (p.hp <= 0) return;
+              var dist = Math.hypot(p.x - landX, p.y - landY);
+              if (dist >= directRadius) return;
+              var dmg = Math.round(25 * (1 - dist / directRadius));
+              if (dmg <= 0) return;
+              var actualDmg = dmg;
+              if (p.shield > 0) {
+                var absorbed = Math.min(p.shield, dmg);
+                p.shield -= absorbed;
+                actualDmg -= absorbed;
+              }
+              p.hp -= actualDmg;
+              p.lastAttacker = shooter.id;
+              if (p.hp <= 0) {
+                p.hp = 0;
+                killedThisRound.push({ killer: shooter.id, victim: p.id });
+                if (scoreMode === 'kills' || scoreMode === 'kills-bonuses') shooter.score += 10;
+                p.killHistory = p.killHistory || [];
+                p.killHistory.push({ killedBy: shooter.name, inRound: round, inCycle: turnCycle });
+              }
+            });
+            players.forEach(function(p) {
+              if (p.hp <= 0) return;
+              var groundY = Terrain.groundAt(p.x) - 8;
+              if (p.y >= groundY - 2) p.y = groundY;
+            });
+          } else {
+            // Embed mine at terrain surface
+            var gY = Terrain.groundAt(landX);
+            activeMines.push({
+              x: landX,
+              y: gY,
+              type: weapon.mineType,
+              mineDamage: weapon.mineDamage,
+              mineRadius: weapon.mineRadius,
+              roundsLeft: weapon.mineLifespan,
+              owner: activeIdx
+            });
+          }
+          pending--;
+        }
+      });
+
+      subIdx += 3;
+      if (subIdx < maxLen || pending > 0) {
+        if (subIdx >= maxLen && pending > 0) {
+          checkFallDamage(nextTurn);
+        } else {
+          requestAnimationFrame(subFrame);
+        }
+      } else {
+        checkFallDamage(nextTurn);
+      }
+    }
+    requestAnimationFrame(subFrame);
+  }
+
+  // ── Mine proximity check ──────────────────────────────────────────────────
+  function checkMineProximity() {
+    if (!activeMines || activeMines.length === 0) return;
+    var PX_PER_M = canvas.width / 1000;
+    var triggered = [];
+    activeMines = activeMines.filter(function(mine) {
+      var triggerR = (mine.type === 'heavy' ? 12 : 8) * PX_PER_M;
+      var hit = players.find(function(p) {
+        return p.hp > 0 && Math.abs(p.x - mine.x) < triggerR;
+      });
+      if (hit) {
+        triggered.push(mine);
+        return false;
+      }
+      return true;
+    });
+    triggered.forEach(function(mine) {
+      detonateMine(mine);
+    });
+  }
+
+  function detonateMine(mine) {
+    var PX_PER_M = canvas.width / 1000;
+    var radiusPx = mine.mineRadius * PX_PER_M;
+    Terrain.carve(mine.x, mine.y, radiusPx);
+    players.forEach(function(p) {
+      if (p.hp <= 0) return;
+      var dist = Math.hypot(p.x - mine.x, p.y - mine.y);
+      if (dist >= radiusPx) return;
+      var dmg = Math.round(mine.mineDamage * (1 - dist / radiusPx));
+      if (dmg <= 0) return;
+      var actualDmg = dmg;
+      if (p.shield > 0) {
+        var absorbed = Math.min(p.shield, dmg);
+        p.shield -= absorbed;
+        actualDmg -= absorbed;
+      }
+      p.hp -= actualDmg;
+      if (p.hp <= 0) {
+        p.hp = 0;
+        killedThisRound.push({ killer: mine.owner, victim: p.id });
+        var killer = players[mine.owner];
+        if (killer && (scoreMode === 'kills' || scoreMode === 'kills-bonuses')) killer.score += 10;
+        p.killHistory = p.killHistory || [];
+        p.killHistory.push({ killedBy: (players[mine.owner] ? players[mine.owner].name : 'Mine'), inRound: round, inCycle: turnCycle });
+      }
+    });
+    players.forEach(function(p) {
+      if (p.hp <= 0) return;
+      var groundY = Terrain.groundAt(p.x) - 8;
+      if (p.y >= groundY - 2) p.y = groundY;
+    });
+  }
+
+  function decrementMineLifespans() {
+    if (!activeMines || activeMines.length === 0) return;
+    var expired = [];
+    activeMines = activeMines.filter(function(mine) {
+      mine.roundsLeft--;
+      if (mine.roundsLeft <= 0) {
+        expired.push(mine);
+        return false;
+      }
+      return true;
+    });
+    expired.forEach(function(mine) {
+      detonateMine(mine);
+    });
+  }
+
+  // ── Mine rendering ────────────────────────────────────────────────────────
+  function drawMines() {
+    if (!activeMines || activeMines.length === 0) return;
+    var PX_PER_M = canvas.width / 1000;
+    var t = Date.now() * 0.003;
+    activeMines.forEach(function(mine) {
+      var isLight = mine.type === 'light';
+      var r = isLight ? 6 : 9;
+      var opacity = 0.7 + 0.3 * Math.abs(Math.sin(t + mine.x * 0.1));
+
+      ctx.save();
+      ctx.globalAlpha = opacity;
+
+      // Disc
+      ctx.beginPath();
+      ctx.arc(mine.x, mine.y, r, 0, Math.PI * 2);
+      var ownerColour = players[mine.owner] ? players[mine.owner].colour : '#888';
+      ctx.fillStyle = isLight ? '#888' : '#444';
+      ctx.fill();
+
+      // Owner tint ring
+      ctx.strokeStyle = ownerColour;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Crosshair / X mark
+      ctx.strokeStyle = isLight ? '#ccc' : '#ff4444';
+      ctx.lineWidth = 1;
+      if (isLight) {
+        // Crosshair
+        ctx.beginPath();
+        ctx.moveTo(mine.x - r * 0.6, mine.y);
+        ctx.lineTo(mine.x + r * 0.6, mine.y);
+        ctx.moveTo(mine.x, mine.y - r * 0.6);
+        ctx.lineTo(mine.x, mine.y + r * 0.6);
+        ctx.stroke();
+      } else {
+        // X mark
+        ctx.beginPath();
+        ctx.moveTo(mine.x - r * 0.5, mine.y - r * 0.5);
+        ctx.lineTo(mine.x + r * 0.5, mine.y + r * 0.5);
+        ctx.moveTo(mine.x + r * 0.5, mine.y - r * 0.5);
+        ctx.lineTo(mine.x - r * 0.5, mine.y + r * 0.5);
+        ctx.stroke();
+      }
+
+      // Round counter above mine
+      ctx.globalAlpha = 1;
+      ctx.font = 'bold 9px Courier New';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = mine.roundsLeft === 1 ? '#ffcc00' : '#fff';
+      ctx.fillText(String(mine.roundsLeft), mine.x, mine.y - r - 3);
+
+      ctx.restore();
+    });
+  }
+
   // ── Turn / round management ───────────────────────────────────────────────
   function nextTurn() {
     evolveWind();
+
+    // Check mine proximity after resolution
+    checkMineProximity();
 
     // 25% chance to drift in a new balloon each turn if conditions allow
     if (Math.random() < 0.25) maybeSpawnBalloon();
@@ -2879,6 +3129,8 @@ const Game = (() => {
       turnCycle++;
       turnsThisCycle = 0;
       livingAtCycleStart = living.length;
+      // Decrement mine lifespans at end of full round
+      decrementMineLifespans();
     }
 
     activeIdx = (activeIdx + 1) % players.length;
@@ -3328,6 +3580,7 @@ const Game = (() => {
     Terrain.drawGround(ctx); // ground shape + grass
     drawMud();               // mud flow layer (before tanks)
     drawNapalmLayer();       // napalm fire layer (before tanks)
+    drawMines();             // mines between terrain and tanks
     drawTanks();             // tanks on the ground
     drawMushrooms();         // mushroom clouds above everything
     drawMessages();          // prize/event messages on top of everything
