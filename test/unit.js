@@ -349,6 +349,97 @@ test('each archetype has id and label', () => {
   }
 });
 
+// ── Parachute weapon tests ─────────────────────────────────────────────────
+console.log('\nParachute weapons:');
+
+test('all parachute variants exist and have chute property', () => {
+  const ids = ['chute-standard', 'chute-deluxe', 'chute-emergency', 'chute-smart', 'chute-smart-deluxe'];
+  for (const id of ids) {
+    const w = Weapons.get(id);
+    assert.ok(w, `${id} should exist`);
+    assert.ok(w.chute, `${id} should have chute property`);
+    assert.ok(w.utility, `${id} should be a utility`);
+    assert.strictEqual(w.category, 'defence', `${id} should be in defence category`);
+  }
+});
+
+test('parachute chuteReduction ranges from 0.5 to 1.0', () => {
+  const ids = ['chute-standard', 'chute-deluxe', 'chute-emergency', 'chute-smart', 'chute-smart-deluxe'];
+  for (const id of ids) {
+    const w = Weapons.get(id);
+    assert.ok(w.chuteReduction >= 0.5, `${id} chuteReduction should be >= 0.5`);
+    assert.ok(w.chuteReduction <= 1.0, `${id} chuteReduction should be <= 1.0`);
+  }
+});
+
+// ── Mine weapon tests ──────────────────────────────────────────────────────
+console.log('\nMine weapons:');
+
+test('mine field variants have correct properties', () => {
+  const ids = ['minefield-3-light', 'minefield-3-heavy', 'minefield-5-light', 'minefield-5-heavy'];
+  for (const id of ids) {
+    const w = Weapons.get(id);
+    assert.ok(w, `${id} should exist`);
+    assert.ok(w.mineField, `${id} should have mineField property`);
+    assert.ok(w.mineCount >= 3, `${id} should have mineCount >= 3`);
+    assert.ok(w.mineDamage > 0, `${id} should have positive mineDamage`);
+    assert.ok(w.mineRadius > 0, `${id} should have positive mineRadius`);
+    assert.ok(w.mineLifespan > 0, `${id} should have positive mineLifespan`);
+  }
+});
+
+test('mine sweepers have sweep property and radius', () => {
+  const ids = ['sweeper-s', 'sweeper-l'];
+  for (const id of ids) {
+    const w = Weapons.get(id);
+    assert.ok(w, `${id} should exist`);
+    assert.ok(w.sweep, `${id} should have sweep property`);
+    assert.ok(w.sweepRadius > 0, `${id} should have positive sweepRadius`);
+    assert.strictEqual(w.category, 'defence', `${id} should be in defence category`);
+  }
+});
+
+// ── Weapon category tests ──────────────────────────────────────────────────
+console.log('\nWeapon categories:');
+
+test('all weapons have a category', () => {
+  const all = Weapons.shopList();
+  const validCats = ['weapons', 'terrain', 'defence', 'movement', 'utility'];
+  for (const w of all) {
+    assert.ok(validCats.includes(w.category), `${w.id} should have valid category, got: ${w.category}`);
+  }
+});
+
+test('baby-missile has weapons category', () => {
+  const w = Weapons.get('baby-missile');
+  assert.strictEqual(w.category, 'weapons');
+});
+
+// ── Bouncing Betty tests ───────────────────────────────────────────────────
+console.log('\nBouncing Betty weapons:');
+
+test('betty variants have betty and bettyP properties', () => {
+  const ids = ['betty-s', 'betty-l', 'betty-chain', 'betty-super'];
+  for (const id of ids) {
+    const w = Weapons.get(id);
+    assert.ok(w, `${id} should exist`);
+    assert.ok(w.betty, `${id} should have betty property`);
+    assert.ok(w.bettyP > 0 && w.bettyP < 1, `${id} bettyP should be between 0 and 1`);
+  }
+});
+
+// ── Shop category grouping test ────────────────────────────────────────────
+console.log('\nShop integration:');
+
+test('shopList includes items from all major categories', () => {
+  const items = Weapons.shopList();
+  const cats = new Set(items.map(w => w.category));
+  assert.ok(cats.has('weapons'), 'should have weapons category');
+  assert.ok(cats.has('terrain'), 'should have terrain category');
+  assert.ok(cats.has('defence'), 'should have defence category');
+  assert.ok(cats.has('movement'), 'should have movement category');
+});
+
 // ── Results ─────────────────────────────────────────────────────────────────
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
