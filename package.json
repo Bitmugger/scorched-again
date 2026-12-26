@@ -1,0 +1,8 @@
+{
+  "name": "scorched-again",
+  "version": "1.0.0",
+  "type": "commonjs",
+  "scripts": {
+    "test": "node test/unit.js && node test/integration.js"
+  }
+}
