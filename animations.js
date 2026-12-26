@@ -53,6 +53,9 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
   let apexIdx = -1;      // trail index where vy crosses zero (MIRV split point)
   let apexVx  = 0;       // horizontal velocity at apex in m/s
   let prevVy  = null;
+  // Projectile is unarmed until it has travelled this many pixels from the spawn
+  // point — prevents instant self-detonation on the shooter's own collision box.
+  const ARM_DIST_PX = 36;
 
   Physics.simulate({
     x: px0, y: py0, angleDeg, power,
@@ -82,6 +85,10 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
       // Off-screen: stop (when no wrap/bounce, stop at edges)
       if (G.shotWrap === 'off' && (px < 0 || px > G.canvas.width)) return false;
       if (py > G.canvas.height + 50) return false;
+
+      // Skip all impact checks until the projectile has cleared the launch point.
+      const armed = Math.hypot(px - px0, py - py0) >= ARM_DIST_PX;
+      if (!armed) return;
 
       // Ground impact
       if (py >= Terrain.groundAt(px)) {
@@ -191,7 +198,7 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
     if (trailIdx < trail.length - 1) {
       requestAnimationFrame(frame);
     } else {
-      onImpact(weapon, impact, shooter);
+      onImpact(weapon, impact, shooter, power);
     }
   }
 
@@ -260,7 +267,7 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx) {
   }
   requestAnimationFrame(subFrame);
 }
-function onImpact(weapon, impact, shooter) {
+function onImpact(weapon, impact, shooter, power) {
   if (!impact) {
     nextTurn();
     return;
@@ -985,7 +992,7 @@ function animateBounceShot(shooter, angleDeg, power, weapon) {
     G.ctx.fillStyle = '#44ccff'; G.ctx.fill();
     trailIdx = Math.min(trailIdx + STEP, trail.length - 1);
     if (trailIdx < trail.length - 1) requestAnimationFrame(frame);
-    else onImpact(weapon, impact, shooter);
+    else onImpact(weapon, impact, shooter, power);
   }
   requestAnimationFrame(frame);
 }
