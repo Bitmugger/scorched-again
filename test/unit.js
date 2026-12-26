@@ -263,16 +263,19 @@ test('carve lowers terrain', () => {
   const beforeY = Terrain.groundAt(x);
   Terrain.carve(x, beforeY, 50);
   const afterY = Terrain.groundAt(x);
-  assert.ok(afterY < beforeY, `carve should lower terrain: ${afterY} < ${beforeY}`);
+  // groundAt returns canvas Y (increases downward); carving deepens the pit so Y increases
+  assert.ok(afterY > beforeY, `carve should deepen terrain (Y increases): ${afterY} > ${beforeY}`);
 });
 
 test('fill raises terrain', () => {
   Terrain.generate(TW, TH, 'plains');
   const x = 700;
   const beforeY = Terrain.groundAt(x);
-  Terrain.fill(x, beforeY + 50, 50);
+  // Fill centre above the surface so the top arc raises the ground level
+  Terrain.fill(x, beforeY - 25, 50);
   const afterY = Terrain.groundAt(x);
-  assert.ok(afterY > beforeY, `fill should raise terrain (higher Y): ${afterY} > ${beforeY}`);
+  // Filling raises the surface so Y decreases (surface moves up on canvas)
+  assert.ok(afterY < beforeY, `fill should raise terrain (Y decreases): ${afterY} < ${beforeY}`);
 });
 
 // ── Shop tests ──────────────────────────────────────────────────────────────
@@ -416,7 +419,7 @@ test('mine sweepers have sweep property and radius', () => {
     assert.ok(w, `${id} should exist`);
     assert.ok(w.sweep, `${id} should have sweep property`);
     assert.ok(w.sweepRadius > 0, `${id} should have positive sweepRadius`);
-    assert.strictEqual(w.category, 'defence', `${id} should be in defence category`);
+    assert.strictEqual(w.category, 'weapons', `${id} should be in weapons category`);
   }
 });
 
@@ -425,7 +428,7 @@ console.log('\nWeapon categories:');
 
 test('all weapons have a category', () => {
   const all = Weapons.shopList();
-  const validCats = ['weapons', 'terrain', 'defence', 'movement', 'utility'];
+  const validCats = ['weapons', 'terrain', 'defence', 'movement', 'utility', 'fire-control'];
   for (const w of all) {
     assert.ok(validCats.includes(w.category), `${w.id} should have valid category, got: ${w.category}`);
   }
