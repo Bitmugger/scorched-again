@@ -380,48 +380,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 #opt-starting-cash { width: 160px; }  /* longest: "Megabucks ($50,000)" */
 #opt-weapon-pack   { width: 140px; }  /* longest: "Medium ($1,500)" */
 
-/* Advanced settings */
-#advanced-config {
-  margin-top: 16px;
-  border: 1px solid var(--ui-border);
-  padding: 0 12px;
-}
-
-#advanced-config summary {
-  padding: 8px 0;
-  cursor: pointer;
-  font-size: 0.85em;
-  opacity: 0.7;
-  user-select: none;
-  letter-spacing: 0.05em;
-}
-
-#advanced-config summary:hover { opacity: 1; }
-
-#advanced-opts {
-  display: flex;
-  gap: 16px;
-  flex-wrap: wrap;
-  padding: 10px 0 14px;
-}
-
-#advanced-opts label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 0.85em;
-}
-
-#advanced-opts input,
-#advanced-opts select {
-  background: var(--btn-bg);
-  color: var(--ui-text);
-  border: 1px solid var(--ui-border);
-  padding: 4px 8px;
-  font-family: inherit;
-  border-radius: 3px;
-  width: 90px;
-}
+/* Advanced settings — see animated panel styles below */
 
 
 #start-btn    { padding: 10px 28px; font-size: 1.05em; }
@@ -705,49 +664,63 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 #settings-apply-btn { padding: 9px 24px; font-size: 1em; }
 #settings-btn { font-size: 0.85em; opacity: 0.8; }
 
-/* ── Advanced settings toggle (animated) ── */
+/* ── Advanced settings animated panel ── */
 #advanced-config {
   margin-top: 16px;
-  border: 1px solid var(--ui-border);
-  padding: 0 12px;
 }
 
 .advanced-toggle {
   width: 100%;
   text-align: left;
   background: transparent;
-  border: none;
-  border-top: 1px solid var(--ui-border);
-  padding: 8px 0;
+  border: 1px solid var(--ui-border);
+  padding: 8px 12px;
   opacity: 0.7;
   font-size: 0.85em;
   cursor: pointer;
   letter-spacing: 0.05em;
-  border-radius: 0;
+  border-radius: 4px;
 }
 .advanced-toggle:hover { opacity: 1; background: transparent; }
 
-#advanced-opts {
+#main-opts, #advanced-opts.advanced-panel {
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+#main-opts.slide-out { opacity: 0; transform: translateX(-30px); pointer-events: none; }
+#advanced-opts.advanced-panel { opacity: 0; transform: translateX(30px); pointer-events: none; }
+#advanced-opts.advanced-panel.slide-in { opacity: 1; transform: translateX(0); pointer-events: all; }
+#advanced-opts.advanced-panel.hidden { display: none; }
+
+#advanced-back-btn {
+  margin-bottom: 10px;
+  font-size: 0.85em;
+  opacity: 0.8;
+}
+#advanced-back-btn:hover { opacity: 1; }
+
+#advanced-opts-fields {
   display: flex;
   gap: 16px;
   flex-wrap: wrap;
-  overflow: hidden;
-  transition: max-height 0.35s ease, opacity 0.25s ease;
-  max-height: 0;
-  opacity: 0;
-}
-
-#advanced-opts.open {
-  max-height: 600px;
-  opacity: 1;
   padding: 10px 0 14px;
 }
 
-#advanced-opts label {
+#advanced-opts-fields label {
   display: flex;
   flex-direction: column;
   gap: 4px;
   font-size: 0.85em;
+}
+
+#advanced-opts-fields input,
+#advanced-opts-fields select {
+  background: var(--btn-bg);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-border);
+  padding: 4px 8px;
+  font-family: inherit;
+  border-radius: 3px;
+  width: 90px;
 }
 
 #opt-gravity {

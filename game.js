@@ -1111,12 +1111,22 @@ const Game = (() => {
       }
     });
 
-    // Advanced settings toggle (animated slide)
+    // Advanced settings panel slide
     document.getElementById('advanced-toggle-btn').addEventListener('click', () => {
-      const opts = document.getElementById('advanced-opts');
-      const btn  = document.getElementById('advanced-toggle-btn');
-      const isOpen = opts.classList.toggle('open');
-      btn.textContent = `Advanced settings ${isOpen ? '▲' : '▼'}`;
+      const mainOpts = document.getElementById('main-opts');
+      const advOpts  = document.getElementById('advanced-opts');
+      mainOpts.classList.add('slide-out');
+      advOpts.classList.remove('hidden');
+      setTimeout(() => advOpts.classList.add('slide-in'), 10);
+    });
+    document.getElementById('advanced-back-btn').addEventListener('click', () => {
+      const mainOpts = document.getElementById('main-opts');
+      const advOpts  = document.getElementById('advanced-opts');
+      advOpts.classList.remove('slide-in');
+      setTimeout(() => {
+        advOpts.classList.add('hidden');
+        mainOpts.classList.remove('slide-out');
+      }, 250);
     });
 
     // Help system
