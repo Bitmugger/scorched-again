@@ -83,5 +83,73 @@ const Physics = (() => {
     return Math.min(Math.abs(wind) / 70 * 100, 100);
   }
 
-  return { simulate, windLabel, windKmh, FIELD_WIDTH_M, FIELD_HEIGHT_M };
+  // Split at apex: launch N sub-projectiles from (apexX, apexY).
+  // Each follows a ballistic arc subject to wind and gravity.
+  // onLand(px, py, idx) called when each sub-projectile hits terrain.
+  // onStep(px, py, idx) called each tick for rendering (optional).
+  // Returns array of trails for rendering.
+  function splitAtApex({ apexX, apexY, numProjectiles, parentVx,
+                         spreadDeg, kickSpeed,
+                         wind, gravity, canvasWidth, canvasHeight,
+                         terrainGroundAt, onLand, onStep }) {
+    const PX_PER_M = canvasWidth / FIELD_WIDTH_M;
+    const spread = spreadDeg || (numProjectiles >= 5 ? 55 : 40);
+    const kick   = kickSpeed || 18; // m/s
+
+    const trails = [];
+
+    for (let i = 0; i < numProjectiles; i++) {
+      // Spread angles evenly across [-spread, +spread]
+      const t = numProjectiles === 1 ? 0 : (i / (numProjectiles - 1)) * 2 - 1; // -1 to 1
+      const offsetDeg = t * spread;
+
+      // Convert offset angle to velocity components
+      // offsetDeg: negative = left, positive = right from vertical
+      const rad = (90 - offsetDeg) * Math.PI / 180;
+      const vx_ms = (parentVx || 0) * 0.12 + Math.sin(offsetDeg * Math.PI / 180) * kick;
+      const vy_ms = -kick * Math.cos(offsetDeg * Math.PI / 180); // downward in metres (canvas up)
+
+      // Simulate from apex using raw physics
+      const DT = 0.1;
+      const MAX_TICKS = 1500;
+      let xm = apexX / PX_PER_M;
+      let ym = (canvasHeight - apexY) / PX_PER_M;
+      let vx = vx_ms;
+      let vy = vy_ms; // already negative = downward in metre-space (upward in canvas)
+
+      const windMs  = wind / 70 * 27.78;
+      const windAcc = windMs * WIND_DRAG;
+
+      const trail = [];
+      let landed = false;
+
+      for (let tick = 0; tick < MAX_TICKS; tick++) {
+        vx += windAcc * DT;
+        vy -= gravity * DT;
+        xm += vx * DT;
+        ym += vy * DT;
+
+        const px = xm * PX_PER_M;
+        const py = canvasHeight - ym * PX_PER_M;
+
+        trail.push({ x: px, y: py });
+
+        if (onStep) onStep(px, py, i);
+
+        if (px < -50 || px > canvasWidth + 50 || py > canvasHeight + 50) break;
+
+        if (terrainGroundAt && py >= terrainGroundAt(px)) {
+          if (onLand) onLand(px, py, i);
+          landed = true;
+          break;
+        }
+      }
+
+      trails.push({ trail, landed, idx: i });
+    }
+
+    return trails;
+  }
+
+  return { simulate, splitAtApex, windLabel, windKmh, FIELD_WIDTH_M, FIELD_HEIGHT_M };
 })();

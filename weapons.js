@@ -32,9 +32,21 @@ const Weapons = (() => {
       name: 'Nuke', cost: 200,
       radius: 110, damage: 180
     },
-    'mirv': {
-      name: 'MIRV', cost: 300,
-      radius: 28, damage: 50, warheads: 5
+    'mirv-3-light': {
+      name: 'MIRV-3', cost: 180,
+      warheads: 3, radius: 22, damage: 40
+    },
+    'mirv-3-heavy': {
+      name: 'MIRV-3 (Heavy)', cost: 320,
+      warheads: 3, radius: 32, damage: 70
+    },
+    'mirv-5-light': {
+      name: 'MIRV-5', cost: 280,
+      warheads: 5, radius: 20, damage: 35
+    },
+    'mirv-5-heavy': {
+      name: 'MIRV-5 (Heavy)', cost: 480,
+      warheads: 5, radius: 30, damage: 65
     },
     'napalm': {
       name: 'Napalm', cost: 100,

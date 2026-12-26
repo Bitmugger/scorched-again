@@ -2024,12 +2024,15 @@ const Game = (() => {
     const py0 = startY ?? shooter.y;
     const trail = [];
     let impact = null;
+    let apexIdx = -1;      // trail index where vy crosses zero (MIRV split point)
+    let apexVx  = 0;       // horizontal velocity at apex in m/s
+    let prevVy  = null;
 
     Physics.simulate({
       x: px0, y: py0, angleDeg, power,
       wind, gravity,
       canvasWidth: canvas.width, canvasHeight: canvas.height,
-      onStep(px, py) {
+      onStep(px, py, vx_ms, vy_ms) {
         // Shot wrap at left/right edges
         if (shotWrap) {
           while (px < 0) px += canvas.width;
@@ -2037,6 +2040,13 @@ const Game = (() => {
         }
 
         trail.push({ x: px, y: py });
+
+        // Detect apex (vy crosses from positive to negative in metre-space)
+        if (prevVy !== null && prevVy > 0 && vy_ms <= 0 && apexIdx < 0) {
+          apexIdx = trail.length - 1;
+          apexVx  = vx_ms;
+        }
+        prevVy = vy_ms;
 
         // Off-screen: stop (when no wrap, still stop at edges)
         if (!shotWrap && (px < 0 || px > canvas.width)) return false;
@@ -2092,6 +2102,18 @@ const Game = (() => {
 
       trailIdx = Math.min(trailIdx + STEP, trail.length - 1);
 
+      // MIRV: split at apex
+      if (weapon.warheads && apexIdx >= 0 && trailIdx >= apexIdx) {
+        const ap = trail[apexIdx];
+        // Flash at apex
+        ctx.beginPath();
+        ctx.arc(ap.x, ap.y, 12, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,200,0.9)';
+        ctx.fill();
+        animateMirvSplit(shooter, weapon, ap.x, ap.y, apexVx);
+        return;
+      }
+
       if (trailIdx < trail.length - 1) {
         requestAnimationFrame(frame);
       } else {
@@ -2100,6 +2122,95 @@ const Game = (() => {
     }
 
     requestAnimationFrame(frame);
+  }
+
+  // ── MIRV split animation ─────────────────────────────────────────────────
+  function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx) {
+    const subTrails = Physics.splitAtApex({
+      apexX, apexY,
+      numProjectiles: weapon.warheads,
+      parentVx,
+      spreadDeg: weapon.warheads >= 5 ? 55 : 40,
+      kickSpeed: 18,
+      wind, gravity,
+      canvasWidth: canvas.width,
+      canvasHeight: canvas.height,
+      terrainGroundAt: (x) => Terrain.groundAt(x),
+    });
+
+    // Animate all sub-projectile trails simultaneously
+    let subIdx = 0;
+    const maxLen = Math.max(...subTrails.map(s => s.trail.length));
+    let pending = weapon.warheads;
+    const resolved = new Array(weapon.warheads).fill(false);
+
+    function subFrame() {
+      redraw();
+
+      // Draw all sub-trails
+      subTrails.forEach((s, si) => {
+        const end = Math.min(subIdx, s.trail.length - 1);
+        if (end < 1) return;
+        ctx.strokeStyle = '#ff8844';
+        ctx.globalAlpha = 0.7;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        const start = Math.max(0, end - 20);
+        ctx.moveTo(s.trail[start].x, s.trail[start].y);
+        for (let i = start + 1; i <= end; i++) ctx.lineTo(s.trail[i].x, s.trail[i].y);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+
+        // Check if this sub-projectile just landed
+        if (!resolved[si] && end >= s.trail.length - 1 && s.landed) {
+          resolved[si] = true;
+          const lp = s.trail[s.trail.length - 1];
+          Terrain.carve(lp.x, lp.y, weapon.radius);
+          // Apply damage
+          players.forEach(p => {
+            if (p.hp <= 0) return;
+            const dist = Math.hypot(p.x - lp.x, p.y - lp.y);
+            const dmg = Weapons.damageAt(weapon, dist);
+            if (dmg <= 0) return;
+            let actualDmg = dmg;
+            if (p.shield > 0) {
+              const absorbed = Math.min(p.shield, dmg);
+              p.shield -= absorbed;
+              actualDmg -= absorbed;
+            }
+            p.hp -= actualDmg;
+            p.lastAttacker = shooter.id;
+            if (p.hp <= 0) {
+              p.hp = 0;
+              killedThisRound.push({ killer: shooter.id, victim: p.id });
+              if (scoreMode === 'kills' || scoreMode === 'kills-bonuses') shooter.score += 10;
+              p.killHistory = p.killHistory || [];
+              p.killHistory.push({ killedBy: shooter.name, inRound: round, inCycle: turnCycle });
+            }
+          });
+          // Snap non-airborne tanks
+          players.forEach(p => {
+            if (p.hp <= 0) return;
+            const groundY = Terrain.groundAt(p.x) - 8;
+            if (p.y >= groundY - 2) p.y = groundY;
+          });
+          pending--;
+        }
+      });
+
+      subIdx += 3;
+      if (subIdx < maxLen || pending > 0) {
+        if (subIdx >= maxLen && pending > 0) {
+          // All trails done but some didn't land — finish
+          checkFallDamage(nextTurn);
+        } else {
+          requestAnimationFrame(subFrame);
+        }
+      } else {
+        checkFallDamage(nextTurn);
+      }
+    }
+    requestAnimationFrame(subFrame);
   }
 
   // ── Impact ────────────────────────────────────────────────────────────────
@@ -2133,22 +2244,6 @@ const Game = (() => {
     }
 
     const ix = impact.x, iy = impact.y;
-
-    // MIRV: split into sub-projectiles
-    if (weapon.warheads) {
-      const sub = Weapons.get('missile');
-      let pending = weapon.warheads;
-      for (let i = 0; i < weapon.warheads; i++) {
-        const spreadAngle = 60 + (i / (weapon.warheads - 1)) * 60;  // 60–120°
-        setTimeout(() => {
-          animateSub(shooter, spreadAngle, 60, sub, ix, iy, () => {
-            pending--;
-            if (pending === 0) nextTurn();
-          });
-        }, i * 200);
-      }
-      return;
-    }
 
     // Carve or fill terrain
     if (weapon.fill) {
