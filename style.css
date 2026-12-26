@@ -49,20 +49,10 @@ body {
 .top-bar-btn { font-size: 0.78em; padding: 2px 8px; opacity: 0.85; }
 .top-bar-btn:hover { opacity: 1; }
 .top-bar-quit { color: var(--danger); border-color: var(--danger); }
-.top-player-tile {
-  display: flex; align-items: center; gap: 4px;
-  padding: 2px 6px; border-radius: 3px;
-  background: rgba(255,255,255,0.08);
-  font-size: 0.9em;
-}
-.top-player-tile.active-player {
-  background: rgba(255,255,255,0.20);
-  font-weight: bold;
-  outline: 1px solid currentColor;
-}
-.top-colour-swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
-.top-tank-icon { font-size: 0.75em; }
-.top-tank-icon.dead { opacity: 0.3; }
+.top-player-tile { display: flex; align-items: center; gap: 8px; padding: 4px 10px; font-size: 0.9em; border: 1px solid transparent; border-radius: 4px; }
+.top-player-tile.active-player { border-color: var(--accent); }
+.tp-name { font-weight: bold; }
+.tp-stat { opacity: 0.75; font-size: 0.85em; }
 
 /* Canvas fills all remaining height above the HUD */
 #game-canvas {

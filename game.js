@@ -1663,39 +1663,30 @@ import {
     G.players.forEach(function(p, i) {
       var tile = document.createElement('div');
       tile.className = 'top-player-tile' + (i === G.activeIdx ? ' active-player' : '');
-      tile.style.color = p.colour;
 
-      var swatch = document.createElement('span');
-      swatch.className = 'top-colour-swatch';
-      swatch.style.background = p.colour;
+      var alive = p.tankRoster ? p.tankRoster.filter(t => t.alive && t.hp > 0).length : p.lives;
 
-      var name = document.createElement('span');
-      name.textContent = p.name.length > 10 ? p.name.slice(0, 10) + '\u2026' : p.name;
+      var nameEl = document.createElement('span');
+      nameEl.className = 'tp-name';
+      nameEl.textContent = p.name.length > 12 ? p.name.slice(0, 12) + '\u2026' : p.name;
+      nameEl.style.color = p.colour;
 
-      var tanks = document.createElement('span');
-      var totalT = p.totalTanks || G.tanksPerPlayer;
-      if (totalT > 6) {
-        tanks.textContent = p.lives + '/' + totalT;
-      } else {
-        for (var t = 0; t < totalT; t++) {
-          var icon = document.createElement('span');
-          icon.className = 'top-tank-icon' + (t < p.lives ? '' : ' dead');
-          icon.textContent = t < p.lives ? '\u25A0' : '\u25A1';
-          tanks.appendChild(icon);
-        }
-      }
+      var tanksEl = document.createElement('span');
+      tanksEl.className = 'tp-stat';
+      tanksEl.textContent = '\uD83D\uDEE1 ' + alive;
 
-      var cash = document.createElement('span');
-      cash.textContent = '$' + p.cash.toLocaleString();
+      var cashEl = document.createElement('span');
+      cashEl.className = 'tp-stat';
+      cashEl.textContent = '$' + p.cash.toLocaleString();
 
-      var score = document.createElement('span');
-      score.textContent = p.score + 'pt';
+      var ptsEl = document.createElement('span');
+      ptsEl.className = 'tp-stat';
+      ptsEl.textContent = 'pts ' + p.score;
 
-      tile.appendChild(swatch);
-      tile.appendChild(name);
-      tile.appendChild(tanks);
-      tile.appendChild(cash);
-      tile.appendChild(score);
+      tile.appendChild(nameEl);
+      tile.appendChild(tanksEl);
+      tile.appendChild(cashEl);
+      tile.appendChild(ptsEl);
       centre.appendChild(tile);
     });
   }
