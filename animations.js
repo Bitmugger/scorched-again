@@ -670,13 +670,22 @@ function animateRolling(weapon, impact, shooter) {
           return true;
         });
         triggered.forEach(mine => {
-          const mineWeapon = { radius: mine.mineRadius || 20, damage: mine.mineDamage || 55 };
-          const mineRadiusPx = mineWeapon.radius * PX_PER_M;
+          const mr = mine.mineRadius || 20;
+          const md = mine.mineDamage || 55;
+          const mineWeapon = { radius: mr, damage: md };
+          const mineRadiusPx = mr * PX_PER_M;
           Terrain.carve(mine.x, mine.y, mineRadiusPx);
           checkMineSupport();
           applySplashDamage(mine.x, mine.y, mineWeapon, shooter);
           snapTanksToTerrain();
-          drawExplosion(mine.x, mine.y, mineRadiusPx, () => {});
+          drawExplosion(mine.x, mine.y, mineRadiusPx, () => {
+            const mineEjecta = {
+              count: Math.max(5, Math.round(md / 10)),
+              maxHeightM: Math.min(mr * 6, 300),
+              dustFraction: 0.55
+            };
+            spawnEjecta(mine.x, mine.y, mineEjecta, () => {});
+          });
         });
       }
 

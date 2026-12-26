@@ -341,7 +341,21 @@ const REGISTRY = {
   };
 
 export function get(id) {
-    return REGISTRY[id] || null;
+    const w = REGISTRY[id];
+    if (!w) return null;
+    // Auto-scale ejecta for explosive weapons that have no explicit ejecta config.
+    // Weapons with ejecta already set (even {count:0}) keep their values unchanged.
+    // Napalm, mud, mine-field, sweep, fill, and utility items are excluded.
+    if (!Object.prototype.hasOwnProperty.call(w, 'ejecta') &&
+        w.radius > 0 && w.damage > 0 &&
+        !w.napalm && !w.mudFlow && !w.mineField && !w.sweep && !w.fill && !w.utility) {
+      const r         = w.radius;
+      const count      = Math.max(5, Math.round(w.damage / 10));
+      const maxHeightM = Math.min(r * 6, 500);
+      const dustFrac   = r < 30 ? 0.50 : r < 60 ? 0.60 : r < 120 ? 0.70 : 0.75;
+      return { ...w, ejecta: { count, maxHeightM, dustFraction: dustFrac } };
+    }
+    return w;
   }
 
   // All weapons suitable for the shop (non-utility first, then utilities).
