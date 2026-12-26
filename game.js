@@ -73,6 +73,9 @@ const Game = (() => {
   // ── Active mines (populated by mine field weapons when implemented) ──────
   let activeMines = [];
 
+  // ── Active sweep animations ──────────────────────────────────────────────
+  let activeSweeps = [];
+
   // ── Active mud / napalm flows ────────────────────────────────────────────
   let activeMud    = null;   // Float32Array during animation, null otherwise
   let activeNapalm = null;   // Float32Array during animation, null otherwise
@@ -2367,6 +2370,20 @@ const Game = (() => {
 
     const ix = impact.x, iy = impact.y;
 
+    // Sweep weapons: clear mines, no terrain damage
+    if (weapon.sweep) {
+      var PX_PER_M_S = canvas.width / 1000;
+      var sweepRadiusPx = weapon.sweepRadius * PX_PER_M_S;
+      // Remove mines in radius
+      activeMines = activeMines.filter(function(mine) {
+        return Math.hypot(mine.x - ix, mine.y - iy) >= sweepRadiusPx;
+      });
+      // Animated sweep visual
+      activeSweeps.push({ x: ix, y: iy, radiusPx: sweepRadiusPx, startTime: Date.now(), duration: 600 });
+      setTimeout(function() { nextTurn(); }, 700);
+      return;
+    }
+
     // Napalm weapons: liquid fire flow
     if (weapon.napalm) {
       animateNapalmFlow(ix, weapon, shooter, () => {
@@ -3048,6 +3065,46 @@ const Game = (() => {
     });
   }
 
+  // ── Sweep visual rendering ──────────────────────────────────────────────
+  function drawSweeps() {
+    if (!activeSweeps || activeSweeps.length === 0) return;
+    var now = Date.now();
+    activeSweeps = activeSweeps.filter(function(sweep) {
+      var elapsed = now - sweep.startTime;
+      var progress = elapsed / sweep.duration;
+      if (progress > 1) return false;
+
+      var currentR = sweep.radiusPx * progress;
+      var alpha = 1 - progress;
+
+      ctx.save();
+
+      // 2-3 concentric rings
+      for (var i = 0; i < 3; i++) {
+        var ringR = currentR * (0.6 + i * 0.2);
+        if (ringR < 2) continue;
+        ctx.globalAlpha = alpha * (1 - i * 0.3);
+        ctx.strokeStyle = i === 0 ? '#44ccff' : (i === 1 ? '#2299dd' : '#0088ff');
+        ctx.lineWidth = 2.5 - i * 0.6;
+        ctx.beginPath();
+        ctx.arc(sweep.x, sweep.y, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // "CLEAR" text
+      if (progress < 0.8) {
+        ctx.globalAlpha = progress < 0.3 ? 1 : (1 - (progress - 0.3) / 0.5);
+        ctx.font = 'bold 14px Courier New';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText('CLEAR', sweep.x, sweep.y - 10);
+      }
+
+      ctx.restore();
+      return true;
+    });
+  }
+
   // ── Mine rendering ────────────────────────────────────────────────────────
   function drawMines() {
     if (!activeMines || activeMines.length === 0) return;
@@ -3582,6 +3639,7 @@ const Game = (() => {
     drawNapalmLayer();       // napalm fire layer (before tanks)
     drawMines();             // mines between terrain and tanks
     drawTanks();             // tanks on the ground
+    drawSweeps();            // sweep pulse animations
     drawMushrooms();         // mushroom clouds above everything
     drawMessages();          // prize/event messages on top of everything
   }
