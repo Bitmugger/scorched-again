@@ -1399,6 +1399,24 @@ const Game = (() => {
     if (state !== 'AIM') return;
     if (players[activeIdx] && players[activeIdx].aiType) return;
 
+    // Fuel movement mode intercepts arrow keys
+    if (fuelMoving) {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        handleFuelMove(players[activeIdx], -1);
+        return;
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleFuelMove(players[activeIdx], 1);
+        return;
+      } else if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        endFuelMove();
+        return;
+      }
+      return; // block other keys during fuel move
+    }
+
     if (e.key === 'ArrowLeft') {
       e.preventDefault();
       aimInternal = Math.min(179, aimInternal + 1);
@@ -2012,18 +2030,18 @@ const Game = (() => {
 
     function refresh() {
       itemsEl.innerHTML = '';
-      // List utility items that have repairHp
-      const repairItems = Object.keys(player.inventory).filter(id => {
+      // List utility items that have repairHp or fuel
+      const usableItems = Object.keys(player.inventory).filter(id => {
         const w = Weapons.get(id);
-        return w && w.utility && w.repairHp;
+        return w && w.utility && (w.repairHp || w.moves || w.shieldHp || w.recharge);
       });
 
-      if (repairItems.length === 0) {
-        itemsEl.innerHTML = '<p style="opacity:0.6;font-size:0.85em">No repair equipment available.</p>';
+      if (usableItems.length === 0) {
+        itemsEl.innerHTML = '<p style="opacity:0.6;font-size:0.85em">No usable equipment available.</p>';
         return;
       }
 
-      repairItems.forEach(id => {
+      usableItems.forEach(id => {
         const w = Weapons.get(id);
         const qty = player.inventory[id] || 0;
         const div = document.createElement('div');
@@ -2033,22 +2051,47 @@ const Game = (() => {
 
         const useBtn = document.createElement('button');
         useBtn.textContent = 'Use';
-        useBtn.disabled = qty <= 0 || player.hp >= 100;
-        useBtn.addEventListener('click', () => {
-          if (player.hp >= 100) return;
-          player.hp = Math.min(100, player.hp + w.repairHp);
-          Shop.consume(player, id);
-          document.getElementById('player-health').textContent = `HP: ${player.hp}`;
-          updatePowerCap(player);
-          refresh();
-        });
+
+        if (w.repairHp) {
+          useBtn.disabled = qty <= 0 || player.hp >= 100;
+          useBtn.addEventListener('click', () => {
+            if (player.hp >= 100) return;
+            player.hp = Math.min(100, player.hp + w.repairHp);
+            Shop.consume(player, id);
+            document.getElementById('player-health').textContent = `HP: ${player.hp}`;
+            updatePowerCap(player);
+            refresh();
+          });
+        } else if (w.moves) {
+          useBtn.disabled = qty <= 0;
+          useBtn.addEventListener('click', () => {
+            document.getElementById('equipment-overlay').classList.add('hidden');
+            startFuelMove(player, w);
+          });
+        } else if (w.shieldHp) {
+          useBtn.disabled = qty <= 0 || player.shield >= w.shieldHp;
+          useBtn.addEventListener('click', () => {
+            player.shield = w.shieldHp;
+            player.deflector = !!w.deflects;
+            Shop.consume(player, id);
+            refresh();
+          });
+        } else if (w.recharge) {
+          useBtn.disabled = qty <= 0 || player.shield <= 0;
+          useBtn.addEventListener('click', () => {
+            player.shield = Math.min(player.shield + w.recharge, 100);
+            Shop.consume(player, id);
+            refresh();
+          });
+        } else {
+          useBtn.disabled = true;
+        }
         div.appendChild(useBtn);
 
         // Repair Max button for standard repair kits
-        if (w.repairHp < 100 && qty > 1) {
+        if (w.repairHp && w.repairHp < 100 && qty > 1) {
           const maxBtn = document.createElement('button');
           maxBtn.textContent = 'Repair Max';
-          const needed = Math.ceil((100 - player.hp) / w.repairHp);
           maxBtn.disabled = player.hp >= 100;
           maxBtn.addEventListener('click', () => {
             if (player.hp >= 100) return;
@@ -2071,6 +2114,63 @@ const Game = (() => {
     }
 
     refresh();
+  }
+
+  // ── Fuel can movement state ──────────────────────────────────────────────
+  let fuelMoving = false;
+  let fuelUsed = 0;
+  let fuelMax = 0;
+
+  function startFuelMove(player, fuelItem) {
+    var PX_PER_M = canvas.width / 1000;
+    fuelMoving = true;
+    fuelUsed = 0;
+    fuelMax = fuelItem.moves * PX_PER_M;
+
+    // Consume the fuel can
+    Shop.consume(player, 'fuel');
+
+    // Show movement hint
+    floatingMessages.push({
+      text: 'Use arrow keys to move. ' + fuelItem.moves + 'm available.',
+      x: player.x,
+      y: player.y - 60,
+      age: 0,
+      maxAge: 180,
+      colour: '#44ccff',
+    });
+    redraw();
+  }
+
+  function handleFuelMove(player, direction) {
+    if (!fuelMoving) return;
+    var PX_PER_M = canvas.width / 1000;
+    var stepPx = 5 * PX_PER_M;
+    var remaining = fuelMax - fuelUsed;
+    if (remaining <= 0) return;
+
+    var movePx = Math.min(stepPx, remaining);
+    player.x += direction * movePx;
+    // Clamp to canvas
+    player.x = Math.max(20, Math.min(canvas.width - 20, player.x));
+    player.y = Terrain.groundAt(player.x) - 8;
+    fuelUsed += movePx;
+
+    // Check mine proximity at new position
+    checkMineProximity();
+
+    updateAimDisplay();
+    redraw();
+
+    if (fuelUsed >= fuelMax) {
+      endFuelMove();
+    }
+  }
+
+  function endFuelMove() {
+    fuelMoving = false;
+    fuelUsed = 0;
+    fuelMax = 0;
   }
 
   // ── Passive equipment overlay (parachutes) ──────────────────────────────
@@ -3007,6 +3107,31 @@ const Game = (() => {
     }
 
     dropBomb();
+  }
+
+  // ── Fuel movement indicator ─────────────────────────────────────────────
+  function drawFuelIndicator() {
+    if (!fuelMoving || !players[activeIdx]) return;
+    var p = players[activeIdx];
+    var PX_PER_M = canvas.width / 1000;
+    var movedM = Math.round(fuelUsed / PX_PER_M);
+    var maxM = Math.round(fuelMax / PX_PER_M);
+
+    ctx.save();
+    ctx.font = 'bold 11px Courier New';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#44ccff';
+    ctx.fillText('MOVING: ' + movedM + 'm / ' + maxM + 'm', p.x, p.y - 55);
+
+    // Progress bar
+    var barW = 50;
+    var barH = 4;
+    var progress = fuelMax > 0 ? (1 - fuelUsed / fuelMax) : 0;
+    ctx.fillStyle = '#333';
+    ctx.fillRect(p.x - barW / 2, p.y - 48, barW, barH);
+    ctx.fillStyle = '#44ccff';
+    ctx.fillRect(p.x - barW / 2, p.y - 48, barW * progress, barH);
+    ctx.restore();
   }
 
   // ── Charred terrain rendering ───────────────────────────────────────────
@@ -3988,6 +4113,7 @@ const Game = (() => {
     drawCharredTerrain();    // charred ground from tank deaths
     drawMines();             // mines between terrain and tanks
     drawTanks();             // tanks on the ground
+    drawFuelIndicator();     // fuel movement indicator
     drawSweeps();            // sweep pulse animations
     drawMushrooms();         // mushroom clouds above everything
     drawMessages();          // prize/event messages on top of everything
