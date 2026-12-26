@@ -865,23 +865,30 @@ const Game = (() => {
     if (tab === 'overview') {
       el.innerHTML = `
         <p>Scorched Again is a turn-based artillery game. Players take turns aiming and firing at each other. The last tank standing wins the battle.</p>
+        <h3>How it works</h3>
+        <ul style="margin:8px 0 0 16px;line-height:1.8">
+          <li><strong>Turn</strong> — one player aims and fires once</li>
+          <li><strong>Round</strong> — every living player takes one turn (a full cycle)</li>
+          <li><strong>Battle</strong> — all rounds until one player (or none) is left standing</li>
+        </ul>
+        <p style="margin-top:8px">Each player has a number of tanks (lives). Lose a tank each time you are eliminated in a battle. The match continues with new battles until only one player has tanks remaining.</p>
         <h3>Controls</h3>
         <ul style="margin:8px 0 0 16px;line-height:1.8">
           <li>Arrow Left/Right — adjust aim angle</li>
           <li>Arrow Up/Down — adjust power</li>
           <li>Space — fire</li>
           <li>Click the angle display — flip direction</li>
-          <li>Shop button — buy/sell weapons between turns</li>
+          <li>Shop button — buy/sell equipment between turns</li>
         </ul>
         <h3>Economy</h3>
-        <p>Earn cash by killing enemies (+$500) and surviving rounds (+$200). Spend it at the Shop on bigger weapons.</p>`;
+        <p>Earn cash by killing enemies (+$500) and surviving a battle (+$200). Spend it at the Shop on weapons and equipment.</p>`;
     } else if (tab === 'scoring') {
       el.innerHTML = `
-        <p>Three scoring modes are available:</p>
+        <p>Three scoring modes are available. Points are tallied at the end of each battle.</p>
         <ul style="margin:8px 0 0 16px;line-height:1.8">
-          <li><strong>Battle Wins</strong> — 1 point per battle won (default)</li>
-          <li><strong>Kills</strong> — 10 points per kill</li>
-          <li><strong>Kills + Bonuses</strong> — 10 pts/kill, 5 pts for surviving a battle, 25 pts for a balloon hit</li>
+          <li><strong>Battle Wins</strong> — 1 point for winning a battle (default)</li>
+          <li><strong>Kills</strong> — 10 points per enemy tank destroyed</li>
+          <li><strong>Kills + Bonuses</strong> — 10 pts per kill, 5 pts for surviving a battle, 25 pts for a balloon hit</li>
         </ul>`;
     } else if (tab === 'weapons') {
       const rows = Weapons.shopList().map(w =>
