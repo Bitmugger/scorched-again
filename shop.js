@@ -85,13 +85,14 @@ export function open(player, onDone, onTransaction) {
     nameEl.textContent = player.name;
     overlay.classList.remove('hidden');
 
-    const CATEGORY_ORDER = ['weapons', 'terrain', 'defence', 'movement', 'utility'];
+    const CATEGORY_ORDER = ['weapons', 'terrain', 'defence', 'movement', 'utility', 'fire-control'];
     const CATEGORY_LABELS = {
       weapons: 'Weapons',
       terrain: 'Terrain',
       defence: 'Defence',
       movement: 'Movement',
-      utility: 'Utility'
+      utility: 'Utility',
+      'fire-control': 'Fire Control Systems',
     };
 
     function refresh() {

@@ -387,8 +387,8 @@ function renderHelpTab(tab) {
       return 'Standard explosive projectile';
     }
     function weaponSubcat(w) {
+      if (w.category === 'fire-control' || w.fsc) return 'Fire Control Systems';
       if (w.utility) {
-        if (w.fsc)      return 'Firing Solutions';
         if (w.chute)    return 'Parachutes';
         if (w.moves)    return 'Mobility';
         if (w.shieldHp || w.recharge) return 'Shields & Armour';

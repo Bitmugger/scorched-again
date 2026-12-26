@@ -187,17 +187,17 @@ const REGISTRY = {
     'repair-kit-super': {
       name: 'Super Repair Kit', cost: 540, utility: true, category: 'defence', repairHp: 100
     },
-    // ── Firing Solution Computers ──
+    // ── Fire Control Systems ──
     'fsc-spotter': {
-      name: 'Spotter', cost: 80, utility: true, category: 'utility',
+      name: 'Ballistic Computer Mark 1', cost: 80, utility: true, category: 'fire-control',
       fsc: true, fscNoise: { wind: 15, pos: 75 }, fscTries: 20
     },
     'fsc-ballistic': {
-      name: 'Ballistic Computer', cost: 200, utility: true, category: 'utility',
+      name: 'Ballistic Computer Mark 2', cost: 200, utility: true, category: 'fire-control',
       fsc: true, fscNoise: { wind: 5, pos: 25 }, fscTries: 50
     },
     'fsc-firecontrol': {
-      name: 'Fire Control System', cost: 500, utility: true, category: 'utility',
+      name: 'Ballistic Computer Mark 3', cost: 500, utility: true, category: 'fire-control',
       fsc: true, fscNoise: { wind: 1, pos: 5 }, fscTries: 100
     },
   };
