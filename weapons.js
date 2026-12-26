@@ -130,7 +130,7 @@ const REGISTRY = {
       radius: 48, damage: 160, roller: true, rollerFriction: 0.004
     },
     'bounce-round': {
-      name: 'Bounce Round', subcategory: 'Direct Fire', desc: 'Bounces off terrain rather than detonating on impact',
+      name: 'Bank Shot', subcategory: 'Direct Fire', desc: 'Ricochets off walls and ceiling; detonates on terrain or tank hit',
       cost: 25, category: 'weapons',
       radius: 20, damage: 40, bounce: true
     },
