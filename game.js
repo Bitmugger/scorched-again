@@ -114,6 +114,45 @@ const Game = (() => {
   // ── Save/load ─────────────────────────────────────────────────────────────
   const SAVE_KEY = 'scorched-again-saves';
 
+  // ── Environment presets ──────────────────────────────────────────────────
+  const ENV_PRESETS = {
+    'classic':        { terrain: 'hilly',     background: 'sunny',  windPreset: 'mild',   windMin: 0,  windMax: 30,  cloudDensity: 'light', shotWrap: 'off',  postApocalypse: 'off' },
+    'mountain-siege': { terrain: 'mountains', background: 'stormy', windPreset: 'strong', windMin: 10, windMax: 60,  cloudDensity: 'medium', shotWrap: 'off', postApocalypse: 'off' },
+    'canyon-duel':    { terrain: 'canyon',    background: 'sunny',  windPreset: 'mild',   windMin: 0,  windMax: 30,  cloudDensity: 'light', shotWrap: 'off',  postApocalypse: 'off' },
+    'night-raid':     { terrain: 'hilly',     background: 'stars',  windPreset: 'strong', windMin: 10, windMax: 60,  cloudDensity: 'off',   shotWrap: 'off',  postApocalypse: 'off' },
+    'wasteland':      { terrain: 'plains',    background: 'stars',  windPreset: 'mild',   windMin: 0,  windMax: 30,  cloudDensity: 'off',   shotWrap: 'off',  postApocalypse: 'on' },
+    'chaos':          { terrain: 'chaos',     background: 'stormy', windPreset: 'gale',   windMin: 30, windMax: 100, cloudDensity: 'heavy', shotWrap: 'wrap', postApocalypse: 'on' },
+    'alien-front':    { terrain: 'mountains', background: 'stars',  windPreset: 'gale',   windMin: 30, windMax: 100, cloudDensity: 'off',   shotWrap: 'wrap', postApocalypse: 'on' },
+  };
+
+  function applyEnvironmentPreset(presetId) {
+    const p = ENV_PRESETS[presetId];
+    if (!p) return;
+    document.getElementById('opt-terrain').value       = p.terrain;
+    document.getElementById('opt-background').value     = p.background;
+    document.getElementById('opt-wind-preset').value    = p.windPreset;
+    document.getElementById('opt-wind-min').value       = p.windMin;
+    document.getElementById('opt-wind-max').value       = p.windMax;
+    document.getElementById('opt-cloud-density').value  = p.cloudDensity;
+    document.getElementById('opt-shot-wrap').value      = p.shotWrap;
+    document.getElementById('opt-post-apocalypse').value = p.postApocalypse;
+    regenBattleName();
+  }
+
+  function resolveEnvironment() {
+    const envSel = document.getElementById('opt-environment');
+    if (!envSel) return;
+    let env = envSel.value;
+    if (env === 'random') {
+      const keys = Object.keys(ENV_PRESETS);
+      env = keys[Math.floor(Math.random() * keys.length)];
+    }
+    if (ENV_PRESETS[env]) {
+      applyEnvironmentPreset(env);
+    }
+    // 'custom' — leave all controls as the user set them
+  }
+
   // ── Battle name generator ─────────────────────────────────────────────────
   function generateBattleName(profile) {
     const r = arr => arr[Math.floor(Math.random() * arr.length)];
@@ -917,6 +956,30 @@ const Game = (() => {
         </ul>
         <h3>Economy</h3>
         <p>Earn cash by killing enemies (+$500) and surviving a battle (+$200). Spend it at the Shop on weapons and equipment.</p>`;
+    } else if (tab === 'environments') {
+      el.innerHTML = `
+        <p>Choose an environment preset to set terrain, weather, and battlefield conditions in one click. Select <strong>Custom</strong> to mix and match in Advanced Settings.</p>
+        <h3>Classic</h3>
+        <p><em>Rolling hills, blue skies, and a gentle breeze. The ideal proving ground.</em></p>
+        <p>Hilly terrain with moderate elevation changes. Mild wind keeps shots predictable. A clean, balanced battlefield for learning the game or settling grudges without excuses.</p>
+        <h3>Mountain Siege</h3>
+        <p><em>Dramatic peaks, howling gales, and storm clouds. Tactical positioning is everything.</em></p>
+        <p>Towering asymmetric peaks force players into awkward angles. Strong, shifting winds punish careless aim. Storm clouds obscure the sky. Holding the high ground matters until someone caves it out from under you.</p>
+        <h3>Canyon Duel</h3>
+        <p><em>Deep ravines and sunny skies. Find the high ground or die trying.</em></p>
+        <p>Steep-walled canyons split the battlefield. Shots from the canyon floor have to clear the walls. The high plateaus offer range and visibility at the cost of exposure. Wind is gentle but terrain is unforgiving.</p>
+        <h3>Night Raid</h3>
+        <p><em>Darkness, stars, and a stiff crosswind. Your enemies are out there somewhere.</em></p>
+        <p>Hilly terrain under a starfield with no cloud cover. Strong wind drifts shots sideways in the dark. No rain, no clouds, just the occasional twinkle and the sound of incoming ordnance.</p>
+        <h3>Wasteland</h3>
+        <p><em>A scorched, cratered plain under a cold night sky. Someone already had a bad day here.</em></p>
+        <p>Flat plains terrain offers no cover. The battlefield is pre-cratered before the battle starts, creating improvised cover and hazard in equal measure. Stars overhead, mild wind, no clouds.</p>
+        <h3>Chaos</h3>
+        <p><em>Total madness. Violent storms, wrapping shots, and a pre-battle bombardment.</em></p>
+        <p>Jagged chaos terrain with no flat ground. Gale-force winds constantly evolving. Heavy storm clouds. Shots wrap around the screen edges. The terrain is pre-cratered. Bring a plan and abandon it immediately.</p>
+        <h3>Alien Front</h3>
+        <p><em>Jagged alien mountains, airless sky, and shots that wrap the globe.</em></p>
+        <p>Dramatic mountain terrain under a star-filled alien sky. No atmosphere means no clouds, no debris. Gale-force winds from some alien magnetism. Shots wrap at both edges. The landscape is pre-cratered before battle.</p>`;
     } else if (tab === 'scoring') {
       el.innerHTML = `
         <p>Three scoring modes are available. Points are tallied at the end of each battle.</p>
@@ -1005,6 +1068,13 @@ const Game = (() => {
 
     buildMenu();
     document.getElementById('start-btn').addEventListener('click', startGame);
+
+    // Environment preset selector
+    document.getElementById('opt-environment').addEventListener('change', e => {
+      if (e.target.value !== 'custom' && e.target.value !== 'random') {
+        applyEnvironmentPreset(e.target.value);
+      }
+    });
 
     // Wind preset → populate min/max; editing min/max → switch to Custom
     const WIND_PRESETS = { none: [0,0], mild: [0,30], strong: [10,60], gale: [30,100] };
@@ -1569,6 +1639,7 @@ const Game = (() => {
   ];
 
   function startGame() {
+    resolveEnvironment();
     tanksPerPlayer = parseInt(document.getElementById('opt-tanks').value, 10) || 3;
     terrainProfile = document.getElementById('opt-terrain').value || 'hilly';
     const nameInput  = document.getElementById('opt-battle-name').value.trim();
