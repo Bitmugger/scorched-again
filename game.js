@@ -2394,6 +2394,26 @@ const Game = (() => {
           return false;
         }
 
+        // Deflector shield check: reflect projectile if it enters a deflector bubble
+        var PX_PER_M_D = canvas.width / 1000;
+        var deflectRadius = 15 * PX_PER_M_D;
+        var deflected = false;
+        players.forEach(function(dp) {
+          if (deflected) return;
+          if (dp.hp <= 0 || dp.id === shooter.id) return;
+          if (dp.shield > 0 && dp.deflector) {
+            var dist = Math.hypot(dp.x - px, dp.y - py);
+            if (dist < deflectRadius) {
+              // Deflect: reverse vx
+              // We can't directly modify vx in the simulate callback,
+              // so we mark for deflection handling
+              impact = { x: px, y: py, deflected: true, deflectorPlayer: dp };
+              deflected = true;
+            }
+          }
+        });
+        if (deflected) return false;
+
         // Direct tank hit
         const hit = players.find(p =>
           p.hp > 0 && Math.hypot(p.x - px, p.y - py) < 16
@@ -2564,6 +2584,30 @@ const Game = (() => {
   function onImpact(weapon, impact, shooter) {
     if (!impact) {
       nextTurn();
+      return;
+    }
+
+    // Deflector shield reflection: re-launch projectile with reversed angle
+    if (impact.deflected && impact.deflectorPlayer) {
+      var dp = impact.deflectorPlayer;
+      dp.shield -= 15;
+      if (dp.shield <= 0) {
+        dp.shield = 0;
+        dp.deflector = false;
+      }
+      // Flash at deflection point
+      floatingMessages.push({
+        text: 'DEFLECTED!',
+        x: impact.x,
+        y: impact.y - 20,
+        age: 0,
+        maxAge: 90,
+        colour: '#c080ff',
+      });
+      // Re-launch with reversed horizontal direction
+      var reversedAngle = 180 - aimInternal;
+      var power = parseFloat(document.getElementById('power').value);
+      animateShot(shooter, reversedAngle, power * 0.6, weapon, impact.x, impact.y);
       return;
     }
 
@@ -3107,6 +3151,42 @@ const Game = (() => {
     }
 
     dropBomb();
+  }
+
+  // ── Shield visual rendering ────────────────────────────────────────────
+  function drawShieldBubble(x, y, shieldHp, isDeflector) {
+    var PX_PER_M = canvas.width / 1000;
+    var r = PX_PER_M * 15;
+    var maxShield = 100; // max shield HP
+    var ratio = Math.min(1, shieldHp / maxShield);
+
+    ctx.save();
+
+    // Translucent bubble
+    var fillColour = isDeflector ? 'rgba(160, 80, 255, 0.25)' : 'rgba(80, 160, 255, 0.35)';
+    var strokeColour = isDeflector ? 'rgba(180, 100, 255, 0.8)' : 'rgba(100, 180, 255, 0.8)';
+
+    ctx.beginPath();
+    ctx.arc(x, y - 5, r, 0, Math.PI * 2);
+    ctx.fillStyle = fillColour;
+    ctx.fill();
+
+    // Arc proportional to shield HP
+    ctx.beginPath();
+    var startAngle = -Math.PI / 2;
+    var endAngle = startAngle + Math.PI * 2 * ratio;
+    ctx.arc(x, y - 5, r, startAngle, endAngle);
+    ctx.strokeStyle = strokeColour;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Shield HP text
+    ctx.font = '8px Courier New';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = isDeflector ? '#c080ff' : '#80c0ff';
+    ctx.fillText(Math.round(shieldHp), x, y - 5 - r - 3);
+
+    ctx.restore();
   }
 
   // ── Fuel movement indicator ─────────────────────────────────────────────
@@ -4319,6 +4399,11 @@ const Game = (() => {
       // Draw burning flames
       if (p.burning) {
         drawBurningFlames(x, y);
+      }
+
+      // Draw shield visual
+      if (p.shield > 0) {
+        drawShieldBubble(x, y, p.shield, p.deflector);
       }
 
       // Name label and HP bar — fades after 5 s, Shift to reveal
