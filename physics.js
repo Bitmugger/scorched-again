@@ -101,11 +101,12 @@ export function splitAtApex({ apexX, apexY, numProjectiles, parentVx,
       const t = numProjectiles === 1 ? 0 : (i / (numProjectiles - 1)) * 2 - 1; // -1 to 1
       const offsetDeg = t * spread;
 
-      // Convert offset angle to velocity components
-      // offsetDeg: negative = left, positive = right from vertical
-      const rad = (90 - offsetDeg) * Math.PI / 180;
-      const vx_ms = (parentVx || 0) * 0.12 + Math.sin(offsetDeg * Math.PI / 180) * kick;
-      const vy_ms = -kick * Math.cos(offsetDeg * Math.PI / 180); // downward in metres (canvas up)
+      // Convert offset angle to velocity components.
+      // Spread is symmetric around straight-down from the apex — no warhead inherits
+      // the pre-split horizontal trajectory.  For odd N, the centremost warhead (t=0)
+      // fires straight down; all others fan out symmetrically left and right.
+      const vx_ms = Math.sin(offsetDeg * Math.PI / 180) * kick;
+      const vy_ms = -kick * Math.cos(offsetDeg * Math.PI / 180); // downward in metres
 
       // Simulate from apex using raw physics
       const DT = 0.1;

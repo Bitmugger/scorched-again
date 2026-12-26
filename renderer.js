@@ -789,9 +789,9 @@ function drawNapalmLayer() {
 }
 
 const MUSHROOM_SCALES = {
-  'baby-nuke': 0.55,
+  'nuke-sm':   0.55,
   'nuke':      1.0,
-  'mega-nuke': 1.6,
+  'nuke-xl':   1.6,
 };
 
 function spawnMushroomCloud(cx, cy, weaponId) {

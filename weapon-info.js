@@ -12,7 +12,7 @@ const INFO = {
     tips: ["Deals respectable splash damage to nearby targets.", "Only slightly more expensive than the basic round — always worth buying a few.", "Good all-rounder for mid-range engagements."],
     demoAngle: 45,
   },
-  'baby-nuke': {
+  'nuke-sm': {
     narrative: "A compact nuclear warhead that carves a satisfying crater and sends a distinctive mushroom cloud skyward. Your enemies will notice.",
     tips: ["The blast radius is large enough to threaten tanks 50m away.", "Watch the mushroom cloud — it's your signal to reload.", "Often one-shots lightly shielded opponents."],
     demoAngle: 42,
@@ -22,9 +22,9 @@ const INFO = {
     tips: ["Can destroy terrain cover that enemies are hiding behind.", "Best fired at a moderate angle — you want it to come down steeply.", "One well-placed Nuke can end a defensive turtle strategy."],
     demoAngle: 50,
   },
-  'mega-nuke': {
-    narrative: "What you fire when you're done with subtlety. The Mega Nuke detonates in a catastrophic 200-metre radius fireball. Few things survive this.",
-    tips: ["The blast radius is so large you can fire nearly vertically overhead and still catch exposed tanks.", "Best saved for grouped enemies or fortified positions.", "One of the most decisive single-shot weapons in the game."],
+  'nuke-xl': {
+    narrative: "Armageddon detonates with a 220-metre radius — the largest blast radius of any single warhead. It was designed for one purpose only.",
+    tips: ["Nothing within 100 metres of ground zero survives a direct hit.", "One of the most decisive single-shot weapons in the game — save it for when you need to erase everything.", "Even a near miss deals substantial damage."],
     demoAngle: 55,
   },
   'mirv-3-light': {
@@ -66,11 +66,6 @@ const INFO = {
     narrative: "The Inferno is a catastrophic napalm strike that floods entire sections of the battlefield in burning liquid. Absolutely devastating when aimed at a depression.",
     tips: ["Point this at the lowest terrain point in your enemy cluster.", "The sheer volume of napalm makes precise aiming less critical.", "One Inferno can determine the outcome of a round."],
     demoAngle: 50,
-  },
-  'deaths-head': {
-    narrative: "Armageddon detonates with a 220-metre radius — the largest blast radius of any single warhead. It was designed for one purpose only.",
-    tips: ["Nothing within 100 metres of ground zero survives a direct hit.", "Incredibly expensive; save it for a critical moment when you need to erase everything.", "Even a near miss deals substantial damage."],
-    demoAngle: 55,
   },
   'roller-s': {
     narrative: "The Pebble Roller lands and rolls downhill until it hits something or runs out of steam. Frustrating for enemies hiding just around a corner.",

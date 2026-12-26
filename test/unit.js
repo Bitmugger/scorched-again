@@ -130,8 +130,8 @@ test('nuke: full damage at ground zero', () => {
   assert.strictEqual(Weapons.damageAt(w, 0), w.damage);
 });
 
-test('deaths-head: linear falloff', () => {
-  const w = Weapons.get('deaths-head');
+test('nuke-xl: linear falloff', () => {
+  const w = Weapons.get('nuke-xl');
   const dist = w.radius * 0.75;
   const expected = Math.round(w.damage * (1 - dist / w.radius));
   assert.strictEqual(Weapons.damageAt(w, dist), expected);

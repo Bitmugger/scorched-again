@@ -83,10 +83,11 @@ import {
 
   // Apply splash damage at (cx, cy) for a weapon. Handles shields, kills, scoring.
   function applySplashDamage(cx, cy, weapon, shooter) {
+    const PX_PER_M = G.canvas.width / 1000;
     forEachTank((p, tank) => {
       if (tank.hp <= 0 || !tank.alive) return;
       const dist = Math.hypot(tank.x - cx, tank.y - cy);
-      const dmg = Weapons.damageAt(weapon, dist);
+      const dmg = Weapons.damageAt(weapon, dist / PX_PER_M);
       if (dmg <= 0) return;
       let actualDmg = dmg;
 
@@ -157,6 +158,7 @@ import {
         if (shooter && shooter.id !== p.id && !isSelfDestructKill) {
           const reward = G.killReward || 1000;
           shooter.cash += reward;
+          shooter.totalRewards = (shooter.totalRewards || 0) + reward;
           if (G.scoreMode === 'money') shooter.score += reward;
           G.floatingMessages.push({
             text: `+$${reward.toLocaleString()} kill reward!`,
@@ -708,12 +710,11 @@ import {
     const kmhEl   = document.getElementById('wind-kmh');
 
     const desc = kmh === 0 ? 'calm'
-               : kmh <= 10 ? 'light'
                : kmh <= 20 ? 'breezy'
                : kmh <= 40 ? 'windy'
-               : kmh <= 60 ? 'strong'
+               : kmh <= 60 ? 'high'
                : kmh <= 80 ? 'gale'
-               : 'storm';
+               : 'hurricane';
 
     if (kmh < 2) {
       arrowEl.textContent = '';
@@ -1071,7 +1072,8 @@ import {
         totalTanks:  def.tanks || G.tanksPerPlayer,
         cash:        startCash,
         inventory:   Shop.initialInventory(),
-        score:       0,
+        score:        0,
+        totalRewards: 0,  // cumulative kill reward cash earned this battle
         killHistory: [],
         aiMemory:  {},
         lastAttacker: null,
@@ -1188,24 +1190,26 @@ import {
   function renderLogTab(tab) {
     const el = document.getElementById('log-content');
     if (tab === 'scoreboard') {
-      let html = '';
-      G.players.forEach(p => {
+      const sorted = G.players.slice().sort((a, b) => b.score - a.score);
+      let html = `<table class="scoreboard-table">
+        <thead><tr>
+          <th>Team</th><th>Score</th><th>Rewards</th><th>Cash</th><th>Tanks</th><th>Alive</th>
+        </tr></thead><tbody>`;
+      sorted.forEach(p => {
         const alive = p.tankRoster.filter(t => t.alive && t.hp > 0).length;
         const total = p.tankRoster.length;
-        html += `<div class="log-player-row">
-          <div class="log-player-colour" style="background:${p.colour}"></div>
-          <div>
-            <div class="log-player-name">${p.name}</div>
-            <div class="log-player-stats">
-              <span>Lives: ${p.lives}</span>
-              <span>$${p.cash}</span>
-              <span>Score: ${p.score}</span>
-              <span>Tanks: ${alive}/${total} alive</span>
-            </div>
-          </div>
-        </div>`;
+        const rewards = p.totalRewards || 0;
+        html += `<tr>
+          <td style="color:${p.colour};font-weight:bold">${p.name}</td>
+          <td>${p.score}</td>
+          <td>$${rewards.toLocaleString()}</td>
+          <td>$${p.cash.toLocaleString()}</td>
+          <td>${total}</td>
+          <td>${alive}</td>
+        </tr>`;
       });
-      el.innerHTML = html || '<p style="opacity:0.5">No players</p>';
+      html += '</tbody></table>';
+      el.innerHTML = sorted.length ? html : '<p style="opacity:0.5">No players</p>';
     } else {
       // Battle log tab
       let html = '';
@@ -1345,7 +1349,15 @@ import {
     logEvent('round-start', { roundNum: G.round });
 
     if (G.postApocalypse) {
+      // Ensure no fall animations are still running when bombardment starts —
+      // bombs will reshape the terrain and any in-progress fallers would use stale positions.
+      G.fallers.forEach(f => { f.done = true; });
+      G.fallers = [];
+      if (G.droppers) { G.droppers.forEach(d => { d.done = true; }); G.droppers = []; }
+      snapTanksToTerrain();
       beginBombardment(() => {
+        // After bombardment, snap tanks to new terrain then start the drop-in phase.
+        snapTanksToTerrain();
         redraw();
         beginBuyPhase();
       });

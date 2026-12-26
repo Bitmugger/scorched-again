@@ -53,7 +53,7 @@ const REGISTRY = {
       cost: 10, category: 'weapons',
       radius: 28, damage: 50
     },
-    'baby-nuke': {
+    'nuke-sm': {
       name: 'Lite Nuke', subcategory: 'Area Blast', desc: 'Small Nuclear warhead',
       cost: 60, category: 'weapons',
       radius: 55, damage: 90, mushroom: true
@@ -103,10 +103,10 @@ const REGISTRY = {
       cost: 500, category: 'weapons',
       napalm: true, napalmVolume: 6000, napalmDmgPerPx: 14.0, napalmRadiusMPerPx: 7
     },
-    'deaths-head': {
-      name: 'Armageddon', subcategory: 'Area Blast', desc: 'Largest single-warhead in the battle. Bring your brown pants. ',
-      cost: 750, category: 'weapons',
-      radius: 220, damage: 400
+    'nuke-xl': {
+      name: 'Armageddon', subcategory: 'Area Blast', desc: 'Largest single-warhead in the battle. Bring your brown pants.',
+      cost: 400, category: 'weapons',
+      radius: 220, damage: 400, mushroom: true
     },
     'roller-s': {
       name: 'Basic Roller', subcategory: 'Rollers', desc: 'A basic tank round that rolls downhill until it hits something or stops',
