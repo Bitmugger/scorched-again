@@ -4150,6 +4150,28 @@ const Game = (() => {
   }
 
   function continueNextTurn() {
+    // AI miss tracking: if the current player is AI, check if target was hit
+    var currentP = players[activeIdx];
+    if (currentP && currentP.aiType && currentP.aiMemory && currentP.aiMemory.targetId != null) {
+      var aiTarget = state.players ? null : null;
+      // Check if the target took damage this turn (killed = hp <= 0 from before)
+      var targetPlayer = players.find(function(p) { return p.id === currentP.aiMemory.targetId; });
+      if (targetPlayer && targetPlayer.hp > 0) {
+        // Target is still alive — count as miss (we don't track damage deltas, so this is approximate)
+        currentP.aiMemory.misses = (currentP.aiMemory.misses || 0) + 1;
+      } else if (targetPlayer && targetPlayer.hp <= 0) {
+        // Target was destroyed — reset
+        currentP.aiMemory.targetId = null;
+        currentP.aiMemory.misses = 0;
+        // Marksman: if target destroyed during perfect mode, keep it on
+      }
+      // Marksman: if in perfect mode and missed, revert
+      if (currentP.aiMemory.perfectMode && targetPlayer && targetPlayer.hp > 0) {
+        // Check if any kills happened this turn — if the target is still alive, it's a miss
+        currentP.aiMemory.perfectMode = false;
+      }
+    }
+
     // 25% chance to drift in a new balloon each turn if conditions allow
     if (Math.random() < 0.25) maybeSpawnBalloon();
 
