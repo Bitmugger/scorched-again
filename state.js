@@ -73,6 +73,7 @@ export const G = {
   fscUsedThisTurn: false,
   fscPicking: false,
   fscWeaponId: null,
+  teleporterPicking: false,
 
   // ── Active mines ──
   activeMines: [],

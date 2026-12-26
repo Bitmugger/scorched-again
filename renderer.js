@@ -1185,6 +1185,10 @@ function drawTanks() {
       const isActiveTank = G.state === 'AIM' && G.players[G.activeIdx] === p && ti === p.activeTankIdx;
       const angle = isActiveTank ? G.aimInternal : (tank.angle || 90);
 
+      // Teleporter fade: _teleportAlpha is set during the swap animation
+      const teleAlpha = (tank._teleportAlpha !== undefined) ? tank._teleportAlpha : 1;
+      if (teleAlpha < 1) G.ctx.save(), G.ctx.globalAlpha = teleAlpha;
+
       // Find this specific tank's dropper — per-tank so every roster tank gets its own parachute
       const dropper = dropperByTank.get(tank) || null;
 
@@ -1211,10 +1215,12 @@ function drawTanks() {
         drawShieldBubble(x, y, p.shieldStrength, p.activeShieldId);
       }
 
+      if (teleAlpha < 1) G.ctx.restore();
+
       // Name label and HP bar — fades after 5 s, Shift to reveal
       if (lopa > 0) {
         G.ctx.save();
-        G.ctx.globalAlpha = lopa;
+        G.ctx.globalAlpha = lopa * teleAlpha;
 
         // Scale UI elements with canvas size (baseline 800 px wide)
         const sc   = Math.min(2, Math.max(1, G.canvas.width / 800));

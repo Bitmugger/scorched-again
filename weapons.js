@@ -338,6 +338,11 @@ const REGISTRY = {
       cost: 0, unlimited: true, utility: true,
       category: 'defence', selfDestruct: true,
     },
+    'teleporter': {
+      name: 'Teleporter', subcategory: 'Mobility', desc: 'Swap positions with any other tank on the battlefield',
+      cost: 180, utility: true, category: 'movement',
+      teleporter: true,
+    },
   };
 
 export function get(id) {

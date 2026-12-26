@@ -8,7 +8,7 @@ import * as Weapons from './weapons.js';
 import * as Terrain from './terrain.js';
 import * as Physics from './physics.js';
 import { G } from './state.js';
-import { redraw, spawnMushroomCloud, spawnDamageNumber } from './renderer.js';
+import { redraw, spawnMushroomCloud, spawnDamageNumber, drawTankBody } from './renderer.js';
 import {
   applySplashDamage, forEachTank, findTankAt, snapTanksToTerrain,
   checkMineBurial, checkMineSupport, placeRanks, applyFallDamage, playSound,
@@ -979,6 +979,106 @@ function spawnEjecta(cx, cy, opts, done) {
 
   requestAnimationFrame(step);
 }
+
+// ── Teleporter swap animation ──────────────────────────────────────────────
+// Fades both tanks out of their origins and into their swapped destinations.
+// Positions are actually swapped at the midpoint of the animation.
+// Mine proximity is checked after the swap completes.
+export function animateTeleporterSwap(p1, tank1, p2, tank2, done) {
+  const TOTAL  = 36;
+  const HALF   = 18;
+
+  const ox1 = tank1.x, oy1 = tank1.y;
+  const ox2 = tank2.x, oy2 = tank2.y;
+
+  // Destinations: snap to terrain at the other tank's x coordinate
+  const halfW = 15;
+  const dest1X = Math.max(halfW, Math.min(G.canvas.width - halfW, ox2));
+  const dest1Y = Terrain.groundAt(dest1X) - 8;
+  const dest2X = Math.max(halfW, Math.min(G.canvas.width - halfW, ox1));
+  const dest2Y = Terrain.groundAt(dest2X) - 8;
+
+  let frame = 0;
+  let swapped = false;
+
+  function step() {
+    frame++;
+
+    if (frame >= HALF && !swapped) {
+      swapped = true;
+      tank1.x = dest1X; tank1.y = dest1Y;
+      tank2.x = dest2X; tank2.y = dest2Y;
+    }
+
+    // 0→1 during fade-out phase, 0→1 during fade-in phase
+    const alpha = frame < HALF
+      ? 1 - (frame / HALF)
+      : (frame - HALF) / HALF;
+
+    tank1._teleportAlpha = alpha;
+    tank2._teleportAlpha = alpha;
+
+    redraw();
+
+    // During fade-out: draw ghost outlines at destinations
+    if (frame < HALF) {
+      const ghostA = (frame / HALF) * 0.45;
+      G.ctx.save();
+      G.ctx.globalAlpha = ghostA;
+      drawTankBody(dest1X, dest1Y, p1.colour, tank1.angle || 90);
+      drawTankBody(dest2X, dest2Y, p2.colour, tank2.angle || 90);
+      G.ctx.restore();
+    }
+
+    // Purple teleport rings on both tanks throughout
+    const ctx = G.ctx;
+    [[tank1, p1], [tank2, p2]].forEach(([t, p]) => {
+      const ringAlpha = 0.7 * (1 - alpha * 0.5);
+      ctx.save();
+      ctx.globalAlpha = ringAlpha;
+      ctx.strokeStyle = '#c080ff';
+      ctx.lineWidth = 2 + (1 - alpha) * 3;
+      ctx.beginPath();
+      ctx.arc(t.x, t.y - 5, 18 + (1 - alpha) * 12, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    if (frame >= TOTAL) {
+      delete tank1._teleportAlpha;
+      delete tank2._teleportAlpha;
+      redraw();
+
+      // Check if either tank landed on a mine
+      if (G.activeMines && G.activeMines.length > 0) {
+        const PX_PER_M = G.canvas.width / 1000;
+        [{ tank: tank1, p: p1 }, { tank: tank2, p: p2 }].forEach(({ tank, p }) => {
+          G.activeMines = G.activeMines.filter(mine => {
+            const trigR = (mine.mineRadius || 20) * PX_PER_M;
+            if (Math.hypot(mine.x - tank.x, mine.y - tank.y) < trigR) {
+              const mineW = { radius: mine.mineRadius || 20, damage: mine.mineDamage || 55 };
+              const mineRpx = mineW.radius * PX_PER_M;
+              Terrain.carve(mine.x, mine.y, mineRpx);
+              applySplashDamage(mine.x, mine.y, mineW, p);
+              snapTanksToTerrain();
+              drawExplosion(mine.x, mine.y, mineRpx, () => {});
+              return false;
+            }
+            return true;
+          });
+        });
+      }
+
+      done();
+      return;
+    }
+
+    requestAnimationFrame(step);
+  }
+
+  requestAnimationFrame(step);
+}
+
 // ── Bounce Round animation ────────────────────────────────────────────────
 function animateBounceShot(shooter, angleDeg, power, weapon) {
   const PX_PER_M   = G.canvas.width / Physics.FIELD_WIDTH_M;

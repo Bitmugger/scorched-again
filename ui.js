@@ -13,7 +13,7 @@ import * as WeaponInfo from './weapon-info.js';
 import * as Demo from './demo.js';
 import { G } from './state.js';
 import { redraw, drawWindsock, generateBackground } from './renderer.js';
-import { drawExplosion } from './animations.js';
+import { drawExplosion, animateTeleporterSwap } from './animations.js';
 import {
   snapTanksToTerrain, findTankAt,
   endRound, nextTurn, evolveWind, advanceToLivingPlayer, showHUD,
@@ -648,7 +648,7 @@ function openEquipmentOverlay(player) {
     // List utility items that have repairHp, fuel, shields, recharge, or FSC
     const usableItems = Object.keys(player.inventory).filter(id => {
       const w = Weapons.get(id);
-      return w && w.utility && (w.repairHp || w.moves || w.shieldStrength || w.recharge || w.fsc || w.selfDestruct);
+      return w && w.utility && (w.repairHp || w.moves || w.shieldStrength || w.recharge || w.fsc || w.selfDestruct || w.teleporter);
     });
 
     if (usableItems.length === 0) {
@@ -751,6 +751,12 @@ function openEquipmentOverlay(player) {
               nextTurn();
             }
           }
+        });
+      } else if (w.teleporter) {
+        useBtn.disabled = qty <= 0;
+        useBtn.addEventListener('click', () => {
+          document.getElementById('equipment-overlay').classList.add('hidden');
+          enterTeleporterTargetPick(player, id);
         });
       } else {
         useBtn.disabled = true;
@@ -881,6 +887,60 @@ function enterFscTargetPick(player) {
   function onEscCancel(e) {
     if (e.key === 'Escape' && G.fscPicking) {
       G.fscPicking = false;
+      G.canvas.style.cursor = '';
+      G.canvas.removeEventListener('click', onCanvasClick);
+      document.removeEventListener('keydown', onEscCancel);
+    }
+  }
+  document.addEventListener('keydown', onEscCancel);
+}
+
+function enterTeleporterTargetPick(player, equipId) {
+  const activeTank = player.tankRoster[player.activeTankIdx];
+  if (!activeTank || !activeTank.alive) return;
+
+  G.teleporterPicking = true;
+  G.canvas.style.cursor = 'crosshair';
+
+  G.floatingMessages.push({
+    text: 'Click a tank to swap with',
+    x: G.canvas.width / 2,
+    y: 40,
+    age: 0,
+    maxAge: 300,
+    colour: '#c080ff',
+  });
+  redraw();
+
+  function onCanvasClick(e) {
+    if (!G.teleporterPicking) { G.canvas.removeEventListener('click', onCanvasClick); return; }
+    const rect = G.canvas.getBoundingClientRect();
+    const mx = (e.clientX - rect.left) * (G.canvas.width / rect.width);
+    const my = (e.clientY - rect.top) * (G.canvas.height / rect.height);
+
+    const targetResult = findTankAt(mx, my, 30);
+    if (!targetResult) return; // missed — wait for another click
+
+    const targetTank = targetResult.tank;
+    if (targetTank === activeTank) return; // can't swap with self
+
+    G.canvas.removeEventListener('click', onCanvasClick);
+    document.removeEventListener('keydown', onEscCancel);
+    G.canvas.style.cursor = '';
+    G.teleporterPicking = false;
+
+    Shop.consume(player, equipId);
+
+    animateTeleporterSwap(player, activeTank, targetResult.player, targetTank, () => {
+      redraw();
+    });
+  }
+
+  G.canvas.addEventListener('click', onCanvasClick);
+
+  function onEscCancel(e) {
+    if (e.key === 'Escape' && G.teleporterPicking) {
+      G.teleporterPicking = false;
       G.canvas.style.cursor = '';
       G.canvas.removeEventListener('click', onCanvasClick);
       document.removeEventListener('keydown', onEscCancel);
