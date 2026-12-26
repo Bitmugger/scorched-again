@@ -238,6 +238,7 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx) {
         resolved[si] = true;
         const lp = s.trail[s.trail.length - 1];
         Terrain.carve(lp.x, lp.y, weapon.radius);
+        checkMineSupport();
         // Apply damage to all tanks in all rosters
         applySplashDamage(lp.x, lp.y, weapon, shooter);
         snapTanksToTerrain();
@@ -412,6 +413,7 @@ function onImpact(weapon, impact, shooter) {
     checkMineBurial();
   } else {
     Terrain.carve(ix, iy, weapon.radius);
+    checkMineSupport();
   }
 
   // Apply damage to all tanks in all rosters
@@ -465,6 +467,7 @@ function animateRolling(weapon, impact, shooter) {
   function explode() {
     const gy = Terrain.groundAt(x);
     Terrain.carve(x, gy, weapon.radius);
+    checkMineSupport();
     applySplashDamage(x, gy, weapon, shooter);
     snapTanksToTerrain();
     drawExplosion(x, gy, weapon.radius, () => {
@@ -638,6 +641,7 @@ function animateBettyChain(shooter, weapon, fromX, fromY, generation, power, las
       // Impact
       if (impact) {
         Terrain.carve(impact.x, impact.y, subRadius);
+        checkMineSupport();
         var bettyWeapon = { radius: subRadius, damage: subDamage };
         applySplashDamage(impact.x, impact.y, bettyWeapon, shooter);
         snapTanksToTerrain();
@@ -684,6 +688,7 @@ function animateSub(shooter, angleDeg, power, weapon, x, y, done) {
     else {
       if (impact) {
         Terrain.carve(impact.x, impact.y, weapon.radius);
+        checkMineSupport();
         applySplashDamage(impact.x, impact.y, weapon, shooter);
         snapTanksToTerrain();
       }
@@ -981,6 +986,7 @@ function runDeathSequence(player, done) {
         // Projectile landed — apply impact damage
         if (impact && weapon.radius) {
           Terrain.carve(impact.x, impact.y, weapon.radius || 18);
+          checkMineSupport();
           applySplashDamage(impact.x, impact.y, weapon, player);
           snapTanksToTerrain();
         }
@@ -1003,6 +1009,7 @@ function runDeathSequence(player, done) {
       var detonR = (detonWeapon.radius || 18) * (detonWeapon.radius > 100 ? 1 : 1);
 
       Terrain.carve(player.x, player.y, detonR);
+      checkMineSupport();
       applySplashDamage(player.x, player.y, detonWeapon, player);
 
       // Mushroom cloud for nuke-tier
@@ -1083,6 +1090,7 @@ function animateMineFieldSplit(shooter, weapon, apexX, apexY, parentVx) {
           // Direct hit: apply Basic Tank Round stats (25 HP, 18m radius)
           var directRadius = 18 * PX_PER_M;
           Terrain.carve(landX, landY, directRadius);
+          checkMineSupport();
           var directWeapon = { radius: directRadius, damage: 25 };
           applySplashDamage(landX, landY, directWeapon, shooter);
           snapTanksToTerrain();
