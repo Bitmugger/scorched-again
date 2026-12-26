@@ -48,6 +48,10 @@ export const G = {
   battleName: '',
   generatedBattleName: '',
 
+  // ── Battle log ──
+  battleLog: [],       // array of log entries
+  battleOver: false,   // true after final round ends
+
   // ── Background ──
   bgType: 'stars',
   bgStars: [],

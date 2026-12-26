@@ -20,6 +20,7 @@
     </div>
     <div id="top-bar-centre" id="top-player-tiles"></div>
     <div id="top-bar-right">
+      <button id="log-btn" class="top-bar-btn">Log</button>
       <button id="settings-btn" class="top-bar-btn">Settings</button>
       <button id="quit-battle-btn" class="top-bar-btn top-bar-quit">Quit</button>
     </div>
@@ -179,6 +180,25 @@
 
       <div id="settings-actions">
         <button id="settings-apply-btn">Apply &amp; Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Battle Log / Scoreboard panel -->
+  <div id="log-overlay" class="hidden">
+    <div id="log-panel">
+      <div id="log-header">
+        <h2 id="log-battle-title"></h2>
+        <button id="log-close-btn">✕</button>
+      </div>
+      <div id="log-tabs">
+        <button class="log-tab active" data-tab="scoreboard">Scoreboard</button>
+        <button class="log-tab" data-tab="log">Battle Log</button>
+      </div>
+      <div id="log-content"></div>
+      <div id="log-export" class="hidden">
+        <button id="log-export-md">Export .md</button>
+        <button id="log-copy-md">Copy to Clipboard</button>
       </div>
     </div>
   </div>

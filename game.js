@@ -106,6 +106,13 @@ import {
               : shooter.name)
           : 'environment';
         p.killHistory.push({ killedBy: killerLabel, tankName: tank.name || '', inRound: G.round, inCycle: G.turnCycle });
+        // Battle log: tank destroyed
+        logEvent('kill', {
+          victimPlayer: p.name,
+          victimTank: tank.name || '',
+          victimColour: p.colour,
+          killerLabel,
+        });
         // Floating kill announcement
         const tankLabel = tank.name ? ` (${tank.name})` : '';
         G.floatingMessages.push({
@@ -431,6 +438,33 @@ import {
     // ── In-game settings panel ─────────────────────────────────────────────
     document.getElementById('settings-btn').addEventListener('click', openSettingsPanel);
     document.getElementById('settings-apply-btn').addEventListener('click', applySettings);
+
+    // ── Battle Log / Scoreboard ────────────────────────────────────────────
+    document.getElementById('log-btn').addEventListener('click', () => {
+      if (G.state === 'MENU') return;
+      openBattleLog('scoreboard');
+    });
+    document.getElementById('log-close-btn').addEventListener('click', () => {
+      document.getElementById('log-overlay').classList.add('hidden');
+    });
+    document.querySelectorAll('.log-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.log-tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderLogTab(btn.dataset.tab);
+      });
+    });
+    document.getElementById('log-export-md').addEventListener('click', () => {
+      const md = buildLogMarkdown();
+      const blob = new Blob([md], { type: 'text/markdown' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = (G.battleName || 'battle').replace(/[^a-zA-Z0-9 _-]/g, '').replace(/\s+/g, '-') + '.md';
+      a.click();
+    });
+    document.getElementById('log-copy-md').addEventListener('click', () => {
+      navigator.clipboard?.writeText(buildLogMarkdown()).catch(() => {});
+    });
 
     // ── Quit Battle ────────────────────────────────────────────────────────
     document.getElementById('quit-battle-btn').addEventListener('click', () => {
@@ -995,6 +1029,8 @@ import {
     });
 
     G.round = 1;
+    G.battleLog = [];
+    G.battleOver = false;
     giveStarterPack(packBudget);
     document.getElementById('menu-overlay').classList.add('hidden');
     startGameLoop();
@@ -1033,6 +1069,107 @@ import {
         p.inventory[id] = (p.inventory[id] || 0) + qty;
       });
     });
+  }
+
+  // ── Battle log helpers ────────────────────────────────────────────────────
+  function logEvent(type, data) {
+    G.battleLog.push({ type, ts: Date.now(), round: G.round, ...data });
+  }
+
+  function openBattleLog(tab) {
+    const overlay = document.getElementById('log-overlay');
+    overlay.classList.remove('hidden');
+    document.getElementById('log-battle-title').textContent = G.battleName || 'Battle Log';
+    // Show export buttons only when battle is over
+    document.getElementById('log-export').classList.toggle('hidden', !G.battleOver);
+    // Activate requested tab
+    document.querySelectorAll('.log-tab').forEach(b => {
+      b.classList.toggle('active', b.dataset.tab === tab);
+    });
+    renderLogTab(tab);
+  }
+
+  function renderLogTab(tab) {
+    const el = document.getElementById('log-content');
+    if (tab === 'scoreboard') {
+      let html = '';
+      G.players.forEach(p => {
+        const alive = p.tankRoster.filter(t => t.alive && t.hp > 0).length;
+        const total = p.tankRoster.length;
+        html += `<div class="log-player-row">
+          <div class="log-player-colour" style="background:${p.colour}"></div>
+          <div>
+            <div class="log-player-name">${p.name}</div>
+            <div class="log-player-stats">
+              <span>Lives: ${p.lives}</span>
+              <span>$${p.cash}</span>
+              <span>Score: ${p.score}</span>
+              <span>Tanks: ${alive}/${total} alive</span>
+            </div>
+          </div>
+        </div>`;
+      });
+      el.innerHTML = html || '<p style="opacity:0.5">No players</p>';
+    } else {
+      // Battle log tab
+      let html = '';
+      let lastRound = -1;
+      G.battleLog.forEach(e => {
+        if (e.round !== lastRound) {
+          lastRound = e.round;
+          html += `<div class="log-entry log-entry-round">── Round ${e.round} ──</div>`;
+        }
+        if (e.type === 'shot') {
+          const tankSuffix = e.tankName ? ` (${e.tankName})` : '';
+          // Hide angle/power during active battle; show after
+          const params = G.battleOver ? ` · ${Math.round(e.angleDeg <= 90 ? e.angleDeg : 180 - e.angleDeg)}° · pwr ${Math.round(e.power)}` : '';
+          html += `<div class="log-entry log-entry-shot" style="border-left:2px solid ${e.playerColour};padding-left:6px"><span style="color:${e.playerColour}">${e.playerName}${tankSuffix}</span> fires ${e.weaponName}${params}</div>`;
+        } else if (e.type === 'kill') {
+          const tankSuffix = e.victimTank ? ` (${e.victimTank})` : '';
+          html += `<div class="log-entry log-entry-kill">💥 <span style="color:${e.victimColour}">${e.victimPlayer}${tankSuffix}</span> destroyed by ${e.killerLabel}</div>`;
+        } else if (e.type === 'round-start') {
+          // Already shown as group header above
+        } else if (e.type === 'battle-end') {
+          html += `<div class="log-entry log-entry-event">${e.text}</div>`;
+        }
+      });
+      el.innerHTML = html || '<p style="opacity:0.5">No events yet.</p>';
+    }
+  }
+
+  function buildLogMarkdown() {
+    const date = new Date().toLocaleString();
+    let md = `# ${G.battleName || 'Battle'}\n\n*${date}*\n\n`;
+
+    // Final scoreboard
+    md += '## Final Scoreboard\n\n';
+    md += '| Player | Score | Kills | Cash |\n|---|---|---|---|\n';
+    G.players.forEach(p => {
+      const kills = G.battleLog.filter(e => e.type === 'kill' && e.killerLabel && e.killerLabel.startsWith(p.name)).length;
+      md += `| ${p.name} | ${p.score} | ${kills} | $${p.cash} |\n`;
+    });
+
+    // Battle log
+    md += '\n## Battle Log\n\n';
+    let lastRound = -1;
+    G.battleLog.forEach(e => {
+      if (e.round !== lastRound) {
+        lastRound = e.round;
+        md += `\n### Round ${e.round}\n\n`;
+      }
+      if (e.type === 'shot') {
+        const tankSuffix = e.tankName ? ` (${e.tankName})` : '';
+        const params = ` · ${Math.round(e.angleDeg <= 90 ? e.angleDeg : 180 - e.angleDeg)}° · pwr ${Math.round(e.power)}`;
+        md += `- **${e.playerName}${tankSuffix}** fires ${e.weaponName}${params}\n`;
+      } else if (e.type === 'kill') {
+        const tankSuffix = e.victimTank ? ` (${e.victimTank})` : '';
+        md += `- 💥 **${e.victimPlayer}${tankSuffix}** destroyed by ${e.killerLabel}\n`;
+      } else if (e.type === 'battle-end') {
+        md += `\n*${e.text}*\n`;
+      }
+    });
+
+    return md;
   }
 
   // ── Round lifecycle ───────────────────────────────────────────────────────
@@ -1102,6 +1239,8 @@ import {
     } else {
       G.activeIdx = 0;
     }
+
+    logEvent('round-start', { roundNum: G.round });
 
     if (G.postApocalypse) {
       beginBombardment(() => {
@@ -1655,6 +1794,17 @@ import {
     Shop.consume(player, weaponId);
     playSound('fire');
 
+    // Log the shot (angle/power hidden during battle; recorded internally for post-battle reveal)
+    const tankForLog = player.tankRoster[player.activeTankIdx];
+    logEvent('shot', {
+      playerName: player.name,
+      tankName: tankForLog?.name || '',
+      playerColour: player.colour,
+      weaponName: weapon.name,
+      angleDeg,
+      power,
+    });
+
     if (weapon.bounce) {
       animateBounceShot(player, angleDeg, power, weapon);
       return;
@@ -1886,6 +2036,15 @@ import {
     if (matchOver) {
       nextBtn.textContent = 'Back to Menu';
       nextBtn.onclick = endGame;
+      // Record battle-end in log and auto-open log panel
+      G.battleOver = true;
+      const matchWinner = inMatch[0] || null;
+      logEvent('battle-end', {
+        text: matchWinner
+          ? `${matchWinner.name} wins ${G.battleName}!`
+          : `${G.battleName} ends with no survivors.`,
+      });
+      setTimeout(() => openBattleLog('scoreboard'), 800);
     } else {
       nextBtn.textContent = 'Next Battle';
       nextBtn.onclick = () => { G.round++; startRound(); };
