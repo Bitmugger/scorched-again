@@ -971,6 +971,23 @@ const Game = (() => {
           weaponDesc(w) + '</td></tr>';
       }).join('');
       el.innerHTML = '<table><tr><th>Weapon</th><th>Cost</th><th>Damage</th><th>Radius</th><th>Effect</th></tr>' + rows + '</table>';
+    } else if (tab === 'history') {
+      var history = [];
+      try { history = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); } catch (e) {}
+      if (!history.length) {
+        el.innerHTML = '<p>No match history yet. Complete a match to see results here.</p>';
+      } else {
+        var rows2 = history.slice(0, 10).map(function(h) {
+          var d = new Date(h.date);
+          var dateStr = d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          var playerList = (h.players || []).map(function(p) {
+            return p.name + ' (' + p.score + 'pt, ' + p.kills + 'k)';
+          }).join(', ');
+          return '<tr><td>' + dateStr + '</td><td>' + (h.battleName || 'Untitled') + '</td><td>' +
+            (h.winner || 'Draw') + '</td><td>' + playerList + '</td></tr>';
+        }).join('');
+        el.innerHTML = '<table><tr><th>Date</th><th>Battle</th><th>Winner</th><th>Players</th></tr>' + rows2 + '</table>';
+      }
     }
   }
 
@@ -3825,7 +3842,45 @@ const Game = (() => {
     overlay.classList.remove('hidden');
   }
 
+  const HISTORY_KEY = 'scorched-history';
+
+  function saveMatchHistory() {
+    try {
+      const inMatch = players.filter(p => p.lives > 0);
+      const winner = inMatch[0] || null;
+
+      // Count kills per player: each time a player's name appears as killedBy in another's killHistory
+      var killCounts = {};
+      players.forEach(function(p) { killCounts[p.id] = 0; });
+      players.forEach(function(victim) {
+        (victim.killHistory || []).forEach(function(entry) {
+          var killer = players.find(function(k) {
+            return entry.killedBy === k.name || entry.killedBy === k.name + ' (death)';
+          });
+          if (killer && killer.id !== victim.id) killCounts[killer.id]++;
+        });
+      });
+
+      var entry = {
+        date:       new Date().toISOString(),
+        battleName: battleName,
+        players:    players.map(function(p) {
+          return { name: p.name, score: p.score, kills: killCounts[p.id] || 0 };
+        }),
+        winner: winner ? winner.name : null
+      };
+
+      var history = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+      history.unshift(entry);
+      history.splice(20); // cap at 20
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+    } catch (e) {}
+  }
+
   function endGame() {
+    // Persist match result to history
+    saveMatchHistory();
+
     document.getElementById('round-end-overlay').classList.add('hidden');
     document.getElementById('menu-overlay').classList.remove('hidden');
     document.getElementById('hud').classList.add('invisible');
