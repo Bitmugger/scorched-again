@@ -70,6 +70,13 @@ const Game = (() => {
     ['#e08020', '#6020c0'],           // amber & purple
   ];
 
+  // ── Active mines (populated by mine field weapons when implemented) ──────
+  let activeMines = [];
+
+  // ── Active mud / napalm flows ────────────────────────────────────────────
+  let activeMud    = null;   // Float32Array during animation, null otherwise
+  let activeNapalm = null;   // Float32Array during animation, null otherwise
+
   // ── Mushroom cloud state ──────────────────────────────────────────────────
   let mushrooms = [];  // { cx, cy, scale, startTime, duration }
 
@@ -2248,9 +2255,23 @@ const Game = (() => {
 
     const ix = impact.x, iy = impact.y;
 
+    // Mud flow weapons: animate flow then deposit terrain
+    if (weapon.mudFlow) {
+      animateMudFlow(ix, weapon.mudVolume, () => {
+        // Snap tanks after terrain deposits
+        players.forEach(p => {
+          if (p.hp <= 0) return;
+          p.y = Terrain.groundAt(p.x) - 8;
+        });
+        checkFallDamage(nextTurn);
+      });
+      return;
+    }
+
     // Carve or fill terrain
     if (weapon.fill) {
       Terrain.fill(ix, iy, weapon.radius);
+      checkMineBurial();
     } else {
       Terrain.carve(ix, iy, weapon.radius);
     }
@@ -2844,6 +2865,153 @@ const Game = (() => {
     randomizeTerrain(); // fresh name for next game
   }
 
+  // ── Liquid flow helper (shared by mud bomb and napalm) ────────────────────
+  function flowLiquid(volume, impactX, canvasWidth) {
+    const liquid = new Float32Array(canvasWidth);
+    const xi = Math.round(Math.max(0, Math.min(canvasWidth - 1, impactX)));
+    liquid[xi] = volume;
+
+    for (let iter = 0; iter < 200; iter++) {
+      let maxFlow = 0;
+      for (let x = 0; x < canvasWidth; x++) {
+        if (liquid[x] <= 0) continue;
+        const surfC = Terrain.groundAt(x) - liquid[x];
+        // Flow left
+        if (x > 0) {
+          const surfL = Terrain.groundAt(x - 1) - liquid[x - 1];
+          if (surfL > surfC) {
+            const flow = Math.min(liquid[x], (surfL - surfC) / 2);
+            liquid[x] -= flow;
+            liquid[x - 1] += flow;
+            if (flow > maxFlow) maxFlow = flow;
+          }
+        }
+        // Flow right
+        if (x < canvasWidth - 1) {
+          const surfR = Terrain.groundAt(x + 1) - liquid[x + 1];
+          if (surfR > surfC) {
+            const flow = Math.min(liquid[x], (surfR - surfC) / 2);
+            liquid[x] -= flow;
+            liquid[x + 1] += flow;
+            if (flow > maxFlow) maxFlow = flow;
+          }
+        }
+      }
+      if (maxFlow < 0.5) break;
+    }
+
+    return liquid;
+  }
+
+  // ── Mine burial check ───────────────────────────────────────────────────
+  function checkMineBurial() {
+    if (!activeMines || activeMines.length === 0) return;
+    const toTrigger = [];
+    activeMines = activeMines.filter(mine => {
+      if (Terrain.groundAt(mine.x) <= mine.y) {
+        toTrigger.push(mine);
+        return false;
+      }
+      return true;
+    });
+    // Trigger buried mines (normal explosion)
+    toTrigger.forEach(mine => {
+      Terrain.carve(mine.x, mine.y, mine.radius || 20);
+      players.forEach(p => {
+        if (p.hp <= 0) return;
+        const dist = Math.hypot(p.x - mine.x, p.y - mine.y);
+        const dmg = dist >= (mine.radius || 20) ? 0 : Math.round((mine.damage || 30) * (1 - dist / (mine.radius || 20)));
+        if (dmg > 0) p.hp = Math.max(0, p.hp - dmg);
+      });
+    });
+  }
+
+  // ── Mud bomb animation ──────────────────────────────────────────────────
+  function animateMudFlow(impactX, volume, done) {
+    const liquid = new Float32Array(canvas.width);
+    const xi = Math.round(Math.max(0, Math.min(canvas.width - 1, impactX)));
+    liquid[xi] = volume;
+    let iter = 0;
+
+    function step() {
+      let maxFlow = 0;
+      for (let x = 0; x < canvas.width; x++) {
+        if (liquid[x] <= 0) continue;
+        const surfC = Terrain.groundAt(x) - liquid[x];
+        if (x > 0) {
+          const surfL = Terrain.groundAt(x - 1) - liquid[x - 1];
+          if (surfL > surfC) {
+            const flow = Math.min(liquid[x], (surfL - surfC) / 2);
+            liquid[x] -= flow;
+            liquid[x - 1] += flow;
+            if (flow > maxFlow) maxFlow = flow;
+          }
+        }
+        if (x < canvas.width - 1) {
+          const surfR = Terrain.groundAt(x + 1) - liquid[x + 1];
+          if (surfR > surfC) {
+            const flow = Math.min(liquid[x], (surfR - surfC) / 2);
+            liquid[x] -= flow;
+            liquid[x + 1] += flow;
+            if (flow > maxFlow) maxFlow = flow;
+          }
+        }
+      }
+      iter++;
+
+      // Draw mud
+      activeMud = liquid;
+      redraw();
+
+      if (iter < 200 && maxFlow >= 0.5) {
+        requestAnimationFrame(step);
+      } else {
+        // Settle: deposit terrain
+        for (let x = 0; x < canvas.width; x++) {
+          if (liquid[x] > 0.5) {
+            Terrain.deposit(x, liquid[x]);
+          }
+        }
+        activeMud = null;
+        checkMineBurial();
+        redraw();
+        done();
+      }
+    }
+    requestAnimationFrame(step);
+  }
+
+  function drawMud() {
+    if (!activeMud) return;
+    ctx.fillStyle = '#5a3010';
+    for (let x = 0; x < canvas.width; x++) {
+      if (activeMud[x] > 0.5) {
+        const groundY = Terrain.groundAt(x);
+        ctx.fillRect(x, groundY - activeMud[x], 1, activeMud[x]);
+      }
+    }
+  }
+
+  function drawNapalmLayer() {
+    // Implemented in napalm rework (Part I)
+    if (!activeNapalm) return;
+    const time = Date.now() * 0.003;
+    for (let x = 0; x < canvas.width; x++) {
+      if (activeNapalm[x] > 0.5) {
+        const groundY = Terrain.groundAt(x);
+        const depth = activeNapalm[x];
+        // Fire colour cycling
+        const r = 255;
+        const g = Math.floor(68 + 100 * (0.5 + 0.5 * Math.sin(time + x * 0.1)));
+        const b = 0;
+        ctx.globalAlpha = 0.85;
+        ctx.fillStyle = `rgb(${r},${g},${b})`;
+        ctx.fillRect(x, groundY - depth, 1, depth);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
   // ── Mushroom cloud ────────────────────────────────────────────────────────
   const MUSHROOM_SCALES = {
     'baby-nuke': 0.55,
@@ -2954,6 +3122,8 @@ const Game = (() => {
     drawParticles();         // wind debris in the sky
     drawBalloons();          // balloons behind terrain (high altitude)
     Terrain.drawGround(ctx); // ground shape + grass
+    drawMud();               // mud flow layer (before tanks)
+    drawNapalmLayer();       // napalm fire layer (before tanks)
     drawTanks();             // tanks on the ground
     drawMushrooms();         // mushroom clouds above everything
     drawMessages();          // prize/event messages on top of everything

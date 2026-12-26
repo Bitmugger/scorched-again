@@ -64,9 +64,21 @@ const Weapons = (() => {
       name: 'Roller', cost: 50,
       radius: 16, damage: 30, roller: true   // rolls downhill after impact
     },
-    'dirt-bomb': {
-      name: 'Dirt Bomb', cost: 40,
-      radius: 50, damage: 0, fill: true
+    'dirt-ball-s': {
+      name: 'Dirt Ball', cost: 35,
+      fill: true, radius: 30, damage: 0
+    },
+    'dirt-ball-l': {
+      name: 'Heavy Dirt Ball', cost: 75,
+      fill: true, radius: 55, damage: 0
+    },
+    'mud-bomb-s': {
+      name: 'Mud Bomb', cost: 70,
+      mudFlow: true, mudVolume: 1200, damage: 0
+    },
+    'mud-bomb-l': {
+      name: 'Heavy Mud Bomb', cost: 140,
+      mudFlow: true, mudVolume: 2800, damage: 0
     },
     'baby-digger': {
       name: 'Baby Digger', cost: 50,
