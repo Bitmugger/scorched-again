@@ -16,165 +16,165 @@
 const Weapons = (() => {
   const REGISTRY = {
     'baby-missile': {
-      name: 'Basic Tonk Round', cost: 0, unlimited: true,
+      name: 'Basic Tonk Round', cost: 0, unlimited: true, category: 'weapons',
       radius: 18, damage: 25,
       ejecta: { count: 28, maxHeightM: 120, dustFraction: 0.60 }
     },
     'missile': {
-      name: 'Missile', cost: 10,
+      name: 'Missile', cost: 10, category: 'weapons',
       radius: 28, damage: 50
     },
     'baby-nuke': {
-      name: 'Baby Nuke', cost: 60,
+      name: 'Baby Nuke', cost: 60, category: 'weapons',
       radius: 55, damage: 90, mushroom: true
     },
     'nuke': {
-      name: 'Nuke', cost: 200,
+      name: 'Nuke', cost: 200, category: 'weapons',
       radius: 110, damage: 180, mushroom: true
     },
     'mega-nuke': {
-      name: 'Mega Nuke', cost: 600,
+      name: 'Mega Nuke', cost: 600, category: 'weapons',
       radius: 200, damage: 320, mushroom: true
     },
     'mirv-3-light': {
-      name: 'MIRV-3', cost: 180,
+      name: 'MIRV-3', cost: 180, category: 'weapons',
       warheads: 3, radius: 22, damage: 40
     },
     'mirv-3-heavy': {
-      name: 'MIRV-3 (Heavy)', cost: 320,
+      name: 'MIRV-3 (Heavy)', cost: 320, category: 'weapons',
       warheads: 3, radius: 32, damage: 70
     },
     'mirv-5-light': {
-      name: 'MIRV-5', cost: 280,
+      name: 'MIRV-5', cost: 280, category: 'weapons',
       warheads: 5, radius: 20, damage: 35
     },
     'mirv-5-heavy': {
-      name: 'MIRV-5 (Heavy)', cost: 480,
+      name: 'MIRV-5 (Heavy)', cost: 480, category: 'weapons',
       warheads: 5, radius: 30, damage: 65
     },
     'napalm-s': {
-      name: 'Napalm (Small)', cost: 80,
+      name: 'Napalm (Small)', cost: 80, category: 'weapons',
       napalm: true, napalmVolume: 800, napalmDmgPerPx: 0.08, napalmRadiusMPerPx: 4
     },
     'napalm': {
-      name: 'Napalm', cost: 150,
+      name: 'Napalm', cost: 150, category: 'weapons',
       napalm: true, napalmVolume: 1800, napalmDmgPerPx: 0.10, napalmRadiusMPerPx: 5
     },
     'napalm-l': {
-      name: 'Heavy Napalm', cost: 280,
+      name: 'Heavy Napalm', cost: 280, category: 'weapons',
       napalm: true, napalmVolume: 3500, napalmDmgPerPx: 0.12, napalmRadiusMPerPx: 6
     },
     'napalm-inferno': {
-      name: 'Inferno', cost: 500,
+      name: 'Inferno', cost: 500, category: 'weapons',
       napalm: true, napalmVolume: 6000, napalmDmgPerPx: 0.15, napalmRadiusMPerPx: 7
     },
     'deaths-head': {
-      name: "Death's Head", cost: 750,
+      name: "Death's Head", cost: 750, category: 'weapons',
       radius: 220, damage: 400
     },
     'roller': {
-      name: 'Roller', cost: 50,
-      radius: 16, damage: 30, roller: true   // rolls downhill after impact
+      name: 'Roller', cost: 50, category: 'weapons',
+      radius: 16, damage: 30, roller: true
     },
     'dirt-ball-s': {
-      name: 'Dirt Ball', cost: 35,
+      name: 'Dirt Ball', cost: 35, category: 'terrain',
       fill: true, radius: 30, damage: 0
     },
     'dirt-ball-l': {
-      name: 'Heavy Dirt Ball', cost: 75,
+      name: 'Heavy Dirt Ball', cost: 75, category: 'terrain',
       fill: true, radius: 55, damage: 0
     },
     'mud-bomb-s': {
-      name: 'Mud Bomb', cost: 70,
+      name: 'Mud Bomb', cost: 70, category: 'terrain',
       mudFlow: true, mudVolume: 1200, damage: 0
     },
     'mud-bomb-l': {
-      name: 'Heavy Mud Bomb', cost: 140,
+      name: 'Heavy Mud Bomb', cost: 140, category: 'terrain',
       mudFlow: true, mudVolume: 2800, damage: 0
     },
     'baby-digger': {
-      name: 'Baby Digger', cost: 50,
+      name: 'Baby Digger', cost: 50, category: 'terrain',
       radius: 12, damage: 15, burrow: true, burrowDepth: 40
     },
     'digger': {
-      name: 'Digger', cost: 150,
+      name: 'Digger', cost: 150, category: 'terrain',
       radius: 20, damage: 30, burrow: true, burrowDepth: 100
     },
     'bounce-round': {
-      name: 'Bounce Round', cost: 25,
+      name: 'Bounce Round', cost: 25, category: 'weapons',
       radius: 20, damage: 40, bounce: true
     },
     // ── Bouncing Betty variants ──
     'betty-s': {
-      name: 'Bouncing Betty', cost: 110,
+      name: 'Bouncing Betty', cost: 110, category: 'weapons',
       radius: 20, damage: 45, betty: true, bettyP: 0.75
     },
     'betty-l': {
-      name: 'Heavy Betty', cost: 200,
+      name: 'Heavy Betty', cost: 200, category: 'weapons',
       radius: 28, damage: 70, betty: true, bettyP: 0.75
     },
     'betty-chain': {
-      name: 'Chain Betty', cost: 180,
+      name: 'Chain Betty', cost: 180, category: 'weapons',
       radius: 20, damage: 45, betty: true, bettyP: 0.82
     },
     'betty-super': {
-      name: 'Super Betty', cost: 340,
+      name: 'Super Betty', cost: 340, category: 'weapons',
       radius: 28, damage: 70, betty: true, bettyP: 0.82
     },
     // ── Mine Sweeper variants ──
     'sweeper-s': {
-      name: 'Mine Sweeper', cost: 55, sweep: true, sweepRadius: 60
+      name: 'Mine Sweeper', cost: 55, category: 'defence', sweep: true, sweepRadius: 60
     },
     'sweeper-l': {
-      name: 'Heavy Mine Sweeper', cost: 110, sweep: true, sweepRadius: 110
+      name: 'Heavy Mine Sweeper', cost: 110, category: 'defence', sweep: true, sweepRadius: 110
     },
     // ── Mine Field variants ──
     'minefield-3-light': {
-      name: 'Light Mine Field', cost: 90, mineField: true, mineCount: 3, mineType: 'light', mineDamage: 55, mineRadius: 25, mineLifespan: 3
+      name: 'Light Mine Field', cost: 90, category: 'weapons', mineField: true, mineCount: 3, mineType: 'light', mineDamage: 55, mineRadius: 25, mineLifespan: 3
     },
     'minefield-3-heavy': {
-      name: 'Heavy Mine Field', cost: 160, mineField: true, mineCount: 3, mineType: 'heavy', mineDamage: 95, mineRadius: 40, mineLifespan: 4
+      name: 'Heavy Mine Field', cost: 160, category: 'weapons', mineField: true, mineCount: 3, mineType: 'heavy', mineDamage: 95, mineRadius: 40, mineLifespan: 4
     },
     'minefield-5-light': {
-      name: 'Light Mine Field (Wide)', cost: 130, mineField: true, mineCount: 5, mineType: 'light', mineDamage: 55, mineRadius: 25, mineLifespan: 3
+      name: 'Light Mine Field (Wide)', cost: 130, category: 'weapons', mineField: true, mineCount: 5, mineType: 'light', mineDamage: 55, mineRadius: 25, mineLifespan: 3
     },
     'minefield-5-heavy': {
-      name: 'Heavy Mine Field (Wide)', cost: 230, mineField: true, mineCount: 5, mineType: 'heavy', mineDamage: 95, mineRadius: 40, mineLifespan: 4
+      name: 'Heavy Mine Field (Wide)', cost: 230, category: 'weapons', mineField: true, mineCount: 5, mineType: 'heavy', mineDamage: 95, mineRadius: 40, mineLifespan: 4
     },
     // ── Parachute variants ──
     'chute-standard': {
-      name: 'Parachute', cost: 25, utility: true, chute: true, chuteAlways: true, chuteReduction: 0.80
+      name: 'Parachute', cost: 25, utility: true, category: 'defence', chute: true, chuteAlways: true, chuteReduction: 0.80
     },
     'chute-deluxe': {
-      name: 'Deluxe Parachute', cost: 60, utility: true, chute: true, chuteAlways: true, chuteReduction: 1.00
+      name: 'Deluxe Parachute', cost: 60, utility: true, category: 'defence', chute: true, chuteAlways: true, chuteReduction: 1.00
     },
     'chute-emergency': {
-      name: 'Emergency Parachute', cost: 40, utility: true, chute: true, chuteOnLethal: true, chuteReduction: 0.50
+      name: 'Emergency Parachute', cost: 40, utility: true, category: 'defence', chute: true, chuteOnLethal: true, chuteReduction: 0.50
     },
     'chute-smart': {
-      name: 'Smart Parachute', cost: 45, utility: true, chute: true, chuteThreshold: 0.10, chuteReduction: 0.80
+      name: 'Smart Parachute', cost: 45, utility: true, category: 'defence', chute: true, chuteThreshold: 0.10, chuteReduction: 0.80
     },
     'chute-smart-deluxe': {
-      name: 'Smart Deluxe Parachute', cost: 80, utility: true, chute: true, chuteThreshold: 0.05, chuteReduction: 1.00
+      name: 'Smart Deluxe Parachute', cost: 80, utility: true, category: 'defence', chute: true, chuteThreshold: 0.05, chuteReduction: 1.00
     },
     // ── Utilities (not fired, applied to self) ──
     'fuel': {
-      name: 'Fuel Can', cost: 30, utility: true, moves: 60
+      name: 'Fuel Can', cost: 30, utility: true, category: 'movement', moves: 60
     },
     'shield': {
-      name: 'Shield', cost: 100, utility: true, shieldHp: 100
+      name: 'Shield', cost: 100, utility: true, category: 'defence', shieldHp: 100
     },
     'deflector': {
-      name: 'Deflector Shield', cost: 180, utility: true, shieldHp: 80, deflects: true
+      name: 'Deflector Shield', cost: 180, utility: true, category: 'defence', shieldHp: 80, deflects: true
     },
     'battery': {
-      name: 'Recharge Battery', cost: 60, utility: true, recharge: 50
+      name: 'Recharge Battery', cost: 60, utility: true, category: 'defence', recharge: 50
     },
     'repair-kit': {
-      name: 'Repair Kit', cost: 45, utility: true, repairHp: 5
+      name: 'Repair Kit', cost: 45, utility: true, category: 'defence', repairHp: 5
     },
     'repair-kit-super': {
-      name: 'Super Repair Kit', cost: 540, utility: true, repairHp: 100
+      name: 'Super Repair Kit', cost: 540, utility: true, category: 'defence', repairHp: 100
     },
   };
 

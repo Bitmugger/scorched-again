@@ -85,45 +85,73 @@ const Shop = (() => {
     nameEl.textContent = player.name;
     overlay.classList.remove('hidden');
 
+    const CATEGORY_ORDER = ['weapons', 'terrain', 'defence', 'movement', 'utility'];
+    const CATEGORY_LABELS = {
+      weapons: 'Weapons',
+      terrain: 'Terrain',
+      defence: 'Defence',
+      movement: 'Movement',
+      utility: 'Utility'
+    };
+
     function refresh() {
       cashEl.textContent = player.cash;
       itemsEl.innerHTML = '';
 
-      Weapons.shopList().forEach(w => {
-        const div = document.createElement('div');
-        div.className = 'shop-item';
+      const items = Weapons.shopList();
+      const grouped = {};
+      items.forEach(w => {
+        const cat = w.category || 'utility';
+        if (!grouped[cat]) grouped[cat] = [];
+        grouped[cat].push(w);
+      });
 
-        const owned = w.utility
-          ? (player.inventory[w.id] || 0)
-          : (w.unlimited ? '∞' : (player.inventory[w.id] || 0));
+      CATEGORY_ORDER.forEach(cat => {
+        const catItems = grouped[cat];
+        if (!catItems || catItems.length === 0) return;
 
-        const price = Weapons.getPrice(w.id);
+        const header = document.createElement('div');
+        header.className = 'shop-category-header';
+        header.textContent = CATEGORY_LABELS[cat] || cat;
+        header.style.gridColumn = '1 / -1';
+        itemsEl.appendChild(header);
 
-        div.innerHTML =
-          `<span class="item-name">${w.name}</span>` +
-          `<span class="item-cost">$${price}</span>` +
-          `<span class="item-owned">${owned}</span>`;
+        catItems.forEach(w => {
+          const div = document.createElement('div');
+          div.className = 'shop-item';
 
-        const buyBtn = document.createElement('button');
-        buyBtn.textContent = 'Buy';
-        buyBtn.disabled = player.cash < price;
-        buyBtn.addEventListener('click', () => {
-          if (buy(player, w.id, onTransaction)) refresh();
-        });
-        div.appendChild(buyBtn);
+          const owned = w.utility
+            ? (player.inventory[w.id] || 0)
+            : (w.unlimited ? '\u221E' : (player.inventory[w.id] || 0));
 
-        if (!w.unlimited) {
-          const sellBtn = document.createElement('button');
-          sellBtn.textContent = 'Sell';
-          sellBtn.className = 'shop-sell-btn';
-          sellBtn.disabled = !(player.inventory[w.id] > 0);
-          sellBtn.addEventListener('click', () => {
-            if (sell(player, w.id, onTransaction)) refresh();
+          const price = Weapons.getPrice(w.id);
+
+          div.innerHTML =
+            '<span class="item-name">' + w.name + '</span>' +
+            '<span class="item-cost">$' + price + '</span>' +
+            '<span class="item-owned">' + owned + '</span>';
+
+          const buyBtn = document.createElement('button');
+          buyBtn.textContent = 'Buy';
+          buyBtn.disabled = player.cash < price;
+          buyBtn.addEventListener('click', () => {
+            if (buy(player, w.id, onTransaction)) refresh();
           });
-          div.appendChild(sellBtn);
-        }
+          div.appendChild(buyBtn);
 
-        itemsEl.appendChild(div);
+          if (!w.unlimited) {
+            const sellBtn = document.createElement('button');
+            sellBtn.textContent = 'Sell';
+            sellBtn.className = 'shop-sell-btn';
+            sellBtn.disabled = !(player.inventory[w.id] > 0);
+            sellBtn.addEventListener('click', () => {
+              if (sell(player, w.id, onTransaction)) refresh();
+            });
+            div.appendChild(sellBtn);
+          }
+
+          itemsEl.appendChild(div);
+        });
       });
     }
 

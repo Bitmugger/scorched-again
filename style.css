@@ -288,6 +288,15 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   gap: 8px;
 }
 
+.shop-category-header {
+  font-size: 0.9em;
+  font-weight: bold;
+  color: var(--accent);
+  padding: 8px 4px 4px;
+  border-bottom: 1px solid var(--ui-border);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
 .shop-item .item-name { flex: 1; font-size: 0.85em; }
 .shop-item .item-cost { opacity: 0.7; font-size: 0.8em; }
 .shop-item button { padding: 2px 8px; font-size: 0.8em; }
