@@ -10,6 +10,18 @@
 
 <div id="app">
 
+  <!-- TOP STATUS BAR: game-wide context (battle, round, all players).
+       See placement principle comment in game.js. -->
+  <div id="top-bar" class="invisible">
+    <div id="top-bar-left">
+      <span id="top-battle-name"></span>
+      <span id="top-round"></span>
+      <span id="top-turn-cycle"></span>
+    </div>
+    <div id="top-bar-centre" id="top-player-tiles"></div>
+    <div id="top-bar-right"><!-- reserved for future wind summary --></div>
+  </div>
+
   <!-- Game canvas -->
   <canvas id="game-canvas"></canvas>
 

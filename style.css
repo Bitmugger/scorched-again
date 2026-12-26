@@ -30,6 +30,36 @@ body {
   overflow: hidden;
 }
 
+/* ── Top status bar ── */
+#top-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 10px;
+  background: rgba(0,0,0,0.75);
+  color: #eee;
+  font-size: 0.82em;
+  min-height: 36px;
+  gap: 8px;
+}
+#top-bar-left { display: flex; gap: 12px; white-space: nowrap; }
+#top-bar-centre { display: flex; gap: 6px; flex-wrap: wrap; }
+.top-player-tile {
+  display: flex; align-items: center; gap: 4px;
+  padding: 2px 6px; border-radius: 3px;
+  background: rgba(255,255,255,0.08);
+  font-size: 0.9em;
+}
+.top-player-tile.active-player {
+  background: rgba(255,255,255,0.20);
+  font-weight: bold;
+  outline: 1px solid currentColor;
+}
+.top-colour-swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.top-tank-icon { font-size: 0.75em; }
+.top-tank-icon.dead { opacity: 0.3; }
+
 /* Canvas fills all remaining height above the HUD */
 #game-canvas {
   display: block;

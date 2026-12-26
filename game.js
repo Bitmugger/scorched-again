@@ -2,6 +2,20 @@
 //
 // State machine:
 //   MENU → CONFIG (inline in MENU) → BUY → DROPPING → AIM → FIRE → RESOLVE → BUY | ENDROUND → ENDGAME
+//
+// ── Status bar placement principle ──────────────────────────────────────────
+// TOP BAR (#top-bar): "What is the state of this battle?"
+//   ✓ Battle name, round number, turn cycle   (persistent game context)
+//   ✓ All-player roster: names, lives, cash, score
+//   ✗ Aim controls, wind readout, action buttons  (use bottom HUD)
+//
+// BOTTOM HUD (#hud): "What am I about to do?"
+//   ✓ Angle, power, weapon, wind, HP, cash   (current-shot parameters)
+//   ✓ Fire, Shop, Surrender, Settings        (action triggers)
+//   ✗ Other players' stats, battle/round     (use top bar)
+//
+// Rule: "How is the battle going?" → top bar.
+//       "What should I fire?" → bottom HUD.
 
 const Game = (() => {
 
@@ -1657,6 +1671,8 @@ const Game = (() => {
   // ── Parachute drop-in phase ───────────────────────────────────────────────
   function beginDropPhase() {
     state = 'DROPPING';
+    setTopBarVisible(true);
+    updateTopBar();
 
     // Position tanks just above the top of the screen; each will fall to its
     // terrain-computed y position.  placeRanks() already set p.x and p.y, so
@@ -1816,7 +1832,7 @@ const Game = (() => {
     document.getElementById('player-health').textContent = `HP: ${player.hp}`;
     document.getElementById('player-cash').textContent   = `$${player.cash}`;
     document.getElementById('player-score').textContent  = `Score: ${player.score}`;
-    document.getElementById('turn-cycle-display').textContent = `Round ${turnCycle}`;
+    document.getElementById('turn-cycle-display').textContent = '';
 
     // Life icons with kill history tooltips
     const totalTanks = player.totalTanks || tanksPerPlayer;
@@ -1869,9 +1885,75 @@ const Game = (() => {
       if (opt) sel.value = player.lastWeaponId;
     }
 
+    // Update top bar
+    setTopBarVisible(true);
+    updateTopBar();
+
     // AI takes its turn automatically after a short delay
     if (player.aiType) {
       setTimeout(() => aiTakeTurn(player), 800);
+    }
+  }
+
+  // ── Top status bar ─────────────────────────────────────────────────────────
+  function updateTopBar() {
+    var topBar = document.getElementById('top-bar');
+    if (!topBar) return;
+
+    document.getElementById('top-battle-name').textContent = battleName ? 'Battle: ' + battleName : '';
+    document.getElementById('top-round').textContent = 'Round ' + turnCycle;
+    document.getElementById('top-turn-cycle').textContent = turnCycle > 1 ? 'Cycle ' + turnCycle : '';
+
+    var centre = document.getElementById('top-bar-centre');
+    centre.innerHTML = '';
+    players.forEach(function(p, i) {
+      var tile = document.createElement('div');
+      tile.className = 'top-player-tile' + (i === activeIdx ? ' active-player' : '');
+      tile.style.color = p.colour;
+
+      var swatch = document.createElement('span');
+      swatch.className = 'top-colour-swatch';
+      swatch.style.background = p.colour;
+
+      var name = document.createElement('span');
+      name.textContent = p.name.length > 10 ? p.name.slice(0, 10) + '\u2026' : p.name;
+
+      var tanks = document.createElement('span');
+      var totalT = p.totalTanks || tanksPerPlayer;
+      if (totalT > 6) {
+        tanks.textContent = p.lives + '/' + totalT;
+      } else {
+        for (var t = 0; t < totalT; t++) {
+          var icon = document.createElement('span');
+          icon.className = 'top-tank-icon' + (t < p.lives ? '' : ' dead');
+          icon.textContent = t < p.lives ? '\u25A0' : '\u25A1';
+          tanks.appendChild(icon);
+        }
+      }
+
+      var cash = document.createElement('span');
+      cash.textContent = '$' + p.cash.toLocaleString();
+
+      var score = document.createElement('span');
+      score.textContent = p.score + 'pt';
+
+      tile.appendChild(swatch);
+      tile.appendChild(name);
+      tile.appendChild(tanks);
+      tile.appendChild(cash);
+      tile.appendChild(score);
+      centre.appendChild(tile);
+    });
+  }
+
+  function setTopBarVisible(visible) {
+    var topBar = document.getElementById('top-bar');
+    if (topBar) {
+      if (visible) {
+        topBar.classList.remove('invisible');
+      } else {
+        topBar.classList.add('invisible');
+      }
     }
   }
 
@@ -3509,6 +3591,7 @@ const Game = (() => {
     document.getElementById('round-end-overlay').classList.add('hidden');
     document.getElementById('menu-overlay').classList.remove('hidden');
     document.getElementById('hud').classList.add('invisible');
+    setTopBarVisible(false);
     state = 'MENU';
     stopGameLoop();
     randomizeTerrain(); // fresh name for next game

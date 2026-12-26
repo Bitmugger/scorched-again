@@ -203,6 +203,8 @@ function createMockBrowser(elementValues) {
     'help-close-btn', 'battle-name-section', 'use-equipment-btn',
     'passive-equip-btn', 'passive-equip-overlay', 'passive-equip-panel',
     'passive-equip-items', 'passive-equip-close-btn',
+    'top-bar', 'top-bar-left', 'top-battle-name', 'top-round',
+    'top-turn-cycle', 'top-bar-centre', 'top-player-tiles', 'top-bar-right',
   ];
 
   for (const id of knownIds) {
