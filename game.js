@@ -79,6 +79,62 @@ const Game = (() => {
   let fscPicking      = false;   // true when in target-pick mode
   let fscWeaponId     = null;    // which FSC tier is being used
 
+  // ── Multi-tank helpers ────────────────────────────────────────────────────
+  // Iterate every individual tank across all players. callback(player, tank, rosterIdx)
+  function forEachTank(callback) {
+    players.forEach(p => {
+      p.tankRoster.forEach((t, ri) => {
+        callback(p, t, ri);
+      });
+    });
+  }
+
+  // Find the tank closest to (px, py) within radius. Returns {player, tank, rosterIdx} or null.
+  function findTankAt(px, py, radius) {
+    let best = null, bestDist = radius;
+    forEachTank((player, tank, ri) => {
+      if (tank.hp <= 0 || !tank.alive) return;
+      const d = Math.hypot(tank.x - px, tank.y - py);
+      if (d < bestDist) { bestDist = d; best = { player, tank, rosterIdx: ri }; }
+    });
+    return best;
+  }
+
+  // Apply splash damage at (cx, cy) for a weapon. Handles shields, kills, scoring.
+  function applySplashDamage(cx, cy, weapon, shooter) {
+    forEachTank((p, tank) => {
+      if (tank.hp <= 0 || !tank.alive) return;
+      const dist = Math.hypot(tank.x - cx, tank.y - cy);
+      const dmg = Weapons.damageAt(weapon, dist);
+      if (dmg <= 0) return;
+      let actualDmg = dmg;
+      if (p.shield > 0) {
+        const absorbed = Math.min(p.shield, dmg);
+        p.shield -= absorbed;
+        actualDmg -= absorbed;
+      }
+      tank.hp -= actualDmg;
+      p.lastAttacker = shooter ? shooter.id : null;
+      if (tank.hp <= 0) {
+        tank.hp = 0;
+        tank.alive = false;
+        killedThisRound.push({ killer: shooter ? shooter.id : -1, victim: p.id });
+        if (shooter && (scoreMode === 'kills' || scoreMode === 'kills-bonuses')) shooter.score += 10;
+        p.killHistory = p.killHistory || [];
+        p.killHistory.push({ killedBy: shooter ? shooter.name : 'environment', inRound: round, inCycle: turnCycle });
+      }
+    });
+  }
+
+  // Snap all living tanks to terrain after explosions
+  function snapTanksToTerrain() {
+    forEachTank((p, tank) => {
+      if (tank.hp <= 0 || !tank.alive) return;
+      const groundY = Terrain.groundAt(tank.x) - 8;
+      if (tank.y >= groundY - 2) tank.y = groundY;
+    });
+  }
+
   const BALLOON_PALETTES = [
     ['#e03020', '#f8f8f0'],           // red & white
     ['#2050d0', '#f0d020'],           // blue & yellow
@@ -391,7 +447,7 @@ const Game = (() => {
   // ── Flying craft system ───────────────────────────────────────────────────
 
   function generateBannerText() {
-    const living = players.filter(p => p.hp > 0 && p.alive !== false);
+    const living = players.filter(p => p.alive);
     if (living.length > 0 && Math.random() < 0.6) {
       const target = living[Math.floor(Math.random() * living.length)];
       const tpl = BANNER_TAUNTS[Math.floor(Math.random() * BANNER_TAUNTS.length)];
@@ -881,7 +937,7 @@ const Game = (() => {
   function onSurrender() {
     if (state !== 'AIM') return;
 
-    const living  = players.filter(p => p.hp > 0);
+    const living  = players.filter(p => p.alive);
     const others  = living.filter(p => p.id !== players[activeIdx].id);
     const remark  = SURRENDER_REMARKS[Math.floor(Math.random() * SURRENDER_REMARKS.length)];
     let full;
@@ -995,10 +1051,11 @@ const Game = (() => {
     player.killHistory = player.killHistory || [];
     player.killHistory.push({ killedBy: 'Surrender', inRound: round, inCycle: turnCycle });
 
-    player.alive = false;
+    player.tankRoster.forEach(function(t) { t.hp = 0; t.alive = false; });
+    player._deathProcessed = true;
     drawExplosion(player.x, player.y, 30, () => {
-      players.forEach(p => { if (p.hp > 0 && p.alive !== false) p.y = Terrain.groundAt(p.x) - 8; });
-      const living = players.filter(p => p.hp > 0 && p.alive !== false);
+      snapTanksToTerrain();
+      const living = players.filter(p => p.alive);
       if (living.length <= 1) {
         endRound(living[0] || null);
       } else {
@@ -1808,7 +1865,50 @@ const Game = (() => {
     } else if (e.key === ' ') {
       e.preventDefault();
       onFire();
+    } else if (e.key === 'Tab') {
+      e.preventDefault();
+      cycleTank(e.shiftKey ? -1 : 1);
     }
+  }
+
+  // Cycle active tank within the current player's roster
+  function cycleTank(dir) {
+    const p = players[activeIdx];
+    if (!p || p.aiType) return;
+    const roster = p.tankRoster;
+    const aliveIndices = roster.map((t, i) => t.alive && t.hp > 0 ? i : -1).filter(i => i >= 0);
+    if (aliveIndices.length <= 1) return;
+
+    // Save current tank's aim state before switching
+    const curTank = roster[p.activeTankIdx];
+    if (curTank) {
+      curTank.angle    = aimInternal;
+      curTank.power    = parseInt(document.getElementById('power').value, 10);
+      curTank.weaponId = document.getElementById('weapon-select').value;
+    }
+
+    // Find current position in alive list and advance
+    const curPos = aliveIndices.indexOf(p.activeTankIdx);
+    const nextPos = ((curPos + dir) % aliveIndices.length + aliveIndices.length) % aliveIndices.length;
+    p.activeTankIdx = aliveIndices[nextPos];
+
+    // Restore new tank's aim state
+    const newTank = roster[p.activeTankIdx];
+    aimInternal = newTank.angle || 90;
+    updateAimDisplay();
+    const powerEl = document.getElementById('power');
+    powerEl.value = newTank.power || 50;
+    document.getElementById('power-value').textContent = powerEl.value;
+
+    // Restore weapon selection
+    const weaponSel = document.getElementById('weapon-select');
+    if (newTank.weaponId && weaponSel.querySelector(`option[value="${newTank.weaponId}"]`)) {
+      weaponSel.value = newTank.weaponId;
+    } else {
+      weaponSel.value = 'baby-missile';
+    }
+
+    redraw();
   }
 
   function resizeCanvas() {
@@ -1953,25 +2053,56 @@ const Game = (() => {
       }
     }
 
-    players = playerDefs.map((def, i) => ({
-      id:          i,
-      name:        def.name || `Player ${i + 1}`,
-      aiType:      def.type !== 'human' ? def.type : null,
-      colour:      PLAYER_COLOURS[i % PLAYER_COLOURS.length],
-      hp:          100,
-      lives:       def.tanks || tanksPerPlayer,
-      totalTanks:  def.tanks || tanksPerPlayer,
-      cash:        startCash,
-      inventory:   Shop.initialInventory(),
-      score:       0,
-      killHistory: [],
-      x: 0, y: 0,
-      aiMemory:  {},
-      lastAttacker: null,
-      _preferredTarget: null,
-      activeChuteId: null,
-      chuteUsedThisTurn: false,
-    }));
+    players = playerDefs.map((def, i) => {
+      const p = {
+        id:          i,
+        name:        def.name || `Player ${i + 1}`,
+        aiType:      def.type !== 'human' ? def.type : null,
+        colour:      PLAYER_COLOURS[i % PLAYER_COLOURS.length],
+        lives:       def.tanks || tanksPerPlayer,
+        totalTanks:  def.tanks || tanksPerPlayer,
+        cash:        startCash,
+        inventory:   Shop.initialInventory(),
+        score:       0,
+        killHistory: [],
+        aiMemory:  {},
+        lastAttacker: null,
+        _preferredTarget: null,
+        activeChuteId: null,
+        chuteUsedThisTurn: false,
+        shield:      0,
+        deflector:   false,
+        burning:     false,
+        // ── Multi-tank roster ──
+        tankRoster:    [{ x: 0, y: 0, hp: 100, alive: true, angle: 90, power: 50, weaponId: 'baby-missile' }],
+        activeTankIdx: 0,
+      };
+      // Convenience getters/setters that delegate to the active tank in the roster
+      Object.defineProperty(p, 'x', {
+        get() { const t = this.tankRoster[this.activeTankIdx]; return t ? t.x : 0; },
+        set(v) { const t = this.tankRoster[this.activeTankIdx]; if (t) t.x = v; },
+        enumerable: true, configurable: true,
+      });
+      Object.defineProperty(p, 'y', {
+        get() { const t = this.tankRoster[this.activeTankIdx]; return t ? t.y : 0; },
+        set(v) { const t = this.tankRoster[this.activeTankIdx]; if (t) t.y = v; },
+        enumerable: true, configurable: true,
+      });
+      Object.defineProperty(p, 'hp', {
+        get() { const t = this.tankRoster[this.activeTankIdx]; return t ? t.hp : 0; },
+        set(v) { const t = this.tankRoster[this.activeTankIdx]; if (t) t.hp = v; },
+        enumerable: true, configurable: true,
+      });
+      Object.defineProperty(p, 'alive', {
+        get() { return this.tankRoster.some(t => t.alive && t.hp > 0); },
+        set(v) {
+          const t = this.tankRoster[this.activeTankIdx];
+          if (t) t.alive = v;
+        },
+        enumerable: true, configurable: true,
+      });
+      return p;
+    });
 
     round = 1;
     giveStarterPack(packBudget);
@@ -2025,10 +2156,21 @@ const Game = (() => {
     balloons        = [];
     floatingMessages = [];
 
-    // Reset HP only for players who still have tanks
+    // Build tank rosters for each living player
+    const numLivingPlayers = players.filter(p => p.lives > 0).length;
     players.forEach(p => {
-      if (p.lives > 0) { p.hp = 100; p.shield = 0; p.alive = true; p.burning = false; }
-      else { p.hp = 0; p.alive = false; }
+      if (p.lives > 0) {
+        const slots = Math.max(1, Math.min(p.lives, Math.floor(maxTanksOnScreen / (numLivingPlayers || 1))));
+        p.tankRoster = Array.from({ length: slots }, () => ({
+          x: 0, y: 0, hp: 100, alive: true,
+          angle: 90, power: 50, weaponId: 'baby-missile',
+        }));
+        p.activeTankIdx = 0;
+        p.shield = 0; p.deflector = false; p.burning = false; p._deathProcessed = false;
+      } else {
+        p.tankRoster = [{ x: 0, y: 0, hp: 0, alive: false, angle: 90, power: 50, weaponId: 'baby-missile' }];
+        p.activeTankIdx = 0;
+      }
     });
 
     // Reset turn cycle tracking
@@ -2065,9 +2207,22 @@ const Game = (() => {
     const active = players.filter(p => p.lives > 0);
     const n      = active.length;
     const margin = canvas.width * 0.08;
+    const usableWidth = canvas.width - margin * 2;
+
     active.forEach((p, i) => {
-      p.x = margin + ((canvas.width - margin * 2) / (n - 1 || 1)) * i;
-      p.y = Terrain.groundAt(p.x) - 8;
+      const zoneStart = margin + (usableWidth / n) * i;
+      const zoneEnd   = margin + (usableWidth / n) * (i + 1);
+      const zoneW     = zoneEnd - zoneStart;
+      const rosterCount = p.tankRoster.filter(t => t.alive).length;
+
+      p.tankRoster.forEach((t, ti) => {
+        if (!t.alive) return;
+        // Space tanks evenly within the player's zone
+        const spacing = zoneW / (rosterCount + 1);
+        const aliveIdx = p.tankRoster.slice(0, ti + 1).filter(tt => tt.alive).length;
+        t.x = zoneStart + spacing * aliveIdx;
+        t.y = Terrain.groundAt(t.x) - 8;
+      });
     });
   }
 
@@ -2111,23 +2266,30 @@ const Game = (() => {
     setTopBarVisible(true);
     updateTopBar();
 
-    // Position tanks just above the top of the screen; each will fall to its
-    // terrain-computed y position.  placeRanks() already set p.x and p.y, so
+    // Position all tanks just above the top of the screen; each will fall to its
+    // terrain-computed y position.  placeRanks() already set tank.x and tank.y, so
     // we just need a temporary drop y-coordinate per dropper.
     const active = players.filter(p => p.lives > 0);
-    droppers = active.map((p, i) => {
-      const startY = -70 - i * 15;
-      p.y = startY;  // move tank off-screen immediately
-      return {
-        p,
-        dropY:        startY,
-        vx:           0,
-        vy:           0.6,
-        wobblePhase:  Math.random() * Math.PI * 2,
-        delay:        i * 18,         // frame delay before this tank starts moving
-        frameCount:   0,
-        done:         false,
-      };
+    let dropIdx = 0;
+    droppers = [];
+    active.forEach(p => {
+      p.tankRoster.forEach((tank, ti) => {
+        if (!tank.alive) return;
+        const startY = -70 - dropIdx * 15;
+        tank.y = startY;
+        droppers.push({
+          p,
+          tank,
+          dropY:        startY,
+          vx:           0,
+          vy:           0.6,
+          wobblePhase:  Math.random() * Math.PI * 2,
+          delay:        dropIdx * 18,
+          frameCount:   0,
+          done:         false,
+        });
+        dropIdx++;
+      });
     });
   }
 
@@ -2149,21 +2311,22 @@ const Game = (() => {
       d.vx += (windPx - d.vx) * 0.04;        // lag toward wind speed
       d.wobblePhase += 0.07;
 
+      const tank = d.tank || d.p.tankRoster[d.p.activeTankIdx];
       d.dropY += d.vy;
-      d.p.x  += d.vx + Math.sin(d.wobblePhase) * 0.4;
+      tank.x  += d.vx + Math.sin(d.wobblePhase) * 0.4;
 
       // Clamp x to canvas so wind doesn't push off-screen
-      d.p.x = Math.max(20, Math.min(canvas.width - 20, d.p.x));
+      tank.x = Math.max(20, Math.min(canvas.width - 20, tank.x));
 
-      const groundY = Terrain.groundAt(d.p.x) - 8;
+      const groundY = Terrain.groundAt(tank.x) - 8;
 
       if (d.dropY >= groundY) {
         // Landed — snap to terrain
         d.dropY = groundY;
-        d.p.y   = groundY;
+        tank.y  = groundY;
         d.done  = true;
       } else {
-        d.p.y = d.dropY;
+        tank.y = d.dropY;
       }
     });
 
@@ -2179,12 +2342,12 @@ const Game = (() => {
   // Returns a Promise that resolves after all fall animations complete.
   function checkFallDamage(done) {
     const newFallers = [];
-    players.forEach(p => {
-      if (p.hp <= 0) return;
-      const groundY = Terrain.groundAt(p.x) - 8;
-      if (p.y < groundY - 2) {
+    forEachTank((p, tank, ri) => {
+      if (tank.hp <= 0 || !tank.alive) return;
+      const groundY = Terrain.groundAt(tank.x) - 8;
+      if (tank.y < groundY - 2) {
         // Tank is airborne — ground was carved from beneath
-        newFallers.push({ p, startY: p.y, vy: 2, done: false });
+        newFallers.push({ p, tank, rosterIdx: ri, startY: tank.y, vy: 2, done: false });
       }
     });
 
@@ -2202,22 +2365,27 @@ const Game = (() => {
       let allDone = true;
       fallers.forEach(f => {
         if (f.done) return;
+        const tank = f.tank || f.p.tankRoster[f.rosterIdx || f.p.activeTankIdx];
         f.vy += 0.15;
-        f.p.y += f.vy;
-        const groundY = Terrain.groundAt(f.p.x) - 8;
-        if (f.p.y >= groundY) {
-          f.p.y = groundY;
+        tank.y += f.vy;
+        const groundY = Terrain.groundAt(tank.x) - 8;
+        if (tank.y >= groundY) {
+          tank.y = groundY;
           f.done = true;
           // Apply fall damage (parachute may reduce)
           const PX_PER_M = canvas.width / 1000;
           const fallHeight_m = (groundY - f.startY) / PX_PER_M;
           const damage = Math.floor(fallHeight_m * (gravity / 9.8) * 1.5);
-          if (damage > 0 && f.p.hp > 0) {
-            // Fall damage bypasses shields; parachute may reduce
+          if (damage > 0 && tank.hp > 0) {
+            // Temporarily point activeTankIdx at the falling tank so applyFallDamage works
+            const savedIdx = f.p.activeTankIdx;
+            if (f.rosterIdx !== undefined) f.p.activeTankIdx = f.rosterIdx;
             f.chuteDeployed = applyFallDamage(f.p, damage);
-            f.p.hp = Math.max(0, f.p.hp);
-            if (f.p.hp <= 0) {
-              f.p.hp = 0;
+            f.p.activeTankIdx = savedIdx;
+            tank.hp = Math.max(0, tank.hp);
+            if (tank.hp <= 0) {
+              tank.hp = 0;
+              tank.alive = false;
               // Award kill to last attacker if any
               if (f.p.lastAttacker !== null && f.p.lastAttacker !== undefined) {
                 killedThisRound.push({ killer: f.p.lastAttacker, victim: f.p.id });
@@ -2255,9 +2423,18 @@ const Game = (() => {
 
   function advanceToLivingPlayer() {
     let tries = 0;
-    while ((players[activeIdx].hp <= 0 || players[activeIdx].lives <= 0 || players[activeIdx].alive === false) && tries < players.length) {
+    while ((!players[activeIdx].alive || players[activeIdx].lives <= 0) && tries < players.length) {
       activeIdx = (activeIdx + 1) % players.length;
       tries++;
+    }
+    // Ensure activeTankIdx points to a living tank in the roster
+    const p = players[activeIdx];
+    if (p && p.tankRoster) {
+      const curTank = p.tankRoster[p.activeTankIdx];
+      if (!curTank || !curTank.alive || curTank.hp <= 0) {
+        const firstAlive = p.tankRoster.findIndex(t => t.alive && t.hp > 0);
+        if (firstAlive >= 0) p.activeTankIdx = firstAlive;
+      }
     }
   }
 
@@ -2308,9 +2485,10 @@ const Game = (() => {
     shiftReleaseTime = null;
     populateWeaponSelect(player);
 
-    // Restore this player's last aim settings (or defaults on first turn)
-    aimInternal = player.lastAimInternal !== undefined ? player.lastAimInternal : 90;
-    const lastPower = player.lastPower !== undefined ? player.lastPower : 50;
+    // Restore aim from the active tank's per-tank memory
+    const activeTank = player.tankRoster[player.activeTankIdx];
+    aimInternal = activeTank ? activeTank.angle : (player.lastAimInternal !== undefined ? player.lastAimInternal : 90);
+    const lastPower = activeTank ? activeTank.power : (player.lastPower !== undefined ? player.lastPower : 50);
     document.getElementById('power').value = lastPower;
     document.getElementById('power-value').textContent = lastPower;
     updateAimDisplay();
@@ -2318,11 +2496,12 @@ const Game = (() => {
     // Apply power cap based on HP
     updatePowerCap(player);
 
-    // Restore last weapon selection
-    if (player.lastWeaponId) {
+    // Restore last weapon selection from per-tank memory
+    const lastWeaponId = activeTank ? activeTank.weaponId : player.lastWeaponId;
+    if (lastWeaponId) {
       const sel = document.getElementById('weapon-select');
-      const opt = sel.querySelector(`option[value="${player.lastWeaponId}"]`);
-      if (opt) sel.value = player.lastWeaponId;
+      const opt = sel.querySelector(`option[value="${lastWeaponId}"]`);
+      if (opt) sel.value = lastWeaponId;
     }
 
     // Update top bar
@@ -2593,15 +2772,9 @@ const Game = (() => {
       const my = (e.clientY - rect.top) * (canvas.height / rect.height);
 
       // Find closest living tank within 20 px click radius
-      let bestDist = 30; // pixel threshold
-      let target = null;
-      players.forEach(p => {
-        if (p.hp <= 0 || p.alive === false) return;
-        const dx = p.x - mx;
-        const dy = p.y - my;
-        const d = Math.sqrt(dx * dx + dy * dy);
-        if (d < bestDist) { bestDist = d; target = p; }
-      });
+      // Find closest living tank within click radius
+      const targetResult = findTankAt(mx, my, 30);
+      const target = targetResult ? targetResult.player : null;
 
       if (!target) return; // clicked empty space, stay in pick mode
 
@@ -2906,6 +3079,14 @@ const Game = (() => {
     player.lastPower       = power;
     player.lastWeaponId    = weaponId;
 
+    // Save aim state to the active tank in the roster
+    const activeTank = player.tankRoster[player.activeTankIdx];
+    if (activeTank) {
+      activeTank.angle    = aimInternal;
+      activeTank.power    = power;
+      activeTank.weaponId = weaponId;
+    }
+
     Shop.consume(player, weaponId);
     playSound('fire');
 
@@ -2966,15 +3147,12 @@ const Game = (() => {
         var PX_PER_M_D = canvas.width / 1000;
         var deflectRadius = 15 * PX_PER_M_D;
         var deflected = false;
-        players.forEach(function(dp) {
+        forEachTank(function(dp, tank) {
           if (deflected) return;
-          if (dp.hp <= 0 || dp.id === shooter.id) return;
+          if (tank.hp <= 0 || !tank.alive || dp.id === shooter.id) return;
           if (dp.shield > 0 && dp.deflector) {
-            var dist = Math.hypot(dp.x - px, dp.y - py);
+            var dist = Math.hypot(tank.x - px, tank.y - py);
             if (dist < deflectRadius) {
-              // Deflect: reverse vx
-              // We can't directly modify vx in the simulate callback,
-              // so we mark for deflection handling
               impact = { x: px, y: py, deflected: true, deflectorPlayer: dp };
               deflected = true;
             }
@@ -2982,12 +3160,10 @@ const Game = (() => {
         });
         if (deflected) return false;
 
-        // Direct tank hit
-        const hit = players.find(p =>
-          p.hp > 0 && Math.hypot(p.x - px, p.y - py) < 16
-        );
+        // Direct tank hit (checks all tanks in all rosters)
+        const hit = findTankAt(px, py, 16);
         if (hit) {
-          impact = { x: px, y: py, tankHit: hit };
+          impact = { x: px, y: py, tankHit: hit.player };
           return false;
         }
 
@@ -3118,34 +3294,9 @@ const Game = (() => {
           resolved[si] = true;
           const lp = s.trail[s.trail.length - 1];
           Terrain.carve(lp.x, lp.y, weapon.radius);
-          // Apply damage
-          players.forEach(p => {
-            if (p.hp <= 0) return;
-            const dist = Math.hypot(p.x - lp.x, p.y - lp.y);
-            const dmg = Weapons.damageAt(weapon, dist);
-            if (dmg <= 0) return;
-            let actualDmg = dmg;
-            if (p.shield > 0) {
-              const absorbed = Math.min(p.shield, dmg);
-              p.shield -= absorbed;
-              actualDmg -= absorbed;
-            }
-            p.hp -= actualDmg;
-            p.lastAttacker = shooter.id;
-            if (p.hp <= 0) {
-              p.hp = 0;
-              killedThisRound.push({ killer: shooter.id, victim: p.id });
-              if (scoreMode === 'kills' || scoreMode === 'kills-bonuses') shooter.score += 10;
-              p.killHistory = p.killHistory || [];
-              p.killHistory.push({ killedBy: shooter.name, inRound: round, inCycle: turnCycle });
-            }
-          });
-          // Snap non-airborne tanks
-          players.forEach(p => {
-            if (p.hp <= 0) return;
-            const groundY = Terrain.groundAt(p.x) - 8;
-            if (p.y >= groundY - 2) p.y = groundY;
-          });
+          // Apply damage to all tanks in all rosters
+          applySplashDamage(lp.x, lp.y, weapon, shooter);
+          snapTanksToTerrain();
           pending--;
         }
       });
@@ -3276,10 +3427,7 @@ const Game = (() => {
     if (weapon.mudFlow) {
       animateMudFlow(ix, weapon.mudVolume, () => {
         // Snap tanks after terrain deposits
-        players.forEach(p => {
-          if (p.hp <= 0) return;
-          p.y = Terrain.groundAt(p.x) - 8;
-        });
+        snapTanksToTerrain();
         checkFallDamage(nextTurn);
       });
       return;
@@ -3293,46 +3441,9 @@ const Game = (() => {
       Terrain.carve(ix, iy, weapon.radius);
     }
 
-    // Apply damage to tanks in blast radius
-    players.forEach(p => {
-      if (p.hp <= 0) return;
-      const dist = Math.hypot(p.x - ix, p.y - iy);
-      const dmg  = Weapons.damageAt(weapon, dist);
-      if (dmg <= 0) return;
-
-      // Shield absorbs first
-      let actualDmg = dmg;
-      if (p.shield > 0) {
-        const absorbed = Math.min(p.shield, dmg);
-        p.shield  -= absorbed;
-        actualDmg -= absorbed;
-      }
-
-      p.hp -= actualDmg;
-      p.lastAttacker = shooter.id;
-
-      if (p.hp <= 0) {
-        p.hp = 0;
-        killedThisRound.push({ killer: shooter.id, victim: p.id });
-        // Kill scoring
-        if (scoreMode === 'kills' || scoreMode === 'kills-bonuses') {
-          shooter.score += 10;
-        }
-        // Track kill history for life icon tooltips
-        p.killHistory = p.killHistory || [];
-        p.killHistory.push({ killedBy: shooter.name, inRound: round, inCycle: turnCycle });
-      }
-    });
-
-    // Sink tanks that are ON the ground into new terrain shape (non-airborne)
-    players.forEach(p => {
-      if (p.hp <= 0) return;
-      const groundY = Terrain.groundAt(p.x) - 8;
-      // Only snap down tanks that are still on ground (not airborne)
-      if (p.y >= groundY - 2) {
-        p.y = groundY;
-      }
-    });
+    // Apply damage to all tanks in all rosters
+    applySplashDamage(ix, iy, weapon, shooter);
+    snapTanksToTerrain();
 
     // Spawn mushroom cloud for nuclear weapons
     if (weapon.mushroom) {
@@ -3402,7 +3513,7 @@ const Game = (() => {
         trail.push({ x: px, y: py });
         if (px < 0 || px > canvas.width || py > canvas.height + 50) return false;
         if (py >= Terrain.groundAt(px)) { impact = { x: px, y: py }; return false; }
-        const hit = players.find(p => p.hp > 0 && Math.hypot(p.x - px, p.y - py) < 16);
+        const hit = findTankAt(px, py, 16);
         if (hit) { impact = { x: px, y: py }; return false; }
       }
     });
@@ -3449,35 +3560,9 @@ const Game = (() => {
         // Impact
         if (impact) {
           Terrain.carve(impact.x, impact.y, subRadius);
-          // Apply damage
-          players.forEach(p => {
-            if (p.hp <= 0) return;
-            const dist = Math.hypot(p.x - impact.x, p.y - impact.y);
-            // Use linear falloff with sub-parameters
-            const dmg = dist >= subRadius ? 0 : Math.round(subDamage * (1 - dist / subRadius));
-            if (dmg <= 0) return;
-            let actualDmg = dmg;
-            if (p.shield > 0) {
-              const absorbed = Math.min(p.shield, dmg);
-              p.shield -= absorbed;
-              actualDmg -= absorbed;
-            }
-            p.hp -= actualDmg;
-            p.lastAttacker = shooter.id;
-            if (p.hp <= 0) {
-              p.hp = 0;
-              killedThisRound.push({ killer: shooter.id, victim: p.id });
-              if (scoreMode === 'kills' || scoreMode === 'kills-bonuses') shooter.score += 10;
-              p.killHistory = p.killHistory || [];
-              p.killHistory.push({ killedBy: shooter.name, inRound: round, inCycle: turnCycle });
-            }
-          });
-          // Snap tanks
-          players.forEach(p => {
-            if (p.hp <= 0) return;
-            const groundY = Terrain.groundAt(p.x) - 8;
-            if (p.y >= groundY - 2) p.y = groundY;
-          });
+          var bettyWeapon = { radius: subRadius, damage: subDamage };
+          applySplashDamage(impact.x, impact.y, bettyWeapon, shooter);
+          snapTanksToTerrain();
 
           drawExplosion(impact.x, impact.y, subRadius, () => {
             // Determine new horizontal direction from last trajectory
@@ -3504,7 +3589,7 @@ const Game = (() => {
         trail.push({ x: px, y: py });
         if (px < 0 || px > canvas.width || py > canvas.height + 50) return false;
         if (py >= Terrain.groundAt(px)) { impact = { x: px, y: py }; return false; }
-        const hit = players.find(p => p.hp > 0 && Math.hypot(p.x - px, p.y - py) < 16);
+        const hit = findTankAt(px, py, 16);
         if (hit) { impact = { x: px, y: py }; return false; }
       }
     });
@@ -3522,18 +3607,8 @@ const Game = (() => {
       else {
         if (impact) {
           Terrain.carve(impact.x, impact.y, weapon.radius);
-          players.forEach(p => {
-            if (p.hp <= 0) return;
-            const dist = Math.hypot(p.x - impact.x, p.y - impact.y);
-            const dmg  = Weapons.damageAt(weapon, dist);
-            p.hp = Math.max(0, p.hp - dmg);
-          });
-          // Snap non-airborne tanks, then check fall damage
-          players.forEach(p => {
-            if (p.hp <= 0) return;
-            const groundY = Terrain.groundAt(p.x) - 8;
-            if (p.y >= groundY - 2) p.y = groundY;
-          });
+          applySplashDamage(impact.x, impact.y, weapon, shooter);
+          snapTanksToTerrain();
         }
         done();
       }
@@ -3686,8 +3761,8 @@ const Game = (() => {
 
       if (fpy > canvas.height + 50) break;
       if (fpy >= Terrain.groundAt(fpx)) { impact = { x: fpx, y: fpy }; break; }
-      const hit = players.find(p => p.hp > 0 && Math.hypot(p.x - fpx, p.y - fpy) < 16);
-      if (hit) { impact = { x: fpx, y: fpy, tankHit: hit }; break; }
+      const hitResult = findTankAt(fpx, fpy, 16);
+      if (hitResult) { impact = { x: fpx, y: fpy, tankHit: hitResult.player }; break; }
     }
 
     let trailIdx = 0;
@@ -3844,7 +3919,9 @@ const Game = (() => {
   function collectNewlyDead() {
     var newDead = [];
     players.forEach(function(p, i) {
-      if (p.hp <= 0 && p.alive !== false && !diedThisTurn.includes(i)) {
+      // Player is "newly dead" when all tanks in roster are dead and not yet processed
+      const allDead = p.tankRoster.every(function(t) { return t.hp <= 0 || !t.alive; });
+      if (allDead && !p._deathProcessed && !diedThisTurn.includes(i)) {
         newDead.push(i);
       }
     });
@@ -3920,31 +3997,8 @@ const Game = (() => {
           // Projectile landed — apply impact damage
           if (impact && weapon.radius) {
             Terrain.carve(impact.x, impact.y, weapon.radius || 18);
-            players.forEach(function(p) {
-              if (p.hp <= 0 || p.alive === false) return;
-              var dist = Math.hypot(p.x - impact.x, p.y - impact.y);
-              var dmg = Weapons.damageAt(weapon, dist);
-              if (dmg > 0) {
-                var actualDmg = dmg;
-                if (p.shield > 0) {
-                  var absorbed = Math.min(p.shield, dmg);
-                  p.shield -= absorbed;
-                  actualDmg -= absorbed;
-                }
-                p.hp -= actualDmg;
-                if (p.hp <= 0) {
-                  p.hp = 0;
-                  killedThisRound.push({ killer: player.id, victim: p.id });
-                  p.killHistory = p.killHistory || [];
-                  p.killHistory.push({ killedBy: player.name + ' (death)', inRound: round, inCycle: turnCycle });
-                }
-              }
-            });
-            players.forEach(function(p) {
-              if (p.hp <= 0) return;
-              var groundY = Terrain.groundAt(p.x) - 8;
-              if (p.y >= groundY - 2) p.y = groundY;
-            });
+            applySplashDamage(impact.x, impact.y, weapon, player);
+            snapTanksToTerrain();
           }
           doSelfDetonation();
         }
@@ -3965,26 +4019,7 @@ const Game = (() => {
         var detonR = (detonWeapon.radius || 18) * (detonWeapon.radius > 100 ? 1 : 1);
 
         Terrain.carve(player.x, player.y, detonR);
-        players.forEach(function(p) {
-          if (p.hp <= 0 || p.alive === false) return;
-          var dist = Math.hypot(p.x - player.x, p.y - player.y);
-          var dmg = Weapons.damageAt(detonWeapon, dist);
-          if (dmg > 0) {
-            var actualDmg = dmg;
-            if (p.shield > 0) {
-              var absorbed = Math.min(p.shield, dmg);
-              p.shield -= absorbed;
-              actualDmg -= absorbed;
-            }
-            p.hp -= actualDmg;
-            if (p.hp <= 0) {
-              p.hp = 0;
-              killedThisRound.push({ killer: player.id, victim: p.id });
-              p.killHistory = p.killHistory || [];
-              p.killHistory.push({ killedBy: player.name + ' (death)', inRound: round, inCycle: turnCycle });
-            }
-          }
-        });
+        applySplashDamage(player.x, player.y, detonWeapon, player);
 
         // Mushroom cloud for nuke-tier
         if (detonWeapon.mushroom) {
@@ -4001,16 +4036,12 @@ const Game = (() => {
             }
           }
 
-          // Step 5: Remove tank
-          player.hp = 0;
-          player.alive = false;
+          // Step 5: Remove tank (mark all roster tanks dead)
+          player.tankRoster.forEach(function(t) { t.hp = 0; t.alive = false; });
+          player._deathProcessed = true;
 
           // Snap remaining tanks
-          players.forEach(function(p) {
-            if (p.hp <= 0) return;
-            var groundY = Terrain.groundAt(p.x) - 8;
-            if (p.y >= groundY - 2) p.y = groundY;
-          });
+          snapTanksToTerrain();
 
           redraw();
           done();
@@ -4083,39 +4114,15 @@ const Game = (() => {
 
           // Check if a tank is within 8m of landing
           const triggerR = 8 * PX_PER_M;
-          const hitTank = players.find(p => p.hp > 0 && Math.hypot(p.x - landX, p.y - landY) < triggerR);
+          const hitTankResult = findTankAt(landX, landY, triggerR);
 
-          if (hitTank) {
+          if (hitTankResult) {
             // Direct hit: apply Basic Tank Round stats (25 HP, 18m radius)
             var directRadius = 18 * PX_PER_M;
             Terrain.carve(landX, landY, directRadius);
-            players.forEach(function(p) {
-              if (p.hp <= 0) return;
-              var dist = Math.hypot(p.x - landX, p.y - landY);
-              if (dist >= directRadius) return;
-              var dmg = Math.round(25 * (1 - dist / directRadius));
-              if (dmg <= 0) return;
-              var actualDmg = dmg;
-              if (p.shield > 0) {
-                var absorbed = Math.min(p.shield, dmg);
-                p.shield -= absorbed;
-                actualDmg -= absorbed;
-              }
-              p.hp -= actualDmg;
-              p.lastAttacker = shooter.id;
-              if (p.hp <= 0) {
-                p.hp = 0;
-                killedThisRound.push({ killer: shooter.id, victim: p.id });
-                if (scoreMode === 'kills' || scoreMode === 'kills-bonuses') shooter.score += 10;
-                p.killHistory = p.killHistory || [];
-                p.killHistory.push({ killedBy: shooter.name, inRound: round, inCycle: turnCycle });
-              }
-            });
-            players.forEach(function(p) {
-              if (p.hp <= 0) return;
-              var groundY = Terrain.groundAt(p.x) - 8;
-              if (p.y >= groundY - 2) p.y = groundY;
-            });
+            var directWeapon = { radius: directRadius, damage: 25 };
+            applySplashDamage(landX, landY, directWeapon, shooter);
+            snapTanksToTerrain();
           } else {
             // Embed mine at terrain surface
             var gY = Terrain.groundAt(landX);
@@ -4154,9 +4161,7 @@ const Game = (() => {
     var triggered = [];
     activeMines = activeMines.filter(function(mine) {
       var triggerR = (mine.type === 'heavy' ? 12 : 8) * PX_PER_M;
-      var hit = players.find(function(p) {
-        return p.hp > 0 && Math.abs(p.x - mine.x) < triggerR;
-      });
+      var hit = findTankAt(mine.x, mine.y, triggerR);
       if (hit) {
         triggered.push(mine);
         return false;
@@ -4172,33 +4177,10 @@ const Game = (() => {
     var PX_PER_M = canvas.width / 1000;
     var radiusPx = mine.mineRadius * PX_PER_M;
     Terrain.carve(mine.x, mine.y, radiusPx);
-    players.forEach(function(p) {
-      if (p.hp <= 0) return;
-      var dist = Math.hypot(p.x - mine.x, p.y - mine.y);
-      if (dist >= radiusPx) return;
-      var dmg = Math.round(mine.mineDamage * (1 - dist / radiusPx));
-      if (dmg <= 0) return;
-      var actualDmg = dmg;
-      if (p.shield > 0) {
-        var absorbed = Math.min(p.shield, dmg);
-        p.shield -= absorbed;
-        actualDmg -= absorbed;
-      }
-      p.hp -= actualDmg;
-      if (p.hp <= 0) {
-        p.hp = 0;
-        killedThisRound.push({ killer: mine.owner, victim: p.id });
-        var killer = players[mine.owner];
-        if (killer && (scoreMode === 'kills' || scoreMode === 'kills-bonuses')) killer.score += 10;
-        p.killHistory = p.killHistory || [];
-        p.killHistory.push({ killedBy: (players[mine.owner] ? players[mine.owner].name : 'Mine'), inRound: round, inCycle: turnCycle });
-      }
-    });
-    players.forEach(function(p) {
-      if (p.hp <= 0) return;
-      var groundY = Terrain.groundAt(p.x) - 8;
-      if (p.y >= groundY - 2) p.y = groundY;
-    });
+    var mineWeapon = { radius: radiusPx, damage: mine.mineDamage };
+    var mineOwner = players[mine.owner] || null;
+    applySplashDamage(mine.x, mine.y, mineWeapon, mineOwner);
+    snapTanksToTerrain();
   }
 
   function decrementMineLifespans() {
@@ -4362,7 +4344,7 @@ const Game = (() => {
 
     redraw();
 
-    const living = players.filter(p => p.hp > 0 && p.alive !== false);
+    const living = players.filter(p => p.alive);
     if (living.length <= 1) {
       endRound(living[0] || null);
       return;
@@ -4387,7 +4369,7 @@ const Game = (() => {
   function endRound(battleWinner) {
     state = 'ENDROUND';
 
-    const survivors = players.filter(p => p.hp > 0 && p.alive !== false);
+    const survivors = players.filter(p => p.alive);
     Shop.applyPayouts(players, survivors, killedThisRound, interestRate);
 
     // Apply scoring based on scoreMode
@@ -4409,8 +4391,11 @@ const Game = (() => {
       roundPurchases = {};
     }
 
-    // Deduct a tank from every player who died this battle
-    players.forEach(p => { if (p.hp <= 0 && p.lives > 0) p.lives--; });
+    // Deduct a life for each dead tank in the roster
+    players.forEach(p => {
+      const deadCount = p.tankRoster.filter(t => !t.alive || t.hp <= 0).length;
+      p.lives = Math.max(0, p.lives - deadCount);
+    });
 
     // Who still has tanks?
     const inMatch = players.filter(p => p.lives > 0);
@@ -4561,12 +4546,8 @@ const Game = (() => {
     // Trigger buried mines (normal explosion)
     toTrigger.forEach(mine => {
       Terrain.carve(mine.x, mine.y, mine.radius || 20);
-      players.forEach(p => {
-        if (p.hp <= 0) return;
-        const dist = Math.hypot(p.x - mine.x, p.y - mine.y);
-        const dmg = dist >= (mine.radius || 20) ? 0 : Math.round((mine.damage || 30) * (1 - dist / (mine.radius || 20)));
-        if (dmg > 0) p.hp = Math.max(0, p.hp - dmg);
-      });
+      var buriedWeapon = { radius: mine.radius || 20, damage: mine.damage || 30 };
+      applySplashDamage(mine.x, mine.y, buriedWeapon, null);
     });
   }
 
@@ -4678,23 +4659,23 @@ const Game = (() => {
       } else {
         // Apply damage based on liquid depth at each tank
         const PX_PER_M = canvas.width / 1000;
-        players.forEach(p => {
-          if (p.hp <= 0) return;
-          const depth = liquid[Math.round(p.x)] || 0;
+        forEachTank((p, tank) => {
+          if (tank.hp <= 0 || !tank.alive) return;
+          const depth = liquid[Math.round(tank.x)] || 0;
           if (depth <= 0) return;
           const dmg = Math.round(weapon.napalmDmgPerPx * depth);
           if (dmg <= 0) return;
-          // Shields absorb normally
           let actualDmg = dmg;
           if (p.shield > 0) {
             const absorbed = Math.min(p.shield, dmg);
             p.shield -= absorbed;
             actualDmg -= absorbed;
           }
-          p.hp -= actualDmg;
+          tank.hp -= actualDmg;
           p.lastAttacker = shooter.id;
-          if (p.hp <= 0) {
-            p.hp = 0;
+          if (tank.hp <= 0) {
+            tank.hp = 0;
+            tank.alive = false;
             killedThisRound.push({ killer: shooter.id, victim: p.id });
             if (scoreMode === 'kills' || scoreMode === 'kills-bonuses') shooter.score += 10;
             p.killHistory = p.killHistory || [];
@@ -4871,6 +4852,47 @@ const Game = (() => {
     drawSweeps();            // sweep pulse animations
     drawMushrooms();         // mushroom clouds above everything
     drawMessages();          // prize/event messages on top of everything
+    drawActiveTankMarker();  // active-tank chevrons on top of everything
+  }
+
+  // ── Active-tank marker (top/bottom chevrons) ─────────────────────────────
+  function drawActiveTankMarker() {
+    if (state !== 'AIM' && state !== 'FIRE' && state !== 'DROPPING') return;
+    const p = players[activeIdx];
+    if (!p || !p.alive) return;
+    const tank = p.tankRoster[p.activeTankIdx];
+    if (!tank || !tank.alive) return;
+
+    const tx = tank.x;
+    const bobOffset = Math.sin(Date.now() * 0.006) * 3; // +-3px at ~1Hz
+    const colour = p.colour;
+
+    ctx.save();
+    // Top arrow: downward-pointing triangle
+    const topTipY = 18 + bobOffset;
+    const topBaseY = 4 + bobOffset;
+    ctx.fillStyle = colour;
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(tx, topTipY);
+    ctx.lineTo(tx - 9, topBaseY);
+    ctx.lineTo(tx + 9, topBaseY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Bottom arrow: upward-pointing triangle
+    const botTipY = canvas.height - 18 - bobOffset;
+    const botBaseY = canvas.height - 4 - bobOffset;
+    ctx.beginPath();
+    ctx.moveTo(tx, botTipY);
+    ctx.lineTo(tx - 9, botBaseY);
+    ctx.lineTo(tx + 9, botBaseY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
   }
 
   // Draw a single tank at canvas coords (x, y) where y is ~8px above the terrain.
@@ -5045,61 +5067,68 @@ const Game = (() => {
     const fallerChuteSet = new Set(fallers.filter(f => !f.done && f.p.activeChuteId && Weapons.get(f.p.activeChuteId) && (f.p.inventory[f.p.activeChuteId] > 0)).map(f => f.p));
 
     players.forEach(p => {
-      if ((p.hp <= 0 && !p.burning) || p.alive === false) return;
+      if (!p.alive) return;
 
-      const x = p.x, y = p.y;
-      const isActive = state === 'AIM' && players[activeIdx] === p;
-      const angle    = isActive ? aimInternal : 90;
+      p.tankRoster.forEach((tank, ti) => {
+        if (tank.hp <= 0 && !p.burning) return;
+        if (!tank.alive && !p.burning) return;
 
-      // Find this player's dropper (if still in DROPPING state)
-      const dropper = droppingSet.has(p)
-        ? droppers.find(d => d.p === p)
-        : null;
+        const x = tank.x, y = tank.y;
+        const isActiveTank = state === 'AIM' && players[activeIdx] === p && ti === p.activeTankIdx;
+        const angle = isActiveTank ? aimInternal : (tank.angle || 90);
 
-      if (dropper) {
-        // Draw parachute behind the tank body
-        const sway = Math.sin(dropper.wobblePhase) * 5;
-        drawParachute(x, y, p.colour, 26, 16, sway);
-      }
+        // Find this player's dropper (if still in DROPPING state)
+        const dropper = droppingSet.has(p)
+          ? droppers.find(d => d.p === p)
+          : null;
 
-      // Draw parachute during fall damage with equipped chute
-      if (fallerChuteSet.has(p)) {
-        const sway = Math.sin(Date.now() * 0.005) * 4;
-        drawParachute(x, y, p.colour, 24, 14, sway);
-      }
+        if (dropper && ti === 0) {
+          // Draw parachute behind the tank body (only for first tank during drop)
+          const sway = Math.sin(dropper.wobblePhase) * 5;
+          drawParachute(x, y, p.colour, 26, 16, sway);
+        }
 
-      drawTankBody(x, y, p.colour, angle);
+        // Draw parachute during fall damage with equipped chute
+        if (fallerChuteSet.has(p) && ti === p.activeTankIdx) {
+          const sway = Math.sin(Date.now() * 0.005) * 4;
+          drawParachute(x, y, p.colour, 24, 14, sway);
+        }
 
-      // Draw burning flames
-      if (p.burning) {
-        drawBurningFlames(x, y);
-      }
+        drawTankBody(x, y, p.colour, angle);
 
-      // Draw shield visual
-      if (p.shield > 0) {
-        drawShieldBubble(x, y, p.shield, p.deflector);
-      }
+        // Draw burning flames
+        if (p.burning && ti === p.activeTankIdx) {
+          drawBurningFlames(x, y);
+        }
 
-      // Name label and HP bar — fades after 5 s, Shift to reveal
-      if (lopa > 0) {
-        ctx.save();
-        ctx.globalAlpha = lopa;
+        // Draw shield visual on all living tanks for the player
+        if (p.shield > 0 && tank.alive) {
+          drawShieldBubble(x, y, p.shield, p.deflector);
+        }
 
-        // HP bar
-        const barW = 32, barH = 4;
-        ctx.fillStyle = '#222';
-        ctx.fillRect(x - barW / 2, y - 38, barW, barH);
-        ctx.fillStyle = p.hp > 50 ? '#60e060' : p.hp > 25 ? '#e0c060' : '#e06060';
-        ctx.fillRect(x - barW / 2, y - 38, barW * (p.hp / 100), barH);
+        // Name label and HP bar — fades after 5 s, Shift to reveal
+        if (lopa > 0) {
+          ctx.save();
+          ctx.globalAlpha = lopa;
 
-        // Name label
-        ctx.fillStyle = isActive ? p.colour : 'rgba(255,255,255,0.7)';
-        ctx.font = '10px Courier New';
-        ctx.textAlign = 'center';
-        ctx.fillText(p.name, x, y - 42);
+          // HP bar
+          const barW = 32, barH = 4;
+          ctx.fillStyle = '#222';
+          ctx.fillRect(x - barW / 2, y - 38, barW, barH);
+          ctx.fillStyle = tank.hp > 50 ? '#60e060' : tank.hp > 25 ? '#e0c060' : '#e06060';
+          ctx.fillRect(x - barW / 2, y - 38, barW * (tank.hp / 100), barH);
 
-        ctx.restore();
-      }
+          // Name label (show on first alive tank only to avoid clutter)
+          if (ti === p.activeTankIdx || p.tankRoster.length === 1) {
+            ctx.fillStyle = isActiveTank ? p.colour : 'rgba(255,255,255,0.7)';
+            ctx.font = '10px Courier New';
+            ctx.textAlign = 'center';
+            ctx.fillText(p.name, x, y - 42);
+          }
+
+          ctx.restore();
+        }
+      });
     });
   }
 
