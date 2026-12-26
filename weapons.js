@@ -86,22 +86,22 @@ const REGISTRY = {
     'napalm-s': {
       name: 'Lite Napalm', subcategory: 'Incendiary', desc: 'It only burns a little. Flows downhill after impact',
       cost: 80, category: 'weapons',
-      napalm: true, napalmVolume: 800, napalmDmgPerPx: 1.0, napalmRadiusMPerPx: 4
+      napalm: true, napalmVolume: 800, napalmDmgPerPx: 4.0, napalmRadiusMPerPx: 4
     },
     'napalm': {
       name: 'Napalm', subcategory: 'Incendiary', desc: 'Burns and flows downhill after impact',
       cost: 150, category: 'weapons',
-      napalm: true, napalmVolume: 1800, napalmDmgPerPx: 1.5, napalmRadiusMPerPx: 5
+      napalm: true, napalmVolume: 1800, napalmDmgPerPx: 6.0, napalmRadiusMPerPx: 5
     },
     'napalm-l': {
       name: 'Large Napalm', subcategory: 'Incendiary', desc: 'Regular napalm but a lot of it. Flows downhill after impact',
       cost: 280, category: 'weapons',
-      napalm: true, napalmVolume: 3500, napalmDmgPerPx: 2.0, napalmRadiusMPerPx: 6
+      napalm: true, napalmVolume: 3500, napalmDmgPerPx: 9.0, napalmRadiusMPerPx: 6
     },
     'napalm-inferno': {
       name: 'Inferno', subcategory: 'Incendiary', desc: 'Feel the burn baby. Burns and flows downhill after impact',
       cost: 500, category: 'weapons',
-      napalm: true, napalmVolume: 6000, napalmDmgPerPx: 3.0, napalmRadiusMPerPx: 7
+      napalm: true, napalmVolume: 6000, napalmDmgPerPx: 14.0, napalmRadiusMPerPx: 7
     },
     'deaths-head': {
       name: 'Armageddon', subcategory: 'Area Blast', desc: 'Largest single-warhead in the battle. Bring your brown pants. ',

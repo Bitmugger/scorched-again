@@ -1259,43 +1259,57 @@ function animateMineFieldSplit(shooter, weapon, apexX, apexY, parentVx) {
   }
   requestAnimationFrame(subFrame);
 }
+// One pass of the liquid-flow algorithm. Returns the max flow this pass.
+function liquidFlowStep(liquid) {
+  let maxFlow = 0;
+  for (let x = 0; x < G.canvas.width; x++) {
+    if (liquid[x] <= 0) continue;
+    const surfC = Terrain.groundAt(x) - liquid[x];
+    if (x > 0) {
+      const surfL = Terrain.groundAt(x - 1) - liquid[x - 1];
+      if (surfL > surfC) {
+        const flow = Math.min(liquid[x], (surfL - surfC) / 2);
+        liquid[x] -= flow;
+        liquid[x - 1] += flow;
+        if (flow > maxFlow) maxFlow = flow;
+      }
+    }
+    if (x < G.canvas.width - 1) {
+      const surfR = Terrain.groundAt(x + 1) - liquid[x + 1];
+      if (surfR > surfC) {
+        const flow = Math.min(liquid[x], (surfR - surfC) / 2);
+        liquid[x] -= flow;
+        liquid[x + 1] += flow;
+        if (flow > maxFlow) maxFlow = flow;
+      }
+    }
+  }
+  return maxFlow;
+}
+
 function animateMudFlow(impactX, volume, done) {
   const liquid = new Float32Array(G.canvas.width);
   const xi = Math.round(Math.max(0, Math.min(G.canvas.width - 1, impactX)));
   liquid[xi] = volume;
-  let iter = 0;
+
+  // Pre-settle without rendering so the first visible frame is terrain-hugging
+  for (let p = 0; p < 30; p++) liquidFlowStep(liquid);
+
+  const STEPS_PER_FRAME = 6;
+  const MAX_ITER = 600;
+  let iter = 30;
 
   function step() {
     let maxFlow = 0;
-    for (let x = 0; x < G.canvas.width; x++) {
-      if (liquid[x] <= 0) continue;
-      const surfC = Terrain.groundAt(x) - liquid[x];
-      if (x > 0) {
-        const surfL = Terrain.groundAt(x - 1) - liquid[x - 1];
-        if (surfL > surfC) {
-          const flow = Math.min(liquid[x], (surfL - surfC) / 2);
-          liquid[x] -= flow;
-          liquid[x - 1] += flow;
-          if (flow > maxFlow) maxFlow = flow;
-        }
-      }
-      if (x < G.canvas.width - 1) {
-        const surfR = Terrain.groundAt(x + 1) - liquid[x + 1];
-        if (surfR > surfC) {
-          const flow = Math.min(liquid[x], (surfR - surfC) / 2);
-          liquid[x] -= flow;
-          liquid[x + 1] += flow;
-          if (flow > maxFlow) maxFlow = flow;
-        }
-      }
+    for (let s = 0; s < STEPS_PER_FRAME && iter < MAX_ITER; s++, iter++) {
+      maxFlow = Math.max(maxFlow, liquidFlowStep(liquid));
     }
-    iter++;
 
     // Draw mud
     G.activeMud = liquid;
     redraw();
 
-    if (iter < 200 && maxFlow >= 0.5) {
+    if (iter < MAX_ITER && maxFlow >= 0.5) {
       requestAnimationFrame(step);
     } else {
       // Settle: deposit terrain
@@ -1318,100 +1332,89 @@ function animateNapalmFlow(impactX, weapon, shooter, done) {
   const liquid = new Float32Array(G.canvas.width);
   const xi = Math.round(Math.max(0, Math.min(G.canvas.width - 1, impactX)));
   liquid[xi] = weapon.napalmVolume;
-  let iter = 0;
+
+  // Pre-settle without rendering so the first visible frame is terrain-hugging
+  for (let p = 0; p < 30; p++) liquidFlowStep(liquid);
+
+  const STEPS_PER_FRAME = 8;
+  const MAX_ITER = 600;
+  let iter = 30;
+  let frameCount = 0;
+  const DMG_INTERVAL = 8;  // apply damage every N rAF frames while burning
+
+  // Apply one round of burn damage to all tanks in the fire
+  function burnTick() {
+    forEachTank((p, tank) => {
+      if (tank.hp <= 0 || !tank.alive) return;
+      const depth = liquid[Math.round(tank.x)] || 0;
+      if (depth < 1) return;
+      const dmg = Math.round(weapon.napalmDmgPerPx * depth);
+      if (dmg <= 0) return;
+      let actualDmg = dmg;
+      if (p.shield > 0) {
+        const absorbed = Math.min(p.shield, dmg);
+        p.shield -= absorbed;
+        actualDmg -= absorbed;
+      }
+      tank.hp -= actualDmg;
+      p.lastAttacker = shooter.id;
+      if (actualDmg > 0) spawnDamageNumber(tank.x, tank.y - 20, actualDmg, shooter.id === p.id);
+      if (tank.hp <= 0) {
+        tank.hp = 0;
+        tank.alive = false;
+        G.killedThisRound.push({ killer: shooter.id, victim: p.id });
+        if (shooter.id !== p.id) {
+          const reward = G.killReward || 1000;
+          shooter.cash += reward;
+          if (G.scoreMode === 'money') shooter.score += reward;
+          if (G.scoreMode === 'kills') shooter.score += 100;
+          G.killCount = (G.killCount || 0) + 1;
+          if (G.rewardMode === 'progressive-kills') {
+            G.killReward = Math.min(1000 + G.killCount * 100, 5000);
+          }
+        }
+        p.killHistory = p.killHistory || [];
+        p.killHistory.push({ killedBy: shooter.name, inRound: G.round, inCycle: G.turnCycle });
+      }
+    });
+  }
 
   function step() {
     let maxFlow = 0;
-    for (let x = 0; x < G.canvas.width; x++) {
-      if (liquid[x] <= 0) continue;
-      const surfC = Terrain.groundAt(x) - liquid[x];
-      if (x > 0) {
-        const surfL = Terrain.groundAt(x - 1) - liquid[x - 1];
-        if (surfL > surfC) {
-          const flow = Math.min(liquid[x], (surfL - surfC) / 2);
-          liquid[x] -= flow;
-          liquid[x - 1] += flow;
-          if (flow > maxFlow) maxFlow = flow;
-        }
-      }
-      if (x < G.canvas.width - 1) {
-        const surfR = Terrain.groundAt(x + 1) - liquid[x + 1];
-        if (surfR > surfC) {
-          const flow = Math.min(liquid[x], (surfR - surfC) / 2);
-          liquid[x] -= flow;
-          liquid[x + 1] += flow;
-          if (flow > maxFlow) maxFlow = flow;
-        }
-      }
+    for (let s = 0; s < STEPS_PER_FRAME && iter < MAX_ITER; s++, iter++) {
+      maxFlow = Math.max(maxFlow, liquidFlowStep(liquid));
     }
-    iter++;
 
     // Draw napalm
     G.activeNapalm = liquid;
     redraw();
 
-    if (iter < 200 && maxFlow >= 0.5) {
+    // Periodic burn damage while fire is active
+    frameCount++;
+    if (frameCount % DMG_INTERVAL === 0) burnTick();
+
+    if (iter < MAX_ITER && maxFlow >= 0.5) {
       requestAnimationFrame(step);
     } else {
-      // Apply damage based on liquid depth at each tank
-      const PX_PER_M = G.canvas.width / 1000;
-      forEachTank((p, tank) => {
-        if (tank.hp <= 0 || !tank.alive) return;
-        const depth = liquid[Math.round(tank.x)] || 0;
-        if (depth <= 0) return;
-        const dmg = Math.round(weapon.napalmDmgPerPx * depth);
-        if (dmg <= 0) return;
-        let actualDmg = dmg;
-        if (p.shield > 0) {
-          const absorbed = Math.min(p.shield, dmg);
-          p.shield -= absorbed;
-          actualDmg -= absorbed;
-        }
-        tank.hp -= actualDmg;
-        p.lastAttacker = shooter.id;
-        // Floating damage number for napalm tick
-        if (actualDmg > 0) {
-          spawnDamageNumber(tank.x, tank.y - 20, actualDmg, shooter.id === p.id);
-        }
-        if (tank.hp <= 0) {
-          tank.hp = 0;
-          tank.alive = false;
-          G.killedThisRound.push({ killer: shooter.id, victim: p.id });
-          if (shooter.id !== p.id) {
-            const reward = G.killReward || 1000;
-            shooter.cash += reward;
-            if (G.scoreMode === 'money') shooter.score += reward;
-            if (G.scoreMode === 'kills') shooter.score += 100;
-            G.killCount = (G.killCount || 0) + 1;
-            if (G.rewardMode === 'progressive-kills') {
-              G.killReward = Math.min(1000 + G.killCount * 100, 5000);
-            }
-          }
-          p.killHistory = p.killHistory || [];
-          p.killHistory.push({ killedBy: shooter.name, inRound: G.round, inCycle: G.turnCycle });
-        }
-      });
+      // Final burn tick at settlement
+      burnTick();
 
-      // Trigger mines within napalm damage radius
+      // Trigger mines within napalm liquid
+      const PX_PER_M = G.canvas.width / 1000;
       if (G.activeMines && G.activeMines.length > 0) {
         const minesTrigger = [];
         G.activeMines = G.activeMines.filter(mine => {
           const depth = liquid[Math.round(mine.x)] || 0;
           if (depth > 0) {
             const radiusPx = weapon.napalmRadiusMPerPx * depth / PX_PER_M;
-            if (radiusPx > 0) {
-              minesTrigger.push(mine);
-              return false;
-            }
+            if (radiusPx > 0) { minesTrigger.push(mine); return false; }
           }
           return true;
         });
-        minesTrigger.forEach(mine => {
-          Terrain.carve(mine.x, mine.y, mine.radius || 20);
-        });
+        minesTrigger.forEach(mine => Terrain.carve(mine.x, mine.y, mine.radius || 20));
       }
 
-      // Fade out napalm after a short delay
+      // Fade out napalm
       setTimeout(() => {
         G.activeNapalm = null;
         redraw();
