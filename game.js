@@ -74,6 +74,11 @@ const Game = (() => {
   let floatingMessages = [];
   let flyingCraftEnabled = true;
 
+  // ── FSC (Firing Solution Computer) state ──
+  let fscUsedThisTurn = false;
+  let fscPicking      = false;   // true when in target-pick mode
+  let fscWeaponId     = null;    // which FSC tier is being used
+
   const BALLOON_PALETTES = [
     ['#e03020', '#f8f8f0'],           // red & white
     ['#2050d0', '#f0d020'],           // blue & yellow
@@ -1760,6 +1765,9 @@ const Game = (() => {
     if (state !== 'AIM') return;
     if (players[activeIdx] && players[activeIdx].aiType) return;
 
+    // Block input during FSC target-pick (Escape handled by its own listener)
+    if (fscPicking) return;
+
     // Fuel movement mode intercepts arrow keys
     if (fuelMoving) {
       if (e.key === 'ArrowLeft') {
@@ -2256,6 +2264,9 @@ const Game = (() => {
   function showHUD() {
     const player = players[activeIdx];
     player.chuteUsedThisTurn = false;
+    fscUsedThisTurn = false;
+    fscPicking      = false;
+    fscWeaponId     = null;
     document.getElementById('hud').classList.remove('invisible', 'inactive');
     document.getElementById('player-name').textContent   = player.name;
     document.getElementById('player-health').textContent = `HP: ${player.hp}`;
@@ -2408,10 +2419,10 @@ const Game = (() => {
 
     function refresh() {
       itemsEl.innerHTML = '';
-      // List utility items that have repairHp or fuel
+      // List utility items that have repairHp, fuel, shields, recharge, or FSC
       const usableItems = Object.keys(player.inventory).filter(id => {
         const w = Weapons.get(id);
-        return w && w.utility && (w.repairHp || w.moves || w.shieldHp || w.recharge);
+        return w && w.utility && (w.repairHp || w.moves || w.shieldHp || w.recharge || w.fsc);
       });
 
       if (usableItems.length === 0) {
@@ -2460,6 +2471,14 @@ const Game = (() => {
             player.shield = Math.min(player.shield + w.recharge, 100);
             Shop.consume(player, id);
             refresh();
+          });
+        } else if (w.fsc) {
+          useBtn.disabled = qty <= 0 || fscUsedThisTurn;
+          if (fscUsedThisTurn) useBtn.title = 'Already used this turn';
+          useBtn.addEventListener('click', () => {
+            fscWeaponId = id;
+            document.getElementById('equipment-overlay').classList.add('hidden');
+            enterFscTargetPick(player);
           });
         } else {
           useBtn.disabled = true;
@@ -2549,6 +2568,171 @@ const Game = (() => {
     fuelMoving = false;
     fuelUsed = 0;
     fuelMax = 0;
+  }
+
+  // ── FSC target-pick and solution-finding ─────────────────────────────────
+  function enterFscTargetPick(player) {
+    fscPicking = true;
+    canvas.style.cursor = 'crosshair';
+
+    floatingMessages.push({
+      text: 'Click a tank to target',
+      x: canvas.width / 2,
+      y: 40,
+      age: 0,
+      maxAge: 300,
+      colour: '#44ccff',
+    });
+    redraw();
+
+    // One-shot click handler
+    function onCanvasClick(e) {
+      if (!fscPicking) { canvas.removeEventListener('click', onCanvasClick); return; }
+      const rect = canvas.getBoundingClientRect();
+      const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
+      const my = (e.clientY - rect.top) * (canvas.height / rect.height);
+
+      // Find closest living tank within 20 px click radius
+      let bestDist = 30; // pixel threshold
+      let target = null;
+      players.forEach(p => {
+        if (p.hp <= 0 || p.alive === false) return;
+        const dx = p.x - mx;
+        const dy = p.y - my;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        if (d < bestDist) { bestDist = d; target = p; }
+      });
+
+      if (!target) return; // clicked empty space, stay in pick mode
+
+      canvas.removeEventListener('click', onCanvasClick);
+      canvas.style.cursor = '';
+      fscPicking = false;
+      fscUsedThisTurn = true;
+      runFscSolver(player, target);
+    }
+
+    canvas.addEventListener('click', onCanvasClick);
+
+    // Escape cancels
+    function onEscCancel(e) {
+      if (e.key === 'Escape' && fscPicking) {
+        fscPicking = false;
+        canvas.style.cursor = '';
+        canvas.removeEventListener('click', onCanvasClick);
+        document.removeEventListener('keydown', onEscCancel);
+      }
+    }
+    document.addEventListener('keydown', onEscCancel);
+  }
+
+  function runFscSolver(player, target) {
+    const fsc = Weapons.get(fscWeaponId);
+    if (!fsc) return;
+
+    const PX_PER_M = canvas.width / 1000;
+    const weaponId = document.getElementById('weapon-select').value;
+    const weapon   = Weapons.get(weaponId) || Weapons.get('baby-missile');
+    const hitRadius = (weapon.radius || 18) * PX_PER_M;
+
+    // Noise bounds for this tier (wind in km/h, pos in metres)
+    const windNoiseKmh = fsc.fscNoise.wind;
+    const posNoiseM    = fsc.fscNoise.pos;
+    const tries        = fsc.fscTries;
+
+    // Convert wind noise from km/h to internal wind units (70 = 100 km/h)
+    const windNoiseInternal = windNoiseKmh * 70 / 100;
+
+    let bestSolution = null;
+
+    for (let attempt = 0; attempt < tries; attempt++) {
+      // Sample noisy wind and target position
+      const noisyWind = wind + (Math.random() * 2 - 1) * windNoiseInternal;
+      const noisyTargetX = target.x + (Math.random() * 2 - 1) * posNoiseM * PX_PER_M;
+      const noisyTargetY = target.y;
+
+      // Try a range of angles and powers
+      for (let angleDeg = 10; angleDeg <= 170; angleDeg += 2) {
+        for (let power = 10; power <= 100; power += 2) {
+          // Cap power at player HP
+          if (power > Math.max(20, player.hp)) continue;
+
+          let impactX = null, impactY = null;
+          let blocked = false;
+
+          Physics.simulate({
+            x: player.x, y: player.y,
+            angleDeg, power,
+            wind: noisyWind, gravity,
+            canvasWidth: canvas.width, canvasHeight: canvas.height,
+            onStep(px, py) {
+              // Check terrain collision
+              const groundY = Terrain.groundAt(px);
+              if (py >= groundY) {
+                impactX = px;
+                impactY = py;
+                // Check if this impact is near the target
+                const dx = px - noisyTargetX;
+                const dy = py - noisyTargetY;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                if (dist > hitRadius) blocked = true;
+                return false; // stop simulation
+              }
+              // Off-screen checks
+              if (px < -50 || px > canvas.width + 50 || py > canvas.height + 100) {
+                blocked = true;
+                return false;
+              }
+            }
+          });
+
+          if (impactX !== null && !blocked) {
+            const dx = impactX - noisyTargetX;
+            const dy = impactY - noisyTargetY;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist <= hitRadius) {
+              bestSolution = { angleDeg, power };
+              break;
+            }
+          }
+        }
+        if (bestSolution) break;
+      }
+      if (bestSolution) break;
+    }
+
+    if (bestSolution) {
+      // Set the angle and power sliders
+      aimInternal = bestSolution.angleDeg;
+      updateAimDisplay();
+      const powerEl = document.getElementById('power');
+      powerEl.value = bestSolution.power;
+      document.getElementById('power-value').textContent = bestSolution.power;
+
+      // Consume one FSC item
+      Shop.consume(player, fscWeaponId);
+
+      floatingMessages.push({
+        text: 'Solution found!',
+        x: player.x,
+        y: player.y - 60,
+        age: 0,
+        maxAge: 120,
+        colour: '#44ff88',
+      });
+    } else {
+      floatingMessages.push({
+        text: 'No solution found',
+        x: player.x,
+        y: player.y - 60,
+        age: 0,
+        maxAge: 120,
+        colour: '#ff6644',
+      });
+    }
+
+    fscWeaponId = null;
+    redraw();
   }
 
   // ── Passive equipment overlay (parachutes) ──────────────────────────────
@@ -2707,6 +2891,7 @@ const Game = (() => {
   // ── Fire ──────────────────────────────────────────────────────────────────
   function onFire() {
     if (state !== 'AIM') return;
+    if (fscPicking) return; // block fire during FSC target selection
     state = 'FIRE';
     document.getElementById('hud').classList.add('inactive');
 
