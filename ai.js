@@ -126,6 +126,47 @@ const AI = (() => {
     return spoiler(state, player);
   }
 
+  // ── Terrain occlusion ("Covered" mechanic) ──────────────────────────────
+  // Returns true if terrain within ±10m of tank's x is higher than barrel
+  // in the direction of the intended shot.
+  function isCovered(state, player, firingAngleDeg) {
+    const PX_PER_M = state.canvasWidth / 1000;
+    const coverCheckM = 10;
+    const barrelY = player.y - 12;
+    const dir = firingAngleDeg <= 90 ? 1 : -1;
+
+    for (let dm = 1; dm <= coverCheckM; dm++) {
+      const checkX = player.x + dir * dm * PX_PER_M;
+      if (checkX < 0 || checkX >= state.canvasWidth) break;
+      if (state.terrain.groundAt(checkX) < barrelY) return true;
+    }
+    return false;
+  }
+
+  // Returns x position of the nearest obstructing terrain column
+  function nearestObstacleX(state, player, firingAngleDeg) {
+    const PX_PER_M = state.canvasWidth / 1000;
+    const dir = firingAngleDeg <= 90 ? 1 : -1;
+    for (let dm = 1; dm <= 10; dm++) {
+      const checkX = player.x + dir * dm * PX_PER_M;
+      if (checkX < 0 || checkX >= state.canvasWidth) break;
+      if (state.terrain.groundAt(checkX) < player.y - 12) return checkX;
+    }
+    return player.x + dir * 5 * PX_PER_M;
+  }
+
+  // If covered, return a shot to clear the obstruction; otherwise null.
+  function handleCovered(state, player, tentativeAngle) {
+    if (!isCovered(state, player, tentativeAngle)) return null;
+    const obstX = nearestObstacleX(state, player, tentativeAngle);
+    const clearerWeapon = ['baby-digger', 'digger', 'baby-missile'].find(id =>
+      id === 'baby-missile' || (player.inventory[id] > 0)
+    );
+    const dxToObst = obstX - player.x;
+    const clearAngle = dxToObst > 0 ? 70 : 110;
+    return { angleDeg: clearAngle, power: 20 + Math.random() * 20, weaponId: clearerWeapon || 'baby-missile' };
+  }
+
   // ── Helpers ────────────────────────────────────────────────────────────────
   function pickTarget(state, player) {
     const candidates = state.players.filter(p => p.id !== player.id && p.hp > 0);
@@ -148,12 +189,16 @@ const AI = (() => {
 
   function choose(state, player) {
     const arch = ARCHETYPES[player.aiType] || ARCHETYPES.moron;
-    return arch.fn(state, player);
+    const shot = arch.fn(state, player);
+    // Check terrain occlusion before firing
+    const covered = handleCovered(state, player, shot.angleDeg);
+    if (covered) return covered;
+    return shot;
   }
 
   function list() {
     return Object.entries(ARCHETYPES).map(([id, a]) => ({ id, label: a.label }));
   }
 
-  return { choose, list, ARCHETYPES };
+  return { choose, list, ARCHETYPES, isCovered, nearestObstacleX };
 })();
