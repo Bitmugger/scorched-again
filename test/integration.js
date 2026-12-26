@@ -206,7 +206,7 @@ function createMockBrowser(elementValues) {
     'top-bar', 'top-bar-left', 'top-battle-name', 'top-round',
     'top-turn-cycle', 'top-bar-centre', 'top-player-tiles', 'top-bar-right',
     'main-opts', 'advanced-back-btn', 'advanced-opts-fields',
-    'opt-environment', 'equipment-overlay',
+    'opt-environment', 'equipment-overlay', 'opt-flying-craft',
   ];
 
   for (const id of knownIds) {
@@ -231,6 +231,7 @@ function createMockBrowser(elementValues) {
     'opt-balloon-wind': '20',
     'opt-shot-wrap': 'off',
     'opt-environment': 'random',
+    'opt-flying-craft': 'on',
     'opt-debris': 'on',
     'opt-cloud-density': 'light',
     'opt-post-apocalypse': 'off',

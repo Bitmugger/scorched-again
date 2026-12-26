@@ -69,9 +69,10 @@ const Game = (() => {
   let bgStars  = [];
   let bgClouds = [];
 
-  // ── Hot air balloons ──────────────────────────────────────────────────────
-  let balloons         = [];
+  // ── Flying craft system ───────────────────────────────────────────────────
+  let balloons         = [];   // shared array for all craft types
   let floatingMessages = [];
+  let flyingCraftEnabled = true;
 
   const BALLOON_PALETTES = [
     ['#e03020', '#f8f8f0'],           // red & white
@@ -82,6 +83,17 @@ const Game = (() => {
     ['#e03020', '#f0d020', '#2050d0'],// red / yellow / blue
     ['#20a080', '#f0f0f0'],           // teal & white
     ['#e08020', '#6020c0'],           // amber & purple
+  ];
+
+  const BANNER_TAUNTS = [
+    '{name} is afraid of heights',
+    '{name} couldn\'t hit a barn',
+    'Nice shot, {name}. Not.',
+    '{name} fires blanks',
+    '{name} aims like a potato',
+    'Surrender now, {name}!',
+    '{name} brought a spoon to a tank fight',
+    '{name} has never won anything',
   ];
 
   // ── Active mines (populated by mine field weapons when implemented) ──────
@@ -371,35 +383,87 @@ const Game = (() => {
     });
   }
 
-  // ── Hot air balloon system ────────────────────────────────────────────────
+  // ── Flying craft system ───────────────────────────────────────────────────
 
-  function maybeSpawnBalloon() {
-    if (bgType !== 'sunny' && bgType !== 'stormy' && bgType !== 'cloudy') return;
-    if (Physics.windKmh(wind) >= balloonMaxWindKmh) return;
+  function generateBannerText() {
+    const living = players.filter(p => p.hp > 0 && p.alive !== false);
+    if (living.length > 0 && Math.random() < 0.6) {
+      const target = living[Math.floor(Math.random() * living.length)];
+      const tpl = BANNER_TAUNTS[Math.floor(Math.random() * BANNER_TAUNTS.length)];
+      return { text: tpl.replace('{name}', target.name), targetId: target.id };
+    }
+    return { text: battleName || 'SCORCHED AGAIN', targetId: null };
+  }
+
+  function maybeSpawnCraft() {
+    if (!flyingCraftEnabled) return;
     if (balloons.filter(b => b.state === 'float').length >= 1) return;
-    const palette = BALLOON_PALETTES[Math.floor(Math.random() * BALLOON_PALETTES.length)];
 
-    // Spawn off the edge opposite to wind direction (or random side if calm)
-    let spawnX;
-    const kmh = Physics.windKmh(wind);
-    if (kmh < 2) {
-      spawnX = Math.random() < 0.5 ? -60 : canvas.width + 60;
-    } else if (wind > 0) {
-      spawnX = -60; // wind blowing right, spawn from left
+    // Determine eligible craft types based on background
+    const eligible = [];
+    if (bgType === 'sunny' || bgType === 'stormy') {
+      if (Physics.windKmh(wind) < balloonMaxWindKmh) eligible.push('balloon');
+      eligible.push('plane');
+    }
+    if (bgType === 'stars') {
+      eligible.push('alien');
+    }
+    if (!eligible.length) return;
+
+    // Weighted random selection
+    const roll = Math.random();
+    let type;
+    if (eligible.length === 1) {
+      type = eligible[0];
+    } else if (eligible.includes('balloon') && eligible.includes('plane')) {
+      type = roll < 0.65 ? 'balloon' : 'plane';
     } else {
-      spawnX = canvas.width + 60; // wind blowing left, spawn from right
+      type = eligible[Math.floor(Math.random() * eligible.length)];
     }
 
-    balloons.push({
-      x:        spawnX,
-      y:        canvas.height * (0.06 + Math.random() * 0.24),
-      vy:       0,
-      state:    'float',   // 'float' | 'falling' | 'landed'
-      bobPhase: Math.random() * Math.PI * 2,
-      bobAmp:   4 + Math.random() * 5,
-      palette,
-    });
+    if (type === 'balloon') {
+      const palette = BALLOON_PALETTES[Math.floor(Math.random() * BALLOON_PALETTES.length)];
+      let spawnX;
+      const kmh = Physics.windKmh(wind);
+      if (kmh < 2) {
+        spawnX = Math.random() < 0.5 ? -60 : canvas.width + 60;
+      } else if (wind > 0) {
+        spawnX = -60;
+      } else {
+        spawnX = canvas.width + 60;
+      }
+      balloons.push({
+        type: 'balloon', x: spawnX, y: canvas.height * (0.06 + Math.random() * 0.24),
+        vy: 0, state: 'float', bobPhase: Math.random() * Math.PI * 2,
+        bobAmp: 4 + Math.random() * 5, palette,
+      });
+    } else if (type === 'plane') {
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      const spawnX = dir > 0 ? -80 : canvas.width + 80;
+      const banner = generateBannerText();
+      const hasBanner = Math.random() >= 0.10;
+      balloons.push({
+        type: 'plane', x: spawnX, y: canvas.height * (0.08 + Math.random() * 0.18),
+        vy: 0, state: 'float', dir, speed: 1.8 + Math.random() * 0.6,
+        hasBanner, bannerText: hasBanner ? banner.text : '',
+        bannerTargetId: hasBanner ? banner.targetId : null,
+        looping: false, loopPhase: 0, loopTimer: 0,
+        nextLoopAt: Date.now() + 10000 + Math.random() * 20000,
+      });
+    } else if (type === 'alien') {
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      const spawnX = dir > 0 ? -50 : canvas.width + 50;
+      balloons.push({
+        type: 'alien', x: spawnX, y: canvas.height * (0.06 + Math.random() * 0.16),
+        vy: 0, state: 'float', dir, speed: 2.4 + Math.random() * 0.8,
+        sinePhase: Math.random() * Math.PI * 2, baseY: canvas.height * (0.06 + Math.random() * 0.16),
+        laserTimer: 0, laserActive: false, laserY: 0,
+      });
+    }
   }
+
+  // Keep old name as alias for backward compat
+  function maybeSpawnBalloon() { maybeSpawnCraft(); }
 
   function updateBalloons() {
     // Age and cull floating messages each frame
@@ -407,33 +471,113 @@ const Game = (() => {
     floatingMessages = floatingMessages.filter(m => m.age < m.maxAge);
 
     if (!balloons.length) return;
-    const driftX = wind * 0.07;    // slightly slower than clouds
+    const driftX = wind * 0.07;
+
     balloons.forEach(b => {
       if (b.state !== 'float') return;
 
-      b.x        += driftX;
-      b.bobPhase += 0.022;
-
-      // Terrain avoidance: if the basket would be within 70px of the ground, ascend
-      const groundBelow  = Terrain.groundAt(b.x);
-      const basketBottom = b.y + 32;
-      if (groundBelow - basketBottom < 70) {
-        b.vy -= 0.30;
-      } else if (b.y > canvas.height * 0.44) {
-        b.vy -= 0.18;              // too low — push up
-      } else if (b.y < canvas.height * 0.07) {
-        b.vy += 0.10;              // too high — push down
-      } else {
-        b.vy *= 0.90;              // dampen towards neutral
+      if (b.state === 'waiting') {
+        if (Date.now() > b.waitUntil) {
+          b.state = 'float';
+          // Re-enter from an edge
+          if (b.type === 'plane' || b.type === 'alien') {
+            const reverseChance = b.type === 'alien' ? 0.4 : 0.2;
+            if (Math.random() < reverseChance) b.dir = -b.dir;
+            b.x = b.dir > 0 ? -80 : canvas.width + 80;
+            if (b.type === 'plane') {
+              const banner = generateBannerText();
+              b.hasBanner = Math.random() >= 0.10;
+              b.bannerText = b.hasBanner ? banner.text : '';
+              b.bannerTargetId = b.hasBanner ? banner.targetId : null;
+              b.looping = false;
+              b.nextLoopAt = Date.now() + 10000 + Math.random() * 20000;
+            }
+          } else {
+            // Balloon re-enters from opposite side of wind
+            b.x = wind > 0 ? -60 : canvas.width + 60;
+          }
+        }
+        return;
       }
 
-      b.vy  = Math.max(-2.2, Math.min(1.2, b.vy));
-      b.y  += b.vy;
-      b.y   = Math.max(canvas.height * 0.04, Math.min(canvas.height * 0.47, b.y));
+      if (b.type === 'balloon' || !b.type) {
+        // Original balloon behaviour
+        b.x        += driftX;
+        b.bobPhase += 0.022;
+        const groundBelow  = Terrain.groundAt(b.x);
+        const basketBottom = b.y + 32;
+        if (groundBelow - basketBottom < 70) {
+          b.vy -= 0.30;
+        } else if (b.y > canvas.height * 0.44) {
+          b.vy -= 0.18;
+        } else if (b.y < canvas.height * 0.07) {
+          b.vy += 0.10;
+        } else {
+          b.vy *= 0.90;
+        }
+        b.vy  = Math.max(-2.2, Math.min(1.2, b.vy));
+        b.y  += b.vy;
+        b.y   = Math.max(canvas.height * 0.04, Math.min(canvas.height * 0.47, b.y));
 
-      // Wrap at screen edges
-      if (b.x < -60) b.x = canvas.width  + 60;
-      if (b.x > canvas.width + 60) b.x   = -60;
+        // Off-screen pause
+        if (b.x < -60 || b.x > canvas.width + 60) {
+          b.state = 'waiting';
+          b.waitUntil = Date.now() + 2000 + Math.random() * 3000;
+        }
+      } else if (b.type === 'plane') {
+        // Loop-de-loop for bannerless planes
+        if (!b.hasBanner && !b.looping && Date.now() > b.nextLoopAt) {
+          b.looping = true;
+          b.loopPhase = 0;
+        }
+        if (b.looping) {
+          b.loopPhase += 0.04;
+          b.x += b.dir * b.speed * Math.cos(b.loopPhase);
+          b.y += -b.speed * 1.5 * Math.sin(b.loopPhase);
+          if (b.loopPhase >= Math.PI * 2) {
+            b.looping = false;
+            b.nextLoopAt = Date.now() + 10000 + Math.random() * 20000;
+          }
+        } else {
+          b.x += b.dir * b.speed;
+        }
+        // Terrain avoidance
+        const groundY = Terrain.groundAt(b.x);
+        if (b.y > groundY - 60) b.y = groundY - 60;
+        b.y = Math.max(canvas.height * 0.04, Math.min(canvas.height * 0.42, b.y));
+
+        // Off-screen pause
+        if ((b.dir > 0 && b.x > canvas.width + 80) || (b.dir < 0 && b.x < -80)) {
+          b.state = 'waiting';
+          b.waitUntil = Date.now() + 2000 + Math.random() * 3000;
+        }
+      } else if (b.type === 'alien') {
+        b.sinePhase += 0.03;
+        b.x += b.dir * b.speed;
+        b.y = b.baseY + Math.sin(b.sinePhase) * 30;
+        // Terrain avoidance
+        const groundY = Terrain.groundAt(b.x);
+        if (b.y > groundY - 50) b.y = groundY - 50;
+        b.y = Math.max(canvas.height * 0.04, Math.min(canvas.height * 0.35, b.y));
+
+        // Occasional laser (cosmetic)
+        b.laserTimer++;
+        if (!b.laserActive && b.laserTimer > 120 + Math.random() * 180) {
+          b.laserActive = true;
+          b.laserTimer = 0;
+          b.laserY = Terrain.groundAt(b.x);
+        }
+        if (b.laserActive && b.laserTimer > 15) {
+          b.laserActive = false;
+          b.laserTimer = 0;
+        }
+
+        // Off-screen pause
+        if ((b.dir > 0 && b.x > canvas.width + 50) || (b.dir < 0 && b.x < -50)) {
+          b.state = 'waiting';
+          b.waitUntil = Date.now() + 2000 + Math.random() * 3000;
+        }
+      }
     });
   }
 
@@ -529,9 +673,129 @@ const Game = (() => {
     }
   }
 
+  function drawPlane(b) {
+    const px = Math.round(b.x);
+    const py = Math.round(b.y);
+    const flip = b.dir < 0 ? -1 : 1;
+
+    ctx.save();
+    ctx.translate(px, py);
+    if (flip < 0) ctx.scale(-1, 1);
+
+    // Fuselage
+    ctx.fillStyle = '#ccc';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 24, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Wings
+    ctx.fillStyle = '#aaa';
+    ctx.beginPath();
+    ctx.moveTo(-4, -3);
+    ctx.lineTo(-10, -16);
+    ctx.lineTo(8, -16);
+    ctx.lineTo(6, -3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-4, 3);
+    ctx.lineTo(-10, 16);
+    ctx.lineTo(8, 16);
+    ctx.lineTo(6, 3);
+    ctx.closePath();
+    ctx.fill();
+
+    // Tail
+    ctx.fillStyle = '#999';
+    ctx.beginPath();
+    ctx.moveTo(-22, 0);
+    ctx.lineTo(-28, -10);
+    ctx.lineTo(-18, -10);
+    ctx.closePath();
+    ctx.fill();
+
+    // Cockpit
+    ctx.fillStyle = '#5090d0';
+    ctx.beginPath();
+    ctx.ellipse(14, -1, 6, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+
+    // Banner (drawn in world-space, not flipped)
+    if (b.hasBanner && b.bannerText) {
+      const ropeLen = 40;
+      const bannerX = px - flip * (28 + ropeLen);
+      const bannerY = py + 4;
+      // Rope
+      ctx.strokeStyle = 'rgba(100,100,100,0.6)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(px - flip * 24, py);
+      ctx.lineTo(bannerX + (flip > 0 ? 0 : b.bannerText.length * 6), bannerY);
+      ctx.stroke();
+      // Banner rectangle
+      const tw = b.bannerText.length * 6 + 10;
+      const bx = flip > 0 ? bannerX - tw : bannerX;
+      ctx.fillStyle = 'rgba(255,255,240,0.9)';
+      ctx.fillRect(bx, bannerY - 8, tw, 16);
+      ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+      ctx.strokeRect(bx, bannerY - 8, tw, 16);
+      ctx.fillStyle = '#333';
+      ctx.font = '10px Courier New';
+      ctx.textAlign = 'center';
+      ctx.fillText(b.bannerText, bx + tw / 2, bannerY + 3);
+    }
+  }
+
+  function drawAlienShip(b) {
+    const sx = Math.round(b.x);
+    const sy = Math.round(b.y);
+
+    ctx.save();
+    // Dome
+    ctx.fillStyle = '#80c0ff';
+    ctx.beginPath();
+    ctx.ellipse(sx, sy - 4, 8, 6, 0, Math.PI, 0);
+    ctx.fill();
+    // Saucer body
+    ctx.fillStyle = '#99aacc';
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, 18, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    // Underside glow
+    ctx.fillStyle = 'rgba(100,200,255,0.3)';
+    ctx.beginPath();
+    ctx.ellipse(sx, sy + 3, 12, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Laser beam (cosmetic)
+    if (b.laserActive) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(100,255,100,0.6)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy + 6);
+      ctx.lineTo(sx, b.laserY);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   function drawBalloons() {
     balloons.forEach(b => {
-      if (b.state !== 'landed') drawBalloon(b);
+      if (b.state === 'landed') return;
+      if (b.state === 'waiting') return;
+      if (b.type === 'plane') drawPlane(b);
+      else if (b.type === 'alien') drawAlienShip(b);
+      else drawBalloon(b);
     });
   }
 
@@ -1655,6 +1919,7 @@ const Game = (() => {
       : parseFloat(gravSel);
 
     // Read new advanced settings
+    flyingCraftEnabled   = document.getElementById('opt-flying-craft').value !== 'off';
     balloonMaxWindKmh    = parseInt(document.getElementById('opt-balloon-wind').value, 10) || 20;
     shotWrap             = document.getElementById('opt-shot-wrap').value;
     enableDebris         = document.getElementById('opt-debris').value !== 'off';
@@ -2541,12 +2806,29 @@ const Game = (() => {
           return false;
         }
 
-        // Balloon hit — 30px collision radius covers envelope + basket
-        const balloonHit = balloons.find(b =>
-          b.state === 'float' && Math.hypot(b.x - px, b.y - py) < 30
-        );
-        if (balloonHit) {
-          impact = { x: px, y: py, balloonHit };
+        // Flying craft hit — balloon (30px), plane body (28px), alien (22px)
+        const craftHit = balloons.find(b => {
+          if (b.state !== 'float') return false;
+          if (b.type === 'plane') return Math.hypot(b.x - px, b.y - py) < 28;
+          if (b.type === 'alien') return Math.hypot(b.x - px, b.y - py) < 22;
+          return Math.hypot(b.x - px, b.y - py) < 30; // balloon
+        });
+        if (craftHit) {
+          impact = { x: px, y: py, balloonHit: craftHit };
+          return false;
+        }
+        // Plane banner hit (separate from body)
+        const bannerHit = balloons.find(b => {
+          if (b.state !== 'float' || b.type !== 'plane' || !b.hasBanner) return false;
+          const flip = b.dir < 0 ? -1 : 1;
+          const ropeLen = 40;
+          const bannerX = b.x - flip * (28 + ropeLen);
+          const tw = b.bannerText.length * 6 + 10;
+          const bx = flip > 0 ? bannerX - tw : bannerX;
+          return px >= bx && px <= bx + tw && py >= b.y - 4 && py <= b.y + 12;
+        });
+        if (bannerHit) {
+          impact = { x: px, y: py, bannerHit };
           return false;
         }
       }
@@ -2729,26 +3011,55 @@ const Game = (() => {
       return;
     }
 
-    // Balloon hit: nullify the shot, award prize, animate fall
-    if (impact.balloonHit) {
-      const balloon = impact.balloonHit;
-      const amount  = (1 + Math.floor(Math.random() * 5)) * 1000;
+    // Banner hit: destroy banner, award small prize
+    if (impact.bannerHit) {
+      const plane = impact.bannerHit;
+      let amount = 100 + Math.floor(Math.random() * 10) * 100;
+      // If the taunted player is the shooter, full prize
+      if (plane.bannerTargetId === shooter.id) amount = 1000;
       shooter.cash += amount;
-      if (scoreMode === 'kills-bonuses') shooter.score += 25;
+      if (scoreMode === 'kills-bonuses') shooter.score += 5;
+      plane.hasBanner = false;
+      plane.bannerText = '';
+      plane.bannerTargetId = null;
+      document.getElementById('player-cash').textContent = `$${shooter.cash}`;
+      floatingMessages.push({
+        text: `Banner shot down! +$${amount.toLocaleString()}!`,
+        x: impact.x, y: impact.y - 30, age: 0, maxAge: 180, colour: '#c0e0ff',
+      });
+      nextTurn();
+      return;
+    }
+
+    // Flying craft hit: balloon, plane, or alien
+    if (impact.balloonHit) {
+      const craft = impact.balloonHit;
+      let amount, label;
+      if (craft.type === 'alien') {
+        amount = 3000 + Math.floor(Math.random() * 5) * 1000;
+        label = 'alien ship';
+      } else if (craft.type === 'plane') {
+        amount = (1 + Math.floor(Math.random() * 5)) * 1000;
+        label = 'airplane';
+      } else {
+        amount = (1 + Math.floor(Math.random() * 5)) * 1000;
+        label = 'balloon';
+      }
+      shooter.cash += amount;
+      if (scoreMode === 'kills-bonuses') shooter.score += (craft.type === 'alien' ? 50 : 25);
       playSound('balloon');
-      // Refresh cash in HUD in case it's visible
       document.getElementById('player-cash').textContent = `$${shooter.cash}`;
 
       floatingMessages.push({
-        text:   `${shooter.name} shoots down the balloon! +$${amount.toLocaleString()}!`,
-        x:      balloon.x,
-        y:      balloon.y - 40,
+        text:   `${shooter.name} shoots down the ${label}! +$${amount.toLocaleString()}!`,
+        x:      craft.x,
+        y:      craft.y - 40,
         age:    0,
         maxAge: 230,
-        colour: '#ffd700',
+        colour: craft.type === 'alien' ? '#80ffcc' : '#ffd700',
       });
 
-      animateBalloonFall(balloon, nextTurn);
+      animateBalloonFall(craft, nextTurn);
       return;
     }
 
