@@ -70,6 +70,9 @@ const Game = (() => {
     ['#e08020', '#6020c0'],           // amber & purple
   ];
 
+  // ── Fall damage state ─────────────────────────────────────────────────────
+  let fallers = [];    // per-tank { p, startY, vy, done }
+
   // ── Parachute drop-in state ──────────────────────────────────────────────
   let droppers = [];   // per-player { p, dropY, vx, vy, wobblePhase, delay, done }
 
@@ -1671,6 +1674,77 @@ const Game = (() => {
     }
   }
 
+  // ── Fall damage system ───────────────────────────────────────────────────
+  // Check if any living tanks are now airborne after terrain was carved.
+  // Returns a Promise that resolves after all fall animations complete.
+  function checkFallDamage(done) {
+    const newFallers = [];
+    players.forEach(p => {
+      if (p.hp <= 0) return;
+      const groundY = Terrain.groundAt(p.x) - 8;
+      if (p.y < groundY - 2) {
+        // Tank is airborne — ground was carved from beneath
+        newFallers.push({ p, startY: p.y, vy: 2, done: false });
+      }
+    });
+
+    if (newFallers.length === 0) {
+      if (done) done();
+      return;
+    }
+
+    fallers = newFallers;
+    animateFallers(done);
+  }
+
+  function animateFallers(done) {
+    function step() {
+      let allDone = true;
+      fallers.forEach(f => {
+        if (f.done) return;
+        f.vy += 0.15;
+        f.p.y += f.vy;
+        const groundY = Terrain.groundAt(f.p.x) - 8;
+        if (f.p.y >= groundY) {
+          f.p.y = groundY;
+          f.done = true;
+          // Apply fall damage
+          const PX_PER_M = canvas.width / 1000;
+          const fallHeight_m = (groundY - f.startY) / PX_PER_M;
+          const damage = Math.floor(fallHeight_m * (gravity / 9.8) * 1.5);
+          if (damage > 0 && f.p.hp > 0) {
+            // Fall damage bypasses shields
+            f.p.hp = Math.max(0, f.p.hp - damage);
+            if (f.p.hp <= 0) {
+              f.p.hp = 0;
+              // Award kill to last attacker if any
+              if (f.p.lastAttacker !== null && f.p.lastAttacker !== undefined) {
+                killedThisRound.push({ killer: f.p.lastAttacker, victim: f.p.id });
+                const killer = players.find(k => k.id === f.p.lastAttacker);
+                if (killer && (scoreMode === 'kills' || scoreMode === 'kills-bonuses')) {
+                  killer.score += 10;
+                }
+              }
+              f.p.killHistory = f.p.killHistory || [];
+              f.p.killHistory.push({ killedBy: 'Fall damage', inRound: round, inCycle: turnCycle });
+            }
+          }
+        } else {
+          allDone = false;
+        }
+      });
+
+      redraw();
+      if (allDone) {
+        fallers = [];
+        if (done) done();
+      } else {
+        requestAnimationFrame(step);
+      }
+    }
+    requestAnimationFrame(step);
+  }
+
   // ── Aim phase ─────────────────────────────────────────────────────────────
   function beginAimPhase() {
     state = 'AIM';
@@ -1993,16 +2067,24 @@ const Game = (() => {
       }
     });
 
-    // Sink tanks into new terrain shape
+    // Sink tanks that are ON the ground into new terrain shape (non-airborne)
     players.forEach(p => {
-      if (p.hp > 0) p.y = Terrain.groundAt(p.x) - 8;
+      if (p.hp <= 0) return;
+      const groundY = Terrain.groundAt(p.x) - 8;
+      // Only snap down tanks that are still on ground (not airborne)
+      if (p.y >= groundY - 2) {
+        p.y = groundY;
+      }
     });
 
     drawExplosion(ix, iy, weapon.radius, () => {
+      const afterExplosion = () => {
+        checkFallDamage(nextTurn);
+      };
       if (weapon.ejecta) {
-        spawnEjecta(ix, iy, weapon.ejecta, nextTurn);
+        spawnEjecta(ix, iy, weapon.ejecta, afterExplosion);
       } else {
-        nextTurn();
+        afterExplosion();
       }
     });
   }
@@ -2042,6 +2124,12 @@ const Game = (() => {
             const dist = Math.hypot(p.x - impact.x, p.y - impact.y);
             const dmg  = Weapons.damageAt(weapon, dist);
             p.hp = Math.max(0, p.hp - dmg);
+          });
+          // Snap non-airborne tanks, then check fall damage
+          players.forEach(p => {
+            if (p.hp <= 0) return;
+            const groundY = Terrain.groundAt(p.x) - 8;
+            if (p.y >= groundY - 2) p.y = groundY;
           });
         }
         done();
