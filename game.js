@@ -926,18 +926,51 @@ const Game = (() => {
           <li><strong>Kills + Bonuses</strong> — 10 pts per kill, 5 pts for surviving a battle, 25 pts for a balloon hit</li>
         </ul>`;
     } else if (tab === 'weapons') {
-      const rows = Weapons.shopList().map(w =>
-        `<tr><td>${w.name}</td><td>$${w.cost}</td><td>${
-          w.bounce ? 'Bounces off walls/ceiling' :
-          w.warheads ? `Splits into ${w.warheads} sub-missiles` :
-          w.spread ? 'Spreads burning napalm' :
-          w.fill ? 'Fills terrain instead of carving' :
-          w.burrow ? `Burrows ${w.burrowDepth}px deep` :
-          w.utility ? 'Utility item (applies to self)' :
-          `${w.damage} dmg, r=${w.radius}px`
-        }</td></tr>`
-      ).join('');
-      el.innerHTML = `<table><tr><th>Weapon</th><th>Cost</th><th>Effect</th></tr>${rows}</table>`;
+      function dmgRating(d) {
+        if (!d || d <= 0) return '-';
+        if (d <= 30) return 'Weak';
+        if (d <= 60) return 'Moderate';
+        if (d <= 150) return 'Strong';
+        return 'Devastating';
+      }
+      function radRating(r) {
+        if (!r || r <= 0) return 'None';
+        if (r <= 20) return 'Small';
+        if (r <= 50) return 'Medium';
+        if (r <= 120) return 'Large';
+        return 'Massive';
+      }
+      function weaponDesc(w) {
+        if (w.bounce) return 'Bounces off walls and ceiling';
+        if (w.warheads) return 'Splits into ' + w.warheads + ' sub-missiles at apex';
+        if (w.napalm) return 'Liquid fire flows downhill, burning everything it touches';
+        if (w.fill) return 'Fills terrain instead of carving it';
+        if (w.mudFlow) return 'Mud flow fills low terrain';
+        if (w.burrow) return 'Burrows into ground before detonating';
+        if (w.betty) return 'Bounces after impact, chaining explosions';
+        if (w.mushroom) return 'Nuclear blast with mushroom cloud';
+        if (w.mineField) return 'Splits at apex, embeds ' + w.mineCount + ' mines in terrain';
+        if (w.sweep) return 'Clears nearby mines without terrain damage';
+        if (w.chute) return 'Passive: reduces fall damage when equipped';
+        if (w.repairHp) return 'Restores ' + (w.repairHp >= 100 ? 'full' : 'some') + ' tank HP';
+        if (w.shieldHp) return (w.deflects ? 'Deflects projectiles; ' : '') + 'Absorbs incoming damage';
+        if (w.recharge) return 'Recharges shield energy';
+        if (w.moves) return 'Allows tank repositioning before firing';
+        if (w.roller) return 'Rolls downhill after impact';
+        return 'Standard explosive projectile';
+      }
+
+      var allWeapons = [{ id: 'baby-missile', ...Weapons.get('baby-missile'), unlimited: true }]
+        .concat(Weapons.shopList());
+
+      var rows = allWeapons.map(function(w) {
+        return '<tr><td>' + w.name + '</td><td>' +
+          (w.unlimited ? 'Free' : '$' + w.cost) + '</td><td>' +
+          dmgRating(w.damage || w.mineDamage) + '</td><td>' +
+          radRating(w.radius || (w.mineRadius ? w.mineRadius : 0) || (w.sweepRadius ? w.sweepRadius : 0)) + '</td><td>' +
+          weaponDesc(w) + '</td></tr>';
+      }).join('');
+      el.innerHTML = '<table><tr><th>Weapon</th><th>Cost</th><th>Damage</th><th>Radius</th><th>Effect</th></tr>' + rows + '</table>';
     }
   }
 
