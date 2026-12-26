@@ -243,6 +243,31 @@ const INFO = {
     desc: "When all hope is lost, go out on your own terms. Self-Destruct destroys your tank without awarding the enemy a kill or points. Free and always available.",
     tips: ["Use when you're about to be destroyed anyway — deny the enemy the kill reward and score.", "In Money scoring mode, self-destructing saves you from your opponent gaining cash.", "No explosion radius — only your own tank is affected."],
   },
+  'dirty-dan-1': {
+    desc: "Dirty Dan explodes like a normal shell, then scatters live dirt bombs that fly outward and pile terrain wherever they land. Messy, unpredictable, and surprisingly effective.",
+    tips: ["Fire near a tank to pile terrain on top of it.", "Dirt bombs cluster near the impact — aim close to your target.", "Terrain raised by the dirt bombs can bury mines, block shots, and change tank footing."],
+    demoAngle: 45,
+  },
+  'dirty-dan-2': {
+    desc: "More bombs, bigger fills. Dirty Dan Mark 2 throws 15 dirt bombs, raising terrain in a wider area around the impact point.",
+    tips: ["The larger fill radius means each bomb raises more terrain — great for entombing entrenched tanks.", "Aim at the terrain beside a tank rather than directly at it.", "Chain with another Dirty Dan for maximum terrain chaos."],
+    demoAngle: 45,
+  },
+  'dirty-dan-3': {
+    desc: "Twenty dirt bombs, maximum fill radius. Dirty Dan Mark 3 can completely reshape a section of the battlefield in one shot.",
+    tips: ["The sheer number of bombs means significant terrain growth in all directions.", "Best used to rapidly fortify your own position or bury an enemy.", "One well-aimed shot can deny a whole area of the map."],
+    demoAngle: 45,
+  },
+  'dirty-dan-carpet-1': {
+    desc: "Three Dirty Dan warheads split at apex and fall across a wide area, each scattering its own dirt bomb payload. Covers the battlefield in raised terrain.",
+    tips: ["Like a MIRV, the spread is wide — great for raising terrain across a broad zone.", "Each sub-bomb lands and fills independently.", "Devastating against tanks spread across the terrain."],
+    demoAngle: 65,
+  },
+  'dirty-dan-carpet-2': {
+    desc: "Five Dirty Dan warheads, maximum area coverage. The Carpet Bomb Mark 2 turns a wide stretch of battlefield into an unrecognisable mud-heap.",
+    tips: ["Five payload sites means the terrain changes are extensive and chaotic.", "Useful for disrupting an entire defensive line in one shot.", "Very expensive but the terrain control it provides can be match-winning."],
+    demoAngle: 65,
+  },
 };
 
 // Return info object for a weapon ID, or null.

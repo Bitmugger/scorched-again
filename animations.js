@@ -429,6 +429,14 @@ function onImpact(weapon, impact, shooter) {
 
   drawExplosion(ix, iy, weapon.radius, () => {
     const afterExplosion = () => {
+      // Dirty Dan: scatter dirt bombs after explosion
+      if (weapon.dirtyDan) {
+        animateDirtyDanEjecta(ix, iy, weapon, shooter, () => {
+          checkMineSupport();
+          checkFallDamage(nextTurn);
+        });
+        return;
+      }
       // Betty: chain bounce after explosion
       if (weapon.betty) {
         animateBettyChain(shooter, weapon, ix, iy, 1, power, 1, () => {
@@ -444,6 +452,66 @@ function onImpact(weapon, impact, shooter) {
       afterExplosion();
     }
   });
+}
+
+function animateDirtyDanEjecta(ix, iy, weapon, shooter, onDone) {
+  const PX_PER_M = G.canvas.width / 1000;
+  const count = weapon.dirtBombCount || 10;
+  const fillRadius = weapon.dirtBombRadius || 20;
+  const bombs = [];
+  const spread = 180;
+
+  for (let i = 0; i < count; i++) {
+    const angleDeg = 70 + (Math.random() * spread - spread / 2);
+    const power = 15 + Math.random() * 20;
+    const pts = [];
+    Physics.simulate({
+      x: ix, y: iy,
+      angleDeg, power,
+      wind: G.wind, gravity: G.gravity,
+      canvasWidth: G.canvas.width, canvasHeight: G.canvas.height,
+      onStep(px, py) {
+        pts.push({ x: px, y: py });
+        if (py >= Terrain.groundAt(px)) return false;
+        if (px < -20 || px > G.canvas.width + 20) return false;
+      },
+    });
+    bombs.push({ pts, idx: 0, done: false });
+  }
+
+  const SPEED = 4;
+
+  function tick() {
+    let allDone = true;
+
+    bombs.forEach(bomb => {
+      if (bomb.done) return;
+      if (bomb.idx >= bomb.pts.length) { bomb.done = true; return; }
+      allDone = false;
+      bomb.idx = Math.min(bomb.idx + SPEED, bomb.pts.length - 1);
+      const pt = bomb.pts[bomb.idx];
+
+      G.ctx.fillStyle = '#5a3a1a';
+      G.ctx.beginPath();
+      G.ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2);
+      G.ctx.fill();
+
+      if (bomb.idx >= bomb.pts.length - 1) {
+        Terrain.fill(pt.x, pt.y, fillRadius);
+        checkMineSupport();
+        snapTanksToTerrain();
+        bomb.done = true;
+      }
+    });
+
+    if (!allDone) {
+      requestAnimationFrame(tick);
+    } else {
+      onDone();
+    }
+  }
+
+  requestAnimationFrame(tick);
 }
 // ── Roller weapon — terrain-following rolling physics ─────────────────────
 function animateRolling(weapon, impact, shooter) {

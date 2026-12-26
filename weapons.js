@@ -208,6 +208,29 @@ const REGISTRY = {
       name: 'Self-Destruct', cost: 0, unlimited: true, utility: true,
       category: 'defence', selfDestruct: true,
     },
+    'dirty-dan-1': {
+      name: 'Dirty Dan', cost: 80, category: 'weapons',
+      radius: 18, damage: 25, dirtyDan: true, dirtBombCount: 10, dirtBombRadius: 20,
+      ejecta: { count: 0, maxHeightM: 0, dustFraction: 0 },
+    },
+    'dirty-dan-2': {
+      name: 'Dirty Dan Mark 2', cost: 160, category: 'weapons',
+      radius: 20, damage: 30, dirtyDan: true, dirtBombCount: 15, dirtBombRadius: 30,
+      ejecta: { count: 0, maxHeightM: 0, dustFraction: 0 },
+    },
+    'dirty-dan-3': {
+      name: 'Dirty Dan Mark 3', cost: 300, category: 'weapons',
+      radius: 24, damage: 40, dirtyDan: true, dirtBombCount: 20, dirtBombRadius: 40,
+      ejecta: { count: 0, maxHeightM: 0, dustFraction: 0 },
+    },
+    'dirty-dan-carpet-1': {
+      name: "Dirty Dan's Carpet Bomb", cost: 250, category: 'weapons',
+      warheads: 3, radius: 18, damage: 25, dirtyDan: true, dirtBombCount: 10, dirtBombRadius: 20,
+    },
+    'dirty-dan-carpet-2': {
+      name: "Dirty Dan's Carpet Bomb Mark 2", cost: 450, category: 'weapons',
+      warheads: 5, radius: 18, damage: 25, dirtyDan: true, dirtBombCount: 10, dirtBombRadius: 20,
+    },
   };
 
 export function get(id) {
