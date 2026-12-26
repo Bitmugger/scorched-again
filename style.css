@@ -329,6 +329,17 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   border-radius: 3px;
 }
 
+.player-tanks-input {
+  width: 42px;
+  text-align: center;
+  background: var(--btn-bg);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-border);
+  border-radius: 4px;
+  font-size: 0.85rem;
+}
+.player-tanks-input::placeholder { color: #888; }
+
 .player-row .remove-btn {
   padding: 2px 8px;
   color: var(--danger);

@@ -1512,6 +1512,20 @@ const Game = (() => {
         });
       typeSelect.addEventListener('change', e => { playerDefs[i].type = e.target.value; });
 
+      const tanksInput = document.createElement('input');
+      tanksInput.type = 'number';
+      tanksInput.min = 1;
+      tanksInput.max = 10;
+      tanksInput.value = p.tanks || '';
+      tanksInput.placeholder = '—';
+      tanksInput.title = 'Tanks for this player (blank = use global setting)';
+      tanksInput.className = 'player-tanks-input';
+      tanksInput.addEventListener('input', e => {
+        var v = parseInt(e.target.value, 10);
+        if (v >= 1 && v <= 10) { playerDefs[i].tanks = v; }
+        else { delete playerDefs[i].tanks; }
+      });
+
       const removeBtn = document.createElement('button');
       removeBtn.className = 'remove-btn';
       removeBtn.textContent = '✕';
@@ -1524,6 +1538,7 @@ const Game = (() => {
 
       row.appendChild(nameInput);
       row.appendChild(typeSelect);
+      row.appendChild(tanksInput);
       row.appendChild(removeBtn);
       rows.appendChild(row);
     });
