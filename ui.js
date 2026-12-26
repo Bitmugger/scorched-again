@@ -300,7 +300,7 @@ export function showWeaponInfo(weaponId) {
   const info = WeaponInfo.getInfo(weaponId);
 
   nameEl.textContent = weapon.name;
-  descEl.textContent = info?.desc || '';
+  descEl.textContent = info?.narrative || '';
 
   // Stats
   const stats = WeaponInfo.getStatSummary(weapon);
@@ -433,46 +433,6 @@ function renderHelpTab(tab) {
       if (r <= 120) return 'Large';
       return 'Massive';
     }
-    function weaponDesc(w) {
-      if (w.bounce) return 'Bounces off walls and ceiling';
-      if (w.warheads) return 'Splits into ' + w.warheads + ' sub-missiles at apex';
-      if (w.napalm) return 'Liquid fire flows downhill, burning everything it touches';
-      if (w.fill) return 'Fills terrain instead of carving it';
-      if (w.mudFlow) return 'Mud flow fills low terrain';
-      if (w.digger) return 'Removes terrain on impact — dud if it hits a tank';
-      if (w.betty) return 'Bounces after impact, chaining explosions';
-      if (w.mushroom) return 'Nuclear blast with mushroom cloud';
-      if (w.mineField) return 'Splits at apex, embeds ' + w.mineCount + ' mines in terrain';
-      if (w.sweep) return 'Clears nearby mines without terrain damage';
-      if (w.chute) return 'Passive: reduces fall damage when equipped';
-      if (w.repairHp) return 'Restores ' + (w.repairHp >= 100 ? 'full' : 'some') + ' tank HP';
-      if (w.shieldHp) return (w.deflects ? 'Deflects projectiles; ' : '') + 'Absorbs incoming damage';
-      if (w.recharge) return 'Recharges shield energy';
-      if (w.moves) return 'Allows tank repositioning before firing';
-      if (w.roller) return 'Rolls downhill after impact';
-      return 'Standard explosive projectile';
-    }
-    function weaponSubcat(w) {
-      if (w.category === 'fire-control' || w.fsc) return 'Fire Control Systems';
-      if (w.utility) {
-        if (w.chute)    return 'Parachutes';
-        if (w.moves)    return 'Mobility';
-        if (w.shieldHp || w.recharge) return 'Shields & Armour';
-        if (w.repairHp) return 'Repair & Recovery';
-        return 'Other';
-      }
-      if (w.sweep)    return 'Mine Sweepers';
-      if (w.mineField) return 'Mine Fields';
-      if (w.betty)    return 'Cluster & Chain';
-      if (w.warheads) return 'Cluster & Chain';
-      if (w.napalm)   return 'Incendiary';
-      if (w.fill || w.mudFlow || w.digger || w.dirtyDan || w.gopher) return 'Terrain Shapers';
-      if (w.category === 'terrain') return 'Terrain Shapers';
-      if (w.mushroom) return 'Area Blast';
-      if (w.radius >= 110) return 'Area Blast';
-      if (w.bounce || w.roller) return 'Direct Fire';
-      return 'Direct Fire';
-    }
 
     var allWeapons = [{ id: 'baby-missile', ...Weapons.get('baby-missile'), unlimited: true }]
       .concat(Weapons.shopList());
@@ -513,7 +473,7 @@ function renderHelpTab(tab) {
           (w.unlimited ? 'Free' : '$' + w.cost) + '</td><td>' +
           dmgRating(w.damage || w.mineDamage) + '</td><td>' +
           radRating(w.radius || (w.mineRadius || 0) || (w.sweepRadius || 0)) + '</td><td>' +
-          weaponDesc(w) + '</td></tr>';
+          (w.desc || '') + '</td></tr>';
       }
 
       var html = '<table><tr>' + headerCells + '</tr>';
@@ -522,7 +482,7 @@ function renderHelpTab(tab) {
         // Sort within subcategory groups (preserve grouping)
         var subgroups = {};
         items.forEach(w => {
-          var sc = weaponSubcat(w);
+          var sc = w.subcategory || 'Other';
           if (!subgroups[sc]) subgroups[sc] = [];
           subgroups[sc].push(w);
         });
@@ -547,8 +507,8 @@ function renderHelpTab(tab) {
 
     function renderAll(query) {
       var q = (query || '').toLowerCase();
-      var fw = q ? firedWeapons.filter(w => w.name.toLowerCase().includes(q) || weaponSubcat(w).toLowerCase().includes(q)) : firedWeapons;
-      var eq = q ? equipment.filter(w => w.name.toLowerCase().includes(q) || weaponSubcat(w).toLowerCase().includes(q)) : equipment;
+      var fw = q ? firedWeapons.filter(w => w.name.toLowerCase().includes(q) || (w.subcategory || '').toLowerCase().includes(q)) : firedWeapons;
+      var eq = q ? equipment.filter(w => w.name.toLowerCase().includes(q) || (w.subcategory || '').toLowerCase().includes(q)) : equipment;
       var container = el.querySelector('#weapons-list-body');
       if (container) {
         container.innerHTML =

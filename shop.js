@@ -70,15 +70,8 @@ export function initialInventory() {
   }
 
   // ── Shop UI state (module-level so listeners are wired once) ────────────
-  const WEAPONS_CAT_ORDER = ['weapons', 'terrain'];
-  const EQUIP_CAT_ORDER   = ['defence', 'movement', 'fire-control'];
-  const CATEGORY_LABELS = {
-    weapons:       'Direct Fire',
-    terrain:       'Terrain',
-    defence:       'Defence',
-    movement:      'Movement',
-    'fire-control': 'Fire Control Systems',
-  };
+  const WEAPONS_SUBCAT_ORDER = ['Direct Fire', 'Area Blast', 'MIRV', 'Incendiary', 'Rollers', 'Bouncing Betty', 'Mine Fields', 'Mine Sweepers', 'Terrain Shapers'];
+  const EQUIP_SUBCAT_ORDER   = ['Parachutes', 'Shields & Armour', 'Repair & Recovery', 'Mobility', 'Fire Control Systems', 'Other'];
 
   let _shopPlayer      = null;
   let _shopOnDone      = null;
@@ -99,7 +92,7 @@ export function initialInventory() {
     const query = searchEl.value.trim().toLowerCase();
     const allItems = Weapons.shopList();
     const isWeaponsTab = _shopTab === 'weapons';
-    const catOrder = isWeaponsTab ? WEAPONS_CAT_ORDER : EQUIP_CAT_ORDER;
+    const subcatOrder = isWeaponsTab ? WEAPONS_SUBCAT_ORDER : EQUIP_SUBCAT_ORDER;
 
     const tabItems = allItems.filter(w => {
       const inTab = isWeaponsTab ? !w.utility : !!w.utility;
@@ -121,13 +114,13 @@ export function initialInventory() {
 
     const grouped = {};
     tabItems.forEach(w => {
-      const cat = w.category || (isWeaponsTab ? 'weapons' : 'defence');
+      const cat = w.subcategory || 'Other';
       if (!grouped[cat]) grouped[cat] = [];
       grouped[cat].push(w);
     });
 
-    const orderedCats = catOrder.filter(c => grouped[c]);
-    const extraCats   = Object.keys(grouped).filter(c => !catOrder.includes(c));
+    const orderedCats = subcatOrder.filter(c => grouped[c]);
+    const extraCats   = Object.keys(grouped).filter(c => !subcatOrder.includes(c));
 
     [...orderedCats, ...extraCats].forEach(cat => {
       const catItems = grouped[cat];
@@ -135,7 +128,7 @@ export function initialInventory() {
 
       const header = document.createElement('div');
       header.className = 'shop-category-header';
-      header.textContent = CATEGORY_LABELS[cat] || cat;
+      header.textContent = cat;
       header.style.gridColumn = '1 / -1';
       itemsEl.appendChild(header);
 
