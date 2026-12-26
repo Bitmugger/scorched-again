@@ -412,11 +412,11 @@ function renderHelpTab(tab) {
       <p>Dramatic mountain terrain under a star-filled alien sky. No atmosphere means no clouds, no debris. Gale-force winds from some alien magnetism. Shots wrap at both edges. The landscape is pre-cratered before battle.</p>`;
   } else if (tab === 'scoring') {
     el.innerHTML = `
-      <p>Three scoring modes are available. Points are tallied at the end of each battle.</p>
+      <p>Three scoring modes are available. Points are tallied across the battle.</p>
       <ul style="margin:8px 0 0 16px;line-height:1.8">
-        <li><strong>Battle Wins</strong> — 1 point for winning a battle (default)</li>
-        <li><strong>Kills</strong> — 10 points per enemy tank destroyed</li>
-        <li><strong>Kills + Bonuses</strong> — 10 pts per kill, 5 pts for surviving a battle, 25 pts for a balloon hit</li>
+        <li><strong>Kills</strong> — +100 per enemy tank destroyed, +250 for aircraft/balloons, −100 for destroying your own tank (unless Self-Destruct is used).</li>
+        <li><strong>Damage</strong> — +1 point per HP of damage dealt to enemy tanks, +250 for aircraft/balloons, −100 for self-kill.</li>
+        <li><strong>Money</strong> — Score equals total kill reward cash earned. Destroying your own tank deducts what that kill would have been worth.</li>
       </ul>`;
   } else if (tab === 'weapons') {
     function dmgRating(d) {

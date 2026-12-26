@@ -296,7 +296,8 @@ function onImpact(weapon, impact, shooter) {
     // If the taunted player is the shooter, full prize
     if (plane.bannerTargetId === shooter.id) amount = 1000;
     shooter.cash += amount;
-    if (G.scoreMode === 'kills-bonuses') shooter.score += 5;
+    if (G.scoreMode === 'kills') shooter.score += 25;
+    else if (G.scoreMode === 'damage') shooter.score += 25;
     plane.hasBanner = false;
     plane.bannerText = '';
     plane.bannerTargetId = null;
@@ -324,7 +325,7 @@ function onImpact(weapon, impact, shooter) {
       label = 'balloon';
     }
     shooter.cash += amount;
-    if (G.scoreMode === 'kills-bonuses') shooter.score += (craft.type === 'alien' ? 50 : 25);
+    if (G.scoreMode === 'kills' || G.scoreMode === 'damage') shooter.score += 250;
     playSound('balloon');
     document.getElementById('player-cash').textContent = `$${shooter.cash}`;
 
@@ -1205,7 +1206,16 @@ function animateNapalmFlow(impactX, weapon, shooter, done) {
           tank.hp = 0;
           tank.alive = false;
           G.killedThisRound.push({ killer: shooter.id, victim: p.id });
-          if (G.scoreMode === 'kills' || G.scoreMode === 'kills-bonuses') shooter.score += 10;
+          if (shooter.id !== p.id) {
+            const reward = G.killReward || 1000;
+            shooter.cash += reward;
+            if (G.scoreMode === 'money') shooter.score += reward;
+            if (G.scoreMode === 'kills') shooter.score += 100;
+            G.killCount = (G.killCount || 0) + 1;
+            if (G.rewardMode === 'progressive-kills') {
+              G.killReward = Math.min(1000 + G.killCount * 100, 5000);
+            }
+          }
           p.killHistory = p.killHistory || [];
           p.killHistory.push({ killedBy: shooter.name, inRound: G.round, inCycle: G.turnCycle });
         }

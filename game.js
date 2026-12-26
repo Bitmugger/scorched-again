@@ -93,13 +93,42 @@ import {
         p.shield -= absorbed;
         actualDmg -= absorbed;
       }
+      // Track damage score before deducting HP
+      if (G.scoreMode === 'damage' && shooter && shooter.id !== p.id && tank.hp > 0) {
+        shooter.score += Math.round(Math.min(actualDmg, tank.hp));
+      }
       tank.hp -= actualDmg;
       p.lastAttacker = shooter ? shooter.id : null;
       if (tank.hp <= 0) {
         tank.hp = 0;
         tank.alive = false;
+        const isSelfKill = shooter && shooter.id === p.id;
+        const isSelfDestruct = G.killedThisRound.length > 0 && G.killedThisRound[G.killedThisRound.length-1]?.selfDestruct;
         G.killedThisRound.push({ killer: shooter ? shooter.id : -1, victim: p.id });
-        if (shooter && (G.scoreMode === 'kills' || G.scoreMode === 'kills-bonuses')) shooter.score += 10;
+        // Award kill reward immediately
+        const isSelfDestructKill = G.killedThisRound[G.killedThisRound.length-1]?.selfDestruct;
+        if (shooter && shooter.id !== p.id && !isSelfDestructKill) {
+          const reward = G.killReward || 1000;
+          shooter.cash += reward;
+          if (G.scoreMode === 'money') shooter.score += reward;
+          G.floatingMessages.push({
+            text: `+$${reward.toLocaleString()} kill reward!`,
+            x: tank.x, y: tank.y - 60, age: 0, maxAge: 120, colour: '#ffe080',
+          });
+        }
+        // Progressive kills: increment counter and update reward
+        G.killCount = (G.killCount || 0) + 1;
+        if (G.rewardMode === 'progressive-kills') {
+          G.killReward = Math.min(1000 + G.killCount * 100, 5000);
+        }
+        if (!isSelfDestruct) {
+          if (G.scoreMode === 'kills') {
+            if (shooter && !isSelfKill) shooter.score += 100;
+            else if (isSelfKill) p.score -= 100;
+          } else if (G.scoreMode === 'damage') {
+            if (isSelfKill) p.score -= 100;
+          }
+        }
         p.killHistory = p.killHistory || [];
         const killerLabel = shooter
           ? (shooter.tankRoster[shooter.activeTankIdx]?.name
@@ -1474,8 +1503,15 @@ import {
               if (f.p.lastAttacker !== null && f.p.lastAttacker !== undefined) {
                 G.killedThisRound.push({ killer: f.p.lastAttacker, victim: f.p.id });
                 const killer = G.players.find(k => k.id === f.p.lastAttacker);
-                if (killer && (G.scoreMode === 'kills' || G.scoreMode === 'kills-bonuses')) {
-                  killer.score += 10;
+                if (killer && killer.id !== f.p.id) {
+                  const reward = G.killReward || 1000;
+                  killer.cash += reward;
+                  if (G.scoreMode === 'money') killer.score += reward;
+                  if (G.scoreMode === 'kills') killer.score += 100;
+                  G.killCount = (G.killCount || 0) + 1;
+                  if (G.rewardMode === 'progressive-kills') {
+                    G.killReward = Math.min(1000 + G.killCount * 100, 5000);
+                  }
                 }
               }
               f.p.killHistory = f.p.killHistory || [];
@@ -1984,12 +2020,6 @@ import {
 
     const survivors = G.players.filter(p => p.alive);
     Shop.applyPayouts(G.players, survivors, G.killedThisRound, G.interestRate);
-
-    // Apply scoring based on scoreMode
-    if (battleWinner && G.scoreMode === 'battle-wins') battleWinner.score++;
-    if (G.scoreMode === 'kills-bonuses') {
-      survivors.forEach(p => { p.score += 5; });
-    }
 
     // Apply weapon price inflation
     if (G.weaponPriceInflation) {

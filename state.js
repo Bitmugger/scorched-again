@@ -35,7 +35,7 @@ export const G = {
   weaponPriceInflation: false,
   weaponPrices: {},
   roundPurchases: {},
-  scoreMode: 'battle-wins',
+  scoreMode: 'kills',
   turnCycle: 1,
   turnsThisCycle: 0,
   livingAtCycleStart: 0,
