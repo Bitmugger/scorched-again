@@ -6,6 +6,8 @@
 //   - Interest accrues on held cash between rounds (rate configurable)
 //   - Weapons bought here are added to inventory and persist across rounds
 
+import * as Weapons from './weapons.js';
+
 const DEFAULT_INTEREST_RATE = 0.05;   // 5% per round
 
   // Apply end-of-round payouts to all players.

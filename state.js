@@ -82,6 +82,9 @@ export const G = {
   // ── Fall damage state ──
   fallers: [],
 
+  // ── Post Apocalypse bombing state ──
+  bombsInFlight: [],
+
   // ── Parachute drop-in state ──
   droppers: [],
 

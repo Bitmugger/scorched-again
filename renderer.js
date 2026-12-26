@@ -72,11 +72,14 @@ function generateBackground() {
         });
       }
 
-      // For stormy: use grey tones
+      // Tag clouds for rendering style
       const isStormy = G.bgType === 'stormy';
-      const baseAlpha = isStormy ? 0.70 + Math.random() * 0.20 : 0.82 + Math.random() * 0.14;
+      const isNight  = G.bgType === 'stars';
+      const baseAlpha = isStormy ? 0.70 + Math.random() * 0.20
+                      : isNight  ? 0.30 + Math.random() * 0.15
+                      :            0.82 + Math.random() * 0.14;
       const maxR = puffs.reduce((m, p) => Math.max(m, Math.abs(p.dx) + p.r), 0);
-      return { x, y, puffs, alpha: baseAlpha, maxR, stormy: isStormy };
+      return { x, y, puffs, alpha: baseAlpha, maxR, stormy: isStormy, night: isNight };
     });
   } else {
     G.bgClouds = [];
@@ -119,11 +122,15 @@ function drawSky() {
         let L;
         if (c.stormy) {
           L = Math.round(puff.lit * 110); // grey storm clouds
+        } else if (c.night) {
+          L = Math.round(puff.lit * 55);  // dark grey against night sky
         } else {
           L = Math.round(puff.lit * 245);
         }
         const col = c.stormy
           ? `rgb(${L + 10},${L + 10},${L + 20})`
+          : c.night
+          ? `rgb(${L},${L},${Math.min(255, L + 15)})`  // slight blue tint at night
           : `rgb(${L},${L},${Math.min(255, L + 10)})`;
         G.ctx.fillStyle = col;
         G.ctx.beginPath();
@@ -137,7 +144,7 @@ function drawSky() {
 
 function updateClouds() {
   if (!G.bgClouds.length || Math.abs(G.wind) < 0.5) return;
-  const dx = G.wind * 0.08;  // match debris particle drift speed
+  const dx = G.wind * 0.25;  // visibly perceptible drift at moderate wind speeds
   G.bgClouds.forEach(c => {
     c.x += dx;
     if (dx > 0 && c.x - c.maxR > G.canvas.width) c.x = -c.maxR;
@@ -831,7 +838,8 @@ function redraw() {
   drawNapalmLayer();       // napalm fire layer (before tanks)
   drawCharredTerrain();    // charred ground from tank deaths
   drawMines();             // mines between terrain and tanks
-  drawTanks();             // tanks on the ground
+  drawTanks();             // tanks on the ground (hidden during BOMBING)
+  drawBombs();             // Post Apocalypse in-flight bombs (above terrain, below UI)
   drawFuelIndicator();     // fuel movement indicator
   drawSweeps();            // sweep pulse animations
   drawMushrooms();         // mushroom clouds above everything
@@ -1037,11 +1045,25 @@ function drawParachute(x, y, colour, canopyRx, canopyRy, sway) {
   G.ctx.restore();
 }
 
+function drawBombs() {
+  if (!G.bombsInFlight.length) return;
+  G.ctx.save();
+  G.bombsInFlight.forEach(b => {
+    G.ctx.beginPath();
+    G.ctx.arc(b.bx, b.by, 5, 0, Math.PI * 2);
+    G.ctx.fillStyle = '#ff4400';
+    G.ctx.fill();
+  });
+  G.ctx.restore();
+}
+
 function drawTanks() {
+  if (G.state === 'BOMBING') return;  // tanks hidden during Post Apocalypse bombing run
   const lopa = getLabelOpacity();
 
-  // Build a quick lookup of which players are still dropping
-  const droppingSet = new Set(G.droppers.filter(d => !d.done).map(d => d.p));
+  // Build a per-tank dropper lookup (only non-done entries) for precise parachute drawing
+  const dropperByTank = new Map();
+  G.droppers.forEach(d => { if (!d.done) dropperByTank.set(d.tank, d); });
   // Build a quick lookup of which players are actively falling with chute
   const fallerChuteSet = new Set(G.fallers.filter(f => !f.done && f.p.activeChuteId && Weapons.get(f.p.activeChuteId) && (f.p.inventory[f.p.activeChuteId] > 0)).map(f => f.p));
 
@@ -1054,15 +1076,12 @@ function drawTanks() {
 
       const x = tank.x, y = tank.y;
       const isActiveTank = G.state === 'AIM' && G.players[G.activeIdx] === p && ti === p.activeTankIdx;
-      const angle = isActiveTank ? aimInternal : (tank.angle || 90);
+      const angle = isActiveTank ? G.aimInternal : (tank.angle || 90);
 
-      // Find this player's dropper (if still in DROPPING state)
-      const dropper = droppingSet.has(p)
-        ? G.droppers.find(d => d.p === p)
-        : null;
+      // Find this specific tank's dropper — per-tank so every roster tank gets its own parachute
+      const dropper = dropperByTank.get(tank) || null;
 
-      if (dropper && ti === 0) {
-        // Draw parachute behind the tank body (only for first tank during drop)
+      if (dropper) {
         const sway = Math.sin(dropper.wobblePhase) * 5;
         drawParachute(x, y, p.colour, 26, 16, sway);
       }
@@ -1090,20 +1109,28 @@ function drawTanks() {
         G.ctx.save();
         G.ctx.globalAlpha = lopa;
 
-        // HP bar
-        const barW = 32, barH = 4;
-        G.ctx.fillStyle = '#222';
-        G.ctx.fillRect(x - barW / 2, y - 38, barW, barH);
-        G.ctx.fillStyle = tank.hp > 50 ? '#60e060' : tank.hp > 25 ? '#e0c060' : '#e06060';
-        G.ctx.fillRect(x - barW / 2, y - 38, barW * (tank.hp / 100), barH);
+        // Scale UI elements with canvas size (baseline 800 px wide)
+        const sc   = Math.min(2, Math.max(1, G.canvas.width / 800));
+        const barW = Math.round(44 * sc);
+        const barH = Math.round(6  * sc);
+        const barY = y - Math.round(40 * sc);
 
-        // Name label (show on first alive tank only to avoid clutter)
-        if (ti === p.activeTankIdx || p.tankRoster.length === 1) {
-          G.ctx.fillStyle = isActiveTank ? p.colour : 'rgba(255,255,255,0.7)';
-          G.ctx.font = '10px Courier New';
-          G.ctx.textAlign = 'center';
-          G.ctx.fillText(p.name, x, y - 42);
+        // HP bar
+        G.ctx.fillStyle = '#222';
+        G.ctx.fillRect(x - barW / 2, barY, barW, barH);
+        G.ctx.fillStyle = tank.hp > 50 ? '#60e060' : tank.hp > 25 ? '#e0c060' : '#e06060';
+        G.ctx.fillRect(x - barW / 2, barY, barW * (tank.hp / 100), barH);
+
+        // Name labels — tank name + team name shown on every tank
+        G.ctx.textAlign = 'center';
+        if (tank.name) {
+          G.ctx.font = `${Math.round(13 * sc)}px Courier New`;
+          G.ctx.fillStyle = isActiveTank ? p.colour : 'rgba(255,255,255,0.75)';
+          G.ctx.fillText(tank.name, x, barY - Math.round(5 * sc));
         }
+        G.ctx.font = `${Math.round(11 * sc)}px Courier New`;
+        G.ctx.fillStyle = isActiveTank ? p.colour : 'rgba(255,255,255,0.45)';
+        G.ctx.fillText(p.name, x, barY - Math.round(5 * sc) - Math.round(14 * sc));
 
         G.ctx.restore();
       }
@@ -1139,5 +1166,6 @@ export {
   drawTankBody,
   drawParachute,
   drawTanks,
+  drawBombs,
   MUSHROOM_SCALES,
 };

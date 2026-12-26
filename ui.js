@@ -305,7 +305,7 @@ function renderHelpTab(tab) {
         <li><strong>Round</strong> — every living player takes one turn (a full cycle)</li>
         <li><strong>Battle</strong> — all rounds until one player (or none) is left standing</li>
       </ul>
-      <p style="margin-top:8px">Each player has a number of tanks (lives). Lose a tank each time you are eliminated in a battle. The match continues with new battles until only one player has tanks remaining.</p>
+      <p style="margin-top:8px">Each player has a number of tanks (lives). Lose a tank each time you are eliminated in a battle. The game continues with new battles until only one player has tanks remaining.</p>
       <h3>Controls</h3>
       <ul style="margin:8px 0 0 16px;line-height:1.8">
         <li>Arrow Left/Right — adjust aim angle</li>
@@ -398,7 +398,7 @@ function renderHelpTab(tab) {
     var history = [];
     try { history = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); } catch (e) {}
     if (!history.length) {
-      el.innerHTML = '<p>No match history yet. Complete a match to see results here.</p>';
+      el.innerHTML = '<p>No battle history yet. Complete a battle to see results here.</p>';
     } else {
       var rows2 = history.slice(0, 10).map(function(h) {
         var d = new Date(h.date);

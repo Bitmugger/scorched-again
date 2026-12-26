@@ -724,58 +724,74 @@ function animateBounceShot(shooter, angleDeg, power, weapon) {
 // ── Post-Apocalypse pre-battle bombardment ────────────────────────────────
 function beginBombardment(done) {
   G.state = 'BOMBING';
-  const NUM_BOMBS  = 10;
-  const INTERVAL   = 400;  // ms between each bomb
-  let dropped = 0;
+  G.bombsInFlight = [];
 
-  function dropBomb() {
-    if (dropped >= NUM_BOMBS) {
-      placeRanks();
-      done();
-      return;
-    }
+  const NUM_BOMBS     = 10;
+  const MAX_CONCURRENT = 3;
+  const STAGGER_MS    = 180;  // ms between initial staggered launches
+
+  let dropped = 0;
+  let landed  = 0;
+
+  function tryLaunch() {
+    if (dropped >= NUM_BOMBS) return;
+    if (G.bombsInFlight.length >= MAX_CONCURRENT) return;
     dropped++;
 
-    // Random target on-screen
-    const targetX = G.canvas.width  * (0.08 + Math.random() * 0.84);
-    const targetY = Terrain.groundAt(targetX);
-    // Start from a random edge position high above
-    const startX  = Math.random() < 0.5 ? -50 : G.canvas.width + 50;
-    const startY  = -50;
+    const targetX  = G.canvas.width * (0.08 + Math.random() * 0.84);
+    const targetY  = Terrain.groundAt(targetX);
+    const startX   = Math.random() < 0.5 ? -50 : G.canvas.width + 50;
+    const steps    = 40;
+    // 60% crater (carve), 40% terrain deposit (fill)
+    const isCrater = Math.random() < 0.6;
 
-    // Animate a simple linear path
-    const steps  = 40;
-    let   step   = 0;
-    const dxS    = (targetX - startX) / steps;
-    const dyS    = (targetY - startY) / steps;
-    let   bx     = startX, by = startY;
+    const bomb = {
+      bx: startX, by: -50,
+      dxS: (targetX - startX) / steps,
+      dyS: (targetY - (-50)) / steps,
+      steps, step: 0,
+      targetX, targetY, isCrater,
+    };
+    G.bombsInFlight.push(bomb);
 
-    function animBomb() {
-      step++;
-      bx += dxS;
-      by += dyS;
-      redraw();
-      // Draw bomb projectile
-      G.ctx.beginPath();
-      G.ctx.arc(bx, by, 5, 0, Math.PI * 2);
-      G.ctx.fillStyle = '#ff4400';
-      G.ctx.fill();
+    (function animBomb() {
+      bomb.step++;
+      bomb.bx += bomb.dxS;
+      bomb.by += bomb.dyS;
 
-      if (step < steps) {
+      if (bomb.step < bomb.steps) {
         requestAnimationFrame(animBomb);
-      } else {
-        // Impact
-        Terrain.carve(targetX, targetY, 90);
-        drawExplosion(targetX, targetY, 90, () => {
-          placeRanks();
-          setTimeout(dropBomb, INTERVAL);
-        });
+        return;
       }
-    }
-    requestAnimationFrame(animBomb);
+
+      // Remove from in-flight list; rendering handled by game loop via G.bombsInFlight
+      const idx = G.bombsInFlight.indexOf(bomb);
+      if (idx >= 0) G.bombsInFlight.splice(idx, 1);
+
+      // Apply terrain: crater or deposit
+      if (bomb.isCrater) {
+        Terrain.carve(bomb.targetX, bomb.targetY, 90);
+      } else {
+        Terrain.fill(bomb.targetX, bomb.targetY, 90);
+      }
+
+      drawExplosion(bomb.targetX, bomb.targetY, 90, () => {
+        landed++;
+        if (landed >= NUM_BOMBS) {
+          G.bombsInFlight = [];
+          placeRanks();
+          done();
+        } else {
+          tryLaunch();
+        }
+      });
+    })();
   }
 
-  dropBomb();
+  // Stagger the first three launches
+  tryLaunch();
+  if (NUM_BOMBS > 1) setTimeout(tryLaunch, STAGGER_MS);
+  if (NUM_BOMBS > 2) setTimeout(tryLaunch, STAGGER_MS * 2);
 }
 function runDeathSequence(player, done) {
   // Step 1: Burn (0.8s)

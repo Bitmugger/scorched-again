@@ -100,7 +100,21 @@ import {
         G.killedThisRound.push({ killer: shooter ? shooter.id : -1, victim: p.id });
         if (shooter && (G.scoreMode === 'kills' || G.scoreMode === 'kills-bonuses')) shooter.score += 10;
         p.killHistory = p.killHistory || [];
-        p.killHistory.push({ killedBy: shooter ? shooter.name : 'environment', inRound: G.round, inCycle: G.turnCycle });
+        const killerLabel = shooter
+          ? (shooter.tankRoster[shooter.activeTankIdx]?.name
+              ? `${shooter.name} · ${shooter.tankRoster[shooter.activeTankIdx].name}`
+              : shooter.name)
+          : 'environment';
+        p.killHistory.push({ killedBy: killerLabel, tankName: tank.name || '', inRound: G.round, inCycle: G.turnCycle });
+        // Floating kill announcement
+        const tankLabel = tank.name ? ` (${tank.name})` : '';
+        G.floatingMessages.push({
+          text: shooter
+            ? `${shooter.name} destroys ${p.name}${tankLabel}!`
+            : `${p.name}${tankLabel} destroyed!`,
+          x: tank.x, y: tank.y - 40,
+          age: 0, maxAge: 150, colour: '#ff8844',
+        });
       }
     });
   }
@@ -224,7 +238,7 @@ import {
     const profile = document.getElementById('opt-terrain').value || 'hilly';
     G.generatedBattleName = generateBattleName(profile);
     const input = document.getElementById('opt-battle-name');
-    input.value = '';
+    // Only update the placeholder — never clear a name the user has already typed
     input.placeholder = G.generatedBattleName;
   }
 
@@ -345,10 +359,12 @@ import {
         document.getElementById('opt-wind-min').value = p[0];
         document.getElementById('opt-wind-max').value = p[1];
       }
+      document.getElementById('opt-environment').value = 'custom';
     });
     ['opt-wind-min','opt-wind-max'].forEach(id => {
       document.getElementById(id).addEventListener('input', () => {
         document.getElementById('opt-wind-preset').value = 'custom';
+        document.getElementById('opt-environment').value = 'custom';
       });
     });
 
@@ -357,9 +373,24 @@ import {
       if (e.target.value !== 'custom') {
         document.getElementById('opt-gravity-ms2').value = e.target.value;
       }
+      document.getElementById('opt-environment').value = 'custom';
     });
     document.getElementById('opt-gravity-ms2').addEventListener('input', () => {
       document.getElementById('opt-gravity').value = 'custom';
+      document.getElementById('opt-environment').value = 'custom';
+    });
+
+    // Any advanced setting change → mark environment as Custom
+    ['opt-terrain','opt-background','opt-cloud-density','opt-shot-wrap',
+     'opt-post-apocalypse','opt-flying-craft','opt-debris','opt-price-inflation'].forEach(id => {
+      document.getElementById(id).addEventListener('change', () => {
+        document.getElementById('opt-environment').value = 'custom';
+      });
+    });
+    ['opt-balloon-wind','opt-max-tanks','opt-interest-rate'].forEach(id => {
+      document.getElementById(id).addEventListener('input', () => {
+        document.getElementById('opt-environment').value = 'custom';
+      });
     });
     document.getElementById('fire-btn').addEventListener('click', onFire);
     document.getElementById('use-equipment-btn').addEventListener('click', () => {
@@ -443,12 +474,16 @@ import {
     });
 
     // Advanced settings panel slide
+    // Wait for slide-out to complete before hiding main (avoids blank-space stacking)
     document.getElementById('advanced-toggle-btn').addEventListener('click', () => {
       const mainOpts = document.getElementById('main-opts');
       const advOpts  = document.getElementById('advanced-opts');
       mainOpts.classList.add('slide-out');
-      advOpts.classList.remove('hidden');
-      setTimeout(() => advOpts.classList.add('slide-in'), 10);
+      setTimeout(() => {
+        mainOpts.style.display = 'none';
+        advOpts.classList.remove('hidden');
+        setTimeout(() => advOpts.classList.add('slide-in'), 10);
+      }, 450);
     });
     document.getElementById('advanced-back-btn').addEventListener('click', () => {
       const mainOpts = document.getElementById('main-opts');
@@ -456,8 +491,9 @@ import {
       advOpts.classList.remove('slide-in');
       setTimeout(() => {
         advOpts.classList.add('hidden');
+        mainOpts.style.display = '';
         mainOpts.classList.remove('slide-out');
-      }, 250);
+      }, 450);
     });
 
     // Help system
@@ -562,7 +598,7 @@ import {
   // Bidirectional slider: value 1 (hard left) = firing left, value 90 = straight up,
   // value 179 (hard right) = firing right.  Formula: aimInternal = 180 − sliderValue.
   function updateAimDisplay() {
-    const disp = G.aimInternal <= 90 ? aimInternal : 180 - G.aimInternal;
+    const disp = G.aimInternal <= 90 ? G.aimInternal : 180 - G.aimInternal;
     // Derive direction from angle position — no separate state required
     G.aimDir = G.aimInternal <= 90 ? 'R' : 'L';
     document.getElementById('angle-readout').textContent = disp + '°';
@@ -639,7 +675,7 @@ import {
       onFire();
     } else if (e.key === 'Tab') {
       e.preventDefault();
-      cycleTank(e.shiftKey ? -1 : 1);
+      cycleTank(e.shiftKey ? 1 : -1);
     }
   }
 
@@ -741,7 +777,7 @@ import {
       tanksInput.min = 1;
       tanksInput.max = 10;
       tanksInput.value = p.tanks || '';
-      tanksInput.placeholder = '—';
+      tanksInput.placeholder = document.getElementById('opt-tanks')?.value || '3';
       tanksInput.title = 'Tanks for this player (blank = use global setting)';
       tanksInput.className = 'player-tanks-input';
       tanksInput.addEventListener('input', e => {
@@ -773,6 +809,49 @@ import {
         buildMenu();
       }
     };
+  }
+
+  // ── Tank name pool ────────────────────────────────────────────────────────
+  // ~70 % North American / British, ~30 % other cultures (Latin alphabet only)
+  const TANK_NAMES = [
+    // North American / British — male
+    'James','Oliver','William','Henry','George','Jack','Charlie','Thomas','Arthur','Harry',
+    'Edward','Frederick','Albert','Walter','Harold','Leonard','Ernest','Alfred','Cecil','Percy',
+    'Robert','Richard','Charles','David','Michael','John','Daniel','Matthew','Andrew','Patrick',
+    'Samuel','Benjamin','Nathan','Ethan','Caleb','Luke','Aaron','Adam','Dylan','Evan',
+    'Logan','Ryan','Blake','Brody','Cole','Drew','Grant','Hayes','Knox','Lane',
+    'Miles','Nash','Owen','Quinn','Reid','Scott','Wade','Zane','Brett','Clint',
+    // North American / British — female
+    'Emma','Charlotte','Olivia','Amelia','Grace','Rose','Alice','Eleanor','Beatrice','Clara',
+    'Violet','Lily','Florence','Edith','Agnes','Mabel','Ethel','Nora','Ruby','Ivy',
+    'Stella','Hazel','Maud','Vera','Winifred','Dorothy','Elsie','Irene','Muriel','Phyllis',
+    'Sophie','Isabelle','Harriet','Matilda','Louisa','Frances','Cecily','Millicent','Blanche','Hilda',
+    'Avery','Brooke','Casey','Darcy','Eden','Finley','Harper','Kendall','Morgan','Peyton',
+    'Quinn','Reese','Rory','Sage','Sloane','Sydney','Taylor','Willow','Winter','Zoë',
+    // Other cultures — Arab
+    'Amir','Tariq','Khalid','Hassan','Yusuf','Rami','Samir','Nasser','Farid','Jalal',
+    'Layla','Nadia','Yasmin','Leila','Amira','Fatima','Zara','Dina','Rania','Hana',
+    // Other cultures — South Asian (Indian / Pakistani)
+    'Arjun','Vikram','Rohan','Kiran','Ravi','Dev','Aarav','Nikhil','Kabir','Ishaan',
+    'Priya','Ananya','Meera','Deepa','Sana','Pari','Riya','Nisha','Pooja','Kavya',
+    // Other cultures — East / South-East Asian (Latin-alphabet names or romanisations)
+    'Kai','Kenji','Daichi','Ryo','Sota','Hiro','Ren','Jin','Wei','Liang',
+    'Mei','Yuki','Hana','Sakura','Aiko','Mika','Yuna','Ji','Lin','Ting',
+    // Other cultures — Nordic / Scandinavian
+    'Erik','Lars','Bjorn','Leif','Gunnar','Sven','Axel','Sigurd','Rolf','Magnus',
+    'Astrid','Ingrid','Sigrid','Freya','Ragnhild','Solveig','Gudrun','Thyra','Åse','Bodil',
+    // Other cultures — African
+    'Kwame','Kofi','Chidi','Emeka','Femi','Seun','Tunde','Ade','Bola','Yemi',
+    'Amara','Adaeze','Ngozi','Chisom','Aisha','Zola','Thandi','Nandi','Sade','Yetunde',
+  ];
+
+  function shuffleArray(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
   }
 
   // ── Game start ────────────────────────────────────────────────────────────
@@ -876,6 +955,16 @@ import {
       return p;
     });
 
+    // Pre-assign unique names across all players/tanks for this entire battle.
+    // Each player gets a fixed list of names (one per possible tank slot).
+    const totalSlots = G.players.reduce((s, p) => s + (p.totalTanks || G.tanksPerPlayer), 0);
+    const namePool = shuffleArray(TANK_NAMES).slice(0, Math.min(totalSlots, TANK_NAMES.length));
+    let nameIdx = 0;
+    G.players.forEach(p => {
+      const slots = p.totalTanks || G.tanksPerPlayer;
+      p.tankNames = Array.from({ length: slots }, () => namePool[nameIdx++ % namePool.length]);
+    });
+
     G.round = 1;
     giveStarterPack(packBudget);
     document.getElementById('menu-overlay').classList.add('hidden');
@@ -921,6 +1010,11 @@ import {
   function startRound() {
     document.getElementById('round-end-overlay').classList.add('hidden');
 
+    // Cancel any in-flight fall animations from the previous round so they
+    // don't continue updating now-stale tank objects during bombardment.
+    G.fallers.forEach(f => { f.done = true; });
+    G.fallers = [];
+
     G.wind = randomInitialWind();
     G.killedThisRound = [];
     G.activeMines     = [];
@@ -933,14 +1027,15 @@ import {
     G.players.forEach(p => {
       if (p.lives > 0) {
         const slots = Math.max(1, Math.min(p.lives, Math.floor(G.maxTanksOnScreen / (numLivingPlayers || 1))));
-        p.tankRoster = Array.from({ length: slots }, () => ({
+        p.tankRoster = Array.from({ length: slots }, (_, si) => ({
           x: 0, y: 0, hp: 100, alive: true,
           angle: 90, power: 50, weaponId: 'baby-missile',
+          name: (p.tankNames && p.tankNames[si]) || `Tank ${si + 1}`,
         }));
         p.activeTankIdx = 0;
         p.shield = 0; p.deflector = false; p.burning = false; p._deathProcessed = false;
       } else {
-        p.tankRoster = [{ x: 0, y: 0, hp: 0, alive: false, angle: 90, power: 50, weaponId: 'baby-missile' }];
+        p.tankRoster = [{ x: 0, y: 0, hp: 0, alive: false, angle: 90, power: 50, weaponId: 'baby-missile', name: '—' }];
         p.activeTankIdx = 0;
       }
     });
@@ -1215,7 +1310,9 @@ import {
     G.fscPicking      = false;
     G.fscWeaponId     = null;
     document.getElementById('hud').classList.remove('invisible', 'inactive');
-    document.getElementById('player-name').textContent   = player.name;
+    const activeTankForName = player.tankRoster[player.activeTankIdx];
+    const tankNameSuffix = activeTankForName && activeTankForName.name ? ` · ${activeTankForName.name}` : '';
+    document.getElementById('player-name').textContent   = player.name + tankNameSuffix;
     document.getElementById('player-health').textContent = `HP: ${player.hp}`;
     document.getElementById('player-cash').textContent   = `$${player.cash}`;
     document.getElementById('player-score').textContent  = `Score: ${player.score}`;
@@ -1235,7 +1332,12 @@ import {
       const deadCount = totalTanks - player.lives;
       for (let i = 0; i < deadCount; i++) {
         const h = history[i];
-        const tip = h ? `Killed by ${h.killedBy} in Round ${h.inCycle}` : 'Destroyed';
+        let tip = 'Destroyed';
+        if (h) {
+          tip = h.tankName
+            ? `${h.tankName} — killed by ${h.killedBy} (Round ${h.inCycle})`
+            : `Killed by ${h.killedBy} in Round ${h.inCycle}`;
+        }
         livesHTML += `<span class="life-icon dead" title="${tip}">✕</span>`;
       }
       document.getElementById('player-lives').innerHTML = livesHTML;
@@ -1686,7 +1788,7 @@ import {
     if (matchOver) {
       const matchWinner = inMatch[0] || null;
       document.getElementById('round-end-title').textContent =
-        matchWinner ? `${matchWinner.name} wins the match!` : 'Match over — no survivors';
+        matchWinner ? `${matchWinner.name} wins the game!` : 'Game over — no survivors';
     } else {
       document.getElementById('round-end-title').textContent =
         battleWinner
