@@ -220,7 +220,7 @@ function createMockBrowser(elementValues) {
     'opt-wind-preset': 'mild',
     'opt-terrain': 'hilly',
     'opt-background': 'random',
-    'opt-score-mode': 'battle-wins',
+    'opt-score-mode': 'kills',
     'opt-starting-cash': '1000',
     'opt-weapon-pack': '0',
     'opt-battle-name': '',
