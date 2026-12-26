@@ -296,27 +296,29 @@ function drawPlane(b) {
 
   // Banner (drawn in world-space, not flipped)
   if (b.hasBanner && b.bannerText) {
-    const ropeLen = 40;
+    const ropeLen = 55;
     const bannerX = px - flip * (28 + ropeLen);
-    const bannerY = py + 4;
+    const bannerY = py + 6;
     // Rope
-    G.ctx.strokeStyle = 'rgba(100,100,100,0.6)';
-    G.ctx.lineWidth = 1;
+    G.ctx.strokeStyle = 'rgba(100,100,100,0.7)';
+    G.ctx.lineWidth = 1.5;
     G.ctx.beginPath();
     G.ctx.moveTo(px - flip * 24, py);
-    G.ctx.lineTo(bannerX + (flip > 0 ? 0 : b.bannerText.length * 6), bannerY);
+    G.ctx.lineTo(bannerX + (flip > 0 ? 0 : b.bannerText.length * 10), bannerY);
     G.ctx.stroke();
     // Banner rectangle
-    const tw = b.bannerText.length * 6 + 10;
+    const tw = b.bannerText.length * 10 + 16;
+    const bh = 28;
     const bx = flip > 0 ? bannerX - tw : bannerX;
-    G.ctx.fillStyle = 'rgba(255,255,240,0.9)';
-    G.ctx.fillRect(bx, bannerY - 8, tw, 16);
-    G.ctx.strokeStyle = 'rgba(0,0,0,0.3)';
-    G.ctx.strokeRect(bx, bannerY - 8, tw, 16);
-    G.ctx.fillStyle = '#333';
-    G.ctx.font = '10px Courier New';
+    G.ctx.fillStyle = 'rgba(255,255,240,0.95)';
+    G.ctx.fillRect(bx, bannerY - bh / 2, tw, bh);
+    G.ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+    G.ctx.lineWidth = 1.5;
+    G.ctx.strokeRect(bx, bannerY - bh / 2, tw, bh);
+    G.ctx.fillStyle = '#222';
+    G.ctx.font = 'bold 16px Courier New';
     G.ctx.textAlign = 'center';
-    G.ctx.fillText(b.bannerText, bx + tw / 2, bannerY + 3);
+    G.ctx.fillText(b.bannerText, bx + tw / 2, bannerY + 6);
   }
 }
 
