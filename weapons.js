@@ -208,6 +208,18 @@ const REGISTRY = {
       name: 'Self-Destruct', cost: 0, unlimited: true, utility: true,
       category: 'defence', selfDestruct: true,
     },
+    'gopher-1': {
+      name: 'Gopher Hole Mark 1', cost: 90, category: 'weapons',
+      radius: 40, damage: 0, gopher: true, gopherTravel: 60,
+    },
+    'gopher-2': {
+      name: 'Gopher Hole Mark 2', cost: 200, category: 'weapons',
+      radius: 65, damage: 0, gopher: true, gopherTravel: 100,
+    },
+    'gopher-3': {
+      name: 'Gopher Hole Mark 3', cost: 400, category: 'weapons',
+      radius: 90, damage: 0, gopher: true, gopherTravel: 150,
+    },
     'dirty-dan-1': {
       name: 'Dirty Dan', cost: 80, category: 'weapons',
       radius: 18, damage: 25, dirtyDan: true, dirtBombCount: 10, dirtBombRadius: 20,

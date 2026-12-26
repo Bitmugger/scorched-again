@@ -365,6 +365,33 @@ function onImpact(weapon, impact, shooter) {
     return;
   }
 
+  // Gopher Hole: burrows through terrain, detonates from inside
+  if (weapon.gopher) {
+    if (impact.tankHit) {
+      nextTurn();
+      return;
+    }
+    // Destroy equipment at impact point
+    const gopherRadPx = weapon.radius * (G.canvas.width / 1000);
+    G.activeMines = G.activeMines.filter(mine =>
+      Math.hypot(mine.x - ix, mine.y - iy) >= gopherRadPx
+    );
+    // Burrow underground: continue along impact trajectory for gopherTravel metres
+    const PX_PER_M_G = G.canvas.width / 1000;
+    const travelPx = weapon.gopherTravel * PX_PER_M_G;
+    const totalVel = Math.hypot(impact.vx || 1, impact.vy || 1);
+    const normVx = (impact.vx || 0) / totalVel;
+    const normVy = (impact.vy || 1) / totalVel;
+
+    // Final underground detonation point
+    const detX = ix + normVx * travelPx;
+    const detY = Math.min(iy + Math.abs(normVy) * travelPx, Terrain.groundAt(ix + normVx * travelPx) + 20);
+
+    // Animate burrowing travel then detonate
+    animateGopherBurrow(ix, iy, detX, detY, weapon, shooter);
+    return;
+  }
+
   // Digger weapons: terrain removal only, dud on tank hit
   if (weapon.digger) {
     if (impact.tankHit) {
@@ -508,6 +535,36 @@ function animateDirtyDanEjecta(ix, iy, weapon, shooter, onDone) {
       requestAnimationFrame(tick);
     } else {
       onDone();
+    }
+  }
+
+  requestAnimationFrame(tick);
+}
+function animateGopherBurrow(startX, startY, endX, endY, weapon, shooter) {
+  const steps = 20;
+  let step = 0;
+
+  function tick() {
+    step++;
+    const t = step / steps;
+    const cx = startX + (endX - startX) * t;
+    const cy = startY + (endY - startY) * t;
+
+    G.ctx.fillStyle = 'rgba(100,70,40,0.4)';
+    G.ctx.beginPath();
+    G.ctx.arc(cx, cy, 3, 0, Math.PI * 2);
+    G.ctx.fill();
+
+    if (step < steps) {
+      requestAnimationFrame(tick);
+    } else {
+      // Underground detonation: carve terrain from inside
+      Terrain.carve(endX, endY, weapon.radius);
+      snapTanksToTerrain();
+      checkMineSupport();
+      drawExplosion(endX, endY, weapon.radius, () => {
+        checkFallDamage(nextTurn);
+      });
     }
   }
 

@@ -243,6 +243,21 @@ const INFO = {
     desc: "When all hope is lost, go out on your own terms. Self-Destruct destroys your tank without awarding the enemy a kill or points. Free and always available.",
     tips: ["Use when you're about to be destroyed anyway — deny the enemy the kill reward and score.", "In Money scoring mode, self-destructing saves you from your opponent gaining cash.", "No explosion radius — only your own tank is affected."],
   },
+  'gopher-1': {
+    desc: "The Gopher Hole buries itself into terrain on impact and detonates from the inside, blasting a crater upward. It's a dud against direct tank hits — a pure terrain weapon.",
+    tips: ["Aim at terrain near a tank to blow up the ground they're standing on.", "Fire at slopes to create unexpected terrain depressions.", "Cannot harm tanks directly — enemy tanks deflect it."],
+    demoAngle: 43,
+  },
+  'gopher-2': {
+    desc: "Gopher Hole Mark 2 tunnels deeper before detonating, creating a larger and more destructive underground blast.",
+    tips: ["The larger detonation radius means more terrain removal.", "Excellent for undermining fortified positions.", "Pairs well with follow-up shots once the terrain is changed."],
+    demoAngle: 43,
+  },
+  'gopher-3': {
+    desc: "The Mark 3 Gopher Hole tunnels the furthest and detonates with the largest blast, capable of creating a massive underground explosion that reshapes the entire local terrain.",
+    tips: ["One of the most powerful terrain-removal weapons in the game.", "The deep detonation means the blast radius is well below the surface — extremely effective.", "Save it for critical terrain control moments."],
+    demoAngle: 45,
+  },
   'dirty-dan-1': {
     desc: "Dirty Dan explodes like a normal shell, then scatters live dirt bombs that fly outward and pile terrain wherever they land. Messy, unpredictable, and surprisingly effective.",
     tips: ["Fire near a tank to pile terrain on top of it.", "Dirt bombs cluster near the impact — aim close to your target.", "Terrain raised by the dirt bombs can bury mines, block shots, and change tank footing."],
