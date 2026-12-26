@@ -1035,5 +1035,4 @@ export {
   saveGame, getSaves, renderSaveList, doLoadGame,
   openHelp, openEquipmentOverlay, startFuelMove, handleFuelMove, endFuelMove,
   enterFscTargetPick, runFscSolver, openPassiveEquipOverlay,
-  showWeaponInfo, closeWeaponInfo,
 };
