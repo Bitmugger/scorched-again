@@ -85,7 +85,7 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
 
       // Ground impact
       if (py >= Terrain.groundAt(px)) {
-        impact = { x: px, y: py };
+        impact = { x: px, y: py, vx: vx_ms, vy: vy_ms };
         return false;
       }
 
@@ -343,6 +343,12 @@ function onImpact(weapon, impact, shooter) {
 
   const ix = impact.x, iy = impact.y;
 
+  // Roller weapons: transition to rolling physics on terrain contact
+  if (weapon.roller && !impact.tankHit && !impact.balloonHit && !impact.bannerHit) {
+    animateRolling(weapon, impact, shooter);
+    return;
+  }
+
   // Sweep weapons: clear mines, no terrain damage
   if (weapon.sweep) {
     var PX_PER_M_S = G.canvas.width / 1000;
@@ -412,6 +418,113 @@ function onImpact(weapon, impact, shooter) {
     }
   });
 }
+// ── Roller weapon — terrain-following rolling physics ─────────────────────
+function animateRolling(weapon, impact, shooter) {
+  const PX_PER_M   = G.canvas.width / 1000;
+  const DT         = 0.1;    // seconds per physics tick (matches ballistic)
+  const STEPS_PER_FRAME = 2; // physics steps per animation frame
+  const RADIUS_PX  = Math.max(5, Math.round(weapon.radius * PX_PER_M * 0.07));  // visual radius
+
+  // Convert ballistic impact velocity to canvas-pixel rolling velocity
+  let vx = (impact.vx || 0) * PX_PER_M * DT;  // px per tick
+  let x  = impact.x;
+
+  const friction = weapon.rollerFriction || 0.015;
+  const gravAccPx = G.gravity * PX_PER_M * DT * DT;  // px per tick²
+
+  let rotAngle  = 0;
+  let prevDir   = Math.sign(vx) || 1;
+  let reversals = 0;
+  const STOP_SPEED = 0.3;  // px per tick — below this speed, explode
+
+  function explode() {
+    const gy = Terrain.groundAt(x);
+    Terrain.carve(x, gy, weapon.radius);
+    applySplashDamage(x, gy, weapon, shooter);
+    snapTanksToTerrain();
+    drawExplosion(x, gy, weapon.radius, () => {
+      checkFallDamage(nextTurn);
+    });
+  }
+
+  function step() {
+    let shouldExplode = false;
+
+    for (let i = 0; i < STEPS_PER_FRAME; i++) {
+      // Slope: canvas y increases downward, so slope>0 means terrain drops to the right
+      const dy = (Terrain.groundAt(x + 1) - Terrain.groundAt(x - 1)) / 2;
+      // Gravity component along slope (positive slope → acceleration in +x direction)
+      const slopeForce = gravAccPx * dy / PX_PER_M;
+      vx += slopeForce;
+
+      // Friction (reversal-penalty applied)
+      const eff = friction * (1 + reversals * 0.4);
+      vx *= (1 - eff);
+
+      x += vx;
+
+      // Clamp to canvas edges with energy loss
+      if (x < 2) { x = 2; vx = Math.abs(vx) * 0.4; }
+      if (x > G.canvas.width - 2) { x = G.canvas.width - 2; vx = -Math.abs(vx) * 0.4; }
+
+      // Direction reversal tracking
+      const newDir = Math.sign(vx);
+      if (newDir !== 0 && newDir !== prevDir) {
+        reversals++;
+        prevDir = newDir;
+      }
+
+      // Visual spin
+      rotAngle += vx * 0.15;
+
+      // Tank hit check (at ground level, small detection radius)
+      const gy = Terrain.groundAt(x);
+      const hitResult = findTankAt(x, gy - RADIUS_PX, RADIUS_PX + 8);
+      if (hitResult) { shouldExplode = true; break; }
+
+      // Stop condition
+      if (Math.abs(vx) < STOP_SPEED) { shouldExplode = true; break; }
+    }
+
+    if (shouldExplode) {
+      explode();
+      return;
+    }
+
+    // Draw
+    redraw();
+    const gy = Terrain.groundAt(x);
+    const cy = gy - RADIUS_PX;
+
+    G.ctx.save();
+    G.ctx.translate(x, cy);
+    G.ctx.rotate(rotAngle);
+
+    // Ball body
+    G.ctx.beginPath();
+    G.ctx.arc(0, 0, RADIUS_PX, 0, Math.PI * 2);
+    G.ctx.fillStyle = '#cc8822';
+    G.ctx.fill();
+    G.ctx.strokeStyle = '#884400';
+    G.ctx.lineWidth = 1;
+    G.ctx.stroke();
+
+    // Spin marker line
+    G.ctx.beginPath();
+    G.ctx.moveTo(0, 0);
+    G.ctx.lineTo(RADIUS_PX, 0);
+    G.ctx.strokeStyle = '#ff6600';
+    G.ctx.lineWidth = 1.5;
+    G.ctx.stroke();
+
+    G.ctx.restore();
+
+    requestAnimationFrame(step);
+  }
+
+  requestAnimationFrame(step);
+}
+
 function animateBettyChain(shooter, weapon, fromX, fromY, generation, power, lastHorizDir, done) {
   const MAX_GEN = 6;
   // Check if chain continues

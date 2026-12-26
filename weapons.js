@@ -71,9 +71,21 @@ const REGISTRY = {
       name: "Death's Head", cost: 750, category: 'weapons',
       radius: 220, damage: 400
     },
-    'roller': {
-      name: 'Roller', cost: 50, category: 'weapons',
-      radius: 16, damage: 30, roller: true
+    'roller-s': {
+      name: 'Pebble Roller', cost: 30, category: 'weapons',
+      radius: 14, damage: 25, roller: true, rollerFriction: 0.025
+    },
+    'roller-m': {
+      name: 'Roller', cost: 75, category: 'weapons',
+      radius: 20, damage: 50, roller: true, rollerFriction: 0.015
+    },
+    'roller-l': {
+      name: 'Boulder', cost: 180, category: 'weapons',
+      radius: 30, damage: 90, roller: true, rollerFriction: 0.008
+    },
+    'roller-xl': {
+      name: 'Avalanche', cost: 450, category: 'weapons',
+      radius: 48, damage: 160, roller: true, rollerFriction: 0.004
     },
     'dirt-ball-s': {
       name: 'Dirt Ball', cost: 35, category: 'terrain',

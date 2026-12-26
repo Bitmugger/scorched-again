@@ -415,32 +415,72 @@ function renderHelpTab(tab) {
     var firedWeapons = allWeapons.filter(w => !w.utility);
     var equipment    = allWeapons.filter(w =>  w.utility);
 
+    // Sort state: { col: 'name'|'cost'|'damage'|'radius', dir: 1|-1 }
+    var sortState = { col: 'name', dir: 1 };
+
+    function sortVal(w, col) {
+      if (col === 'cost')   return w.unlimited ? 0 : (w.cost || 0);
+      if (col === 'damage') return w.damage || w.mineDamage || 0;
+      if (col === 'radius') return w.radius || w.mineRadius || w.sweepRadius || 0;
+      return w.name.toLowerCase();
+    }
+
     function buildTable(items) {
       if (!items.length) return '';
-      // Group by subcategory
-      var subgroups = {};
-      items.forEach(w => {
-        var sc = weaponSubcat(w);
-        if (!subgroups[sc]) subgroups[sc] = [];
-        subgroups[sc].push(w);
-      });
-      var html = '<table><tr><th>Name</th><th>Cost</th><th>Damage</th><th>Radius</th><th>Effect</th></tr>';
-      Object.keys(subgroups).forEach(sc => {
-        html += '<tr><td colspan="5" class="help-subcat">' + sc + '</td></tr>';
-        subgroups[sc].forEach(w => {
-          html += '<tr><td>' + w.name + '</td><td>' +
-            (w.unlimited ? 'Free' : '$' + w.cost) + '</td><td>' +
-            dmgRating(w.damage || w.mineDamage) + '</td><td>' +
-            radRating(w.radius || (w.mineRadius || 0) || (w.sweepRadius || 0)) + '</td><td>' +
-            weaponDesc(w) + '</td></tr>';
+
+      // Build header with sort indicators
+      var COLS = [
+        { key: 'name',   label: 'Name' },
+        { key: 'cost',   label: 'Cost' },
+        { key: 'damage', label: 'Damage' },
+        { key: 'radius', label: 'Radius' },
+        { key: null,     label: 'Effect' },
+      ];
+      var headerCells = COLS.map(c => {
+        if (!c.key) return '<th>Effect</th>';
+        var arrow = sortState.col === c.key ? (sortState.dir > 0 ? ' ▲' : ' ▼') : '';
+        return '<th class="sort-th" data-col="' + c.key + '" style="cursor:pointer;user-select:none">' + c.label + arrow + '</th>';
+      }).join('');
+
+      function buildRow(w) {
+        return '<tr><td>' + w.name + '</td><td>' +
+          (w.unlimited ? 'Free' : '$' + w.cost) + '</td><td>' +
+          dmgRating(w.damage || w.mineDamage) + '</td><td>' +
+          radRating(w.radius || (w.mineRadius || 0) || (w.sweepRadius || 0)) + '</td><td>' +
+          weaponDesc(w) + '</td></tr>';
+      }
+
+      var html = '<table><tr>' + headerCells + '</tr>';
+
+      if (sortState.col === 'name') {
+        // Sort within subcategory groups (preserve grouping)
+        var subgroups = {};
+        items.forEach(w => {
+          var sc = weaponSubcat(w);
+          if (!subgroups[sc]) subgroups[sc] = [];
+          subgroups[sc].push(w);
         });
-      });
+        Object.keys(subgroups).forEach(sc => {
+          html += '<tr><td colspan="5" class="help-subcat">' + sc + '</td></tr>';
+          subgroups[sc].slice().sort((a, b) => {
+            var av = sortVal(a, 'name'), bv = sortVal(b, 'name');
+            return av < bv ? -sortState.dir : av > bv ? sortState.dir : 0;
+          }).forEach(w => { html += buildRow(w); });
+        });
+      } else {
+        // Flatten and sort by chosen column
+        items.slice().sort((a, b) => {
+          var av = sortVal(a, sortState.col), bv = sortVal(b, sortState.col);
+          return av < bv ? -sortState.dir : av > bv ? sortState.dir : 0;
+        }).forEach(w => { html += buildRow(w); });
+      }
+
       html += '</table>';
       return html;
     }
 
-    function renderFiltered(query) {
-      var q = query.toLowerCase();
+    function renderAll(query) {
+      var q = (query || '').toLowerCase();
       var fw = q ? firedWeapons.filter(w => w.name.toLowerCase().includes(q) || weaponSubcat(w).toLowerCase().includes(q)) : firedWeapons;
       var eq = q ? equipment.filter(w => w.name.toLowerCase().includes(q) || weaponSubcat(w).toLowerCase().includes(q)) : equipment;
       var container = el.querySelector('#weapons-list-body');
@@ -448,19 +488,27 @@ function renderHelpTab(tab) {
         container.innerHTML =
           '<h3 style="margin:0 0 6px;color:var(--accent)">Weapons</h3>' + buildTable(fw) +
           '<h3 style="margin:16px 0 6px;color:var(--accent)">Equipment</h3>' + buildTable(eq);
+        // Re-attach sort listeners after each render
+        container.querySelectorAll('.sort-th').forEach(th => {
+          th.addEventListener('click', () => {
+            var col = th.dataset.col;
+            if (sortState.col === col) { sortState.dir *= -1; }
+            else { sortState.col = col; sortState.dir = 1; }
+            renderAll(el.querySelector('#weapons-search')?.value || '');
+          });
+        });
       }
     }
 
     el.innerHTML =
       '<div style="margin-bottom:8px"><input type="text" id="weapons-search" placeholder="Search weapons &amp; equipment…" style="width:100%;background:var(--btn-bg);color:var(--ui-text);border:1px solid var(--ui-border);padding:4px 8px;border-radius:3px;font-family:inherit"></div>' +
-      '<div id="weapons-list-body">' +
-        '<h3 style="margin:0 0 6px;color:var(--accent)">Weapons</h3>' + buildTable(firedWeapons) +
-        '<h3 style="margin:16px 0 6px;color:var(--accent)">Equipment</h3>' + buildTable(equipment) +
-      '</div>';
+      '<div id="weapons-list-body"></div>';
 
-    // Wire up live search after insertion
+    renderAll('');
+
+    // Wire up live search
     var searchEl = el.querySelector('#weapons-search');
-    if (searchEl) searchEl.addEventListener('input', e => renderFiltered(e.target.value));
+    if (searchEl) searchEl.addEventListener('input', e => renderAll(e.target.value));
   } else if (tab === 'computers') {
     el.innerHTML = `
       <p>When you add a computer player you can choose its personality. Each personality has a distinct playstyle, accuracy, and tactical preference.</p>
