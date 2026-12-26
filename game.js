@@ -2164,6 +2164,21 @@ import {
     });
   }
 
+  // Removes any mine that no longer has terrain beneath it (called after Terrain.carve)
+  function checkMineSupport() {
+    if (!G.activeMines || G.activeMines.length === 0) return;
+    G.activeMines = G.activeMines.filter(mine => {
+      const groundY = Terrain.groundAt(mine.x);
+      if (groundY > mine.y + 8) {
+        G.floatingMessages.push({
+          text: '\uD83D\uDCA3', x: mine.x, y: mine.y, age: 0, maxAge: 40, colour: '#ffaa00',
+        });
+        return false; // destroy mine
+      }
+      return true;
+    });
+  }
+
 window.addEventListener('load', init);
 
 // ── Exports for animations.js and ui.js (circular imports — safe at call time) ──
@@ -2173,6 +2188,7 @@ export {
   findTankAt,
   snapTanksToTerrain,
   checkMineBurial,
+  checkMineSupport,
   placeRanks,
   applyFallDamage,
   playSound,

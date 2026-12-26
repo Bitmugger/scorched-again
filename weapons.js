@@ -103,13 +103,17 @@ const REGISTRY = {
       name: 'Muddy Mirtle Mark 2', cost: 140, category: 'terrain',
       mudFlow: true, mudVolume: 2800, damage: 0
     },
-    'baby-digger': {
-      name: 'Baby Digger', cost: 50, category: 'terrain',
-      radius: 12, damage: 15, burrow: true, burrowDepth: 40
+    'digger-1': {
+      name: 'Digger Mark 1', cost: 60, category: 'weapons',
+      radius: 35, damage: 0, digger: true,
     },
-    'digger': {
-      name: 'Digger', cost: 150, category: 'terrain',
-      radius: 20, damage: 30, burrow: true, burrowDepth: 100
+    'digger-2': {
+      name: 'Digger Mark 2', cost: 140, category: 'weapons',
+      radius: 55, damage: 0, digger: true,
+    },
+    'digger-3': {
+      name: 'Digger Mark 3', cost: 300, category: 'weapons',
+      radius: 80, damage: 0, digger: true,
     },
     'bounce-round': {
       name: 'Bounce Round', cost: 25, category: 'weapons',

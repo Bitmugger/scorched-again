@@ -11,7 +11,7 @@ import { G } from './state.js';
 import { redraw, spawnMushroomCloud } from './renderer.js';
 import {
   applySplashDamage, forEachTank, findTankAt, snapTanksToTerrain,
-  checkMineBurial, placeRanks, applyFallDamage, playSound,
+  checkMineBurial, checkMineSupport, placeRanks, applyFallDamage, playSound,
   checkFallDamage, nextTurn,
 } from './game.js';
 
@@ -361,6 +361,30 @@ function onImpact(weapon, impact, shooter) {
     // Animated sweep visual
     G.activeSweeps.push({ x: ix, y: iy, radiusPx: sweepRadiusPx, startTime: Date.now(), duration: 600 });
     setTimeout(function() { nextTurn(); }, 700);
+    return;
+  }
+
+  // Digger weapons: terrain removal only, dud on tank hit
+  if (weapon.digger) {
+    if (impact.tankHit) {
+      // Dud — no damage
+      nextTurn();
+      return;
+    }
+    // Destroy any mines at impact point
+    const PX_PER_M_D = G.canvas.width / 1000;
+    const diggerRadius = weapon.radius * PX_PER_M_D;
+    G.activeMines = G.activeMines.filter(mine => {
+      const dist = Math.hypot(mine.x - ix, mine.y - iy);
+      return dist >= diggerRadius;
+    });
+    // Remove terrain in radius
+    Terrain.carve(ix, iy, weapon.radius);
+    checkMineSupport();
+    snapTanksToTerrain();
+    drawExplosion(ix, iy, weapon.radius, () => {
+      checkFallDamage(nextTurn);
+    });
     return;
   }
 

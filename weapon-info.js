@@ -112,15 +112,20 @@ const INFO = {
     tips: ["The mud volume is large enough to reach tanks far below the impact point.", "Can bury mines, which will then trigger when the terrain is later disturbed.", "Combined with high terrain, this can completely cover an enemy position."],
     demoAngle: 50,
   },
-  'baby-digger': {
-    desc: "A small burrowing projectile that digs into terrain before detonating below the surface. Excellent for undermining tanks sitting on a crest.",
-    tips: ["The underground explosion lifts terrain directly above the blast.", "Can destroy tanks that are sitting on the surface by blasting them upward.", "Combines well with follow-up rounds once the terrain is loosened."],
+  'digger-1': {
+    desc: "The Digger Mark 1 hits the terrain and blasts a clean crater through it, exposing anything buried below. It's a dud if it hits a tank directly — purely a terrain tool.",
+    tips: ["Aim at the ground beside a tank to collapse their footing.", "Useful for undermining fortified high-ground positions.", "Harmless on direct tank contact — aim at terrain, not the tank itself."],
     demoAngle: 43,
   },
-  'digger': {
-    desc: "The Digger bores deeper and explodes harder than the Baby Digger. The underground detonation creates a substantial crater that can swallow nearby tanks.",
-    tips: ["Aim at the base of a slope where an enemy is sitting — the digger will burrow under their position.", "The upward blast force can send tanks flying, triggering fall damage.", "More effective in mountains and canyon terrain where the depth of soil is greater."],
+  'digger-2': {
+    desc: "The Digger Mark 2 carves a larger crater, capable of reshaping significant sections of terrain in a single shot.",
+    tips: ["A well-placed Digger 2 can drop a tank that was sitting on a ridge.", "Use to clear terrain obstructions before firing a precision weapon.", "Pairs well with any weapon that benefits from exposed, flat lines of fire."],
     demoAngle: 43,
+  },
+  'digger-3': {
+    desc: "The Digger Mark 3 removes a massive section of terrain in one catastrophic detonation. Few defensive positions survive this.",
+    tips: ["The largest blast radius of any terrain-removal weapon.", "Fire near entrenched tanks to remove their cover and expose them to follow-up shots.", "Can dramatically change the battlefield topology in one shot."],
+    demoAngle: 45,
   },
   'bounce-round': {
     desc: "Bounces off terrain rather than detonating on impact, allowing it to reach enemies tucked behind walls and in valleys inaccessible to direct fire.",

@@ -439,7 +439,7 @@ function renderHelpTab(tab) {
       if (w.napalm) return 'Liquid fire flows downhill, burning everything it touches';
       if (w.fill) return 'Fills terrain instead of carving it';
       if (w.mudFlow) return 'Mud flow fills low terrain';
-      if (w.burrow) return 'Burrows into ground before detonating';
+      if (w.digger) return 'Removes terrain on impact — dud if it hits a tank';
       if (w.betty) return 'Bounces after impact, chaining explosions';
       if (w.mushroom) return 'Nuclear blast with mushroom cloud';
       if (w.mineField) return 'Splits at apex, embeds ' + w.mineCount + ' mines in terrain';
@@ -466,7 +466,7 @@ function renderHelpTab(tab) {
       if (w.betty)    return 'Cluster & Chain';
       if (w.warheads) return 'Cluster & Chain';
       if (w.napalm)   return 'Incendiary';
-      if (w.fill || w.mudFlow || w.burrow) return 'Terrain Shapers';
+      if (w.fill || w.mudFlow || w.digger || w.dirtyDan || w.gopher) return 'Terrain Shapers';
       if (w.category === 'terrain') return 'Terrain Shapers';
       if (w.mushroom) return 'Area Blast';
       if (w.radius >= 110) return 'Area Blast';

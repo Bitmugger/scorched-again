@@ -40,7 +40,7 @@
       if (inv[id] <= 0) return false;
       var w = typeof Weapons !== 'undefined' ? Weapons.get(id) : null;
       if (!w) return false;
-      return !w.utility && !w.fill && !w.mudFlow && !w.burrow && !w.sweep && !w.mineField && w.damage > 0;
+      return !w.utility && !w.fill && !w.mudFlow && !w.digger && !w.sweep && !w.mineField && w.damage > 0;
     });
     if (candidates.length) return candidates[Math.floor(Math.random() * candidates.length)];
     return 'baby-missile';
@@ -52,7 +52,7 @@
       if (inv[id] <= 0) return false;
       var w = typeof Weapons !== 'undefined' ? Weapons.get(id) : null;
       if (!w) return false;
-      return w.fill || w.mudFlow || w.burrow;
+      return w.fill || w.mudFlow || w.digger;
     });
     if (candidates.length) return candidates[Math.floor(Math.random() * candidates.length)];
     return null;
@@ -122,7 +122,7 @@ export function nearestObstacleX(state, player, firingAngleDeg) {
   function handleCovered(state, player, tentativeAngle) {
     if (!isCovered(state, player, tentativeAngle)) return null;
     const obstX = nearestObstacleX(state, player, tentativeAngle);
-    const clearerWeapon = ['baby-digger', 'digger', 'baby-missile'].find(id =>
+    const clearerWeapon = ['digger-1', 'digger-2', 'digger-3', 'baby-missile'].find(id =>
       id === 'baby-missile' || (player.inventory[id] > 0)
     );
     const dxToObst = obstX - player.x;
