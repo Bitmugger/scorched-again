@@ -53,15 +53,20 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
   let apexIdx = -1;      // trail index where vy crosses zero (MIRV split point)
   let apexVx  = 0;       // horizontal velocity at apex in m/s
   let prevVy  = null;
-  // Projectile is unarmed until it has travelled this many pixels from the spawn
-  // point — prevents instant self-detonation on the shooter's own collision box.
-  const ARM_DIST_PX = 36;
+  // Projectile is unarmed until this many simulation steps have elapsed.
+  // Using a step counter (not euclidean distance) ensures arming works correctly
+  // in wrap/bounce edge modes where the visual position can jump large distances.
+  // 8 steps × 0.1 s/step × min-speed ≈ at least 2–3 tank-widths of travel.
+  const ARM_STEPS = 8;
+  let stepCount = 0;
 
   Physics.simulate({
     x: px0, y: py0, angleDeg, power,
     wind: G.wind, gravity: G.gravity,
     canvasWidth: G.canvas.width, canvasHeight: G.canvas.height,
     onStep(px, py, vx_ms, vy_ms) {
+      stepCount++;
+
       // Shot edge modes: wrap, bounce, or fall off
       if (G.shotWrap === 'wrap') {
         while (px < 0) px += G.canvas.width;
@@ -87,8 +92,7 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
       if (py > G.canvas.height + 50) return false;
 
       // Skip all impact checks until the projectile has cleared the launch point.
-      const armed = Math.hypot(px - px0, py - py0) >= ARM_DIST_PX;
-      if (!armed) return;
+      if (stepCount < ARM_STEPS) return;
 
       // Ground impact
       if (py >= Terrain.groundAt(px)) {
@@ -232,6 +236,7 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
   requestAnimationFrame(frame);
 }
 function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx) {
+  const PX_PER_M = G.canvas.width / 1000;
   const subTrails = Physics.splitAtApex({
     apexX, apexY,
     numProjectiles: weapon.warheads,
@@ -271,7 +276,7 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx) {
       if (!resolved[si] && end >= s.trail.length - 1 && s.landed) {
         resolved[si] = true;
         const lp = s.trail[s.trail.length - 1];
-        Terrain.carve(lp.x, lp.y, weapon.radius);
+        Terrain.carve(lp.x, lp.y, weapon.radius * PX_PER_M);
         checkMineSupport();
         // Apply damage to all tanks in all rosters
         applySplashDamage(lp.x, lp.y, weapon, shooter);
@@ -295,6 +300,9 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx) {
   requestAnimationFrame(subFrame);
 }
 function onImpact(weapon, impact, shooter, power) {
+  const PX_PER_M = G.canvas.width / 1000;
+  const radiusPx = (weapon.radius || 0) * PX_PER_M;
+
   if (!impact) {
     nextTurn();
     return;
@@ -410,46 +418,51 @@ function onImpact(weapon, impact, shooter, power) {
       return;
     }
     // Destroy any mines at impact point
-    const PX_PER_M_D = G.canvas.width / 1000;
-    const diggerRadius = weapon.radius * PX_PER_M_D;
+    const diggerRadius = radiusPx;
     G.activeMines = G.activeMines.filter(mine => {
       const dist = Math.hypot(mine.x - ix, mine.y - iy);
       return dist >= diggerRadius;
     });
     // Remove terrain in radius
-    Terrain.carve(ix, iy, weapon.radius);
+    Terrain.carve(ix, iy, radiusPx);
     checkMineSupport();
     snapTanksToTerrain();
-    drawExplosion(ix, iy, weapon.radius, () => {
+    drawExplosion(ix, iy, radiusPx, () => {
       checkFallDamage(nextTurn);
     });
     return;
   }
 
-  // Napalm weapons: liquid fire flow
+  // Napalm weapons: brief impact flash then liquid fire flow
   if (weapon.napalm) {
-    animateNapalmFlow(ix, weapon, shooter, () => {
-      checkFallDamage(nextTurn);
+    const napalmBurstR = (weapon.radius || 30) * 0.5;
+    drawExplosion(ix, iy, napalmBurstR, () => {
+      animateNapalmFlow(ix, weapon, shooter, () => {
+        checkFallDamage(nextTurn);
+      });
     });
     return;
   }
 
-  // Mud flow weapons: animate flow then deposit terrain
+  // Mud flow weapons: brief impact flash then liquid mud flow
   if (weapon.mudFlow) {
-    animateMudFlow(ix, weapon.mudVolume, () => {
-      // Snap tanks after terrain deposits
-      snapTanksToTerrain();
-      checkFallDamage(nextTurn);
+    const mudBurstR = (weapon.radius || 30) * 0.5;
+    drawExplosion(ix, iy, mudBurstR, () => {
+      animateMudFlow(ix, weapon.mudVolume, () => {
+        // Snap tanks after terrain deposits
+        snapTanksToTerrain();
+        checkFallDamage(nextTurn);
+      });
     });
     return;
   }
 
   // Carve or fill terrain
   if (weapon.fill) {
-    Terrain.fill(ix, iy, weapon.radius);
+    Terrain.fill(ix, iy, radiusPx);
     checkMineBurial();
   } else {
-    Terrain.carve(ix, iy, weapon.radius);
+    Terrain.carve(ix, iy, radiusPx);
     checkMineSupport();
   }
 
@@ -460,11 +473,11 @@ function onImpact(weapon, impact, shooter, power) {
   // Spawn mushroom cloud for nuclear weapons
   if (weapon.mushroom) {
     // Determine weapon ID from scale constants
-    const wId = weapon.radius >= 200 ? 'mega-nuke' : weapon.radius >= 110 ? 'nuke' : 'baby-nuke';
+    const wId = weapon.radius >= 200 ? 'nuke-xl' : weapon.radius >= 110 ? 'nuke' : 'nuke-sm';
     spawnMushroomCloud(ix, iy, wId);
   }
 
-  drawExplosion(ix, iy, weapon.radius, () => {
+  drawExplosion(ix, iy, radiusPx, () => {
     const afterExplosion = () => {
       // Dirty Dan: scatter dirt bombs after explosion
       if (weapon.dirtyDan) {
@@ -569,10 +582,10 @@ function animateGopherBurrow(startX, startY, endX, endY, weapon, shooter) {
       requestAnimationFrame(tick);
     } else {
       // Underground detonation: carve terrain from inside
-      Terrain.carve(endX, endY, weapon.radius);
+      Terrain.carve(endX, endY, weapon.radius * (G.canvas.width / 1000));
       snapTanksToTerrain();
       checkMineSupport();
-      drawExplosion(endX, endY, weapon.radius, () => {
+      drawExplosion(endX, endY, weapon.radius * (G.canvas.width / 1000), () => {
         checkFallDamage(nextTurn);
       });
     }
@@ -601,11 +614,11 @@ function animateRolling(weapon, impact, shooter) {
 
   function explode() {
     const gy = Terrain.groundAt(x);
-    Terrain.carve(x, gy, weapon.radius);
+    Terrain.carve(x, gy, weapon.radius * PX_PER_M);
     checkMineSupport();
     applySplashDamage(x, gy, weapon, shooter);
     snapTanksToTerrain();
-    drawExplosion(x, gy, weapon.radius, () => {
+    drawExplosion(x, gy, weapon.radius * PX_PER_M, () => {
       checkFallDamage(nextTurn);
     });
   }
@@ -644,6 +657,28 @@ function animateRolling(weapon, impact, shooter) {
       const gy = Terrain.groundAt(x);
       const hitResult = findTankAt(x, gy - RADIUS_PX, RADIUS_PX + 8);
       if (hitResult) { shouldExplode = true; break; }
+
+      // Mine proximity check — roller triggers any mine it rolls over
+      if (G.activeMines && G.activeMines.length > 0) {
+        const triggered = [];
+        G.activeMines = G.activeMines.filter(mine => {
+          const trigR = (mine.mineRadius || 20) * PX_PER_M;
+          if (Math.hypot(mine.x - x, mine.y - gy) < trigR) {
+            triggered.push(mine);
+            return false;
+          }
+          return true;
+        });
+        triggered.forEach(mine => {
+          const mineWeapon = { radius: mine.mineRadius || 20, damage: mine.mineDamage || 55 };
+          const mineRadiusPx = mineWeapon.radius * PX_PER_M;
+          Terrain.carve(mine.x, mine.y, mineRadiusPx);
+          checkMineSupport();
+          applySplashDamage(mine.x, mine.y, mineWeapon, shooter);
+          snapTanksToTerrain();
+          drawExplosion(mine.x, mine.y, mineRadiusPx, () => {});
+        });
+      }
 
       // Stop condition
       if (Math.abs(vx) < STOP_SPEED) { shouldExplode = true; break; }
@@ -705,8 +740,9 @@ function animateBettyChain(shooter, weapon, fromX, fromY, generation, power, las
   const radScale = Math.pow(0.90, generation);
   const pwrScale = Math.pow(0.80, generation);
 
+  const baseRadiusPx = weapon.radius * (G.canvas.width / 1000);
   const subDamage = Math.round(weapon.damage * dmgScale);
-  const subRadius = Math.round(weapon.radius * radScale);
+  const subRadius = Math.round(baseRadiusPx * radScale);
   const subPower  = Math.max(1, Math.round(power * pwrScale));
 
   // Launch angle: 60-80 degrees from horizontal
@@ -903,7 +939,9 @@ function spawnEjecta(cx, cy, opts, done) {
     ejecta.forEach(p => {
       if (p.settled) return;
       p.vy += G_BASE * (0.4 + 0.6 * p.mass);
-      p.vx += G.wind * W_BASE / p.mass;
+      // Reduce wind influence: heavy chunks barely move in wind (0.05×), dust drifts slightly (0.15×)
+      const windScale = p.isDust ? 0.15 : 0.05;
+      p.vx += G.wind * W_BASE / p.mass * windScale;
       p.x  += p.vx;
       p.y  += p.vy;
 
@@ -1149,18 +1187,21 @@ function runDeathSequence(player, done) {
 
       // Mushroom cloud for nuke-tier
       if (detonWeapon.mushroom) {
-        var wId = detonR >= 200 ? 'mega-nuke' : detonR >= 110 ? 'nuke' : 'baby-nuke';
+        var wId = detonR >= 200 ? 'nuke-xl' : detonR >= 110 ? 'nuke' : 'nuke-sm';
         spawnMushroomCloud(player.x, player.y, wId);
       }
 
       drawExplosion(player.x, player.y, detonR, function() {
-        // Step 4: Terrain charring
+        // Step 4: Terrain charring (visual) + permanent scorch crater
         if (G.terrain_charred) {
           for (var dx = -15; dx <= 15; dx++) {
             var col = Math.round(player.x) + dx;
             if (col >= 0 && col < G.canvas.width) G.terrain_charred[col] = 1;
           }
         }
+        // Leave a small permanent crater/scorch mark regardless of weapon size
+        Terrain.carve(player.x, player.y, 12);
+        checkMineSupport();
 
         // Step 5: Remove tank (mark all roster tanks dead)
         player.tankRoster.forEach(function(t) { t.hp = 0; t.alive = false; });
