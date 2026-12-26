@@ -488,7 +488,7 @@ function renderHelpTab(tab) {
         return '<tr class="help-weapon-row" data-weapon-id="' + w.id + '"><td>' + w.name + '</td><td>' +
           (w.unlimited ? 'Free' : '$' + w.cost) + '</td><td>' +
           dmgRating(w.damage || w.mineDamage) + '</td><td>' +
-          radRating(w.radius || (w.mineRadius || 0) || (w.sweepRadius || 0)) + '</td><td>' +
+          (w.sweep ? '—' : radRating(w.radius || w.mineRadius || 0)) + '</td><td>' +
           (w.desc || '') + '</td></tr>';
       }
 

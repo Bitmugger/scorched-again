@@ -379,9 +379,6 @@ export function hasDemoAnimation(weapon) {
   if (!weapon) return false;
   // Utility/passive items: no demo
   if (weapon.utility) return false;
-  // Terrain-only: no live projectile demo makes sense
-  if (weapon.fill) return false;
-  if (weapon.mudFlow) return false;
-  // Everything else fired is demonstrable
+  // All fired weapons now have a demo (fill/mudFlow show post-impact animation)
   return true;
 }
