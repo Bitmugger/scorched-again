@@ -17,6 +17,7 @@
       <span id="top-battle-name"></span>
       <span id="top-round"></span>
       <span id="top-turn-cycle"></span>
+      <span id="top-kill-reward"></span>
     </div>
     <div id="top-bar-centre" id="top-player-tiles"></div>
     <div id="top-bar-right">
@@ -397,6 +398,13 @@
           </label>
           <label>Max tanks on screen
             <input type="number" id="opt-max-tanks" min="2" max="40" value="6">
+          </label>
+          <label>Rewards
+            <select id="opt-reward-mode">
+              <option value="fixed" selected>Fixed ($1,000)</option>
+              <option value="progressive-kills">Progressive (kills)</option>
+              <option value="progressive-rounds">Progressive (rounds)</option>
+            </select>
           </label>
           <label>Interest rate (%)
             <input type="number" id="opt-interest-rate" min="0" max="20" value="5">

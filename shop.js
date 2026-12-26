@@ -25,10 +25,7 @@ export function applyPayouts(players, survivors, killers, interestRate) {
       player.cash += 200;
     });
 
-    killers.forEach(({ killer }) => {
-      const p = players.find(p => p.id === killer);
-      if (p) p.cash += 500;
-    });
+    // Kill rewards are paid immediately on kill (see applySplashDamage in game.js)
   }
 
   // Attempt to buy a weapon for a player.

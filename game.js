@@ -996,6 +996,9 @@ import {
     G.weaponPriceInflation = document.getElementById('opt-price-inflation').value === 'on';
     G.weaponPrices         = {};
     G.scoreMode            = document.getElementById('opt-score-mode').value;
+    G.rewardMode           = document.getElementById('opt-reward-mode')?.value || 'fixed';
+    G.killReward           = 1000;
+    G.killCount            = 0;
     G.roundPurchases       = {};
 
     // Validate maxTanksOnScreen vs player count
@@ -1228,6 +1231,10 @@ import {
     G.wind = randomInitialWind();
     G.killedThisRound = [];
     G.activeMines     = [];
+    // Progressive (rounds): update kill reward each round
+    if (G.rewardMode === 'progressive-rounds') {
+      G.killReward = Math.min(1000 + (G.round - 1) * 100, 5000);
+    }
     initParticles();
     G.balloons        = [];
     G.floatingMessages = [];
@@ -1649,6 +1656,7 @@ import {
     document.getElementById('top-battle-name').textContent = G.battleName ? 'Battle: ' + G.battleName : '';
     document.getElementById('top-round').textContent = 'Round ' + G.turnCycle;
     document.getElementById('top-turn-cycle').textContent = G.turnCycle > 1 ? 'Cycle ' + G.turnCycle : '';
+    document.getElementById('top-kill-reward').textContent = 'Kill: $' + (G.killReward || 1000).toLocaleString();
 
     var centre = document.getElementById('top-bar-centre');
     centre.innerHTML = '';

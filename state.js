@@ -36,6 +36,9 @@ export const G = {
   weaponPrices: {},
   roundPurchases: {},
   scoreMode: 'kills',
+  rewardMode: 'fixed',      // 'fixed' | 'progressive-kills' | 'progressive-rounds'
+  killReward: 1000,         // current reward per kill (updated dynamically)
+  killCount: 0,             // total kills this battle (for progressive-kills)
   turnCycle: 1,
   turnsThisCycle: 0,
   livingAtCycleStart: 0,
