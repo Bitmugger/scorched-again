@@ -1,0 +1,791 @@
+// Scorched Again — in-game UI overlays and menus
+// Extracted from game.js as part of #105 modularisation.
+//
+// Contains: surrender dialog, settings panel, save/load, help system,
+// equipment overlays, FSC solver, passive equipment selector.
+
+import * as Weapons from './weapons.js';
+import * as AI from './ai.js';
+import * as Shop from './shop.js';
+import * as Terrain from './terrain.js';
+import * as Physics from './physics.js';
+import { G } from './state.js';
+import { redraw, drawWindsock, generateBackground } from './renderer.js';
+import { drawExplosion } from './animations.js';
+import {
+  snapTanksToTerrain, findTankAt,
+  endRound, evolveWind, advanceToLivingPlayer, showHUD,
+  startRound, startGameLoop, randomInitialWind, updateWindDisplay,
+  checkMineProximity, updateAimDisplay, updatePowerCap,
+} from './game.js';
+
+// ── Surrender logic ───────────────────────────────────────────────────────
+const SURRENDER_REMARKS = [
+  "Rumour has it cowards live longer. Sometimes.",
+  "Your enemies will tell this story for years.",
+  "Tactical retreat. That's what we'll call it.",
+  "Bold move — mostly in a 'completely wrong direction' kind of way.",
+  "History is written by the survivors. You will not be writing it.",
+  "Every legend needs a cautionary tale. Congratulations.",
+  "On the bright side, you can't do worse next time.",
+  "They say discretion is the better part of valour. They are wrong.",
+  "Your tank thanks you. It was not looking forward to the explosion.",
+  "Statistical inevitability finally catches up.",
+  "Even the most glorious defeat beats this. Usually.",
+  "Some call it strategy. Others call it Thursday.",
+  "Future generations will not speak of this. By choice.",
+  "Wise? Possibly. Impressive? Absolutely not.",
+  "The battlefield salutes your departure with indifference.",
+  "An elegant solution to the problem of trying.",
+  "Your tank's feelings have been recorded. They are complicated.",
+];
+
+function onSurrender() {
+  if (G.state !== 'AIM') return;
+
+  const living  = G.players.filter(p => p.alive);
+  const others  = living.filter(p => p.id !== G.players[G.activeIdx].id);
+  const remark  = SURRENDER_REMARKS[Math.floor(Math.random() * SURRENDER_REMARKS.length)];
+  let full;
+
+  if (others.length === 1) {
+    full = `${remark} This hands the win to ${others[0].name}. Hope it was worth it.`;
+  } else if (others.length === 0) {
+    full = `${remark} Nobody wins. Everyone loses. Impressive achievement.`;
+  } else {
+    full = remark;
+  }
+
+  document.getElementById('surrender-remark').textContent = full;
+  document.getElementById('surrender-dialog').classList.remove('hidden');
+}
+
+// ── In-game settings panel ────────────────────────────────────────────────
+const WIND_PRESETS_S = { none: [0,0], mild: [0,30], strong: [10,60], gale: [30,100] };
+
+function openSettingsPanel() {
+  if (G.state !== 'AIM') return;
+
+  // Populate player rows
+  const rows = document.getElementById('settings-player-rows');
+  rows.innerHTML = '';
+  G.players.forEach((p, i) => {
+    const row = document.createElement('div');
+    row.className = 'player-row';
+
+    const label = document.createElement('span');
+    label.textContent = p.name;
+    label.style.flex  = '1';
+    label.style.color = p.colour;
+
+    const sel = document.createElement('select');
+    [{ v: 'human', l: 'Human' }, ...AI.list().map(a => ({ v: a.id, l: a.label }))]
+      .forEach(opt => {
+        const o = document.createElement('option');
+        o.value = opt.v; o.textContent = opt.l;
+        if ((p.aiType || 'human') === opt.v) o.selected = true;
+        sel.appendChild(o);
+      });
+    sel.dataset.playerIdx = i;
+
+    row.appendChild(label);
+    row.appendChild(sel);
+    rows.appendChild(row);
+  });
+
+  // Populate wind preset — find which preset matches current min/max (if any)
+  const windSel = document.getElementById('settings-wind-preset');
+  const matchW  = Object.entries(WIND_PRESETS_S).find(
+    ([, v]) => v[0] === G.windMinKmh && v[1] === G.windMaxKmh
+  );
+  windSel.value = matchW ? matchW[0] : 'custom';
+  document.getElementById('settings-wind-min').value = G.windMinKmh;
+  document.getElementById('settings-wind-max').value = G.windMaxKmh;
+  document.getElementById('settings-wind-custom')
+    .classList.toggle('hidden', windSel.value !== 'custom');
+
+  // Populate gravity preset
+  const gravSel = document.getElementById('settings-gravity-preset');
+  const knownG  = ['1.62','9.8','19.6','24.8'];
+  gravSel.value = knownG.includes(String(G.gravity)) ? String(G.gravity) : 'custom';
+  document.getElementById('settings-gravity-ms2').value = G.gravity;
+  document.getElementById('settings-gravity-custom')
+    .classList.toggle('hidden', gravSel.value !== 'custom');
+
+  document.getElementById('settings-overlay').classList.remove('hidden');
+}
+
+function applySettings() {
+  // Apply player type changes
+  document.getElementById('settings-player-rows').querySelectorAll('select').forEach(sel => {
+    const i = parseInt(sel.dataset.playerIdx, 10);
+    G.players[i].aiType = sel.value !== 'human' ? sel.value : null;
+  });
+
+  // Apply wind changes
+  const windSel = document.getElementById('settings-wind-preset').value;
+  if (windSel !== 'custom') {
+    const p  = WIND_PRESETS_S[windSel] || [0, 30];
+    G.windMinKmh = p[0]; G.windMaxKmh = p[1];
+  } else {
+    G.windMinKmh = Math.max(0, parseInt(document.getElementById('settings-wind-min').value,  10) || 0);
+    G.windMaxKmh = Math.max(G.windMinKmh, parseInt(document.getElementById('settings-wind-max').value, 10) || 30);
+  }
+  // Reroll wind immediately with new settings
+  G.wind = randomInitialWind();
+  updateWindDisplay();
+  drawWindsock();
+
+  // Apply gravity changes
+  const gravSel = document.getElementById('settings-gravity-preset').value;
+  G.gravity = gravSel === 'custom'
+    ? Math.max(0.1, parseFloat(document.getElementById('settings-gravity-ms2').value) || 9.8)
+    : parseFloat(gravSel);
+
+  document.getElementById('settings-overlay').classList.add('hidden');
+  redraw();
+}
+
+function executeSurrender() {
+  if (G.state !== 'AIM') return;
+  G.state = 'FIRE';
+  document.getElementById('hud').classList.add('inactive');
+
+  const player = G.players[G.activeIdx];
+  player.hp = 0;
+  G.killedThisRound.push({ killer: null, victim: player.id });
+  player.killHistory = player.killHistory || [];
+  player.killHistory.push({ killedBy: 'Surrender', inRound: G.round, inCycle: G.turnCycle });
+
+  player.tankRoster.forEach(function(t) { t.hp = 0; t.alive = false; });
+  player._deathProcessed = true;
+  drawExplosion(player.x, player.y, 30, () => {
+    snapTanksToTerrain();
+    const living = G.players.filter(p => p.alive);
+    if (living.length <= 1) {
+      endRound(living[0] || null);
+    } else {
+      evolveWind();
+      G.activeIdx = (G.activeIdx + 1) % G.players.length;
+      advanceToLivingPlayer();
+      G.state = 'AIM';
+      showHUD();
+    }
+  });
+}
+// ── Save / Load ───────────────────────────────────────────────────────────
+function saveGame() {
+  const save = {
+    v:              1,
+    battleName:     G.battleName,
+    savedAt:        new Date().toISOString(),
+    savedRound:     G.round,
+    tanksPerPlayer: G.tanksPerPlayer,
+    gravity:        G.gravity,
+    windMinKmh:     G.windMinKmh,
+    windMaxKmh:     G.windMaxKmh,
+    terrainProfile: G.terrainProfile,
+    players: G.players.map(p => ({
+      id:        p.id,
+      name:      p.name,
+      aiType:    p.aiType,
+      colour:    p.colour,
+      score:     p.score,
+      lives:     p.lives,
+      cash:      p.cash,
+      inventory: { ...p.inventory },
+    })),
+  };
+
+  const saves = JSON.parse(localStorage.getItem(SAVE_KEY) || '[]');
+  saves.unshift(save);
+  saves.splice(10); // keep latest 10
+  localStorage.setItem(SAVE_KEY, JSON.stringify(saves));
+
+  const btn = document.getElementById('save-game-btn');
+  btn.textContent = '✓ Saved';
+  setTimeout(() => { btn.textContent = 'Save Game'; }, 2000);
+}
+
+function getSaves() {
+  return JSON.parse(localStorage.getItem(SAVE_KEY) || '[]');
+}
+
+function renderSaveList() {
+  const saves  = getSaves();
+  const list   = document.getElementById('save-list');
+  list.innerHTML = '';
+
+  if (!saves.length) {
+    list.innerHTML = '<div class="save-empty">No saved games found.</div>';
+    return;
+  }
+
+  saves.forEach((save, i) => {
+    const entry  = document.createElement('div');
+    entry.className = 'save-entry';
+
+    const when  = new Date(save.savedAt).toLocaleString(undefined, {
+      month: 'short', day: 'numeric', year: 'numeric',
+      hour: 'numeric', minute: '2-digit',
+    });
+
+    entry.innerHTML = `
+      <div class="save-info">
+        <strong>${save.battleName || 'Untitled Battle'}</strong>
+        <span>${when} · After battle ${save.savedRound} · ${save.tanksPerPlayer || '?'} tank${save.tanksPerPlayer !== 1 ? 's' : ''} each</span>
+      </div>
+      <div class="save-actions">
+        <button class="load-btn">Load</button>
+        <button class="delete-btn">×</button>
+      </div>`;
+
+    entry.querySelector('.load-btn').addEventListener('click', () => doLoadGame(save));
+    entry.querySelector('.delete-btn').addEventListener('click', () => {
+      const all = getSaves();
+      all.splice(i, 1);
+      localStorage.setItem(SAVE_KEY, JSON.stringify(all));
+      renderSaveList();
+    });
+
+    list.appendChild(entry);
+  });
+}
+
+function doLoadGame(save) {
+  G.battleName      = save.battleName    || '';
+  G.round           = save.savedRound + 1; // start the next round
+  G.tanksPerPlayer  = save.tanksPerPlayer || 3;
+  G.gravity         = save.gravity;
+  G.windMinKmh      = save.windMinKmh;
+  G.windMaxKmh      = save.windMaxKmh;
+  G.terrainProfile  = save.terrainProfile;
+
+  G.players = save.players.map(p => ({
+    ...p,
+    hp:               100,
+    shield:           0,
+    lives:            p.lives !== undefined ? p.lives : G.tanksPerPlayer,
+    x:                0,
+    y:                0,
+    aiMemory:         {},
+    lastAttacker:     null,
+    _preferredTarget: null,
+  }));
+
+  document.getElementById('menu-overlay').classList.add('hidden');
+  document.getElementById('save-list').classList.add('hidden');
+  startGameLoop();
+  generateBackground();
+  startRound();
+}
+// ── Help system ───────────────────────────────────────────────────────────
+function openHelp(tab) {
+  const overlay = document.getElementById('help-overlay');
+  overlay.classList.remove('hidden');
+  renderHelpTab(tab || 'overview');
+
+  document.querySelectorAll('.help-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.help-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderHelpTab(btn.dataset.tab);
+    });
+  });
+}
+
+function renderHelpTab(tab) {
+  const el = document.getElementById('help-content');
+  if (tab === 'overview') {
+    el.innerHTML = `
+      <p>Scorched Again is a turn-based artillery game. Players take turns aiming and firing at each other. The last tank standing wins the battle.</p>
+      <h3>How it works</h3>
+      <ul style="margin:8px 0 0 16px;line-height:1.8">
+        <li><strong>Turn</strong> — one player aims and fires once</li>
+        <li><strong>Round</strong> — every living player takes one turn (a full cycle)</li>
+        <li><strong>Battle</strong> — all rounds until one player (or none) is left standing</li>
+      </ul>
+      <p style="margin-top:8px">Each player has a number of tanks (lives). Lose a tank each time you are eliminated in a battle. The match continues with new battles until only one player has tanks remaining.</p>
+      <h3>Controls</h3>
+      <ul style="margin:8px 0 0 16px;line-height:1.8">
+        <li>Arrow Left/Right — adjust aim angle</li>
+        <li>Arrow Up/Down — adjust power</li>
+        <li>Space — fire</li>
+        <li>Click the angle display — flip direction</li>
+        <li>Shop button — buy/sell equipment between turns</li>
+      </ul>
+      <h3>Economy</h3>
+      <p>Earn cash by killing enemies (+$500) and surviving a battle (+$200). Spend it at the Shop on weapons and equipment.</p>`;
+  } else if (tab === 'environments') {
+    el.innerHTML = `
+      <p>Choose an environment preset to set terrain, weather, and battlefield conditions in one click. Select <strong>Custom</strong> to mix and match in Advanced Settings.</p>
+      <h3>Classic</h3>
+      <p><em>Rolling hills, blue skies, and a gentle breeze. The ideal proving ground.</em></p>
+      <p>Hilly terrain with moderate elevation changes. Mild wind keeps shots predictable. A clean, balanced battlefield for learning the game or settling grudges without excuses.</p>
+      <h3>Mountain Siege</h3>
+      <p><em>Dramatic peaks, howling gales, and storm clouds. Tactical positioning is everything.</em></p>
+      <p>Towering asymmetric peaks force players into awkward angles. Strong, shifting winds punish careless aim. Storm clouds obscure the sky. Holding the high ground matters until someone caves it out from under you.</p>
+      <h3>Canyon Duel</h3>
+      <p><em>Deep ravines and sunny skies. Find the high ground or die trying.</em></p>
+      <p>Steep-walled canyons split the battlefield. Shots from the canyon floor have to clear the walls. The high plateaus offer range and visibility at the cost of exposure. Wind is gentle but terrain is unforgiving.</p>
+      <h3>Night Raid</h3>
+      <p><em>Darkness, stars, and a stiff crosswind. Your enemies are out there somewhere.</em></p>
+      <p>Hilly terrain under a starfield with no cloud cover. Strong wind drifts shots sideways in the dark. No rain, no clouds, just the occasional twinkle and the sound of incoming ordnance.</p>
+      <h3>Wasteland</h3>
+      <p><em>A scorched, cratered plain under a cold night sky. Someone already had a bad day here.</em></p>
+      <p>Flat plains terrain offers no cover. The battlefield is pre-cratered before the battle starts, creating improvised cover and hazard in equal measure. Stars overhead, mild wind, no clouds.</p>
+      <h3>Chaos</h3>
+      <p><em>Total madness. Violent storms, wrapping shots, and a pre-battle bombardment.</em></p>
+      <p>Jagged chaos terrain with no flat ground. Gale-force winds constantly evolving. Heavy storm clouds. Shots wrap around the screen edges. The terrain is pre-cratered. Bring a plan and abandon it immediately.</p>
+      <h3>Alien Front</h3>
+      <p><em>Jagged alien mountains, airless sky, and shots that wrap the globe.</em></p>
+      <p>Dramatic mountain terrain under a star-filled alien sky. No atmosphere means no clouds, no debris. Gale-force winds from some alien magnetism. Shots wrap at both edges. The landscape is pre-cratered before battle.</p>`;
+  } else if (tab === 'scoring') {
+    el.innerHTML = `
+      <p>Three scoring modes are available. Points are tallied at the end of each battle.</p>
+      <ul style="margin:8px 0 0 16px;line-height:1.8">
+        <li><strong>Battle Wins</strong> — 1 point for winning a battle (default)</li>
+        <li><strong>Kills</strong> — 10 points per enemy tank destroyed</li>
+        <li><strong>Kills + Bonuses</strong> — 10 pts per kill, 5 pts for surviving a battle, 25 pts for a balloon hit</li>
+      </ul>`;
+  } else if (tab === 'weapons') {
+    function dmgRating(d) {
+      if (!d || d <= 0) return '-';
+      if (d <= 30) return 'Weak';
+      if (d <= 60) return 'Moderate';
+      if (d <= 150) return 'Strong';
+      return 'Devastating';
+    }
+    function radRating(r) {
+      if (!r || r <= 0) return 'None';
+      if (r <= 20) return 'Small';
+      if (r <= 50) return 'Medium';
+      if (r <= 120) return 'Large';
+      return 'Massive';
+    }
+    function weaponDesc(w) {
+      if (w.bounce) return 'Bounces off walls and ceiling';
+      if (w.warheads) return 'Splits into ' + w.warheads + ' sub-missiles at apex';
+      if (w.napalm) return 'Liquid fire flows downhill, burning everything it touches';
+      if (w.fill) return 'Fills terrain instead of carving it';
+      if (w.mudFlow) return 'Mud flow fills low terrain';
+      if (w.burrow) return 'Burrows into ground before detonating';
+      if (w.betty) return 'Bounces after impact, chaining explosions';
+      if (w.mushroom) return 'Nuclear blast with mushroom cloud';
+      if (w.mineField) return 'Splits at apex, embeds ' + w.mineCount + ' mines in terrain';
+      if (w.sweep) return 'Clears nearby mines without terrain damage';
+      if (w.chute) return 'Passive: reduces fall damage when equipped';
+      if (w.repairHp) return 'Restores ' + (w.repairHp >= 100 ? 'full' : 'some') + ' tank HP';
+      if (w.shieldHp) return (w.deflects ? 'Deflects projectiles; ' : '') + 'Absorbs incoming damage';
+      if (w.recharge) return 'Recharges shield energy';
+      if (w.moves) return 'Allows tank repositioning before firing';
+      if (w.roller) return 'Rolls downhill after impact';
+      return 'Standard explosive projectile';
+    }
+
+    var allWeapons = [{ id: 'baby-missile', ...Weapons.get('baby-missile'), unlimited: true }]
+      .concat(Weapons.shopList());
+
+    var rows = allWeapons.map(function(w) {
+      return '<tr><td>' + w.name + '</td><td>' +
+        (w.unlimited ? 'Free' : '$' + w.cost) + '</td><td>' +
+        dmgRating(w.damage || w.mineDamage) + '</td><td>' +
+        radRating(w.radius || (w.mineRadius ? w.mineRadius : 0) || (w.sweepRadius ? w.sweepRadius : 0)) + '</td><td>' +
+        weaponDesc(w) + '</td></tr>';
+    }).join('');
+    el.innerHTML = '<table><tr><th>Weapon</th><th>Cost</th><th>Damage</th><th>Radius</th><th>Effect</th></tr>' + rows + '</table>';
+  } else if (tab === 'history') {
+    var history = [];
+    try { history = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); } catch (e) {}
+    if (!history.length) {
+      el.innerHTML = '<p>No match history yet. Complete a match to see results here.</p>';
+    } else {
+      var rows2 = history.slice(0, 10).map(function(h) {
+        var d = new Date(h.date);
+        var dateStr = d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        var playerList = (h.players || []).map(function(p) {
+          return p.name + ' (' + p.score + 'pt, ' + p.kills + 'k)';
+        }).join(', ');
+        return '<tr><td>' + dateStr + '</td><td>' + (h.battleName || 'Untitled') + '</td><td>' +
+          (h.winner || 'Draw') + '</td><td>' + playerList + '</td></tr>';
+      }).join('');
+      el.innerHTML = '<table><tr><th>Date</th><th>Battle</th><th>Winner</th><th>Players</th></tr>' + rows2 + '</table>';
+    }
+  }
+}
+function openEquipmentOverlay(player) {
+  const overlay = document.getElementById('equipment-overlay');
+  const itemsEl = document.getElementById('equipment-items');
+  overlay.classList.remove('hidden');
+
+  function refresh() {
+    itemsEl.innerHTML = '';
+    // List utility items that have repairHp, fuel, shields, recharge, or FSC
+    const usableItems = Object.keys(player.inventory).filter(id => {
+      const w = Weapons.get(id);
+      return w && w.utility && (w.repairHp || w.moves || w.shieldHp || w.recharge || w.fsc);
+    });
+
+    if (usableItems.length === 0) {
+      itemsEl.innerHTML = '<p style="opacity:0.6;font-size:0.85em">No usable equipment available.</p>';
+      return;
+    }
+
+    usableItems.forEach(id => {
+      const w = Weapons.get(id);
+      const qty = player.inventory[id] || 0;
+      const div = document.createElement('div');
+      div.className = 'equip-item';
+
+      div.innerHTML = `<span class="item-name">${w.name}</span><span class="item-qty">x${qty}</span>`;
+
+      const useBtn = document.createElement('button');
+      useBtn.textContent = 'Use';
+
+      if (w.repairHp) {
+        useBtn.disabled = qty <= 0 || player.hp >= 100;
+        useBtn.addEventListener('click', () => {
+          if (player.hp >= 100) return;
+          player.hp = Math.min(100, player.hp + w.repairHp);
+          Shop.consume(player, id);
+          document.getElementById('player-health').textContent = `HP: ${player.hp}`;
+          updatePowerCap(player);
+          refresh();
+        });
+      } else if (w.moves) {
+        useBtn.disabled = qty <= 0;
+        useBtn.addEventListener('click', () => {
+          document.getElementById('equipment-overlay').classList.add('hidden');
+          startFuelMove(player, w);
+        });
+      } else if (w.shieldHp) {
+        useBtn.disabled = qty <= 0 || player.shield >= w.shieldHp;
+        useBtn.addEventListener('click', () => {
+          player.shield = w.shieldHp;
+          player.deflector = !!w.deflects;
+          Shop.consume(player, id);
+          refresh();
+        });
+      } else if (w.recharge) {
+        useBtn.disabled = qty <= 0 || player.shield <= 0;
+        useBtn.addEventListener('click', () => {
+          player.shield = Math.min(player.shield + w.recharge, 100);
+          Shop.consume(player, id);
+          refresh();
+        });
+      } else if (w.fsc) {
+        useBtn.disabled = qty <= 0 || G.fscUsedThisTurn;
+        if (G.fscUsedThisTurn) useBtn.title = 'Already used this turn';
+        useBtn.addEventListener('click', () => {
+          G.fscWeaponId = id;
+          document.getElementById('equipment-overlay').classList.add('hidden');
+          enterFscTargetPick(player);
+        });
+      } else {
+        useBtn.disabled = true;
+      }
+      div.appendChild(useBtn);
+
+      // Repair Max button for standard repair kits
+      if (w.repairHp && w.repairHp < 100 && qty > 1) {
+        const maxBtn = document.createElement('button');
+        maxBtn.textContent = 'Repair Max';
+        maxBtn.disabled = player.hp >= 100;
+        maxBtn.addEventListener('click', () => {
+          if (player.hp >= 100) return;
+          const kitsNeeded = Math.ceil((100 - player.hp) / w.repairHp);
+          const available = player.inventory[id] || 0;
+          const toUse = Math.min(kitsNeeded, available);
+          for (let i = 0; i < toUse; i++) {
+            player.hp = Math.min(100, player.hp + w.repairHp);
+            Shop.consume(player, id);
+          }
+          document.getElementById('player-health').textContent = `HP: ${player.hp}`;
+          updatePowerCap(player);
+          refresh();
+        });
+        div.appendChild(maxBtn);
+      }
+
+      itemsEl.appendChild(div);
+    });
+  }
+
+  refresh();
+}
+
+// ── Fuel can movement state (now in G) ──────────────────────────────────
+
+function startFuelMove(player, fuelItem) {
+  var PX_PER_M = G.canvas.width / 1000;
+  G.fuelMoving = true;
+  G.fuelUsed = 0;
+  G.fuelMax = fuelItem.moves * PX_PER_M;
+
+  // Consume the fuel can
+  Shop.consume(player, 'fuel');
+
+  // Show movement hint
+  G.floatingMessages.push({
+    text: 'Use arrow keys to move. ' + fuelItem.moves + 'm available.',
+    x: player.x,
+    y: player.y - 60,
+    age: 0,
+    maxAge: 180,
+    colour: '#44ccff',
+  });
+  redraw();
+}
+
+function handleFuelMove(player, direction) {
+  if (!G.fuelMoving) return;
+  var PX_PER_M = G.canvas.width / 1000;
+  var stepPx = 5 * PX_PER_M;
+  var remaining = G.fuelMax - G.fuelUsed;
+  if (remaining <= 0) return;
+
+  var movePx = Math.min(stepPx, remaining);
+  player.x += direction * movePx;
+  // Clamp to canvas
+  player.x = Math.max(20, Math.min(G.canvas.width - 20, player.x));
+  player.y = Terrain.groundAt(player.x) - 8;
+  G.fuelUsed += movePx;
+
+  // Check mine proximity at new position
+  checkMineProximity();
+
+  updateAimDisplay();
+  redraw();
+
+  if (G.fuelUsed >= G.fuelMax) {
+    endFuelMove();
+  }
+}
+
+function endFuelMove() {
+  G.fuelMoving = false;
+  G.fuelUsed = 0;
+  G.fuelMax = 0;
+}
+
+// ── FSC target-pick and solution-finding ─────────────────────────────────
+function enterFscTargetPick(player) {
+  G.fscPicking = true;
+  G.canvas.style.cursor = 'crosshair';
+
+  G.floatingMessages.push({
+    text: 'Click a tank to target',
+    x: G.canvas.width / 2,
+    y: 40,
+    age: 0,
+    maxAge: 300,
+    colour: '#44ccff',
+  });
+  redraw();
+
+  // One-shot click handler
+  function onCanvasClick(e) {
+    if (!G.fscPicking) { G.canvas.removeEventListener('click', onCanvasClick); return; }
+    const rect = G.canvas.getBoundingClientRect();
+    const mx = (e.clientX - rect.left) * (G.canvas.width / rect.width);
+    const my = (e.clientY - rect.top) * (G.canvas.height / rect.height);
+
+    // Find closest living tank within 20 px click radius
+    // Find closest living tank within click radius
+    const targetResult = findTankAt(mx, my, 30);
+    const target = targetResult ? targetResult.player : null;
+
+    if (!target) return; // clicked empty space, stay in pick mode
+
+    G.canvas.removeEventListener('click', onCanvasClick);
+    G.canvas.style.cursor = '';
+    G.fscPicking = false;
+    G.fscUsedThisTurn = true;
+    runFscSolver(player, target);
+  }
+
+  G.canvas.addEventListener('click', onCanvasClick);
+
+  // Escape cancels
+  function onEscCancel(e) {
+    if (e.key === 'Escape' && G.fscPicking) {
+      G.fscPicking = false;
+      G.canvas.style.cursor = '';
+      G.canvas.removeEventListener('click', onCanvasClick);
+      document.removeEventListener('keydown', onEscCancel);
+    }
+  }
+  document.addEventListener('keydown', onEscCancel);
+}
+
+function runFscSolver(player, target) {
+  const fsc = Weapons.get(G.fscWeaponId);
+  if (!fsc) return;
+
+  const PX_PER_M = G.canvas.width / 1000;
+  const weaponId = document.getElementById('weapon-select').value;
+  const weapon   = Weapons.get(weaponId) || Weapons.get('baby-missile');
+  const hitRadius = (weapon.radius || 18) * PX_PER_M;
+
+  // Noise bounds for this tier (wind in km/h, pos in metres)
+  const windNoiseKmh = fsc.fscNoise.wind;
+  const posNoiseM    = fsc.fscNoise.pos;
+  const tries        = fsc.fscTries;
+
+  // Convert wind noise from km/h to internal wind units (70 = 100 km/h)
+  const windNoiseInternal = windNoiseKmh * 70 / 100;
+
+  let bestSolution = null;
+
+  for (let attempt = 0; attempt < tries; attempt++) {
+    // Sample noisy wind and target position
+    const noisyWind = G.wind + (Math.random() * 2 - 1) * windNoiseInternal;
+    const noisyTargetX = target.x + (Math.random() * 2 - 1) * posNoiseM * PX_PER_M;
+    const noisyTargetY = target.y;
+
+    // Try a range of angles and powers
+    for (let angleDeg = 10; angleDeg <= 170; angleDeg += 2) {
+      for (let power = 10; power <= 100; power += 2) {
+        // Cap power at player HP
+        if (power > Math.max(20, player.hp)) continue;
+
+        let impactX = null, impactY = null;
+        let blocked = false;
+
+        Physics.simulate({
+          x: player.x, y: player.y,
+          angleDeg, power,
+          wind: noisyWind, gravity: G.gravity,
+          canvasWidth: G.canvas.width, canvasHeight: G.canvas.height,
+          onStep(px, py) {
+            // Check terrain collision
+            const groundY = Terrain.groundAt(px);
+            if (py >= groundY) {
+              impactX = px;
+              impactY = py;
+              // Check if this impact is near the target
+              const dx = px - noisyTargetX;
+              const dy = py - noisyTargetY;
+              const dist = Math.sqrt(dx * dx + dy * dy);
+              if (dist > hitRadius) blocked = true;
+              return false; // stop simulation
+            }
+            // Off-screen checks
+            if (px < -50 || px > G.canvas.width + 50 || py > G.canvas.height + 100) {
+              blocked = true;
+              return false;
+            }
+          }
+        });
+
+        if (impactX !== null && !blocked) {
+          const dx = impactX - noisyTargetX;
+          const dy = impactY - noisyTargetY;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist <= hitRadius) {
+            bestSolution = { angleDeg, power };
+            break;
+          }
+        }
+      }
+      if (bestSolution) break;
+    }
+    if (bestSolution) break;
+  }
+
+  if (bestSolution) {
+    // Set the angle and power sliders
+    G.aimInternal = bestSolution.angleDeg;
+    updateAimDisplay();
+    const powerEl = document.getElementById('power');
+    powerEl.value = bestSolution.power;
+    document.getElementById('power-value').textContent = bestSolution.power;
+
+    // Consume one FSC item
+    Shop.consume(player, G.fscWeaponId);
+
+    G.floatingMessages.push({
+      text: 'Solution found!',
+      x: player.x,
+      y: player.y - 60,
+      age: 0,
+      maxAge: 120,
+      colour: '#44ff88',
+    });
+  } else {
+    G.floatingMessages.push({
+      text: 'No solution found',
+      x: player.x,
+      y: player.y - 60,
+      age: 0,
+      maxAge: 120,
+      colour: '#ff6644',
+    });
+  }
+
+  G.fscWeaponId = null;
+  redraw();
+}
+
+// ── Passive equipment overlay (parachutes) ──────────────────────────────
+function openPassiveEquipOverlay(player) {
+  const overlay = document.getElementById('passive-equip-overlay');
+  const itemsEl = document.getElementById('passive-equip-items');
+  overlay.classList.remove('hidden');
+
+  itemsEl.innerHTML = '';
+
+  // Find owned parachute types
+  const chuteTypes = Object.keys(player.inventory).filter(id => {
+    const w = Weapons.get(id);
+    return w && w.chute;
+  });
+
+  // "None" option
+  const noneRow = document.createElement('div');
+  noneRow.className = 'passive-equip-row';
+  const noneLabel = document.createElement('label');
+  const noneRadio = document.createElement('input');
+  noneRadio.type = 'radio';
+  noneRadio.name = 'passive-chute';
+  noneRadio.value = '';
+  noneRadio.checked = !player.activeChuteId;
+  noneRadio.addEventListener('change', () => { player.activeChuteId = null; });
+  noneLabel.appendChild(noneRadio);
+  noneLabel.appendChild(document.createTextNode(' None'));
+  noneRow.appendChild(noneLabel);
+  itemsEl.appendChild(noneRow);
+
+  chuteTypes.forEach(id => {
+    const w = Weapons.get(id);
+    const qty = player.inventory[id] || 0;
+    const row = document.createElement('div');
+    row.className = 'passive-equip-row';
+    const label = document.createElement('label');
+    const radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = 'passive-chute';
+    radio.value = id;
+    radio.checked = player.activeChuteId === id;
+    radio.addEventListener('change', () => { player.activeChuteId = id; });
+    label.appendChild(radio);
+    label.appendChild(document.createTextNode(` ${w.name} (x${qty})`));
+    row.appendChild(label);
+    itemsEl.appendChild(row);
+  });
+
+  if (chuteTypes.length === 0) {
+    const msg = document.createElement('p');
+    msg.style.opacity = '0.6';
+    msg.style.fontSize = '0.85em';
+    msg.textContent = 'No parachutes in inventory. Buy some at the Shop.';
+    itemsEl.appendChild(msg);
+  }
+}
+
+export {
+  onSurrender, openSettingsPanel, applySettings, executeSurrender,
+  saveGame, getSaves, renderSaveList, doLoadGame,
+  openHelp, openEquipmentOverlay, startFuelMove, handleFuelMove, endFuelMove,
+  enterFscTargetPick, runFscSolver, openPassiveEquipOverlay,
+};

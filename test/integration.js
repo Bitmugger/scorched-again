@@ -303,19 +303,29 @@ function createMockBrowser(elementValues) {
 // Strip ES module syntax for vm compatibility
 function stripModuleSyntax(code) {
   code = code.replace(/^export\s+default\s+/gm, '');
+  // Strip export { ... } blocks (possibly multi-line)
+  code = code.replace(/^export\s*\{[^}]*\}\s*;?\s*$/gms, '');
   code = code.replace(/^export\s+/gm, '');
+  // Strip single-line imports
   code = code.replace(/^import\s+.*?from\s+['"][^'"]*['"]\s*;?\s*$/gm, '');
+  // Strip multi-line imports: import { ... } from '...';
+  code = code.replace(/^import\s*\{[^}]*\}\s*from\s+['"][^'"]*['"]\s*;?\s*$/gms, '');
   return code;
 }
 
 // Namespace assignments to append after stripping ES module syntax
 const NAMESPACE_SHIMS = {
-  'weapons.js': 'var Weapons = { get, shopList, damageAt, getPrice, setPriceOverride, clearPriceOverrides };',
-  'terrain.js': 'var Terrain = { generate, drawGround, carve, fill, groundAt, profileNames, deposit };',
-  'physics.js': 'var Physics = { simulate, splitAtApex, windLabel, windKmh, FIELD_WIDTH_M, FIELD_HEIGHT_M };',
-  'ai.js':      'var AI = { choose, list, ARCHETYPES, isCovered, nearestObstacleX };',
-  'shop.js':    'var Shop = { applyPayouts, buy, sell, consume, initialInventory, open };',
-  'game.js':    'var Game = { init };',
+  'state.js':    '',  // G is declared as var in stripped+patched state.js — accessible as global
+  'weapons.js':  'var Weapons = { get, shopList, damageAt, getPrice, setPriceOverride, clearPriceOverrides };',
+  'terrain.js':  'var Terrain = { generate, drawGround, carve, fill, groundAt, profileNames, deposit };',
+  'physics.js':  'var Physics = { simulate, splitAtApex, windLabel, windKmh, FIELD_WIDTH_M, FIELD_HEIGHT_M };',
+  'ai.js':       'var AI = { choose, list, ARCHETYPES, isCovered, nearestObstacleX };',
+  'shop.js':     'var Shop = { applyPayouts, buy, sell, consume, initialInventory, open };',
+  'renderer.js':    'var Renderer = { generateBackground, drawSky, updateClouds, drawBalloon, drawPlane, drawAlienShip, drawBalloons, drawMessages, drawParticles, drawWindsock, getLabelOpacity, drawShieldBubble, drawFuelIndicator, drawCharredTerrain, drawBurningFlames, drawSweeps, drawMines, drawMud, drawNapalmLayer, spawnMushroomCloud, drawMushrooms, redraw, drawActiveTankMarker, drawTankBody, drawParachute, drawTanks };',
+  'animations.js':  '',  // animation functions are already globals in vm context
+  'entities.js':    '',  // entity update functions are already globals in vm context
+  'ui.js':          '',  // UI overlay functions are already globals in vm context
+  'game.js':        'var Game = { init };',
 };
 
 // ── Load game into vm context ───────────────────────────────────────────────
@@ -379,12 +389,16 @@ function loadGame(mockBrowser, rngSeed) {
 
   const ctx = vm.createContext(sandbox);
 
-  // Load all 6 source files in order
-  const files = ['weapons.js', 'terrain.js', 'physics.js', 'ai.js', 'shop.js', 'game.js'];
+  // Load all source files in order (state.js before renderer.js before game.js)
+  const files = ['weapons.js', 'terrain.js', 'physics.js', 'ai.js', 'shop.js', 'state.js', 'renderer.js', 'animations.js', 'entities.js', 'ui.js', 'game.js'];
   for (const f of files) {
     let code = fs.readFileSync(path.join(ROOT, f), 'utf8');
     // Strip ES module syntax for vm compatibility
     code = stripModuleSyntax(code);
+    // state.js: change `const G =` to `var G =` so G is accessible as a vm context global
+    if (f === 'state.js') {
+      code = code.replace(/^const\s+G\s*=/m, 'var G =');
+    }
     // Append namespace shim so module references work in sandbox
     if (NAMESPACE_SHIMS[f]) code += '\n' + NAMESPACE_SHIMS[f];
     vm.runInContext(code, ctx, { filename: f });

@@ -1,0 +1,1143 @@
+// Scorched Again — renderer
+// All draw/render functions. Imports G (mutable state), Terrain, Weapons, Physics.
+
+import { G } from './state.js';
+import * as Terrain from './terrain.js';
+import * as Weapons from './weapons.js';
+import * as Physics from './physics.js';
+
+function generateBackground() {
+  const types = ['stars', 'sunny', 'stormy'];
+  const sel   = document.getElementById('opt-background');
+  const pref  = sel ? sel.value : 'random';
+  G.bgType = pref === 'random' ? types[Math.floor(Math.random() * 3)] : pref;
+  // Backward compat: 'cloudy' -> 'stormy'
+  if (G.bgType === 'cloudy') G.bgType = 'stormy';
+
+  if (G.bgType === 'stars') {
+    G.bgStars = Array.from({ length: 130 }, () => ({
+      x: Math.random() * G.canvas.width,
+      y: Math.random() * G.canvas.height * 0.75,
+      r: 0.5 + Math.random() * 1.5,
+      a: 0.4 + Math.random() * 0.6,
+    }));
+  } else {
+    G.bgStars = [];
+  }
+
+  // Generate clouds based on cloudDensity setting (for all backgrounds)
+  const cloudCounts = { light: [2, 4], medium: [5, 9], heavy: [10, 16], off: [0, 0] };
+  const [minC, maxC] = cloudCounts[G.cloudDensity] || [2, 4];
+  const numClouds = minC + Math.floor(Math.random() * (maxC - minC + 1));
+
+  if (numClouds > 0 && G.cloudDensity !== 'off') {
+    G.bgClouds = Array.from({ length: numClouds }, () => {
+      const x    = Math.random() * G.canvas.width;
+      const y    = G.canvas.height * (0.04 + Math.random() * 0.18);
+      const base = 28 + Math.random() * 42;   // base puff radius
+      const n    = 3 + Math.floor(Math.random() * 3); // body puffs
+      const puffs = [];
+
+      // Body row — overlapping circles spread horizontally
+      for (let i = 0; i < n; i++) {
+        const spread = (i - (n - 1) / 2) * base * 1.1;
+        puffs.push({
+          dx:  spread + (Math.random() - 0.5) * base * 0.3,
+          dy:  (Math.random() - 0.5) * base * 0.25,
+          r:   base * (0.75 + Math.random() * 0.5),
+          lit: 0.95 + Math.random() * 0.05,  // bright top-body puffs
+        });
+      }
+
+      // Cap puffs — smaller, sit above the body centre
+      const caps = 1 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < caps; i++) {
+        const spread = (i - (caps - 1) / 2) * base * 0.75;
+        puffs.push({
+          dx:  spread + (Math.random() - 0.5) * base * 0.2,
+          dy:  -(base * (0.55 + Math.random() * 0.4)),
+          r:   base * (0.45 + Math.random() * 0.35),
+          lit: 1.0,  // brightest at the top
+        });
+      }
+
+      // Underside wisps — slightly grey/darker
+      const wisps = Math.floor(Math.random() * 3);
+      for (let i = 0; i < wisps; i++) {
+        puffs.push({
+          dx:  (Math.random() - 0.5) * base * n * 0.7,
+          dy:  base * (0.35 + Math.random() * 0.3),
+          r:   base * (0.25 + Math.random() * 0.2),
+          lit: 0.80 + Math.random() * 0.08,  // slightly grey underneath
+        });
+      }
+
+      // For stormy: use grey tones
+      const isStormy = G.bgType === 'stormy';
+      const baseAlpha = isStormy ? 0.70 + Math.random() * 0.20 : 0.82 + Math.random() * 0.14;
+      const maxR = puffs.reduce((m, p) => Math.max(m, Math.abs(p.dx) + p.r), 0);
+      return { x, y, puffs, alpha: baseAlpha, maxR, stormy: isStormy };
+    });
+  } else {
+    G.bgClouds = [];
+  }
+}
+
+function drawSky() {
+  const sky = G.ctx.createLinearGradient(0, 0, 0, G.canvas.height);
+  if (G.bgType === 'stars') {
+    sky.addColorStop(0, '#0a0a1a');
+    sky.addColorStop(1, '#1a1a3a');
+  } else if (G.bgType === 'stormy') {
+    sky.addColorStop(0,   '#2a3540');
+    sky.addColorStop(0.5, '#3a4550');
+    sky.addColorStop(1,   '#4a5560');
+  } else { // sunny
+    sky.addColorStop(0,   '#1a4a90');
+    sky.addColorStop(0.5, '#3a7ac0');
+    sky.addColorStop(1,   '#70b0e0');
+  }
+  G.ctx.fillStyle = sky;
+  G.ctx.fillRect(0, 0, G.canvas.width, G.canvas.height);
+
+  if (G.bgType === 'stars' && G.bgStars.length) {
+    G.bgStars.forEach(s => {
+      G.ctx.globalAlpha = s.a;
+      G.ctx.fillStyle   = '#ffffff';
+      G.ctx.beginPath();
+      G.ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      G.ctx.fill();
+    });
+    G.ctx.globalAlpha = 1;
+  }
+
+  // Draw clouds for all backgrounds
+  if (G.bgClouds.length) {
+    G.bgClouds.forEach(c => {
+      G.ctx.globalAlpha = c.alpha;
+      c.puffs.forEach(puff => {
+        let L;
+        if (c.stormy) {
+          L = Math.round(puff.lit * 110); // grey storm clouds
+        } else {
+          L = Math.round(puff.lit * 245);
+        }
+        const col = c.stormy
+          ? `rgb(${L + 10},${L + 10},${L + 20})`
+          : `rgb(${L},${L},${Math.min(255, L + 10)})`;
+        G.ctx.fillStyle = col;
+        G.ctx.beginPath();
+        G.ctx.arc(c.x + puff.dx, c.y + puff.dy, puff.r, 0, Math.PI * 2);
+        G.ctx.fill();
+      });
+    });
+    G.ctx.globalAlpha = 1;
+  }
+}
+
+function updateClouds() {
+  if (!G.bgClouds.length || Math.abs(G.wind) < 0.5) return;
+  const dx = G.wind * 0.08;  // match debris particle drift speed
+  G.bgClouds.forEach(c => {
+    c.x += dx;
+    if (dx > 0 && c.x - c.maxR > G.canvas.width) c.x = -c.maxR;
+    if (dx < 0 && c.x + c.maxR < 0)            c.x = G.canvas.width + c.maxR;
+  });
+}
+
+function drawBalloon(b) {
+  const bx = Math.round(b.x);
+  const by = Math.round(b.y + Math.sin(b.bobPhase) * (b.bobAmp * 0.25));
+  const rx = 22, ry = 30;    // envelope semi-axes (slightly larger)
+
+  // Calculate wind lean
+  const kmh = Physics.windKmh(G.wind);
+  let lean = 0;
+  if (kmh > 10 && kmh < 20) {
+    lean = (kmh - 10) / 10 * 0.08 * (G.wind > 0 ? 1 : -1);
+  } else if (kmh >= 20) {
+    lean = (0.08 + (kmh - 20) / 80 * 0.12) * (G.wind > 0 ? 1 : -1);
+  }
+
+  // Apply lean rotation (wind lean or falling tilt) around balloon centre
+  const tilt = b.state === 'falling' ? Math.sin(Date.now() * 0.01) * 0.3 + 0.5 : lean;
+  if (tilt !== 0) {
+    G.ctx.save();
+    G.ctx.translate(bx, by);
+    G.ctx.rotate(tilt);
+    G.ctx.translate(-bx, -by);
+  }
+
+  // ── Envelope with vertical colour stripes (clipped to ellipse) ──────
+  G.ctx.save();
+  G.ctx.beginPath();
+  G.ctx.ellipse(bx, by, rx, ry, 0, 0, Math.PI * 2);
+  G.ctx.clip();
+
+  const cols   = b.palette;
+  const nS     = cols.length * 2;
+  const sw     = (rx * 2) / nS;
+  for (let i = 0; i < nS; i++) {
+    G.ctx.fillStyle = cols[i % cols.length];
+    G.ctx.fillRect(bx - rx + i * sw, by - ry, sw + 0.5, ry * 2);
+  }
+
+  // Top gleam
+  const gleam = G.ctx.createRadialGradient(bx - 7, by - 12, 1, bx - 4, by - 9, 13);
+  gleam.addColorStop(0, 'rgba(255,255,255,0.50)');
+  gleam.addColorStop(1, 'rgba(255,255,255,0)');
+  G.ctx.fillStyle = gleam;
+  G.ctx.fillRect(bx - rx, by - ry, rx * 2, ry * 2);
+
+  G.ctx.restore();
+
+  // Envelope outline
+  G.ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+  G.ctx.lineWidth   = 1.5;
+  G.ctx.beginPath();
+  G.ctx.ellipse(bx, by, rx, ry, 0, 0, Math.PI * 2);
+  G.ctx.stroke();
+
+  // ── Ropes ────────────────────────────────────────────────────────────
+  const ropeTopY  = by + ry * 0.55;
+  const basketY   = by + ry + 7;
+  const basketW   = 12;
+  const ropeAnch  = [[-rx * 0.45, -basketW * 0.5], [rx * 0.45, basketW * 0.5],
+                     [-rx * 0.45,  basketW * 0.5], [rx * 0.45, -basketW * 0.5]];
+  G.ctx.strokeStyle = 'rgba(90,55,10,0.75)';
+  G.ctx.lineWidth   = 0.9;
+  ropeAnch.forEach(([ex, bx2]) => {
+    G.ctx.beginPath();
+    G.ctx.moveTo(bx + ex, ropeTopY);
+    G.ctx.lineTo(bx + bx2, basketY);
+    G.ctx.stroke();
+  });
+
+  // ── Basket ───────────────────────────────────────────────────────────
+  G.ctx.fillStyle   = '#7a5215';
+  G.ctx.fillRect(bx - basketW / 2, basketY, basketW, 8);
+  G.ctx.strokeStyle = 'rgba(0,0,0,0.38)';
+  G.ctx.lineWidth   = 1;
+  G.ctx.strokeRect(bx - basketW / 2, basketY, basketW, 8);
+  // Wicker lines
+  G.ctx.strokeStyle = 'rgba(0,0,0,0.20)';
+  G.ctx.lineWidth   = 0.6;
+  for (const ly of [basketY + 2.5, basketY + 5]) {
+    G.ctx.beginPath();
+    G.ctx.moveTo(bx - basketW / 2, ly);
+    G.ctx.lineTo(bx + basketW / 2, ly);
+    G.ctx.stroke();
+  }
+
+  // Close lean/tilt rotation if applied
+  if (tilt !== 0) {
+    G.ctx.restore();
+  }
+}
+
+function drawPlane(b) {
+  const px = Math.round(b.x);
+  const py = Math.round(b.y);
+  const flip = b.dir < 0 ? -1 : 1;
+
+  G.ctx.save();
+  G.ctx.translate(px, py);
+  if (flip < 0) G.ctx.scale(-1, 1);
+
+  // Fuselage
+  G.ctx.fillStyle = '#ccc';
+  G.ctx.beginPath();
+  G.ctx.ellipse(0, 0, 24, 6, 0, 0, Math.PI * 2);
+  G.ctx.fill();
+  G.ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+  G.ctx.lineWidth = 1;
+  G.ctx.stroke();
+
+  // Wings
+  G.ctx.fillStyle = '#aaa';
+  G.ctx.beginPath();
+  G.ctx.moveTo(-4, -3);
+  G.ctx.lineTo(-10, -16);
+  G.ctx.lineTo(8, -16);
+  G.ctx.lineTo(6, -3);
+  G.ctx.closePath();
+  G.ctx.fill();
+  G.ctx.beginPath();
+  G.ctx.moveTo(-4, 3);
+  G.ctx.lineTo(-10, 16);
+  G.ctx.lineTo(8, 16);
+  G.ctx.lineTo(6, 3);
+  G.ctx.closePath();
+  G.ctx.fill();
+
+  // Tail
+  G.ctx.fillStyle = '#999';
+  G.ctx.beginPath();
+  G.ctx.moveTo(-22, 0);
+  G.ctx.lineTo(-28, -10);
+  G.ctx.lineTo(-18, -10);
+  G.ctx.closePath();
+  G.ctx.fill();
+
+  // Cockpit
+  G.ctx.fillStyle = '#5090d0';
+  G.ctx.beginPath();
+  G.ctx.ellipse(14, -1, 6, 3, 0, 0, Math.PI * 2);
+  G.ctx.fill();
+
+  G.ctx.restore();
+
+  // Banner (drawn in world-space, not flipped)
+  if (b.hasBanner && b.bannerText) {
+    const ropeLen = 40;
+    const bannerX = px - flip * (28 + ropeLen);
+    const bannerY = py + 4;
+    // Rope
+    G.ctx.strokeStyle = 'rgba(100,100,100,0.6)';
+    G.ctx.lineWidth = 1;
+    G.ctx.beginPath();
+    G.ctx.moveTo(px - flip * 24, py);
+    G.ctx.lineTo(bannerX + (flip > 0 ? 0 : b.bannerText.length * 6), bannerY);
+    G.ctx.stroke();
+    // Banner rectangle
+    const tw = b.bannerText.length * 6 + 10;
+    const bx = flip > 0 ? bannerX - tw : bannerX;
+    G.ctx.fillStyle = 'rgba(255,255,240,0.9)';
+    G.ctx.fillRect(bx, bannerY - 8, tw, 16);
+    G.ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+    G.ctx.strokeRect(bx, bannerY - 8, tw, 16);
+    G.ctx.fillStyle = '#333';
+    G.ctx.font = '10px Courier New';
+    G.ctx.textAlign = 'center';
+    G.ctx.fillText(b.bannerText, bx + tw / 2, bannerY + 3);
+  }
+}
+
+function drawAlienShip(b) {
+  const sx = Math.round(b.x);
+  const sy = Math.round(b.y);
+
+  G.ctx.save();
+  // Dome
+  G.ctx.fillStyle = '#80c0ff';
+  G.ctx.beginPath();
+  G.ctx.ellipse(sx, sy - 4, 8, 6, 0, Math.PI, 0);
+  G.ctx.fill();
+  // Saucer body
+  G.ctx.fillStyle = '#99aacc';
+  G.ctx.beginPath();
+  G.ctx.ellipse(sx, sy, 18, 6, 0, 0, Math.PI * 2);
+  G.ctx.fill();
+  G.ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+  G.ctx.lineWidth = 1;
+  G.ctx.stroke();
+  // Underside glow
+  G.ctx.fillStyle = 'rgba(100,200,255,0.3)';
+  G.ctx.beginPath();
+  G.ctx.ellipse(sx, sy + 3, 12, 3, 0, 0, Math.PI * 2);
+  G.ctx.fill();
+  G.ctx.restore();
+
+  // Laser beam (cosmetic)
+  if (b.laserActive) {
+    G.ctx.save();
+    G.ctx.strokeStyle = 'rgba(100,255,100,0.6)';
+    G.ctx.lineWidth = 2;
+    G.ctx.beginPath();
+    G.ctx.moveTo(sx, sy + 6);
+    G.ctx.lineTo(sx, b.laserY);
+    G.ctx.stroke();
+    G.ctx.restore();
+  }
+}
+
+function drawBalloons() {
+  G.balloons.forEach(b => {
+    if (b.state === 'landed') return;
+    if (b.state === 'waiting') return;
+    if (b.type === 'plane') drawPlane(b);
+    else if (b.type === 'alien') drawAlienShip(b);
+    else drawBalloon(b);
+  });
+}
+
+function drawMessages() {
+  if (!G.floatingMessages.length) return;
+  G.floatingMessages.forEach(m => {
+    const t     = m.age / m.maxAge;
+    const alpha = t < 0.55 ? 1 : 1 - (t - 0.55) / 0.45;
+    const y     = m.y - m.age * 0.35;   // float upward over time
+
+    G.ctx.save();
+    G.ctx.globalAlpha = alpha;
+    G.ctx.font        = 'bold 13px Courier New';
+    G.ctx.textAlign   = 'center';
+    G.ctx.lineWidth   = 3;
+    G.ctx.strokeStyle = 'rgba(0,0,0,0.65)';
+    G.ctx.fillStyle   = m.colour || '#ffd700';
+    G.ctx.strokeText(m.text, m.x, y);
+    G.ctx.fillText(m.text, m.x, y);
+    G.ctx.restore();
+  });
+}
+
+function drawParticles() {
+  if (!G.enableDebris) return;
+  if (!G.particles.length || Math.abs(G.wind) < 0.5) return;
+  // Use a darker colour on blue-sky backgrounds so debris is visible
+  const dustColour = G.bgType === 'stars' ? '#8a6040' : '#3a2010';
+  G.ctx.save();
+  G.particles.forEach(p => {
+    G.ctx.globalAlpha = p.opa;
+    G.ctx.fillStyle = dustColour;
+    G.ctx.translate(p.x, p.y);
+    G.ctx.rotate(p.rot);
+    G.ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+    G.ctx.setTransform(1, 0, 0, 1, 0, 0);
+  });
+  G.ctx.globalAlpha = 1;
+  G.ctx.restore();
+}
+
+function drawWindsock() {
+  const ws = document.getElementById('windsock-canvas');
+  if (!ws) return;
+  const wc = ws.getContext('2d');
+  const W  = ws.width, H = ws.height;
+  wc.clearRect(0, 0, W, H);
+
+  const kmh = Physics.windKmh(G.wind);
+  const dir = G.wind >= 0 ? 1 : -1;
+  // Quantise to 10 states (0 = calm, 9 = full gale)
+  const st  = Math.min(9, Math.floor(kmh / 10));
+  const t   = st / 9;
+
+  const px   = W / 2;
+  const topY = H * 0.12;
+  const botY = H * 0.95;
+
+  // Pole
+  wc.strokeStyle = '#999';
+  wc.lineWidth = 2;
+  wc.beginPath();
+  wc.moveTo(px, botY);
+  wc.lineTo(px, topY);
+  wc.stroke();
+
+  // Mounting ring
+  wc.beginPath();
+  wc.arc(px, topY, 4, 0, Math.PI * 2);
+  wc.strokeStyle = '#bbb';
+  wc.lineWidth = 1.5;
+  wc.stroke();
+
+  // Sock angle in canvas coords (y+ is down):
+  //   t=0 (calm)  → π/2 (sock hangs straight down)
+  //   t=1 (gale)  → 0 (sock extends right) or π (sock extends left)
+  const angle = dir === 1
+    ? (Math.PI / 2) * (1 - t)
+    : (Math.PI / 2) + (Math.PI / 2) * t;
+
+  const sockLen = H * 0.56;
+  const openR   = H * 0.14;
+  const closedR = H * 0.035;
+
+  const ax   = px, ay = topY;
+  const tipX = ax + Math.cos(angle) * sockLen;
+  const tipY = ay + Math.sin(angle) * sockLen;
+
+  // Unit vector perpendicular to sock axis
+  const perpX = -Math.sin(angle);
+  const perpY =  Math.cos(angle);
+
+  const o1x = ax + perpX * openR,     o1y = ay + perpY * openR;
+  const o2x = ax - perpX * openR,     o2y = ay - perpY * openR;
+  const c1x = tipX + perpX * closedR, c1y = tipY + perpY * closedR;
+  const c2x = tipX - perpX * closedR, c2y = tipY - perpY * closedR;
+
+  // Orange gradient along sock length
+  const grad = wc.createLinearGradient(ax, ay, tipX, tipY);
+  grad.addColorStop(0,    '#e06030');
+  grad.addColorStop(0.45, '#c03010');
+  grad.addColorStop(0.55, '#ff8844');
+  grad.addColorStop(1,    '#ffaa66');
+
+  wc.beginPath();
+  wc.moveTo(o1x, o1y);
+  wc.lineTo(c1x, c1y);
+  wc.lineTo(c2x, c2y);
+  wc.lineTo(o2x, o2y);
+  wc.closePath();
+  wc.fillStyle = grad;
+  wc.fill();
+  wc.strokeStyle = 'rgba(255,120,60,0.6)';
+  wc.lineWidth = 1;
+  wc.stroke();
+
+  // Three white stripe marks perpendicular to sock axis
+  for (let i = 1; i <= 3; i++) {
+    const f  = i / 4;
+    const sx = ax + Math.cos(angle) * sockLen * f;
+    const sy = ay + Math.sin(angle) * sockLen * f;
+    const sr = openR * (1 - f) + closedR * f;
+    wc.beginPath();
+    wc.moveTo(sx + perpX * sr, sy + perpY * sr);
+    wc.lineTo(sx - perpX * sr, sy - perpY * sr);
+    wc.strokeStyle = 'rgba(255,255,255,0.45)';
+    wc.lineWidth = 1.5;
+    wc.stroke();
+  }
+}
+
+function getLabelOpacity() {
+  if (G.shiftHeld) return 1;
+  if (G.shiftReleaseTime !== null) {
+    // Stay full for 2 s after Shift release, then fade over 1 s
+    const elapsed = (Date.now() - G.shiftReleaseTime) / 1000;
+    if (elapsed < 2) return 1;
+    const f = elapsed - 2;
+    return f < 1 ? 1 - f : 0;
+  }
+  const elapsed = (Date.now() - G.labelShowTime) / 1000;
+  if (elapsed < 5) return 1;
+  const f = elapsed - 5;
+  return f < 1 ? 1 - f : 0;
+}
+
+function drawShieldBubble(x, y, shieldHp, isDeflector) {
+  var PX_PER_M = G.canvas.width / 1000;
+  var r = PX_PER_M * 15;
+  var maxShield = 100; // max shield HP
+  var ratio = Math.min(1, shieldHp / maxShield);
+
+  G.ctx.save();
+
+  // Translucent bubble
+  var fillColour = isDeflector ? 'rgba(160, 80, 255, 0.25)' : 'rgba(80, 160, 255, 0.35)';
+  var strokeColour = isDeflector ? 'rgba(180, 100, 255, 0.8)' : 'rgba(100, 180, 255, 0.8)';
+
+  G.ctx.beginPath();
+  G.ctx.arc(x, y - 5, r, 0, Math.PI * 2);
+  G.ctx.fillStyle = fillColour;
+  G.ctx.fill();
+
+  // Arc proportional to shield HP
+  G.ctx.beginPath();
+  var startAngle = -Math.PI / 2;
+  var endAngle = startAngle + Math.PI * 2 * ratio;
+  G.ctx.arc(x, y - 5, r, startAngle, endAngle);
+  G.ctx.strokeStyle = strokeColour;
+  G.ctx.lineWidth = 2;
+  G.ctx.stroke();
+
+  // Shield HP text
+  G.ctx.font = '8px Courier New';
+  G.ctx.textAlign = 'center';
+  G.ctx.fillStyle = isDeflector ? '#c080ff' : '#80c0ff';
+  G.ctx.fillText(Math.round(shieldHp), x, y - 5 - r - 3);
+
+  G.ctx.restore();
+}
+
+function drawFuelIndicator() {
+  if (!G.fuelMoving || !G.players[G.activeIdx]) return;
+  var p = G.players[G.activeIdx];
+  var PX_PER_M = G.canvas.width / 1000;
+  var movedM = Math.round(G.fuelUsed / PX_PER_M);
+  var maxM = Math.round(G.fuelMax / PX_PER_M);
+
+  G.ctx.save();
+  G.ctx.font = 'bold 11px Courier New';
+  G.ctx.textAlign = 'center';
+  G.ctx.fillStyle = '#44ccff';
+  G.ctx.fillText('MOVING: ' + movedM + 'm / ' + maxM + 'm', p.x, p.y - 55);
+
+  // Progress bar
+  var barW = 50;
+  var barH = 4;
+  var progress = G.fuelMax > 0 ? (1 - G.fuelUsed / G.fuelMax) : 0;
+  G.ctx.fillStyle = '#333';
+  G.ctx.fillRect(p.x - barW / 2, p.y - 48, barW, barH);
+  G.ctx.fillStyle = '#44ccff';
+  G.ctx.fillRect(p.x - barW / 2, p.y - 48, barW * progress, barH);
+  G.ctx.restore();
+}
+
+function drawCharredTerrain() {
+  if (!G.terrain_charred) return;
+  G.ctx.fillStyle = '#1a1a14';
+  for (var col = 0; col < G.canvas.width; col++) {
+    if (G.terrain_charred[col]) {
+      var groundY = Terrain.groundAt(col);
+      G.ctx.fillRect(col, groundY, 1, 5);
+    }
+  }
+}
+
+function drawBurningFlames(x, y) {
+  var t = Date.now() * 0.01;
+  G.ctx.save();
+  for (var i = 0; i < 4; i++) {
+    var fx = x + Math.sin(t + i * 1.5) * 6;
+    var fy = y - 14 - Math.abs(Math.sin(t * 0.7 + i)) * 12;
+    var fr = 3 + Math.random() * 2;
+    var grad = G.ctx.createRadialGradient(fx, fy, 0, fx, fy, fr);
+    grad.addColorStop(0, 'rgba(255,255,100,0.9)');
+    grad.addColorStop(0.5, 'rgba(255,100,20,0.7)');
+    grad.addColorStop(1, 'rgba(255,30,0,0)');
+    G.ctx.fillStyle = grad;
+    G.ctx.beginPath();
+    G.ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+    G.ctx.fill();
+  }
+  G.ctx.restore();
+}
+
+function drawSweeps() {
+  if (!G.activeSweeps || G.activeSweeps.length === 0) return;
+  var now = Date.now();
+  G.activeSweeps = G.activeSweeps.filter(function(sweep) {
+    var elapsed = now - sweep.startTime;
+    var progress = elapsed / sweep.duration;
+    if (progress > 1) return false;
+
+    var currentR = sweep.radiusPx * progress;
+    var alpha = 1 - progress;
+
+    G.ctx.save();
+
+    // 2-3 concentric rings
+    for (var i = 0; i < 3; i++) {
+      var ringR = currentR * (0.6 + i * 0.2);
+      if (ringR < 2) continue;
+      G.ctx.globalAlpha = alpha * (1 - i * 0.3);
+      G.ctx.strokeStyle = i === 0 ? '#44ccff' : (i === 1 ? '#2299dd' : '#0088ff');
+      G.ctx.lineWidth = 2.5 - i * 0.6;
+      G.ctx.beginPath();
+      G.ctx.arc(sweep.x, sweep.y, ringR, 0, Math.PI * 2);
+      G.ctx.stroke();
+    }
+
+    // "CLEAR" text
+    if (progress < 0.8) {
+      G.ctx.globalAlpha = progress < 0.3 ? 1 : (1 - (progress - 0.3) / 0.5);
+      G.ctx.font = 'bold 14px Courier New';
+      G.ctx.textAlign = 'center';
+      G.ctx.fillStyle = '#ffffff';
+      G.ctx.fillText('CLEAR', sweep.x, sweep.y - 10);
+    }
+
+    G.ctx.restore();
+    return true;
+  });
+}
+
+function drawMines() {
+  if (!G.activeMines || G.activeMines.length === 0) return;
+  var PX_PER_M = G.canvas.width / 1000;
+  var t = Date.now() * 0.003;
+  G.activeMines.forEach(function(mine) {
+    var isLight = mine.type === 'light';
+    var r = isLight ? 6 : 9;
+    var opacity = 0.7 + 0.3 * Math.abs(Math.sin(t + mine.x * 0.1));
+
+    G.ctx.save();
+    G.ctx.globalAlpha = opacity;
+
+    // Disc
+    G.ctx.beginPath();
+    G.ctx.arc(mine.x, mine.y, r, 0, Math.PI * 2);
+    var ownerColour = G.players[mine.owner] ? G.players[mine.owner].colour : '#888';
+    G.ctx.fillStyle = isLight ? '#888' : '#444';
+    G.ctx.fill();
+
+    // Owner tint ring
+    G.ctx.strokeStyle = ownerColour;
+    G.ctx.lineWidth = 1.5;
+    G.ctx.stroke();
+
+    // Crosshair / X mark
+    G.ctx.strokeStyle = isLight ? '#ccc' : '#ff4444';
+    G.ctx.lineWidth = 1;
+    if (isLight) {
+      // Crosshair
+      G.ctx.beginPath();
+      G.ctx.moveTo(mine.x - r * 0.6, mine.y);
+      G.ctx.lineTo(mine.x + r * 0.6, mine.y);
+      G.ctx.moveTo(mine.x, mine.y - r * 0.6);
+      G.ctx.lineTo(mine.x, mine.y + r * 0.6);
+      G.ctx.stroke();
+    } else {
+      // X mark
+      G.ctx.beginPath();
+      G.ctx.moveTo(mine.x - r * 0.5, mine.y - r * 0.5);
+      G.ctx.lineTo(mine.x + r * 0.5, mine.y + r * 0.5);
+      G.ctx.moveTo(mine.x + r * 0.5, mine.y - r * 0.5);
+      G.ctx.lineTo(mine.x - r * 0.5, mine.y + r * 0.5);
+      G.ctx.stroke();
+    }
+
+    // Round counter above mine
+    G.ctx.globalAlpha = 1;
+    G.ctx.font = 'bold 9px Courier New';
+    G.ctx.textAlign = 'center';
+    G.ctx.fillStyle = mine.roundsLeft === 1 ? '#ffcc00' : '#fff';
+    G.ctx.fillText(String(mine.roundsLeft), mine.x, mine.y - r - 3);
+
+    G.ctx.restore();
+  });
+}
+
+function drawMud() {
+  if (!G.activeMud) return;
+  G.ctx.fillStyle = '#5a3010';
+  for (let x = 0; x < G.canvas.width; x++) {
+    if (G.activeMud[x] > 0.5) {
+      const groundY = Terrain.groundAt(x);
+      G.ctx.fillRect(x, groundY - G.activeMud[x], 1, G.activeMud[x]);
+    }
+  }
+}
+
+function drawNapalmLayer() {
+  // Implemented in napalm rework (Part I)
+  if (!G.activeNapalm) return;
+  const time = Date.now() * 0.003;
+  for (let x = 0; x < G.canvas.width; x++) {
+    if (G.activeNapalm[x] > 0.5) {
+      const groundY = Terrain.groundAt(x);
+      const depth = G.activeNapalm[x];
+      // Fire colour cycling
+      const r = 255;
+      const g = Math.floor(68 + 100 * (0.5 + 0.5 * Math.sin(time + x * 0.1)));
+      const b = 0;
+      G.ctx.globalAlpha = 0.85;
+      G.ctx.fillStyle = `rgb(${r},${g},${b})`;
+      G.ctx.fillRect(x, groundY - depth, 1, depth);
+    }
+  }
+  G.ctx.globalAlpha = 1;
+}
+
+const MUSHROOM_SCALES = {
+  'baby-nuke': 0.55,
+  'nuke':      1.0,
+  'mega-nuke': 1.6,
+};
+
+function spawnMushroomCloud(cx, cy, weaponId) {
+  const scale = MUSHROOM_SCALES[weaponId] || 1.0;
+  G.mushrooms.push({
+    cx, cy, scale,
+    startTime: Date.now(),
+    duration: 3500, // 3.5 seconds
+  });
+}
+
+function drawMushroomCloud(mc) {
+  const elapsed = (Date.now() - mc.startTime) / mc.duration;
+  if (elapsed > 1) return false; // done
+
+  const progress = Math.min(1, elapsed);
+  const scale = mc.scale;
+  const cx = mc.cx;
+  const cy = mc.cy;
+
+  // Overall alpha: full until 0.75, then fade
+  const alpha = progress < 0.75 ? 1.0 : 1.0 - (progress - 0.75) / 0.25;
+  G.ctx.save();
+  G.ctx.globalAlpha = alpha;
+
+  // Phase 1 (0–0.3): rising fireball
+  if (progress < 0.6) {
+    const fireP = Math.min(1, progress / 0.3);
+    const fireR = 20 * scale + 40 * scale * fireP;
+    const fireY = cy - progress * 280 * scale;
+    const grad = G.ctx.createRadialGradient(cx, fireY, 0, cx, fireY, fireR);
+    grad.addColorStop(0, 'rgba(255,255,220,0.95)');
+    grad.addColorStop(0.3, 'rgba(255,180,50,0.85)');
+    grad.addColorStop(0.7, 'rgba(255,100,20,0.6)');
+    grad.addColorStop(1, 'rgba(180,40,10,0)');
+    G.ctx.beginPath();
+    G.ctx.arc(cx, fireY, fireR, 0, Math.PI * 2);
+    G.ctx.fillStyle = grad;
+    G.ctx.fill();
+  }
+
+  // Phase 2 (0.2–0.7): cap forms — flattened ellipse
+  if (progress >= 0.2 && progress <= 1.0) {
+    const capP = Math.min(1, (progress - 0.2) / 0.5);
+    const capW = 80 * scale * capP;
+    const capH = capW * 0.55;
+    const capY = cy - 280 * scale * Math.min(1, progress / 0.6);
+    const capGrad = G.ctx.createRadialGradient(cx, capY, 0, cx, capY, capW);
+    capGrad.addColorStop(0, 'rgba(255,255,200,0.9)');
+    capGrad.addColorStop(0.3, 'rgba(255,160,40,0.8)');
+    capGrad.addColorStop(0.7, 'rgba(200,60,10,0.6)');
+    capGrad.addColorStop(1, 'rgba(100,30,10,0)');
+    G.ctx.beginPath();
+    G.ctx.ellipse(cx, capY, capW, capH, 0, 0, Math.PI * 2);
+    G.ctx.fillStyle = capGrad;
+    G.ctx.fill();
+  }
+
+  // Phase 3 (0.3–1.0): stem — tapered trapezoid
+  if (progress >= 0.3) {
+    const stemP = Math.min(1, (progress - 0.3) / 0.7);
+    const capY = cy - 280 * scale * Math.min(1, progress / 0.6);
+    const baseW = 40 * scale * 0.25;
+    const waistW = 40 * scale * 0.10;
+    const stemAlpha = alpha * 0.7;
+    G.ctx.globalAlpha = stemAlpha;
+    G.ctx.beginPath();
+    G.ctx.moveTo(cx - baseW, cy);
+    G.ctx.lineTo(cx + baseW, cy);
+    G.ctx.lineTo(cx + waistW, capY + 20 * scale);
+    G.ctx.lineTo(cx - waistW, capY + 20 * scale);
+    G.ctx.closePath();
+    G.ctx.fillStyle = 'rgba(140,50,10,0.6)';
+    G.ctx.fill();
+    G.ctx.globalAlpha = alpha;
+  }
+
+  // Phase 4 (0.2–0.5): dust ring
+  if (progress >= 0.2 && progress <= 0.8) {
+    const ringP = Math.min(1, (progress - 0.2) / 0.3);
+    const ringR = 80 * scale * 2.5 * ringP;
+    const ringAlpha = alpha * (1 - ringP) * 0.4;
+    G.ctx.globalAlpha = ringAlpha;
+    G.ctx.beginPath();
+    G.ctx.ellipse(cx, cy, ringR, ringR * 0.15, 0, 0, Math.PI * 2);
+    G.ctx.fillStyle = '#c8a060';
+    G.ctx.fill();
+    G.ctx.globalAlpha = alpha;
+  }
+
+  G.ctx.restore();
+  return true; // still active
+}
+
+function drawMushrooms() {
+  G.mushrooms = G.mushrooms.filter(mc => drawMushroomCloud(mc));
+}
+
+function redraw() {
+  G.ctx.clearRect(0, 0, G.canvas.width, G.canvas.height);
+  drawSky();               // sky gradient + stars/clouds
+  drawParticles();         // wind debris in the sky
+  drawBalloons();          // balloons behind terrain (high altitude)
+  Terrain.drawGround(G.ctx); // ground shape + grass
+  drawMud();               // mud flow layer (before tanks)
+  drawNapalmLayer();       // napalm fire layer (before tanks)
+  drawCharredTerrain();    // charred ground from tank deaths
+  drawMines();             // mines between terrain and tanks
+  drawTanks();             // tanks on the ground
+  drawFuelIndicator();     // fuel movement indicator
+  drawSweeps();            // sweep pulse animations
+  drawMushrooms();         // mushroom clouds above everything
+  drawMessages();          // prize/event messages on top of everything
+  drawActiveTankMarker();  // active-tank chevrons on top of everything
+}
+
+function drawActiveTankMarker() {
+  if (G.state !== 'AIM' && G.state !== 'FIRE' && G.state !== 'DROPPING') return;
+  const p = G.players[G.activeIdx];
+  if (!p || !p.alive) return;
+  const tank = p.tankRoster[p.activeTankIdx];
+  if (!tank || !tank.alive) return;
+
+  const tx = tank.x;
+  const bobOffset = Math.sin(Date.now() * 0.006) * 3; // +-3px at ~1Hz
+  const colour = p.colour;
+
+  G.ctx.save();
+  // Top arrow: downward-pointing triangle
+  const topTipY = 18 + bobOffset;
+  const topBaseY = 4 + bobOffset;
+  G.ctx.fillStyle = colour;
+  G.ctx.strokeStyle = '#000';
+  G.ctx.lineWidth = 1.5;
+  G.ctx.beginPath();
+  G.ctx.moveTo(tx, topTipY);
+  G.ctx.lineTo(tx - 9, topBaseY);
+  G.ctx.lineTo(tx + 9, topBaseY);
+  G.ctx.closePath();
+  G.ctx.fill();
+  G.ctx.stroke();
+
+  // Bottom arrow: upward-pointing triangle
+  const botTipY = G.canvas.height - 18 - bobOffset;
+  const botBaseY = G.canvas.height - 4 - bobOffset;
+  G.ctx.beginPath();
+  G.ctx.moveTo(tx, botTipY);
+  G.ctx.lineTo(tx - 9, botBaseY);
+  G.ctx.lineTo(tx + 9, botBaseY);
+  G.ctx.closePath();
+  G.ctx.fill();
+  G.ctx.stroke();
+  G.ctx.restore();
+}
+
+function drawTankBody(x, y, colour, angle) {
+  const rad = angle * Math.PI / 180;
+  x = Math.round(x); y = Math.round(y);
+
+  // ── Tracks ──────────────────────────────────────────────────────────────
+  // Rounded dark band; wheel nubs along the bottom edge.
+  G.ctx.fillStyle = '#28281e';
+  G.ctx.beginPath();
+  G.ctx.roundRect(x - 15, y, 30, 7, 3);
+  G.ctx.fill();
+
+  // Individual road-wheel nubs (5 small discs peaking below the track)
+  G.ctx.fillStyle = '#1c1c14';
+  for (let i = 0; i < 5; i++) {
+    const wx = x - 11 + i * 5.5;
+    G.ctx.beginPath();
+    G.ctx.arc(wx, y + 6, 2.2, 0, Math.PI * 2);
+    G.ctx.fill();
+  }
+
+  // Thin highlight strip along the top of the track
+  G.ctx.fillStyle = 'rgba(255,255,255,0.09)';
+  G.ctx.beginPath();
+  G.ctx.roundRect(x - 14, y + 1, 28, 2, 1);
+  G.ctx.fill();
+
+  // ── Hull body (slight trapezoid — wider at base) ───────────────────────
+  const hBot = y;          // hull bottom flush with track top
+  const hTop = y - 10;    // hull top
+  G.ctx.fillStyle = colour;
+  G.ctx.beginPath();
+  G.ctx.moveTo(x - 14, hBot);
+  G.ctx.lineTo(x + 14, hBot);
+  G.ctx.lineTo(x + 11, hTop);
+  G.ctx.lineTo(x - 11, hTop);
+  G.ctx.closePath();
+  G.ctx.fill();
+
+  // Hull top-face highlight (lit from above)
+  G.ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  G.ctx.beginPath();
+  G.ctx.moveTo(x - 11, hTop);
+  G.ctx.lineTo(x + 11, hTop);
+  G.ctx.lineTo(x + 9,  hTop + 3);
+  G.ctx.lineTo(x - 9,  hTop + 3);
+  G.ctx.closePath();
+  G.ctx.fill();
+
+  // Hull lower shadow band
+  G.ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  G.ctx.beginPath();
+  G.ctx.moveTo(x - 14, hBot);
+  G.ctx.lineTo(x + 14, hBot);
+  G.ctx.lineTo(x + 11, hBot - 3);
+  G.ctx.lineTo(x - 11, hBot - 3);
+  G.ctx.closePath();
+  G.ctx.fill();
+
+  // ── Barrel (drawn before the turret dome so dome sits over its base) ───
+  const pivotY = hTop - 1;
+  G.ctx.save();
+  G.ctx.translate(x, pivotY);
+  G.ctx.rotate(Math.PI / 2 - rad);  // 90° aimInternal → straight up
+
+  // Main shaft
+  G.ctx.fillStyle = colour;
+  G.ctx.fillRect(-1.5, -17, 3, 17);
+
+  // Muzzle brake (wider cap at the tip)
+  G.ctx.fillRect(-2.5, -17, 5, 3.5);
+
+  // Shadow along one side of the barrel for depth
+  G.ctx.fillStyle = 'rgba(0,0,0,0.30)';
+  G.ctx.fillRect(0.5, -13, 1.2, 11);
+
+  G.ctx.restore();
+
+  // ── Turret dome ──────────────────────────────────────────────────────────
+  // Flat ring base first so the barrel root is hidden
+  G.ctx.fillStyle = colour;
+  G.ctx.beginPath();
+  G.ctx.ellipse(x, pivotY, 10, 3.5, 0, 0, Math.PI * 2);
+  G.ctx.fill();
+
+  // Upper dome (half-ellipse)
+  G.ctx.beginPath();
+  G.ctx.ellipse(x, pivotY, 10, 8, 0, Math.PI, 0);
+  G.ctx.fill();
+
+  // Top-left gleam
+  G.ctx.fillStyle = 'rgba(255,255,255,0.28)';
+  G.ctx.beginPath();
+  G.ctx.ellipse(x - 3, pivotY - 3, 5, 3.5, -0.3, Math.PI, 0);
+  G.ctx.fill();
+
+  // Lower rim shadow
+  G.ctx.fillStyle = 'rgba(0,0,0,0.20)';
+  G.ctx.beginPath();
+  G.ctx.ellipse(x, pivotY, 10, 3.5, 0, Math.PI, 0);
+  G.ctx.fill();
+
+  // Crisp outline
+  G.ctx.strokeStyle = 'rgba(0,0,0,0.30)';
+  G.ctx.lineWidth = 0.8;
+  G.ctx.beginPath();
+  G.ctx.ellipse(x, pivotY, 10, 8, 0, Math.PI, 0);
+  G.ctx.stroke();
+}
+
+function drawParachute(x, y, colour, canopyRx, canopyRy, sway) {
+  const topY    = y - canopyRy - 42;   // top of canopy above the tank
+  const centreX = x + sway;
+
+  // Canopy fill — semi-transparent white with a colour tint at the crown
+  const grad = G.ctx.createRadialGradient(centreX, topY + canopyRy * 0.3, 0, centreX, topY + canopyRy * 0.5, canopyRx);
+  grad.addColorStop(0, colour);
+  grad.addColorStop(0.4, 'rgba(255,255,255,0.90)');
+  grad.addColorStop(1, 'rgba(255,255,255,0.65)');
+
+  G.ctx.save();
+  G.ctx.beginPath();
+  G.ctx.ellipse(centreX, topY + canopyRy, canopyRx, canopyRy, 0, Math.PI, 0);
+  G.ctx.closePath();
+  G.ctx.fillStyle = grad;
+  G.ctx.fill();
+
+  // Panel dividers (3 ribs on the visible face)
+  G.ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+  G.ctx.lineWidth = 1;
+  for (let i = -1; i <= 1; i++) {
+    const ribX = centreX + (canopyRx * 0.45) * i;
+    G.ctx.beginPath();
+    G.ctx.moveTo(ribX, topY + canopyRy);
+    G.ctx.quadraticCurveTo(centreX + (canopyRx * 0.15) * i, topY + canopyRy * 0.4, centreX, topY + canopyRy * 0.1);
+    G.ctx.stroke();
+  }
+
+  // Canopy outline
+  G.ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+  G.ctx.lineWidth = 1.2;
+  G.ctx.beginPath();
+  G.ctx.ellipse(centreX, topY + canopyRy, canopyRx, canopyRy, 0, Math.PI, 0);
+  G.ctx.closePath();
+  G.ctx.stroke();
+
+  // 4 ropes from canopy rim corners down to tank top
+  const ropeAnchors = [-0.9, -0.4, 0.4, 0.9];
+  G.ctx.strokeStyle = 'rgba(200,200,200,0.75)';
+  G.ctx.lineWidth = 0.8;
+  ropeAnchors.forEach(t => {
+    G.ctx.beginPath();
+    G.ctx.moveTo(centreX + canopyRx * t, topY + canopyRy);
+    G.ctx.lineTo(x, y - 18);
+    G.ctx.stroke();
+  });
+
+  G.ctx.restore();
+}
+
+function drawTanks() {
+  const lopa = getLabelOpacity();
+
+  // Build a quick lookup of which players are still dropping
+  const droppingSet = new Set(G.droppers.filter(d => !d.done).map(d => d.p));
+  // Build a quick lookup of which players are actively falling with chute
+  const fallerChuteSet = new Set(G.fallers.filter(f => !f.done && f.p.activeChuteId && Weapons.get(f.p.activeChuteId) && (f.p.inventory[f.p.activeChuteId] > 0)).map(f => f.p));
+
+  G.players.forEach(p => {
+    if (!p.alive) return;
+
+    p.tankRoster.forEach((tank, ti) => {
+      if (tank.hp <= 0 && !p.burning) return;
+      if (!tank.alive && !p.burning) return;
+
+      const x = tank.x, y = tank.y;
+      const isActiveTank = G.state === 'AIM' && G.players[G.activeIdx] === p && ti === p.activeTankIdx;
+      const angle = isActiveTank ? aimInternal : (tank.angle || 90);
+
+      // Find this player's dropper (if still in DROPPING state)
+      const dropper = droppingSet.has(p)
+        ? G.droppers.find(d => d.p === p)
+        : null;
+
+      if (dropper && ti === 0) {
+        // Draw parachute behind the tank body (only for first tank during drop)
+        const sway = Math.sin(dropper.wobblePhase) * 5;
+        drawParachute(x, y, p.colour, 26, 16, sway);
+      }
+
+      // Draw parachute during fall damage with equipped chute
+      if (fallerChuteSet.has(p) && ti === p.activeTankIdx) {
+        const sway = Math.sin(Date.now() * 0.005) * 4;
+        drawParachute(x, y, p.colour, 24, 14, sway);
+      }
+
+      drawTankBody(x, y, p.colour, angle);
+
+      // Draw burning flames
+      if (p.burning && ti === p.activeTankIdx) {
+        drawBurningFlames(x, y);
+      }
+
+      // Draw shield visual on all living tanks for the player
+      if (p.shield > 0 && tank.alive) {
+        drawShieldBubble(x, y, p.shield, p.deflector);
+      }
+
+      // Name label and HP bar — fades after 5 s, Shift to reveal
+      if (lopa > 0) {
+        G.ctx.save();
+        G.ctx.globalAlpha = lopa;
+
+        // HP bar
+        const barW = 32, barH = 4;
+        G.ctx.fillStyle = '#222';
+        G.ctx.fillRect(x - barW / 2, y - 38, barW, barH);
+        G.ctx.fillStyle = tank.hp > 50 ? '#60e060' : tank.hp > 25 ? '#e0c060' : '#e06060';
+        G.ctx.fillRect(x - barW / 2, y - 38, barW * (tank.hp / 100), barH);
+
+        // Name label (show on first alive tank only to avoid clutter)
+        if (ti === p.activeTankIdx || p.tankRoster.length === 1) {
+          G.ctx.fillStyle = isActiveTank ? p.colour : 'rgba(255,255,255,0.7)';
+          G.ctx.font = '10px Courier New';
+          G.ctx.textAlign = 'center';
+          G.ctx.fillText(p.name, x, y - 42);
+        }
+
+        G.ctx.restore();
+      }
+    });
+  });
+}
+
+export {
+  generateBackground,
+  drawSky,
+  updateClouds,
+  drawBalloon,
+  drawPlane,
+  drawAlienShip,
+  drawBalloons,
+  drawMessages,
+  drawParticles,
+  drawWindsock,
+  getLabelOpacity,
+  drawShieldBubble,
+  drawFuelIndicator,
+  drawCharredTerrain,
+  drawBurningFlames,
+  drawSweeps,
+  drawMines,
+  drawMud,
+  drawNapalmLayer,
+  spawnMushroomCloud,
+  drawMushroomCloud,
+  drawMushrooms,
+  redraw,
+  drawActiveTankMarker,
+  drawTankBody,
+  drawParachute,
+  drawTanks,
+  MUSHROOM_SCALES,
+};

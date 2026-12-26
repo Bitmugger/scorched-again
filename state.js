@@ -1,0 +1,96 @@
+// Scorched Again — shared mutable game state
+// All modules import G and access G.canvas, G.players, G.state etc.
+
+export const G = {
+  canvas: null,
+  ctx: null,
+  state: 'MENU',
+  players: [],
+  activeIdx: 0,
+  round: 1,
+  wind: 0,
+  windMinKmh: 0,
+  windMaxKmh: 30,
+  gravity: 1,
+  tanksPerPlayer: 3,
+  killedThisRound: [],
+  terrainProfile: 'hilly',
+  aimInternal: 90,
+  aimDir: 'R',
+  particles: [],
+  gameLoopId: null,
+  labelShowTime: 0,
+  shiftHeld: false,
+  shiftReleaseTime: null,
+
+  // ── Extended state variables ──
+  balloonMaxWindKmh: 20,
+  shotWrap: 'off',
+  enableDebris: true,
+  cloudDensity: 'light',
+  postApocalypse: false,
+  maxTanksOnScreen: 6,
+  interestRate: 0.05,
+  weaponPriceInflation: false,
+  weaponPrices: {},
+  roundPurchases: {},
+  scoreMode: 'battle-wins',
+  turnCycle: 1,
+  turnsThisCycle: 0,
+  livingAtCycleStart: 0,
+
+  // ── Audio ──
+  audioCtx: null,
+  masterVolume: 0.5,
+
+  // ── Battle name ──
+  battleName: '',
+  generatedBattleName: '',
+
+  // ── Background ──
+  bgType: 'stars',
+  bgStars: [],
+  bgClouds: [],
+
+  // ── Flying craft system ──
+  balloons: [],
+  floatingMessages: [],
+  flyingCraftEnabled: true,
+
+  // ── FSC (Firing Solution Computer) state ──
+  fscUsedThisTurn: false,
+  fscPicking: false,
+  fscWeaponId: null,
+
+  // ── Active mines ──
+  activeMines: [],
+
+  // ── Active sweep animations ──
+  activeSweeps: [],
+
+  // ── Tank death sequence state ──
+  diedThisTurn: [],
+  terrain_charred: null,
+
+  // ── Active mud / napalm flows ──
+  activeMud: null,
+  activeNapalm: null,
+
+  // ── Mushroom cloud state ──
+  mushrooms: [],
+
+  // ── Fall damage state ──
+  fallers: [],
+
+  // ── Parachute drop-in state ──
+  droppers: [],
+
+  // ── Surrender state ──
+  surrenderPending: false,
+  surrenderTimer: null,
+
+  // ── Fuel movement state ──
+  fuelMoving: false,
+  fuelUsed: 0,
+  fuelMax: 0,
+};

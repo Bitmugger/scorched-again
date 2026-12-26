@@ -1,0 +1,1130 @@
+// Scorched Again — animation functions
+// Extracted from game.js as part of #105 modularisation.
+//
+// All shot, explosion, death, and flow animations live here.
+// Imports helpers from game.js (circular ES module import — safe at call time).
+
+import * as Weapons from './weapons.js';
+import * as Terrain from './terrain.js';
+import * as Physics from './physics.js';
+import { G } from './state.js';
+import { redraw, spawnMushroomCloud } from './renderer.js';
+import {
+  applySplashDamage, forEachTank, findTankAt, snapTanksToTerrain,
+  checkMineBurial, placeRanks, applyFallDamage, playSound,
+  checkFallDamage, nextTurn,
+} from './game.js';
+
+function animateBalloonFall(balloon, done) {
+  balloon.state = 'falling';
+  let vy = -0.8;    // brief upward kick from the hit
+  let vx = G.wind * 0.015;
+
+  function step() {
+    vy += 0.35;     // gravity
+    vx *= 0.97;     // slight drag
+    balloon.x += vx + G.wind * 0.004;
+    balloon.y += vy;
+
+    // Wrap edges
+    if (balloon.x < -70) balloon.x = G.canvas.width  + 70;
+    if (balloon.x > G.canvas.width + 70) balloon.x   = -70;
+
+    const groundY = Terrain.groundAt(balloon.x);
+    if (balloon.y + 35 >= groundY) {
+      balloon.state = 'landed';
+      G.balloons = G.balloons.filter(b => b !== balloon);
+      redraw();
+      done();
+      return;
+    }
+
+    redraw();
+    requestAnimationFrame(step);
+  }
+
+  requestAnimationFrame(step);
+}
+function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
+  const px0 = startX ?? shooter.x;
+  const py0 = startY ?? shooter.y;
+  const trail = [];
+  let impact = null;
+  let apexIdx = -1;      // trail index where vy crosses zero (MIRV split point)
+  let apexVx  = 0;       // horizontal velocity at apex in m/s
+  let prevVy  = null;
+
+  Physics.simulate({
+    x: px0, y: py0, angleDeg, power,
+    wind: G.wind, gravity: G.gravity,
+    canvasWidth: G.canvas.width, canvasHeight: G.canvas.height,
+    onStep(px, py, vx_ms, vy_ms) {
+      // Shot edge modes: wrap, bounce, or fall off
+      if (G.shotWrap === 'wrap') {
+        while (px < 0) px += G.canvas.width;
+        while (px > G.canvas.width) px -= G.canvas.width;
+      } else if (G.shotWrap === 'bounce') {
+        if (px <= 0 || px >= G.canvas.width) {
+          vx_ms = -vx_ms;
+          px = px <= 0 ? -px : 2 * G.canvas.width - px;
+        }
+      }
+
+      trail.push({ x: px, y: py });
+
+      // Detect apex (vy crosses from positive to negative in metre-space)
+      if (prevVy !== null && prevVy > 0 && vy_ms <= 0 && apexIdx < 0) {
+        apexIdx = trail.length - 1;
+        apexVx  = vx_ms;
+      }
+      prevVy = vy_ms;
+
+      // Off-screen: stop (when no wrap/bounce, stop at edges)
+      if (G.shotWrap === 'off' && (px < 0 || px > G.canvas.width)) return false;
+      if (py > G.canvas.height + 50) return false;
+
+      // Ground impact
+      if (py >= Terrain.groundAt(px)) {
+        impact = { x: px, y: py };
+        return false;
+      }
+
+      // Deflector shield check: reflect projectile if it enters a deflector bubble
+      var PX_PER_M_D = G.canvas.width / 1000;
+      var deflectRadius = 15 * PX_PER_M_D;
+      var deflected = false;
+      forEachTank(function(dp, tank) {
+        if (deflected) return;
+        if (tank.hp <= 0 || !tank.alive || dp.id === shooter.id) return;
+        if (dp.shield > 0 && dp.deflector) {
+          var dist = Math.hypot(tank.x - px, tank.y - py);
+          if (dist < deflectRadius) {
+            impact = { x: px, y: py, deflected: true, deflectorPlayer: dp };
+            deflected = true;
+          }
+        }
+      });
+      if (deflected) return false;
+
+      // Direct tank hit (checks all tanks in all rosters)
+      const hit = findTankAt(px, py, 16);
+      if (hit) {
+        impact = { x: px, y: py, tankHit: hit.player };
+        return false;
+      }
+
+      // Flying craft hit — balloon (30px), plane body (28px), alien (22px)
+      const craftHit = G.balloons.find(b => {
+        if (b.state !== 'float') return false;
+        if (b.type === 'plane') return Math.hypot(b.x - px, b.y - py) < 28;
+        if (b.type === 'alien') return Math.hypot(b.x - px, b.y - py) < 22;
+        return Math.hypot(b.x - px, b.y - py) < 30; // balloon
+      });
+      if (craftHit) {
+        impact = { x: px, y: py, balloonHit: craftHit };
+        return false;
+      }
+      // Plane banner hit (separate from body)
+      const bannerHit = G.balloons.find(b => {
+        if (b.state !== 'float' || b.type !== 'plane' || !b.hasBanner) return false;
+        const flip = b.dir < 0 ? -1 : 1;
+        const ropeLen = 40;
+        const bannerX = b.x - flip * (28 + ropeLen);
+        const tw = b.bannerText.length * 6 + 10;
+        const bx = flip > 0 ? bannerX - tw : bannerX;
+        return px >= bx && px <= bx + tw && py >= b.y - 4 && py <= b.y + 12;
+      });
+      if (bannerHit) {
+        impact = { x: px, y: py, bannerHit };
+        return false;
+      }
+    }
+  });
+
+  // Animate trail frame by frame
+  let trailIdx = 0;
+  const STEP = 2;  // frames advanced per rAF tick — reduced for slower visual flight
+
+  function frame() {
+    redraw();
+    G.ctx.strokeStyle = '#ffcc44';
+    G.ctx.lineWidth = 2;
+    G.ctx.beginPath();
+    const start = Math.max(0, trailIdx - 30);
+    G.ctx.moveTo(trail[start].x, trail[start].y);
+    for (let i = start + 1; i <= trailIdx; i++) {
+      G.ctx.lineTo(trail[i].x, trail[i].y);
+    }
+    G.ctx.stroke();
+
+    // Draw projectile dot
+    G.ctx.beginPath();
+    G.ctx.arc(trail[trailIdx].x, trail[trailIdx].y, 3, 0, Math.PI * 2);
+    G.ctx.fillStyle = '#ffcc44';
+    G.ctx.fill();
+
+    trailIdx = Math.min(trailIdx + STEP, trail.length - 1);
+
+    // Mine Field: split at apex
+    if (weapon.mineField && apexIdx >= 0 && trailIdx >= apexIdx) {
+      const ap = trail[apexIdx];
+      G.ctx.beginPath();
+      G.ctx.arc(ap.x, ap.y, 10, 0, Math.PI * 2);
+      G.ctx.fillStyle = 'rgba(200,200,200,0.8)';
+      G.ctx.fill();
+      animateMineFieldSplit(shooter, weapon, ap.x, ap.y, apexVx);
+      return;
+    }
+
+    // MIRV: split at apex
+    if (weapon.warheads && apexIdx >= 0 && trailIdx >= apexIdx) {
+      const ap = trail[apexIdx];
+      // Flash at apex
+      G.ctx.beginPath();
+      G.ctx.arc(ap.x, ap.y, 12, 0, Math.PI * 2);
+      G.ctx.fillStyle = 'rgba(255,255,200,0.9)';
+      G.ctx.fill();
+      animateMirvSplit(shooter, weapon, ap.x, ap.y, apexVx);
+      return;
+    }
+
+    if (trailIdx < trail.length - 1) {
+      requestAnimationFrame(frame);
+    } else {
+      onImpact(weapon, impact, shooter);
+    }
+  }
+
+  requestAnimationFrame(frame);
+}
+function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx) {
+  const subTrails = Physics.splitAtApex({
+    apexX, apexY,
+    numProjectiles: weapon.warheads,
+    parentVx,
+    spreadDeg: weapon.warheads >= 5 ? 55 : 40,
+    kickSpeed: 18,
+    wind: G.wind, gravity: G.gravity,
+    canvasWidth: G.canvas.width,
+    canvasHeight: G.canvas.height,
+    terrainGroundAt: (x) => Terrain.groundAt(x),
+  });
+
+  // Animate all sub-projectile trails simultaneously
+  let subIdx = 0;
+  const maxLen = Math.max(...subTrails.map(s => s.trail.length));
+  let pending = weapon.warheads;
+  const resolved = new Array(weapon.warheads).fill(false);
+
+  function subFrame() {
+    redraw();
+
+    // Draw all sub-trails
+    subTrails.forEach((s, si) => {
+      const end = Math.min(subIdx, s.trail.length - 1);
+      if (end < 1) return;
+      G.ctx.strokeStyle = '#ff8844';
+      G.ctx.globalAlpha = 0.7;
+      G.ctx.lineWidth = 1.5;
+      G.ctx.beginPath();
+      const start = Math.max(0, end - 20);
+      G.ctx.moveTo(s.trail[start].x, s.trail[start].y);
+      for (let i = start + 1; i <= end; i++) G.ctx.lineTo(s.trail[i].x, s.trail[i].y);
+      G.ctx.stroke();
+      G.ctx.globalAlpha = 1;
+
+      // Check if this sub-projectile just landed
+      if (!resolved[si] && end >= s.trail.length - 1 && s.landed) {
+        resolved[si] = true;
+        const lp = s.trail[s.trail.length - 1];
+        Terrain.carve(lp.x, lp.y, weapon.radius);
+        // Apply damage to all tanks in all rosters
+        applySplashDamage(lp.x, lp.y, weapon, shooter);
+        snapTanksToTerrain();
+        pending--;
+      }
+    });
+
+    subIdx += 3;
+    if (subIdx < maxLen || pending > 0) {
+      if (subIdx >= maxLen && pending > 0) {
+        // All trails done but some didn't land — finish
+        checkFallDamage(nextTurn);
+      } else {
+        requestAnimationFrame(subFrame);
+      }
+    } else {
+      checkFallDamage(nextTurn);
+    }
+  }
+  requestAnimationFrame(subFrame);
+}
+function onImpact(weapon, impact, shooter) {
+  if (!impact) {
+    nextTurn();
+    return;
+  }
+
+  // Deflector shield reflection: re-launch projectile with reversed angle
+  if (impact.deflected && impact.deflectorPlayer) {
+    var dp = impact.deflectorPlayer;
+    dp.shield -= 15;
+    if (dp.shield <= 0) {
+      dp.shield = 0;
+      dp.deflector = false;
+    }
+    // Flash at deflection point
+    G.floatingMessages.push({
+      text: 'DEFLECTED!',
+      x: impact.x,
+      y: impact.y - 20,
+      age: 0,
+      maxAge: 90,
+      colour: '#c080ff',
+    });
+    // Re-launch with reversed horizontal direction
+    var reversedAngle = 180 - G.aimInternal;
+    var power = parseFloat(document.getElementById('power').value);
+    animateShot(shooter, reversedAngle, power * 0.6, weapon, impact.x, impact.y);
+    return;
+  }
+
+  // Banner hit: destroy banner, award small prize
+  if (impact.bannerHit) {
+    const plane = impact.bannerHit;
+    let amount = 100 + Math.floor(Math.random() * 10) * 100;
+    // If the taunted player is the shooter, full prize
+    if (plane.bannerTargetId === shooter.id) amount = 1000;
+    shooter.cash += amount;
+    if (G.scoreMode === 'kills-bonuses') shooter.score += 5;
+    plane.hasBanner = false;
+    plane.bannerText = '';
+    plane.bannerTargetId = null;
+    document.getElementById('player-cash').textContent = `$${shooter.cash}`;
+    G.floatingMessages.push({
+      text: `Banner shot down! +$${amount.toLocaleString()}!`,
+      x: impact.x, y: impact.y - 30, age: 0, maxAge: 180, colour: '#c0e0ff',
+    });
+    nextTurn();
+    return;
+  }
+
+  // Flying craft hit: balloon, plane, or alien
+  if (impact.balloonHit) {
+    const craft = impact.balloonHit;
+    let amount, label;
+    if (craft.type === 'alien') {
+      amount = 3000 + Math.floor(Math.random() * 5) * 1000;
+      label = 'alien ship';
+    } else if (craft.type === 'plane') {
+      amount = (1 + Math.floor(Math.random() * 5)) * 1000;
+      label = 'airplane';
+    } else {
+      amount = (1 + Math.floor(Math.random() * 5)) * 1000;
+      label = 'balloon';
+    }
+    shooter.cash += amount;
+    if (G.scoreMode === 'kills-bonuses') shooter.score += (craft.type === 'alien' ? 50 : 25);
+    playSound('balloon');
+    document.getElementById('player-cash').textContent = `$${shooter.cash}`;
+
+    G.floatingMessages.push({
+      text:   `${shooter.name} shoots down the ${label}! +$${amount.toLocaleString()}!`,
+      x:      craft.x,
+      y:      craft.y - 40,
+      age:    0,
+      maxAge: 230,
+      colour: craft.type === 'alien' ? '#80ffcc' : '#ffd700',
+    });
+
+    animateBalloonFall(craft, nextTurn);
+    return;
+  }
+
+  const ix = impact.x, iy = impact.y;
+
+  // Sweep weapons: clear mines, no terrain damage
+  if (weapon.sweep) {
+    var PX_PER_M_S = G.canvas.width / 1000;
+    var sweepRadiusPx = weapon.sweepRadius * PX_PER_M_S;
+    // Remove mines in radius
+    G.activeMines = G.activeMines.filter(function(mine) {
+      return Math.hypot(mine.x - ix, mine.y - iy) >= sweepRadiusPx;
+    });
+    // Animated sweep visual
+    G.activeSweeps.push({ x: ix, y: iy, radiusPx: sweepRadiusPx, startTime: Date.now(), duration: 600 });
+    setTimeout(function() { nextTurn(); }, 700);
+    return;
+  }
+
+  // Napalm weapons: liquid fire flow
+  if (weapon.napalm) {
+    animateNapalmFlow(ix, weapon, shooter, () => {
+      checkFallDamage(nextTurn);
+    });
+    return;
+  }
+
+  // Mud flow weapons: animate flow then deposit terrain
+  if (weapon.mudFlow) {
+    animateMudFlow(ix, weapon.mudVolume, () => {
+      // Snap tanks after terrain deposits
+      snapTanksToTerrain();
+      checkFallDamage(nextTurn);
+    });
+    return;
+  }
+
+  // Carve or fill terrain
+  if (weapon.fill) {
+    Terrain.fill(ix, iy, weapon.radius);
+    checkMineBurial();
+  } else {
+    Terrain.carve(ix, iy, weapon.radius);
+  }
+
+  // Apply damage to all tanks in all rosters
+  applySplashDamage(ix, iy, weapon, shooter);
+  snapTanksToTerrain();
+
+  // Spawn mushroom cloud for nuclear weapons
+  if (weapon.mushroom) {
+    // Determine weapon ID from scale constants
+    const wId = weapon.radius >= 200 ? 'mega-nuke' : weapon.radius >= 110 ? 'nuke' : 'baby-nuke';
+    spawnMushroomCloud(ix, iy, wId);
+  }
+
+  drawExplosion(ix, iy, weapon.radius, () => {
+    const afterExplosion = () => {
+      // Betty: chain bounce after explosion
+      if (weapon.betty) {
+        animateBettyChain(shooter, weapon, ix, iy, 1, power, 1, () => {
+          checkFallDamage(nextTurn);
+        });
+        return;
+      }
+      checkFallDamage(nextTurn);
+    };
+    if (weapon.ejecta) {
+      spawnEjecta(ix, iy, weapon.ejecta, afterExplosion);
+    } else {
+      afterExplosion();
+    }
+  });
+}
+function animateBettyChain(shooter, weapon, fromX, fromY, generation, power, lastHorizDir, done) {
+  const MAX_GEN = 6;
+  // Check if chain continues
+  if (generation >= MAX_GEN || Math.random() > weapon.bettyP) {
+    done();
+    return;
+  }
+
+  // 20% chance to reverse direction
+  const dirMult = Math.random() < 0.2 ? -1 : 1;
+  const horizDir = dirMult * lastHorizDir;
+
+  // Diminishing parameters
+  const dmgScale = Math.pow(0.85, generation);
+  const radScale = Math.pow(0.90, generation);
+  const pwrScale = Math.pow(0.80, generation);
+
+  const subDamage = Math.round(weapon.damage * dmgScale);
+  const subRadius = Math.round(weapon.radius * radScale);
+  const subPower  = Math.max(1, Math.round(power * pwrScale));
+
+  // Launch angle: 60-80 degrees from horizontal
+  const launchAngle = 60 + Math.random() * 20;
+  const angleDeg = horizDir > 0 ? launchAngle : (180 - launchAngle);
+
+  // Trail colour shifts per generation
+  const trailColours = ['#ffcc00', '#ff8800', '#ff4400', '#ff4400', '#ff4400', '#ff4400'];
+  const trailColour = trailColours[Math.min(generation, trailColours.length - 1)];
+
+  // Simulate sub-projectile
+  const trail = [];
+  let impact = null;
+
+  Physics.simulate({
+    x: fromX, y: fromY, angleDeg, power: subPower,
+    wind: G.wind, gravity: G.gravity,
+    canvasWidth: G.canvas.width, canvasHeight: G.canvas.height,
+    onStep(px, py) {
+      trail.push({ x: px, y: py });
+      if (px < 0 || px > G.canvas.width || py > G.canvas.height + 50) return false;
+      if (py >= Terrain.groundAt(px)) { impact = { x: px, y: py }; return false; }
+      const hit = findTankAt(px, py, 16);
+      if (hit) { impact = { x: px, y: py }; return false; }
+    }
+  });
+
+  // Animate
+  let idx = 0;
+  function frame() {
+    redraw();
+
+    // Draw bounce spark at origin
+    if (idx < 8) {
+      G.ctx.save();
+      G.ctx.globalAlpha = 1 - idx / 8;
+      G.ctx.fillStyle = '#fff';
+      for (let r = 0; r < 5; r++) {
+        const ang = (r / 5) * Math.PI * 2 + idx * 0.3;
+        const len = 6 + idx * 2;
+        G.ctx.fillRect(fromX + Math.cos(ang) * len - 1, fromY + Math.sin(ang) * len - 1, 2, 2);
+      }
+      G.ctx.restore();
+    }
+
+    // Draw trail
+    const opacity = Math.max(0.3, 1 - generation * 0.15);
+    G.ctx.globalAlpha = opacity;
+    G.ctx.strokeStyle = trailColour;
+    G.ctx.lineWidth = 1.5;
+    G.ctx.beginPath();
+    const start = Math.max(0, idx - 20);
+    if (trail.length > start) {
+      G.ctx.moveTo(trail[start].x, trail[start].y);
+      for (let i = start + 1; i <= Math.min(idx, trail.length - 1); i++) {
+        G.ctx.lineTo(trail[i].x, trail[i].y);
+      }
+      G.ctx.stroke();
+    }
+    G.ctx.globalAlpha = 1;
+
+    idx = Math.min(idx + 3, trail.length - 1);
+
+    if (idx < trail.length - 1) {
+      requestAnimationFrame(frame);
+    } else {
+      // Impact
+      if (impact) {
+        Terrain.carve(impact.x, impact.y, subRadius);
+        var bettyWeapon = { radius: subRadius, damage: subDamage };
+        applySplashDamage(impact.x, impact.y, bettyWeapon, shooter);
+        snapTanksToTerrain();
+
+        drawExplosion(impact.x, impact.y, subRadius, () => {
+          // Determine new horizontal direction from last trajectory
+          const newDir = trail.length > 1 ? (trail[trail.length - 1].x > trail[0].x ? 1 : -1) : horizDir;
+          animateBettyChain(shooter, weapon, impact.x, impact.y, generation + 1, power, newDir, done);
+        });
+      } else {
+        done();
+      }
+    }
+  }
+  requestAnimationFrame(frame);
+}
+function animateSub(shooter, angleDeg, power, weapon, x, y, done) {
+  const trail = [];
+  let impact = null;
+
+  Physics.simulate({
+    x, y, angleDeg, power,
+    wind: G.wind, gravity: G.gravity,
+    canvasWidth: G.canvas.width, canvasHeight: G.canvas.height,
+    onStep(px, py) {
+      trail.push({ x: px, y: py });
+      if (px < 0 || px > G.canvas.width || py > G.canvas.height + 50) return false;
+      if (py >= Terrain.groundAt(px)) { impact = { x: px, y: py }; return false; }
+      const hit = findTankAt(px, py, 16);
+      if (hit) { impact = { x: px, y: py }; return false; }
+    }
+  });
+
+  let idx = 0;
+  function frame() {
+    redraw();
+    G.ctx.strokeStyle = '#ff8844'; G.ctx.lineWidth = 1; G.ctx.beginPath();
+    const start = Math.max(0, idx - 20);
+    G.ctx.moveTo(trail[start].x, trail[start].y);
+    for (let i = start + 1; i <= idx; i++) G.ctx.lineTo(trail[i].x, trail[i].y);
+    G.ctx.stroke();
+    idx = Math.min(idx + 4, trail.length - 1);
+    if (idx < trail.length - 1) { requestAnimationFrame(frame); }
+    else {
+      if (impact) {
+        Terrain.carve(impact.x, impact.y, weapon.radius);
+        applySplashDamage(impact.x, impact.y, weapon, shooter);
+        snapTanksToTerrain();
+      }
+      done();
+    }
+  }
+  requestAnimationFrame(frame);
+}
+// Simple radial explosion flash
+function drawExplosion(x, y, radius, done) {
+  playSound('explosion');
+  let r = 4;
+  function frame() {
+    redraw();
+    const grad = G.ctx.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0,   'rgba(255,220,100,0.9)');
+    grad.addColorStop(0.4, 'rgba(255,100,30,0.7)');
+    grad.addColorStop(1,   'rgba(255,50,10,0)');
+    G.ctx.beginPath();
+    G.ctx.arc(x, y, r, 0, Math.PI * 2);
+    G.ctx.fillStyle = grad;
+    G.ctx.fill();
+    r += radius * 0.08;
+    if (r < radius) requestAnimationFrame(frame);
+    else { redraw(); done(); }
+  }
+  requestAnimationFrame(frame);
+}
+
+// ── Explosion ejecta (physics-driven debris particles) ────────────────────
+// Spawns mass-weighted particles that arc through the air, affected by wind
+// and gravity, then deposit heavier pieces onto the terrain on landing.
+//
+//   cx, cy         : impact point in canvas pixels
+//   opts.count     : number of particles
+//   opts.maxHeightM: peak height in metres (scaled to canvas)
+//   opts.dustFraction: fraction of particles that are light dust (rest = rocks)
+//   done()         : called when all particles have settled
+function spawnEjecta(cx, cy, opts, done) {
+  const { count = 22, maxHeightM = 50, dustFraction = 0.60 } = opts;
+  const PX_PER_M    = G.canvas.width / Physics.FIELD_WIDTH_M;
+  const maxHeightPx = maxHeightM * PX_PER_M;
+
+  const G_BASE  = 0.35;    // px/frame² gravity for heaviest rock
+  const W_BASE  = 0.004;   // wind → extra px/frame² per unit / mass
+
+  const ejecta = Array.from({ length: count }, () => {
+    const isDust = Math.random() < dustFraction;
+    const mass   = isDust
+      ? 0.05 + Math.random() * 0.15   // dust: 0.05–0.20
+      : 0.30 + Math.random() * 0.70;  // rocks: 0.30–1.00
+
+    const hFrac = 0.2 + Math.random() * 0.8;
+    const targH = maxHeightPx * hFrac;
+    const gEff  = G_BASE * (0.4 + 0.6 * mass);
+    const speed = Math.sqrt(2 * gEff * targH);
+
+    // Launch in an upward hemisphere; heavier rocks spray less horizontally
+    const angle  = Math.random() * Math.PI;
+    const hScale = 1 - mass * 0.4;
+    const vx0    = Math.cos(angle) * speed * hScale;
+    const vy0    = -Math.abs(Math.sin(angle)) * speed; // upward in canvas
+
+    const r   = isDust ? 1 + Math.random() * 1.5 : 1.5 + Math.random() * 3;
+    const hue = isDust ? 30 + Math.floor(Math.random() * 25) : 20 + Math.floor(Math.random() * 20);
+    const lit = isDust ? 55 + Math.floor(Math.random() * 20) : 22 + Math.floor(Math.random() * 15);
+    const col = `hsla(${hue},45%,${lit}%,${isDust ? 0.80 : 0.92})`;
+
+    // Start just above the terrain surface so the first groundAt() check
+    // doesn't immediately settle every particle (#39).
+    const originY = Math.min(cy, Terrain.groundAt(cx) - 2);
+    return { x: cx, y: originY, vx: vx0, vy: vy0, mass, isDust, r, col, settled: false };
+  });
+
+  function step() {
+    let allSettled = true;
+    ejecta.forEach(p => {
+      if (p.settled) return;
+      p.vy += G_BASE * (0.4 + 0.6 * p.mass);
+      p.vx += G.wind * W_BASE / p.mass;
+      p.x  += p.vx;
+      p.y  += p.vy;
+
+      if (p.y >= Terrain.groundAt(p.x) || p.x < -20 || p.x > G.canvas.width + 20) {
+        if (!p.isDust && p.x >= 0 && p.x < G.canvas.width) {
+          Terrain.deposit(p.x, p.r * 0.8);
+        }
+        p.settled = true;
+      } else {
+        allSettled = false;
+      }
+    });
+
+    redraw();
+    ejecta.forEach(p => {
+      if (p.settled) return;
+      G.ctx.beginPath();
+      G.ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      G.ctx.fillStyle = p.col;
+      G.ctx.fill();
+    });
+
+    if (allSettled) { redraw(); done(); }
+    else requestAnimationFrame(step);
+  }
+
+  requestAnimationFrame(step);
+}
+// ── Bounce Round animation ────────────────────────────────────────────────
+function animateBounceShot(shooter, angleDeg, power, weapon) {
+  const PX_PER_M   = G.canvas.width / Physics.FIELD_WIDTH_M;
+  const DT         = 0.1;
+  const MAX_SPEED_MS = 90;
+  const WIND_DRAG  = 0.040;
+
+  let xm = shooter.x / PX_PER_M;
+  let ym = (G.canvas.height - shooter.y) / PX_PER_M;
+  const SPEED = MAX_SPEED_MS * power / 100;
+  const rad = angleDeg * Math.PI / 180;
+  let vx = Math.cos(rad) * SPEED;
+  let vy = Math.sin(rad) * SPEED;
+  const windMs  = G.wind / 70 * 27.78;
+  const windAcc = windMs * WIND_DRAG;
+
+  const trail = [];
+  let impact = null;
+  let bounces = 0;
+  const MAX_BOUNCES = 5;
+
+  for (let i = 0; i < 3000 && bounces <= MAX_BOUNCES; i++) {
+    vx += windAcc * DT;
+    vy -= G.gravity * DT;
+    xm += vx * DT;
+    ym += vy * DT;
+
+    const cpx = xm * PX_PER_M;
+    const cpy = G.canvas.height - ym * PX_PER_M;
+
+    // Bounce off walls
+    if (cpx < 0)              { xm = 0; vx = Math.abs(vx); bounces++; }
+    else if (cpx > G.canvas.width) { xm = G.canvas.width / PX_PER_M; vx = -Math.abs(vx); bounces++; }
+
+    // Bounce off ceiling
+    if (cpy < 0) { ym = G.canvas.height / PX_PER_M; vy = -Math.abs(vy); bounces++; }
+
+    const fpx = xm * PX_PER_M;
+    const fpy = G.canvas.height - ym * PX_PER_M;
+
+    trail.push({ x: fpx, y: fpy });
+
+    if (fpy > G.canvas.height + 50) break;
+    if (fpy >= Terrain.groundAt(fpx)) { impact = { x: fpx, y: fpy }; break; }
+    const hitResult = findTankAt(fpx, fpy, 16);
+    if (hitResult) { impact = { x: fpx, y: fpy, tankHit: hitResult.player }; break; }
+  }
+
+  let trailIdx = 0;
+  const STEP = 2;
+  function frame() {
+    redraw();
+    G.ctx.strokeStyle = '#44ccff'; G.ctx.lineWidth = 2;
+    G.ctx.beginPath();
+    const start = Math.max(0, trailIdx - 30);
+    G.ctx.moveTo(trail[start].x, trail[start].y);
+    for (let i = start + 1; i <= trailIdx; i++) G.ctx.lineTo(trail[i].x, trail[i].y);
+    G.ctx.stroke();
+    G.ctx.beginPath();
+    G.ctx.arc(trail[trailIdx].x, trail[trailIdx].y, 3, 0, Math.PI * 2);
+    G.ctx.fillStyle = '#44ccff'; G.ctx.fill();
+    trailIdx = Math.min(trailIdx + STEP, trail.length - 1);
+    if (trailIdx < trail.length - 1) requestAnimationFrame(frame);
+    else onImpact(weapon, impact, shooter);
+  }
+  requestAnimationFrame(frame);
+}
+// ── Post-Apocalypse pre-battle bombardment ────────────────────────────────
+function beginBombardment(done) {
+  G.state = 'BOMBING';
+  const NUM_BOMBS  = 10;
+  const INTERVAL   = 400;  // ms between each bomb
+  let dropped = 0;
+
+  function dropBomb() {
+    if (dropped >= NUM_BOMBS) {
+      placeRanks();
+      done();
+      return;
+    }
+    dropped++;
+
+    // Random target on-screen
+    const targetX = G.canvas.width  * (0.08 + Math.random() * 0.84);
+    const targetY = Terrain.groundAt(targetX);
+    // Start from a random edge position high above
+    const startX  = Math.random() < 0.5 ? -50 : G.canvas.width + 50;
+    const startY  = -50;
+
+    // Animate a simple linear path
+    const steps  = 40;
+    let   step   = 0;
+    const dxS    = (targetX - startX) / steps;
+    const dyS    = (targetY - startY) / steps;
+    let   bx     = startX, by = startY;
+
+    function animBomb() {
+      step++;
+      bx += dxS;
+      by += dyS;
+      redraw();
+      // Draw bomb projectile
+      G.ctx.beginPath();
+      G.ctx.arc(bx, by, 5, 0, Math.PI * 2);
+      G.ctx.fillStyle = '#ff4400';
+      G.ctx.fill();
+
+      if (step < steps) {
+        requestAnimationFrame(animBomb);
+      } else {
+        // Impact
+        Terrain.carve(targetX, targetY, 90);
+        drawExplosion(targetX, targetY, 90, () => {
+          placeRanks();
+          setTimeout(dropBomb, INTERVAL);
+        });
+      }
+    }
+    requestAnimationFrame(animBomb);
+  }
+
+  dropBomb();
+}
+function runDeathSequence(player, done) {
+  // Step 1: Burn (0.8s)
+  player.burning = true;
+  redraw();
+  setTimeout(function() {
+    player.burning = false;
+
+    // Step 2: Inventory launch
+    var pool = Object.keys(player.inventory).filter(function(id) {
+      return id !== 'repair-kit' && id !== 'repair-kit-super';
+    });
+    var weaponId = pool.length ? pool[Math.floor(Math.random() * pool.length)] : 'baby-missile';
+    var weapon = Weapons.get(weaponId) || Weapons.get('baby-missile');
+    var angle = 85 + Math.random() * 5;
+    var side = Math.random() < 0.5 ? 1 : -1;
+    var launchAngle = side === 1 ? angle : (180 - angle);
+    var power = 1 + Math.random() * 19;
+
+    // Launch the projectile (simplified - just simulate and show trail)
+    var trail = [];
+    var impact = null;
+    Physics.simulate({
+      x: player.x, y: player.y, angleDeg: launchAngle, power: power,
+      wind: G.wind, gravity: G.gravity,
+      canvasWidth: G.canvas.width, canvasHeight: G.canvas.height,
+      onStep: function(px, py) {
+        trail.push({ x: px, y: py });
+        if (px < 0 || px > G.canvas.width || py > G.canvas.height + 50) return false;
+        if (py >= Terrain.groundAt(px)) { impact = { x: px, y: py }; return false; }
+      }
+    });
+
+    // Animate the launched projectile
+    var trailIdx = 0;
+    function launchFrame() {
+      redraw();
+      G.ctx.strokeStyle = '#ff6600';
+      G.ctx.lineWidth = 1.5;
+      G.ctx.beginPath();
+      var start = Math.max(0, trailIdx - 20);
+      G.ctx.moveTo(trail[start].x, trail[start].y);
+      for (var i = start + 1; i <= trailIdx; i++) G.ctx.lineTo(trail[i].x, trail[i].y);
+      G.ctx.stroke();
+      trailIdx = Math.min(trailIdx + 3, trail.length - 1);
+      if (trailIdx < trail.length - 1) {
+        requestAnimationFrame(launchFrame);
+      } else {
+        // Projectile landed — apply impact damage
+        if (impact && weapon.radius) {
+          Terrain.carve(impact.x, impact.y, weapon.radius || 18);
+          applySplashDamage(impact.x, impact.y, weapon, player);
+          snapTanksToTerrain();
+        }
+        doSelfDetonation();
+      }
+    }
+
+    if (trail.length > 0) {
+      requestAnimationFrame(launchFrame);
+    } else {
+      doSelfDetonation();
+    }
+
+    function doSelfDetonation() {
+      // Step 3: Self detonation
+      var detonPool = pool.length ? pool : ['baby-missile'];
+      var detonId = detonPool[Math.floor(Math.random() * detonPool.length)];
+      var detonWeapon = Weapons.get(detonId) || Weapons.get('baby-missile');
+      var PX_PER_M = G.canvas.width / 1000;
+      var detonR = (detonWeapon.radius || 18) * (detonWeapon.radius > 100 ? 1 : 1);
+
+      Terrain.carve(player.x, player.y, detonR);
+      applySplashDamage(player.x, player.y, detonWeapon, player);
+
+      // Mushroom cloud for nuke-tier
+      if (detonWeapon.mushroom) {
+        var wId = detonR >= 200 ? 'mega-nuke' : detonR >= 110 ? 'nuke' : 'baby-nuke';
+        spawnMushroomCloud(player.x, player.y, wId);
+      }
+
+      drawExplosion(player.x, player.y, detonR, function() {
+        // Step 4: Terrain charring
+        if (G.terrain_charred) {
+          for (var dx = -15; dx <= 15; dx++) {
+            var col = Math.round(player.x) + dx;
+            if (col >= 0 && col < G.canvas.width) G.terrain_charred[col] = 1;
+          }
+        }
+
+        // Step 5: Remove tank (mark all roster tanks dead)
+        player.tankRoster.forEach(function(t) { t.hp = 0; t.alive = false; });
+        player._deathProcessed = true;
+
+        // Snap remaining tanks
+        snapTanksToTerrain();
+
+        redraw();
+        done();
+      });
+    }
+  }, 800);
+}
+// ── Mine Field split animation ──────────────────────────────────────────
+function animateMineFieldSplit(shooter, weapon, apexX, apexY, parentVx) {
+  const PX_PER_M = G.canvas.width / 1000;
+  const subTrails = Physics.splitAtApex({
+    apexX, apexY,
+    numProjectiles: weapon.mineCount,
+    parentVx,
+    spreadDeg: weapon.mineCount >= 5 ? 55 : 40,
+    kickSpeed: 18,
+    wind: G.wind, gravity: G.gravity,
+    canvasWidth: G.canvas.width,
+    canvasHeight: G.canvas.height,
+    terrainGroundAt: (x) => Terrain.groundAt(x),
+  });
+
+  let subIdx = 0;
+  const maxLen = Math.max(...subTrails.map(s => s.trail.length));
+  let pending = weapon.mineCount;
+  const resolved = new Array(weapon.mineCount).fill(false);
+
+  function subFrame() {
+    redraw();
+
+    subTrails.forEach((s, si) => {
+      const end = Math.min(subIdx, s.trail.length - 1);
+      if (end < 1) return;
+      G.ctx.strokeStyle = '#aaaaaa';
+      G.ctx.globalAlpha = 0.7;
+      G.ctx.lineWidth = 1.5;
+      G.ctx.beginPath();
+      const start = Math.max(0, end - 20);
+      G.ctx.moveTo(s.trail[start].x, s.trail[start].y);
+      for (var i = start + 1; i <= end; i++) G.ctx.lineTo(s.trail[i].x, s.trail[i].y);
+      G.ctx.stroke();
+      G.ctx.globalAlpha = 1;
+
+      if (!resolved[si] && end >= s.trail.length - 1 && s.landed) {
+        resolved[si] = true;
+        const lp = s.trail[s.trail.length - 1];
+        const landX = lp.x;
+        const landY = lp.y;
+
+        // Check if a tank is within 8m of landing
+        const triggerR = 8 * PX_PER_M;
+        const hitTankResult = findTankAt(landX, landY, triggerR);
+
+        if (hitTankResult) {
+          // Direct hit: apply Basic Tank Round stats (25 HP, 18m radius)
+          var directRadius = 18 * PX_PER_M;
+          Terrain.carve(landX, landY, directRadius);
+          var directWeapon = { radius: directRadius, damage: 25 };
+          applySplashDamage(landX, landY, directWeapon, shooter);
+          snapTanksToTerrain();
+        } else {
+          // Embed mine at terrain surface
+          var gY = Terrain.groundAt(landX);
+          G.activeMines.push({
+            x: landX,
+            y: gY,
+            type: weapon.mineType,
+            mineDamage: weapon.mineDamage,
+            mineRadius: weapon.mineRadius,
+            roundsLeft: weapon.mineLifespan,
+            owner: G.activeIdx
+          });
+        }
+        pending--;
+      }
+    });
+
+    subIdx += 3;
+    if (subIdx < maxLen || pending > 0) {
+      if (subIdx >= maxLen && pending > 0) {
+        checkFallDamage(nextTurn);
+      } else {
+        requestAnimationFrame(subFrame);
+      }
+    } else {
+      checkFallDamage(nextTurn);
+    }
+  }
+  requestAnimationFrame(subFrame);
+}
+function animateMudFlow(impactX, volume, done) {
+  const liquid = new Float32Array(G.canvas.width);
+  const xi = Math.round(Math.max(0, Math.min(G.canvas.width - 1, impactX)));
+  liquid[xi] = volume;
+  let iter = 0;
+
+  function step() {
+    let maxFlow = 0;
+    for (let x = 0; x < G.canvas.width; x++) {
+      if (liquid[x] <= 0) continue;
+      const surfC = Terrain.groundAt(x) - liquid[x];
+      if (x > 0) {
+        const surfL = Terrain.groundAt(x - 1) - liquid[x - 1];
+        if (surfL > surfC) {
+          const flow = Math.min(liquid[x], (surfL - surfC) / 2);
+          liquid[x] -= flow;
+          liquid[x - 1] += flow;
+          if (flow > maxFlow) maxFlow = flow;
+        }
+      }
+      if (x < G.canvas.width - 1) {
+        const surfR = Terrain.groundAt(x + 1) - liquid[x + 1];
+        if (surfR > surfC) {
+          const flow = Math.min(liquid[x], (surfR - surfC) / 2);
+          liquid[x] -= flow;
+          liquid[x + 1] += flow;
+          if (flow > maxFlow) maxFlow = flow;
+        }
+      }
+    }
+    iter++;
+
+    // Draw mud
+    G.activeMud = liquid;
+    redraw();
+
+    if (iter < 200 && maxFlow >= 0.5) {
+      requestAnimationFrame(step);
+    } else {
+      // Settle: deposit terrain
+      for (let x = 0; x < G.canvas.width; x++) {
+        if (liquid[x] > 0.5) {
+          Terrain.deposit(x, liquid[x]);
+        }
+      }
+      G.activeMud = null;
+      checkMineBurial();
+      redraw();
+      done();
+    }
+  }
+  requestAnimationFrame(step);
+}
+
+// ── Napalm flow animation ─────────────────────────────────────────────────
+function animateNapalmFlow(impactX, weapon, shooter, done) {
+  const liquid = new Float32Array(G.canvas.width);
+  const xi = Math.round(Math.max(0, Math.min(G.canvas.width - 1, impactX)));
+  liquid[xi] = weapon.napalmVolume;
+  let iter = 0;
+
+  function step() {
+    let maxFlow = 0;
+    for (let x = 0; x < G.canvas.width; x++) {
+      if (liquid[x] <= 0) continue;
+      const surfC = Terrain.groundAt(x) - liquid[x];
+      if (x > 0) {
+        const surfL = Terrain.groundAt(x - 1) - liquid[x - 1];
+        if (surfL > surfC) {
+          const flow = Math.min(liquid[x], (surfL - surfC) / 2);
+          liquid[x] -= flow;
+          liquid[x - 1] += flow;
+          if (flow > maxFlow) maxFlow = flow;
+        }
+      }
+      if (x < G.canvas.width - 1) {
+        const surfR = Terrain.groundAt(x + 1) - liquid[x + 1];
+        if (surfR > surfC) {
+          const flow = Math.min(liquid[x], (surfR - surfC) / 2);
+          liquid[x] -= flow;
+          liquid[x + 1] += flow;
+          if (flow > maxFlow) maxFlow = flow;
+        }
+      }
+    }
+    iter++;
+
+    // Draw napalm
+    G.activeNapalm = liquid;
+    redraw();
+
+    if (iter < 200 && maxFlow >= 0.5) {
+      requestAnimationFrame(step);
+    } else {
+      // Apply damage based on liquid depth at each tank
+      const PX_PER_M = G.canvas.width / 1000;
+      forEachTank((p, tank) => {
+        if (tank.hp <= 0 || !tank.alive) return;
+        const depth = liquid[Math.round(tank.x)] || 0;
+        if (depth <= 0) return;
+        const dmg = Math.round(weapon.napalmDmgPerPx * depth);
+        if (dmg <= 0) return;
+        let actualDmg = dmg;
+        if (p.shield > 0) {
+          const absorbed = Math.min(p.shield, dmg);
+          p.shield -= absorbed;
+          actualDmg -= absorbed;
+        }
+        tank.hp -= actualDmg;
+        p.lastAttacker = shooter.id;
+        if (tank.hp <= 0) {
+          tank.hp = 0;
+          tank.alive = false;
+          G.killedThisRound.push({ killer: shooter.id, victim: p.id });
+          if (G.scoreMode === 'kills' || G.scoreMode === 'kills-bonuses') shooter.score += 10;
+          p.killHistory = p.killHistory || [];
+          p.killHistory.push({ killedBy: shooter.name, inRound: G.round, inCycle: G.turnCycle });
+        }
+      });
+
+      // Trigger mines within napalm damage radius
+      if (G.activeMines && G.activeMines.length > 0) {
+        const minesTrigger = [];
+        G.activeMines = G.activeMines.filter(mine => {
+          const depth = liquid[Math.round(mine.x)] || 0;
+          if (depth > 0) {
+            const radiusPx = weapon.napalmRadiusMPerPx * depth / PX_PER_M;
+            if (radiusPx > 0) {
+              minesTrigger.push(mine);
+              return false;
+            }
+          }
+          return true;
+        });
+        minesTrigger.forEach(mine => {
+          Terrain.carve(mine.x, mine.y, mine.radius || 20);
+        });
+      }
+
+      // Fade out napalm after a short delay
+      setTimeout(() => {
+        G.activeNapalm = null;
+        redraw();
+        done();
+      }, 500);
+    }
+  }
+  requestAnimationFrame(step);
+}
+
+export {
+  animateBalloonFall,
+  animateShot,
+  animateMirvSplit,
+  onImpact,
+  animateBettyChain,
+  animateSub,
+  drawExplosion,
+  spawnEjecta,
+  animateBounceShot,
+  beginBombardment,
+  runDeathSequence,
+  animateMineFieldSplit,
+  animateMudFlow,
+  animateNapalmFlow,
+};
