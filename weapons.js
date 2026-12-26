@@ -52,9 +52,21 @@ const Weapons = (() => {
       name: 'MIRV-5 (Heavy)', cost: 480,
       warheads: 5, radius: 30, damage: 65
     },
+    'napalm-s': {
+      name: 'Napalm (Small)', cost: 80,
+      napalm: true, napalmVolume: 800, napalmDmgPerPx: 0.08, napalmRadiusMPerPx: 4
+    },
     'napalm': {
-      name: 'Napalm', cost: 100,
-      radius: 22, damage: 35, spread: true
+      name: 'Napalm', cost: 150,
+      napalm: true, napalmVolume: 1800, napalmDmgPerPx: 0.10, napalmRadiusMPerPx: 5
+    },
+    'napalm-l': {
+      name: 'Heavy Napalm', cost: 280,
+      napalm: true, napalmVolume: 3500, napalmDmgPerPx: 0.12, napalmRadiusMPerPx: 6
+    },
+    'napalm-inferno': {
+      name: 'Inferno', cost: 500,
+      napalm: true, napalmVolume: 6000, napalmDmgPerPx: 0.15, napalmRadiusMPerPx: 7
     },
     'deaths-head': {
       name: "Death's Head", cost: 750,

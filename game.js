@@ -2255,6 +2255,14 @@ const Game = (() => {
 
     const ix = impact.x, iy = impact.y;
 
+    // Napalm weapons: liquid fire flow
+    if (weapon.napalm) {
+      animateNapalmFlow(ix, weapon, shooter, () => {
+        checkFallDamage(nextTurn);
+      });
+      return;
+    }
+
     // Mud flow weapons: animate flow then deposit terrain
     if (weapon.mudFlow) {
       animateMudFlow(ix, weapon.mudVolume, () => {
@@ -2990,6 +2998,102 @@ const Game = (() => {
         ctx.fillRect(x, groundY - activeMud[x], 1, activeMud[x]);
       }
     }
+  }
+
+  // ── Napalm flow animation ─────────────────────────────────────────────────
+  function animateNapalmFlow(impactX, weapon, shooter, done) {
+    const liquid = new Float32Array(canvas.width);
+    const xi = Math.round(Math.max(0, Math.min(canvas.width - 1, impactX)));
+    liquid[xi] = weapon.napalmVolume;
+    let iter = 0;
+
+    function step() {
+      let maxFlow = 0;
+      for (let x = 0; x < canvas.width; x++) {
+        if (liquid[x] <= 0) continue;
+        const surfC = Terrain.groundAt(x) - liquid[x];
+        if (x > 0) {
+          const surfL = Terrain.groundAt(x - 1) - liquid[x - 1];
+          if (surfL > surfC) {
+            const flow = Math.min(liquid[x], (surfL - surfC) / 2);
+            liquid[x] -= flow;
+            liquid[x - 1] += flow;
+            if (flow > maxFlow) maxFlow = flow;
+          }
+        }
+        if (x < canvas.width - 1) {
+          const surfR = Terrain.groundAt(x + 1) - liquid[x + 1];
+          if (surfR > surfC) {
+            const flow = Math.min(liquid[x], (surfR - surfC) / 2);
+            liquid[x] -= flow;
+            liquid[x + 1] += flow;
+            if (flow > maxFlow) maxFlow = flow;
+          }
+        }
+      }
+      iter++;
+
+      // Draw napalm
+      activeNapalm = liquid;
+      redraw();
+
+      if (iter < 200 && maxFlow >= 0.5) {
+        requestAnimationFrame(step);
+      } else {
+        // Apply damage based on liquid depth at each tank
+        const PX_PER_M = canvas.width / 1000;
+        players.forEach(p => {
+          if (p.hp <= 0) return;
+          const depth = liquid[Math.round(p.x)] || 0;
+          if (depth <= 0) return;
+          const dmg = Math.round(weapon.napalmDmgPerPx * depth);
+          if (dmg <= 0) return;
+          // Shields absorb normally
+          let actualDmg = dmg;
+          if (p.shield > 0) {
+            const absorbed = Math.min(p.shield, dmg);
+            p.shield -= absorbed;
+            actualDmg -= absorbed;
+          }
+          p.hp -= actualDmg;
+          p.lastAttacker = shooter.id;
+          if (p.hp <= 0) {
+            p.hp = 0;
+            killedThisRound.push({ killer: shooter.id, victim: p.id });
+            if (scoreMode === 'kills' || scoreMode === 'kills-bonuses') shooter.score += 10;
+            p.killHistory = p.killHistory || [];
+            p.killHistory.push({ killedBy: shooter.name, inRound: round, inCycle: turnCycle });
+          }
+        });
+
+        // Trigger mines within napalm damage radius
+        if (activeMines && activeMines.length > 0) {
+          const minesTrigger = [];
+          activeMines = activeMines.filter(mine => {
+            const depth = liquid[Math.round(mine.x)] || 0;
+            if (depth > 0) {
+              const radiusPx = weapon.napalmRadiusMPerPx * depth / PX_PER_M;
+              if (radiusPx > 0) {
+                minesTrigger.push(mine);
+                return false;
+              }
+            }
+            return true;
+          });
+          minesTrigger.forEach(mine => {
+            Terrain.carve(mine.x, mine.y, mine.radius || 20);
+          });
+        }
+
+        // Fade out napalm after a short delay
+        setTimeout(() => {
+          activeNapalm = null;
+          redraw();
+          done();
+        }, 500);
+      }
+    }
+    requestAnimationFrame(step);
   }
 
   function drawNapalmLayer() {
