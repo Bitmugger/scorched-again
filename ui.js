@@ -267,6 +267,8 @@ function doLoadGame(save) {
     ...p,
     hp:               100,
     shield:           0,
+    shieldStrength:   0,
+    activeShieldId:   null,
     lives:            p.lives !== undefined ? p.lives : G.tanksPerPlayer,
     x:                0,
     y:                0,
@@ -646,7 +648,7 @@ function openEquipmentOverlay(player) {
     // List utility items that have repairHp, fuel, shields, recharge, or FSC
     const usableItems = Object.keys(player.inventory).filter(id => {
       const w = Weapons.get(id);
-      return w && w.utility && (w.repairHp || w.moves || w.shieldHp || w.recharge || w.fsc || w.selfDestruct);
+      return w && w.utility && (w.repairHp || w.moves || w.shieldStrength || w.recharge || w.fsc || w.selfDestruct);
     });
 
     if (usableItems.length === 0) {
@@ -681,18 +683,41 @@ function openEquipmentOverlay(player) {
           document.getElementById('equipment-overlay').classList.add('hidden');
           startFuelMove(player, w);
         });
-      } else if (w.shieldHp) {
-        useBtn.disabled = qty <= 0 || player.shield >= w.shieldHp;
+      } else if (w.shieldStrength) {
+        // New shield system: apply/swap logic
+        const hasShield = !!(player.activeShieldId && player.shieldStrength > 0);
+        const isFullStrength = hasShield && player.shieldStrength >= 100;
+        const isDamagedShield = hasShield && player.shieldStrength < 100;
+        useBtn.disabled = qty <= 0;
         useBtn.addEventListener('click', () => {
-          player.shield = w.shieldHp;
-          player.deflector = !!w.deflects;
-          Shop.consume(player, id);
-          refresh();
+          if (!hasShield || isFullStrength) {
+            // No shield or shield at 100%: apply immediately (return old one if swapping at 100%)
+            if (isFullStrength && player.activeShieldId !== id) {
+              // Return old shield to inventory
+              player.inventory[player.activeShieldId] = (player.inventory[player.activeShieldId] || 0) + 1;
+            }
+            player.activeShieldId = id;
+            player.shieldStrength = 100;
+            player.shield = 100;
+            Shop.consume(player, id);
+            refresh();
+          } else if (isDamagedShield) {
+            // Damaged shield: prompt before discarding
+            if (confirm('Replacing a damaged shield will discard it. Continue?')) {
+              player.activeShieldId = id;
+              player.shieldStrength = 100;
+              player.shield = 100;
+              Shop.consume(player, id);
+              refresh();
+            }
+          }
         });
       } else if (w.recharge) {
-        useBtn.disabled = qty <= 0 || player.shield <= 0;
+        useBtn.disabled = qty <= 0 || !(player.activeShieldId && player.shieldStrength < 100);
         useBtn.addEventListener('click', () => {
-          player.shield = Math.min(player.shield + w.recharge, 100);
+          if (!player.activeShieldId) return;
+          player.shieldStrength = Math.min(100, player.shieldStrength + w.recharge);
+          player.shield = player.shieldStrength;
           Shop.consume(player, id);
           refresh();
         });

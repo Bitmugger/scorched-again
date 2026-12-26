@@ -89,10 +89,51 @@ import {
       const dmg = Weapons.damageAt(weapon, dist);
       if (dmg <= 0) return;
       let actualDmg = dmg;
-      if (p.shield > 0) {
-        const absorbed = Math.min(p.shield, dmg);
-        p.shield -= absorbed;
-        actualDmg -= absorbed;
+
+      // ── New percentage-based shield system ──────────────────────────────
+      if (p.activeShieldId && p.shieldStrength > 0) {
+        const shieldWeapon = Weapons.get(p.activeShieldId);
+        if (shieldWeapon) {
+          const isDirectHit = dist < 8;  // projectile landed on/near tank
+
+          if (shieldWeapon.oneHitWonder) {
+            // One Hit Wonder: absorb 100%, then gone regardless of hit type
+            actualDmg = 0;
+            p.shieldStrength = 0;
+            p.activeShieldId = null;
+            p.shield = 0;
+            G.floatingMessages.push({ text: 'SHIELD GONE!', x: tank.x, y: tank.y - 50, age: 0, maxAge: 90, colour: '#ff4444' });
+          } else if (isDirectHit) {
+            // Direct hit: shield absorbs all damage, loses fixed strength
+            const cost = p.activeShieldId === 'shield-2' ? 15 : 20;
+            actualDmg = 0;
+            p.shieldStrength -= cost;
+            if (p.shieldStrength <= 0) {
+              p.shieldStrength = 0;
+              p.activeShieldId = null;
+              p.shield = 0;
+              G.floatingMessages.push({ text: 'SHIELD GONE!', x: tank.x, y: tank.y - 50, age: 0, maxAge: 90, colour: '#ffaa00' });
+            } else {
+              p.shield = p.shieldStrength;
+            }
+          } else {
+            // Splash damage: proportional reduction
+            const str = p.shieldStrength;
+            const shieldFactor = str / 100;
+            const costFactor = p.activeShieldId === 'shield-2' ? 0.3 : 0.5;
+            actualDmg = Math.round(dmg * (1 - shieldFactor));
+            const shieldLoss = Math.round(dmg * shieldFactor * costFactor);
+            p.shieldStrength = Math.max(0, p.shieldStrength - shieldLoss);
+            if (p.shieldStrength <= 0) {
+              p.shieldStrength = 0;
+              p.activeShieldId = null;
+              p.shield = 0;
+              G.floatingMessages.push({ text: 'SHIELD GONE!', x: tank.x, y: tank.y - 50, age: 0, maxAge: 90, colour: '#ffaa00' });
+            } else {
+              p.shield = p.shieldStrength;
+            }
+          }
+        }
       }
       // Track damage score before deducting HP
       if (G.scoreMode === 'damage' && shooter && shooter.id !== p.id && tank.hp > 0) {
@@ -1037,9 +1078,11 @@ import {
         _preferredTarget: null,
         activeChuteId: null,
         chuteUsedThisTurn: false,
-        shield:      0,
-        deflector:   false,
-        burning:     false,
+        shield:        0,       // legacy (keep for renderer compat — mirrors shieldStrength)
+        deflector:     false,   // legacy (retired — no longer used)
+        shieldStrength: 0,
+        activeShieldId: null,
+        burning:       false,
         // ── Multi-tank roster ──
         tankRoster:    [{ x: 0, y: 0, hp: 100, alive: true, angle: 90, power: 50, weaponId: 'baby-missile' }],
         activeTankIdx: 0,
@@ -1256,7 +1299,9 @@ import {
           name: (p.tankNames && p.tankNames[si]) || `Tank ${si + 1}`,
         }));
         p.activeTankIdx = 0;
-        p.shield = 0; p.deflector = false; p.burning = false; p._deathProcessed = false;
+        // Do NOT reset shieldStrength/activeShieldId — shields persist across rounds.
+        p.shield = p.shieldStrength || 0;   // keep renderer compat
+        p.deflector = false; p.burning = false; p._deathProcessed = false;
       } else {
         p.tankRoster = [{ x: 0, y: 0, hp: 0, alive: false, angle: 90, power: 50, weaponId: 'baby-missile', name: '—' }];
         p.activeTankIdx = 0;

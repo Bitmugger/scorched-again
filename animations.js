@@ -96,22 +96,49 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
         return false;
       }
 
-      // Deflector shield check: reflect projectile if it enters a deflector bubble
-      var PX_PER_M_D = G.canvas.width / 1000;
-      var deflectRadius = 15 * PX_PER_M_D;
-      var deflected = false;
-      forEachTank(function(dp, tank) {
-        if (deflected) return;
-        if (tank.hp <= 0 || !tank.alive || dp.id === shooter.id) return;
-        if (dp.shield > 0 && dp.deflector) {
-          var dist = Math.hypot(tank.x - px, tank.y - py);
-          if (dist < deflectRadius) {
-            impact = { x: px, y: py, deflected: true, deflectorPlayer: dp };
-            deflected = true;
+      // Alien Shield: check if projectile enters trigger zone of any non-shooter tank
+      {
+        const PX_PER_M_A = G.canvas.width / 1000;
+        forEachTank(function(ap, atank) {
+          if (!ap.activeShieldId || !ap.shieldStrength || ap.shieldStrength <= 0) return;
+          if (atank.hp <= 0 || !atank.alive) return;
+          if (ap.id === shooter.id) return;  // no friendly fire from own alien shield
+          const shieldW = Weapons.get(ap.activeShieldId);
+          if (!shieldW || !shieldW.alienShield) return;
+
+          const distM = Math.hypot(atank.x - px, atank.y - py) / PX_PER_M_A;
+          if (distM >= shieldW.alienTriggerRadius) return;
+
+          // Check projectile angle relative to horizontal
+          if (typeof vx_ms !== 'undefined' && typeof vy_ms !== 'undefined') {
+            const angleDeg = Math.abs(Math.atan2(-vy_ms, Math.abs(vx_ms)) * 180 / Math.PI);
+            if (angleDeg > shieldW.alienTriggerAngle) return;  // too steep — no trigger
           }
-        }
-      });
-      if (deflected) return false;
+
+          // Trigger teleport
+          const dir = Math.random() < 0.5 ? -1 : 1;
+          const travelM = shieldW.alienTeleportMin + Math.random() * (shieldW.alienTeleportMax - shieldW.alienTeleportMin);
+          let newX = atank.x + dir * travelM * PX_PER_M_A;
+          const halfW = 15;
+          newX = Math.max(halfW, Math.min(G.canvas.width - halfW, newX));
+          const newY = Terrain.groundAt(newX) - 8;
+
+          // Flash at origin
+          G.floatingMessages.push({ text: '⚡ TELEPORT!', x: atank.x, y: atank.y - 40, age: 0, maxAge: 90, colour: '#c080ff' });
+
+          // Move tank
+          atank.x = newX;
+          atank.y = newY;
+
+          // Deduct shield strength
+          ap.shieldStrength = Math.max(0, ap.shieldStrength - shieldW.alienStrengthCost);
+          ap.shield = ap.shieldStrength;
+          if (ap.shieldStrength <= 0) {
+            ap.activeShieldId = null;
+            ap.shield = 0;
+          }
+        });
+      }
 
       // Direct tank hit (checks all tanks in all rosters)
       const hit = findTankAt(px, py, 16);
@@ -270,30 +297,6 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx) {
 function onImpact(weapon, impact, shooter, power) {
   if (!impact) {
     nextTurn();
-    return;
-  }
-
-  // Deflector shield reflection: re-launch projectile with reversed angle
-  if (impact.deflected && impact.deflectorPlayer) {
-    var dp = impact.deflectorPlayer;
-    dp.shield -= 15;
-    if (dp.shield <= 0) {
-      dp.shield = 0;
-      dp.deflector = false;
-    }
-    // Flash at deflection point
-    G.floatingMessages.push({
-      text: 'DEFLECTED!',
-      x: impact.x,
-      y: impact.y - 20,
-      age: 0,
-      maxAge: 90,
-      colour: '#c080ff',
-    });
-    // Re-launch with reversed horizontal direction
-    var reversedAngle = 180 - G.aimInternal;
-    var power = parseFloat(document.getElementById('power').value);
-    animateShot(shooter, reversedAngle, power * 0.6, weapon, impact.x, impact.y);
     return;
   }
 

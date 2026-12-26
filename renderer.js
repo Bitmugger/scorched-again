@@ -553,37 +553,57 @@ function getLabelOpacity() {
   return f < 1 ? 1 - f : 0;
 }
 
-function drawShieldBubble(x, y, shieldHp, isDeflector) {
-  var PX_PER_M = G.canvas.width / 1000;
-  var r = PX_PER_M * 15;
-  var maxShield = 100; // max shield HP
-  var ratio = Math.min(1, shieldHp / maxShield);
+function drawShieldBubble(x, y, shieldStrength, activeShieldId) {
+  if (!activeShieldId || shieldStrength <= 0) return;
+  const PX_PER_M = G.canvas.width / 1000;
+  const r = PX_PER_M * 22;
+  const cy = y - 5;
+  const str = Math.max(0, Math.min(100, shieldStrength));
+  const opacity = str / 100;
 
   G.ctx.save();
 
-  // Translucent bubble
-  var fillColour = isDeflector ? 'rgba(160, 80, 255, 0.25)' : 'rgba(80, 160, 255, 0.35)';
-  var strokeColour = isDeflector ? 'rgba(180, 100, 255, 0.8)' : 'rgba(100, 180, 255, 0.8)';
+  if (activeShieldId === 'alien-shield' || activeShieldId === 'alien-shield-2') {
+    // Purple pulsing ring with faint fill
+    const pulse = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(Date.now() / (500 - str * 3)));
+    const hue = activeShieldId === 'alien-shield-2' ? '200, 100, 255' : '160, 80, 255';
+    // Faint fill
+    G.ctx.beginPath();
+    G.ctx.arc(x, cy, r, 0, Math.PI * 2);
+    G.ctx.fillStyle = `rgba(${hue}, ${0.15 * opacity})`;
+    G.ctx.fill();
+    // Outer ring with pulse
+    G.ctx.beginPath();
+    G.ctx.arc(x, cy, r, 0, Math.PI * 2);
+    G.ctx.strokeStyle = `rgba(${hue}, ${pulse})`;
+    G.ctx.lineWidth = 2.5;
+    G.ctx.stroke();
+  } else if (activeShieldId === 'one-hit-wonder') {
+    // Red ring, full opacity
+    G.ctx.beginPath();
+    G.ctx.arc(x, cy, r, 0, Math.PI * 2);
+    G.ctx.strokeStyle = 'rgba(255, 60, 60, 0.9)';
+    G.ctx.lineWidth = 2;
+    G.ctx.stroke();
+  } else {
+    // Shield Mark 1 / Mark 2 — yellow/gold ring, opacity scales with strength
+    const col = activeShieldId === 'shield-2' ? '255, 215, 0' : '255, 230, 50';
+    G.ctx.beginPath();
+    G.ctx.arc(x, cy, r, 0, Math.PI * 2);
+    G.ctx.strokeStyle = `rgba(${col}, ${opacity})`;
+    G.ctx.lineWidth = 2;
+    G.ctx.stroke();
+  }
 
-  G.ctx.beginPath();
-  G.ctx.arc(x, y - 5, r, 0, Math.PI * 2);
-  G.ctx.fillStyle = fillColour;
-  G.ctx.fill();
-
-  // Arc proportional to shield HP
-  G.ctx.beginPath();
-  var startAngle = -Math.PI / 2;
-  var endAngle = startAngle + Math.PI * 2 * ratio;
-  G.ctx.arc(x, y - 5, r, startAngle, endAngle);
-  G.ctx.strokeStyle = strokeColour;
-  G.ctx.lineWidth = 2;
-  G.ctx.stroke();
-
-  // Shield HP text
+  // Strength text (small, above ring)
   G.ctx.font = '8px Courier New';
   G.ctx.textAlign = 'center';
-  G.ctx.fillStyle = isDeflector ? '#c080ff' : '#80c0ff';
-  G.ctx.fillText(Math.round(shieldHp), x, y - 5 - r - 3);
+  G.ctx.globalAlpha = Math.max(0.4, opacity);
+  G.ctx.fillStyle = activeShieldId === 'one-hit-wonder' ? '#ff6060'
+    : (activeShieldId === 'alien-shield' || activeShieldId === 'alien-shield-2') ? '#c080ff'
+    : '#ffe040';
+  G.ctx.fillText(Math.round(str) + '%', x, cy - r - 3);
+  G.ctx.globalAlpha = 1;
 
   G.ctx.restore();
 }
@@ -1187,8 +1207,8 @@ function drawTanks() {
       }
 
       // Draw shield visual on all living tanks for the player
-      if (p.shield > 0 && tank.alive) {
-        drawShieldBubble(x, y, p.shield, p.deflector);
+      if (p.activeShieldId && p.shieldStrength > 0 && tank.alive) {
+        drawShieldBubble(x, y, p.shieldStrength, p.activeShieldId);
       }
 
       // Name label and HP bar — fades after 5 s, Shift to reveal

@@ -60,6 +60,10 @@ export const G = {
   bgStars: [],
   bgClouds: [],
 
+  // ── Shield system ──
+  // Per-player shield state lives on the player object (shieldStrength, activeShieldId).
+  // These are initialised in startGame / startRound — not here in G.
+
   // ── Flying craft system ──
   balloons: [],
   floatingMessages: [],

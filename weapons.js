@@ -27,9 +27,13 @@
 //   mineField/mineCount/mineType/mineDamage/mineRadius/mineLifespan : mine field
 //   mushroom    : displays mushroom cloud on detonation
 //   chute/chuteAlways/chuteOnLethal/chuteThreshold/chuteReduction : parachute variants
-//   shieldHp    : for shields — HP of protection provided
-//   deflects    : deflector shield — also bounces incoming projectiles
-//   recharge    : for battery — shield HP restored
+//   shieldStrength : for shields — initial strength (0–100 percentage scale)
+//   oneHitWonder   : absorbs one hit completely, then gone
+//   alienShield    : teleports tank away from incoming fire
+//   alienTriggerRadius/alienTriggerAngle : trigger zone in metres/degrees
+//   alienTeleportMin/alienTeleportMax    : teleport distance range in metres
+//   alienStrengthCost : shield strength deducted per teleport
+//   recharge    : for battery — shield strength restored
 //   repairHp    : for repair kits — tank HP restored directly
 //   moves       : for fuel cans — movement allowance in pixels
 //   fsc/fscNoise/fscTries : firing solution computer
@@ -250,6 +254,35 @@ const REGISTRY = {
       cost: 450, category: 'weapons',
       warheads: 5, radius: 18, damage: 25, dirtyDan: true, dirtBombCount: 10, dirtBombRadius: 40,
     },
+    // ── Shields & Armour ──
+    'shield': {
+      name: 'Shield Mark 1', subcategory: 'Shields & Armour', desc: 'Absorbs direct hits; reduces splash damage proportionally',
+      cost: 100, utility: true, category: 'defence', shieldStrength: 100,
+    },
+    'shield-2': {
+      name: 'Shield Mark 2', subcategory: 'Shields & Armour', desc: 'Improved shield — lower strength cost per hit',
+      cost: 200, utility: true, category: 'defence', shieldStrength: 100,
+    },
+    'one-hit-wonder': {
+      name: 'One Hit Wonder', subcategory: 'Shields & Armour', desc: 'Single-use shield — absorbs one hit completely, then gone',
+      cost: 60, utility: true, category: 'defence', shieldStrength: 100, oneHitWonder: true,
+    },
+    'alien-shield': {
+      name: 'Alien Shield', subcategory: 'Shields & Armour', desc: 'Teleports tank away from incoming fire',
+      cost: 300, utility: true, category: 'defence', shieldStrength: 100,
+      alienShield: true, alienTriggerRadius: 50, alienTriggerAngle: 45,
+      alienTeleportMin: 50, alienTeleportMax: 100, alienStrengthCost: 34,
+    },
+    'alien-shield-2': {
+      name: 'Alien Shield Mark 2', subcategory: 'Shields & Armour', desc: 'Improved alien shield — wider teleport range, lower cost',
+      cost: 500, utility: true, category: 'defence', shieldStrength: 100,
+      alienShield: true, alienTriggerRadius: 50, alienTriggerAngle: 30,
+      alienTeleportMin: 75, alienTeleportMax: 150, alienStrengthCost: 25,
+    },
+    'battery': {
+      name: 'Recharge Battery', subcategory: 'Shields & Armour', desc: 'Recharges shield strength by 25 points',
+      cost: 60, utility: true, category: 'defence', recharge: 25,
+    },
     // ── Parachute variants ──
     'chute-standard': {
       name: 'Parachute', subcategory: 'Parachutes', desc: 'Reduces fall damage by 80% always',
@@ -275,18 +308,6 @@ const REGISTRY = {
     'fuel': {
       name: 'Fuel Can', subcategory: 'Mobility', desc: 'Allows tank repositioning before firing',
       cost: 30, utility: true, category: 'movement', moves: 60
-    },
-    'shield': {
-      name: 'Shield', subcategory: 'Shields & Armour', desc: 'Absorbs 100 HP of incoming damage',
-      cost: 100, utility: true, category: 'defence', shieldHp: 100
-    },
-    'deflector': {
-      name: 'Deflector Shield', subcategory: 'Shields & Armour', desc: 'Absorbs 80 HP damage and deflects projectiles',
-      cost: 180, utility: true, category: 'defence', shieldHp: 80, deflects: true
-    },
-    'battery': {
-      name: 'Recharge Battery', subcategory: 'Shields & Armour', desc: 'Recharges shield by 50 HP',
-      cost: 60, utility: true, category: 'defence', recharge: 50
     },
     'repair-kit': {
       name: 'Repair Kit', subcategory: 'Repair & Recovery', desc: 'Repairs a little damage on your tank. Use liberally',

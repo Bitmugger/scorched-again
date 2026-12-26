@@ -208,16 +208,52 @@ const INFO = {
     tips: ["Move before firing to get a clear line of sight.", "Uphill movement costs more fuel — plan your route.", "Can be used to escape a surrounded position or close range on a distant enemy."],
   },
   'shield': {
-    narrative: "Absorbs incoming damage before it hits your tank's HP. Each shield unit absorbs one point of explosive damage.",
-    tips: ["Buy early — shields are most valuable when you have full HP to protect.", "Stack multiple shields for a tougher defensive posture.", "Shields don't regenerate — spend your Recharge Battery to restore HP."],
+    narrative: "The Shield Mark 1 wraps your tank in a bright yellow defensive ring. It absorbs a direct hit completely and proportionally reduces splash damage. Strength fades with each hit — watch the percentage.",
+    tips: [
+      "On a direct hit the shield absorbs all damage and loses 20 strength points.",
+      "On splash, the shield reduces damage proportionally — 60% strength means you take 40% of normal damage.",
+      "Use a Recharge Battery to top it back up before it runs out.",
+    ],
   },
-  'deflector': {
-    narrative: "The Deflector Shield provides HP-absorbing protection and deflects incoming projectiles that would otherwise hit directly.",
-    tips: ["More expensive than a standard shield but provides additional deflection.", "Great against precision shooters — your shield blocks and deflects their best shots.", "Best combined with a battery to maximise durability."],
+  'shield-2': {
+    narrative: "The Shield Mark 2 improves on the original — same protection but each hit costs less strength. A well-maintained Mark 2 lasts significantly longer under sustained fire.",
+    tips: [
+      "Only 15 strength lost per direct hit versus 20 for Mark 1.",
+      "Splash damage costs only 30% of would-be tank damage (vs 50% for Mark 1).",
+      "The extra durability is worth the premium in longer battles.",
+    ],
+  },
+  'one-hit-wonder': {
+    narrative: "The One Hit Wonder is a cheap, single-use shield — it absorbs one direct hit or one splash event completely, then vanishes. The red ring tells you it's ready; it disappears the moment it activates.",
+    tips: [
+      "Great insurance against a precision shot from a Marksman.",
+      "Absorbs the first hit regardless of damage — even Armageddon.",
+      "Buy several and use one per round for cheap consistent protection.",
+    ],
+  },
+  'alien-shield': {
+    narrative: "The Alien Shield doesn't block incoming fire — it gets out of the way. When a projectile enters its trigger zone on a low angle, it teleports your tank 50–100 metres left or right. The shield dims with each teleport.",
+    tips: [
+      "Trigger zone is within 50 metres on angles between ±45° — steep arcs won't trigger it.",
+      "Each teleport costs 34 shield strength — good for 2-3 saves.",
+      "Your new landing spot is on the terrain surface — watch for cliff edges.",
+    ],
+  },
+  'alien-shield-2': {
+    narrative: "The Alien Shield Mark 2 teleports farther (75–150 metres) and costs less strength per use. Its narrower trigger angle (±30°) means it's more selective but each activation is more decisive.",
+    tips: [
+      "Only 25 strength per teleport — good for 4 saves at full strength.",
+      "Teleports up to 150 metres — can completely change your tactical position.",
+      "The narrower trigger angle makes it less reactive to steep shots, so pair with terrain awareness.",
+    ],
   },
   'battery': {
-    narrative: "The Recharge Battery restores 50 points of shield charge. Use it when your shields have been depleted by sustained fire.",
-    tips: ["Don't forget to use this between rounds if your shields are depleted.", "More cost-effective than buying a new shield in later rounds.", "Combine with a Deflector Shield for a highly resilient tank."],
+    narrative: "The Recharge Battery restores 25 shield strength points. Use it when your shield has taken a few hits but you want to extend its useful life.",
+    tips: [
+      "More cost-effective than a new shield if you've only lost 20–30 strength.",
+      "Stack a few in your inventory for extended defensive campaigns.",
+      "Works on all shield types — Mark 1, Mark 2, One Hit Wonder (if somehow partially intact), and Alien Shields.",
+    ],
   },
   'repair-kit': {
     narrative: "Restores 5 HP directly to your tank. A small but cheap way to stay healthy when you've taken a grazing hit.",
@@ -339,8 +375,13 @@ export function getStatSummary(weapon) {
     stats.push({ label: 'Lifespan', value: weapon.mineLifespan + ' rounds' });
   }
 
-  if (weapon.shieldHp) {
-    stats.push({ label: 'Shield HP', value: weapon.shieldHp });
+  if (weapon.shieldStrength) {
+    stats.push({ label: 'Shield Strength', value: weapon.shieldStrength + '%' });
+  }
+  if (weapon.alienShield) {
+    stats.push({ label: 'Trigger Radius', value: weapon.alienTriggerRadius + ' m' });
+    stats.push({ label: 'Teleport Range', value: weapon.alienTeleportMin + '–' + weapon.alienTeleportMax + ' m' });
+    stats.push({ label: 'Cost per Teleport', value: weapon.alienStrengthCost + '%' });
   }
 
   if (weapon.repairHp) {
@@ -348,7 +389,7 @@ export function getStatSummary(weapon) {
   }
 
   if (weapon.recharge) {
-    stats.push({ label: 'Recharges', value: '+' + weapon.recharge + ' shield' });
+    stats.push({ label: 'Recharges', value: '+' + weapon.recharge + '% strength' });
   }
 
   if (weapon.moves) {
