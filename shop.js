@@ -72,96 +72,172 @@ export function initialInventory() {
     return {};   // only baby-missile, which is unlimited and needs no entry
   }
 
+  // ── Shop UI state (module-level so listeners are wired once) ────────────
+  const WEAPONS_CAT_ORDER = ['weapons', 'terrain'];
+  const EQUIP_CAT_ORDER   = ['defence', 'movement', 'fire-control'];
+  const CATEGORY_LABELS = {
+    weapons:       'Direct Fire',
+    terrain:       'Terrain',
+    defence:       'Defence',
+    movement:      'Movement',
+    'fire-control': 'Fire Control Systems',
+  };
+
+  let _shopPlayer      = null;
+  let _shopOnDone      = null;
+  let _shopOnTx        = null;
+  let _shopTab         = 'weapons';
+  let _shopMode        = 'buy';
+  let _shopInitialized = false;
+
+  function _shopRefresh() {
+    if (!_shopPlayer) return;
+    const cashEl  = document.getElementById('shop-cash');
+    const itemsEl = document.getElementById('shop-items');
+    const searchEl = document.getElementById('shop-search');
+
+    cashEl.textContent = _shopPlayer.cash;
+    itemsEl.innerHTML = '';
+
+    const query = searchEl.value.trim().toLowerCase();
+    const allItems = Weapons.shopList();
+    const isWeaponsTab = _shopTab === 'weapons';
+    const catOrder = isWeaponsTab ? WEAPONS_CAT_ORDER : EQUIP_CAT_ORDER;
+
+    const tabItems = allItems.filter(w => {
+      const inTab = isWeaponsTab ? !w.utility : !!w.utility;
+      if (!inTab) return false;
+      if (query && !w.name.toLowerCase().includes(query)) return false;
+      if (_shopMode === 'sell' && !((_shopPlayer.inventory[w.id] || 0) > 0)) return false;
+      return true;
+    });
+
+    if (tabItems.length === 0) {
+      const msg = document.createElement('p');
+      msg.className = 'shop-empty';
+      msg.textContent = _shopMode === 'sell'
+        ? 'Nothing to sell here.'
+        : 'No items match your search.';
+      itemsEl.appendChild(msg);
+      return;
+    }
+
+    const grouped = {};
+    tabItems.forEach(w => {
+      const cat = w.category || (isWeaponsTab ? 'weapons' : 'defence');
+      if (!grouped[cat]) grouped[cat] = [];
+      grouped[cat].push(w);
+    });
+
+    const orderedCats = catOrder.filter(c => grouped[c]);
+    const extraCats   = Object.keys(grouped).filter(c => !catOrder.includes(c));
+
+    [...orderedCats, ...extraCats].forEach(cat => {
+      const catItems = grouped[cat];
+      if (!catItems || catItems.length === 0) return;
+
+      const header = document.createElement('div');
+      header.className = 'shop-category-header';
+      header.textContent = CATEGORY_LABELS[cat] || cat;
+      header.style.gridColumn = '1 / -1';
+      itemsEl.appendChild(header);
+
+      catItems.forEach(w => {
+        const div = document.createElement('div');
+        div.className = 'shop-item';
+
+        const ownedQty  = _shopPlayer.inventory[w.id] || 0;
+        const owned     = w.unlimited ? '∞' : ownedQty;
+        const price     = Weapons.getPrice(w.id);
+        const sellPrice = Math.floor(price / 2);
+        const displayPrice = _shopMode === 'sell' ? sellPrice : price;
+        const pricePrefix  = _shopMode === 'sell' ? 'Sell: $' : '$';
+
+        div.innerHTML =
+          '<span class="item-name">' + w.name + '</span>' +
+          '<span class="item-cost">' + pricePrefix + displayPrice + '</span>' +
+          '<span class="item-owned">' + owned + '</span>';
+
+        if (_shopMode === 'buy') {
+          const btn = document.createElement('button');
+          btn.textContent = 'Buy';
+          btn.disabled = _shopPlayer.cash < price;
+          btn.addEventListener('click', () => {
+            if (buy(_shopPlayer, w.id, _shopOnTx)) _shopRefresh();
+          });
+          div.appendChild(btn);
+        } else {
+          const btn = document.createElement('button');
+          btn.textContent = 'Sell';
+          btn.className = 'shop-sell-btn';
+          btn.disabled = ownedQty <= 0;
+          btn.addEventListener('click', () => {
+            if (sell(_shopPlayer, w.id, _shopOnTx)) _shopRefresh();
+          });
+          div.appendChild(btn);
+        }
+
+        itemsEl.appendChild(div);
+      });
+    });
+  }
+
+  function _shopInitListeners() {
+    if (_shopInitialized) return;
+    _shopInitialized = true;
+
+    const overlay  = document.getElementById('shop-overlay');
+    const searchEl = document.getElementById('shop-search');
+
+    overlay.querySelectorAll('.shop-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        _shopTab = btn.dataset.tab;
+        overlay.querySelectorAll('.shop-tab').forEach(b => b.classList.toggle('active', b === btn));
+        searchEl.value = '';
+        _shopRefresh();
+      });
+    });
+
+    overlay.querySelectorAll('.shop-mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        _shopMode = btn.dataset.mode;
+        overlay.querySelectorAll('.shop-mode-btn').forEach(b => b.classList.toggle('active', b === btn));
+        _shopRefresh();
+      });
+    });
+
+    searchEl.addEventListener('input', _shopRefresh);
+
+    document.getElementById('shop-done-btn').addEventListener('click', () => {
+      overlay.classList.add('hidden');
+      searchEl.value = '';
+      // Reset to defaults for next open
+      _shopTab  = 'weapons';
+      _shopMode = 'buy';
+      overlay.querySelectorAll('.shop-tab').forEach(b =>
+        b.classList.toggle('active', b.dataset.tab === 'weapons'));
+      overlay.querySelectorAll('.shop-mode-btn').forEach(b =>
+        b.classList.toggle('active', b.dataset.mode === 'buy'));
+      const cb = _shopOnDone;
+      _shopPlayer = null; _shopOnDone = null; _shopOnTx = null;
+      if (cb) cb();
+    });
+  }
+
   // Render the shop UI for a player.
   // Calls onDone() when the player clicks Done.
   // onTransaction(weaponId, qty) is called on each buy/sell (optional).
 export function open(player, onDone, onTransaction) {
-    const overlay    = document.getElementById('shop-overlay');
-    const nameEl     = document.getElementById('shop-player-name');
-    const cashEl     = document.getElementById('shop-cash');
-    const itemsEl    = document.getElementById('shop-items');
-    const doneBtn    = document.getElementById('shop-done-btn');
+    _shopInitListeners();
 
-    nameEl.textContent = player.name;
-    overlay.classList.remove('hidden');
+    _shopPlayer = player;
+    _shopOnDone = onDone;
+    _shopOnTx   = onTransaction;
 
-    const CATEGORY_ORDER = ['weapons', 'terrain', 'defence', 'movement', 'utility', 'fire-control'];
-    const CATEGORY_LABELS = {
-      weapons: 'Weapons',
-      terrain: 'Terrain',
-      defence: 'Defence',
-      movement: 'Movement',
-      utility: 'Utility',
-      'fire-control': 'Fire Control Systems',
-    };
+    document.getElementById('shop-player-name').textContent = player.name;
+    document.getElementById('shop-search').value = '';
+    document.getElementById('shop-overlay').classList.remove('hidden');
 
-    function refresh() {
-      cashEl.textContent = player.cash;
-      itemsEl.innerHTML = '';
-
-      const items = Weapons.shopList();
-      const grouped = {};
-      items.forEach(w => {
-        const cat = w.category || 'utility';
-        if (!grouped[cat]) grouped[cat] = [];
-        grouped[cat].push(w);
-      });
-
-      CATEGORY_ORDER.forEach(cat => {
-        const catItems = grouped[cat];
-        if (!catItems || catItems.length === 0) return;
-
-        const header = document.createElement('div');
-        header.className = 'shop-category-header';
-        header.textContent = CATEGORY_LABELS[cat] || cat;
-        header.style.gridColumn = '1 / -1';
-        itemsEl.appendChild(header);
-
-        catItems.forEach(w => {
-          const div = document.createElement('div');
-          div.className = 'shop-item';
-
-          const owned = w.utility
-            ? (player.inventory[w.id] || 0)
-            : (w.unlimited ? '\u221E' : (player.inventory[w.id] || 0));
-
-          const price = Weapons.getPrice(w.id);
-
-          div.innerHTML =
-            '<span class="item-name">' + w.name + '</span>' +
-            '<span class="item-cost">$' + price + '</span>' +
-            '<span class="item-owned">' + owned + '</span>';
-
-          const buyBtn = document.createElement('button');
-          buyBtn.textContent = 'Buy';
-          buyBtn.disabled = player.cash < price;
-          buyBtn.addEventListener('click', () => {
-            if (buy(player, w.id, onTransaction)) refresh();
-          });
-          div.appendChild(buyBtn);
-
-          if (!w.unlimited) {
-            const sellBtn = document.createElement('button');
-            sellBtn.textContent = 'Sell';
-            sellBtn.className = 'shop-sell-btn';
-            sellBtn.disabled = !(player.inventory[w.id] > 0);
-            sellBtn.addEventListener('click', () => {
-              if (sell(player, w.id, onTransaction)) refresh();
-            });
-            div.appendChild(sellBtn);
-          }
-
-          itemsEl.appendChild(div);
-        });
-      });
-    }
-
-    refresh();
-
-    doneBtn.onclick = () => {
-      overlay.classList.add('hidden');
-      doneBtn.onclick = null;
-      onDone();
-    };
+    _shopRefresh();
   }
 

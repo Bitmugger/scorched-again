@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scorched Again</title>
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 
@@ -74,8 +74,21 @@
   <!-- Shop overlay (visible during BUY state) -->
   <div id="shop-overlay" class="hidden">
     <div id="shop-panel">
-      <h2>Armoury — <span id="shop-player-name"></span></h2>
-      <p>Cash: $<span id="shop-cash"></span></p>
+      <div id="shop-header">
+        <h2>Armoury — <span id="shop-player-name"></span></h2>
+        <p>Cash: $<span id="shop-cash"></span></p>
+      </div>
+      <div id="shop-controls">
+        <div id="shop-tabs">
+          <button class="shop-tab active" data-tab="weapons">Weapons</button>
+          <button class="shop-tab" data-tab="equipment">Equipment</button>
+        </div>
+        <div id="shop-mode-toggle">
+          <button class="shop-mode-btn active" data-mode="buy">Buy</button>
+          <button class="shop-mode-btn" data-mode="sell">Sell</button>
+        </div>
+      </div>
+      <input type="text" id="shop-search" placeholder="Search…" autocomplete="off">
       <div id="shop-items"></div>
       <button id="shop-done-btn">Done</button>
     </div>
@@ -418,6 +431,6 @@
 
 </div>
 
-<script type="module" src="game.js?v=5"></script>
+<script type="module" src="game.js?v=6"></script>
 </body>
 </html>

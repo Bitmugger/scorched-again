@@ -134,10 +134,10 @@ const REGISTRY = {
     },
     // ── Mine Sweeper variants ──
     'sweeper-s': {
-      name: 'Mine Sweeper', cost: 55, category: 'defence', sweep: true, sweepRadius: 60
+      name: 'Mine Sweeper', cost: 55, category: 'weapons', sweep: true, sweepRadius: 60
     },
     'sweeper-l': {
-      name: 'Heavy Mine Sweeper', cost: 110, category: 'defence', sweep: true, sweepRadius: 110
+      name: 'Heavy Mine Sweeper', cost: 110, category: 'weapons', sweep: true, sweepRadius: 110
     },
     // ── Mine Field variants ──
     'minefield-3-light': {
