@@ -255,21 +255,8 @@ export function drawGround(ctx) {
 
   // ── Carve / fill ──────────────────────────────────────────────────────────
 export function carve(cx, cy, radius) {
-    const r2 = radius * radius;
-    const x0 = Math.max(0, Math.floor(cx - radius));
-    const x1 = Math.min(width - 1, Math.ceil(cx + radius));
-    for (let x = x0; x <= x1; x++) {
-      const dx  = x - cx;
-      const dy2 = r2 - dx * dx;
-      if (dy2 < 0) continue;
-      const arcTop = cy - Math.sqrt(dy2);
-      if (arcTop < heights[x]) {
-        heights[x] = Math.max(arcTop, canvasHeight * 0.1);
-      }
-    }
-  }
-
-export function fill(cx, cy, radius) {
+    // Excavate terrain: lower the surface at each column (increase heights[x]),
+    // using the bottom arc of the blast circle.
     const r2 = radius * radius;
     const x0 = Math.max(0, Math.floor(cx - radius));
     const x1 = Math.min(width - 1, Math.ceil(cx + radius));
@@ -280,6 +267,23 @@ export function fill(cx, cy, radius) {
       const arcBottom = cy + Math.sqrt(dy2);
       if (arcBottom > heights[x]) {
         heights[x] = Math.min(arcBottom, canvasHeight * 0.95);
+      }
+    }
+  }
+
+export function fill(cx, cy, radius) {
+    // Deposit terrain: raise the surface at each column (decrease heights[x]),
+    // using the top arc of the fill circle.
+    const r2 = radius * radius;
+    const x0 = Math.max(0, Math.floor(cx - radius));
+    const x1 = Math.min(width - 1, Math.ceil(cx + radius));
+    for (let x = x0; x <= x1; x++) {
+      const dx  = x - cx;
+      const dy2 = r2 - dx * dx;
+      if (dy2 < 0) continue;
+      const arcTop = cy - Math.sqrt(dy2);
+      if (arcTop < heights[x]) {
+        heights[x] = Math.max(arcTop, canvasHeight * 0.1);
       }
     }
   }
