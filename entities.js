@@ -7,6 +7,7 @@ import * as Physics from './physics.js';
 import * as Terrain from './terrain.js';
 import { G } from './state.js';
 import * as Weapons from './weapons.js';
+import { BALLOON_SPRITES } from './renderer.js';
 
 // ── Alien audio helpers (use G.audioCtx directly — can't import playSound from
 //    game.js without creating a circular dependency) ────────────────────────────
@@ -238,6 +239,8 @@ function maybeSpawnCraft() {
 
   if (type === 'balloon') {
     const palette = BALLOON_PALETTES[Math.floor(Math.random() * BALLOON_PALETTES.length)];
+    const _bKeys = Object.keys(BALLOON_SPRITES);
+    const spriteId = _bKeys[Math.floor(Math.random() * _bKeys.length)];
     let spawnX, dir;
     const kmh = Physics.windKmh(G.wind);
     if (kmh < 2) {
@@ -253,7 +256,7 @@ function maybeSpawnCraft() {
     G.balloons.push({
       type: 'balloon', x: spawnX, y: G.canvas.height * (0.06 + Math.random() * 0.24),
       vy: 0, state: 'float', bobPhase: Math.random() * Math.PI * 2,
-      bobAmp: 4 + Math.random() * 5, palette, dir,
+      bobAmp: 4 + Math.random() * 5, palette, dir, spriteId,
     });
   } else if (type === 'plane') {
     const dir = Math.random() < 0.5 ? 1 : -1;
