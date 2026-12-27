@@ -1562,6 +1562,13 @@ import {
   }
 
   function openShopForPlayer(player) {
+    // Save current aim state to active tank before shop opens (#200)
+    const activeTank = player.tankRoster[player.activeTankIdx];
+    if (activeTank) {
+      activeTank.angle = G.aimInternal;
+      activeTank.power = parseInt(document.getElementById('power').value, 10) || activeTank.power;
+      activeTank.weaponId = document.getElementById('weapon-select').value || activeTank.weaponId;
+    }
     const bnEl = document.getElementById('shop-battle-name');
     if (bnEl) bnEl.textContent = G.battleName || '';
     Shop.open(player, () => {
