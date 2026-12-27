@@ -548,13 +548,7 @@ import {
     document.getElementById('equipment-close-btn').addEventListener('click', () => {
       document.getElementById('equipment-overlay').classList.add('hidden');
     });
-    document.getElementById('passive-equip-btn').addEventListener('click', () => {
-      if (G.state !== 'AIM') return;
-      const player = G.players[G.activeIdx];
-      if (!player || player.aiType) return;
-      openPassiveEquipOverlay(player);
-    });
-    document.getElementById('passive-equip-close-btn').addEventListener('click', () => {
+    document.getElementById('passive-equip-close-btn')?.addEventListener('click', () => {
       document.getElementById('passive-equip-overlay').classList.add('hidden');
     });
     document.getElementById('shop-btn').addEventListener('click', () => {
@@ -867,6 +861,12 @@ import {
       return; // block other keys during fuel move
     }
 
+    // Block letter shortcuts when typing in an input or when a modal overlay is open
+    const isTyping = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+    const isOverlayOpen = ['settings-overlay', 'surrender-dialog', 'shop-overlay',
+      'equipment-overlay', 'help-overlay', 'passive-equip-overlay', 'weapon-info-panel']
+      .some(id => !document.getElementById(id)?.classList.contains('hidden'));
+
     if (e.key === 'ArrowLeft') {
       e.preventDefault();
       G.aimInternal = Math.min(179, G.aimInternal + 1);
@@ -886,13 +886,56 @@ import {
       const el = document.getElementById('power');
       el.value = Math.max(1, parseInt(el.value, 10) - 1);
       document.getElementById('power-value').textContent = el.value;
-    } else if (e.key === ' ') {
+    } else if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
       onFire();
     } else if (e.key === 'Tab') {
       e.preventDefault();
       cycleTank(e.shiftKey ? 1 : -1);
+    } else if (!isTyping && !isOverlayOpen) {
+      const player = G.players[G.activeIdx];
+      if (!player || player.aiType) return;
+      const k = e.key;
+
+      if (k === 'a' || k === 'A') {
+        e.preventDefault();
+        openShopForPlayer(player);
+      } else if (k === 'e' || k === 'E') {
+        e.preventDefault();
+        openEquipmentOverlay(player);
+      } else if (k === 's' || k === 'S') {
+        e.preventDefault();
+        openBattleLog();
+      } else if (k === 'h' || k === 'H' || k === '?') {
+        e.preventDefault();
+        openHelp();
+      } else if (k === ']' || k === 'w' || k === 'W') {
+        e.preventDefault();
+        cycleWeapon(1);
+      } else if (k === '[' || k === 'q' || k === 'Q') {
+        e.preventDefault();
+        cycleWeapon(-1);
+      } else if (k === 'f' || k === 'F') {
+        e.preventDefault();
+        // Trigger fuel if player has one
+        const fuelItem = Weapons.get('fuel');
+        if (fuelItem && player.inventory['fuel'] > 0) {
+          openEquipmentOverlay(player);
+        }
+      }
     }
+  }
+
+  function cycleWeapon(dir) {
+    const sel = document.getElementById('weapon-select');
+    if (!sel) return;
+    // Collect all options across optgroups
+    const opts = Array.from(sel.querySelectorAll('option'));
+    if (opts.length <= 1) return;
+    const curIdx = opts.findIndex(o => o.value === sel.value);
+    const nextIdx = ((curIdx + dir) % opts.length + opts.length) % opts.length;
+    sel.value = opts[nextIdx].value;
+    sel.dispatchEvent(new Event('change'));
   }
 
   // Cycle active tank within the current player's roster
@@ -1617,7 +1660,7 @@ import {
       const groundY = Terrain.groundAt(tank.x) - 8;
       if (tank.y < groundY - 2) {
         // Tank is airborne — ground was carved from beneath
-        newFallers.push({ p, tank, rosterIdx: ri, startY: tank.y, vy: 2, done: false });
+        newFallers.push({ p, tank, rosterIdx: ri, apexY: tank.y, vy: 2, done: false });
       }
     });
 
@@ -1638,13 +1681,15 @@ import {
         const tank = f.tank || f.p.tankRoster[f.rosterIdx || f.p.activeTankIdx];
         f.vy += 0.15;
         tank.y += f.vy;
+        // Track apex: update apexY while tank is still moving upward (#224)
+        if (f.vy < 0) f.apexY = Math.min(f.apexY, tank.y);
         const groundY = Terrain.groundAt(tank.x) - 8;
         if (tank.y >= groundY) {
           tank.y = groundY;
           f.done = true;
           // Apply fall damage (parachute may reduce)
           const PX_PER_M = G.canvas.width / 1000;
-          const fallHeight_m = (groundY - f.startY) / PX_PER_M;
+          const fallHeight_m = (groundY - f.apexY) / PX_PER_M;
           const damage = Math.floor(fallHeight_m * (G.gravity / 9.8) * 1.5);
           if (damage > 0 && tank.hp > 0) {
             // Temporarily point activeTankIdx at the falling tank so applyFallDamage works
@@ -1760,8 +1805,6 @@ import {
     if (shopBtn) shopBtn.classList.toggle('hidden', !!player.aiType);
     const equipBtn = document.getElementById('use-equipment-btn');
     if (equipBtn) equipBtn.classList.toggle('hidden', !!player.aiType);
-    const passiveBtn = document.getElementById('passive-equip-btn');
-    if (passiveBtn) passiveBtn.classList.toggle('hidden', !!player.aiType);
 
     updateWindDisplay();
     drawWindsock();
@@ -1897,24 +1940,52 @@ import {
     }
   }
 
+  // Desired subcategory order in the weapon dropdown
+  const WEAPON_SUBCATEGORY_ORDER = [
+    'Direct Fire', 'Area Blast', 'MIRV',
+    'Rollers', 'Bouncers', 'Incendiary',
+    'Mine Fields', 'Mine Sweepers', 'Terrain Shapers',
+    'Other',
+  ];
+
   function populateWeaponSelect(player) {
     const sel = document.getElementById('weapon-select');
     sel.innerHTML = '';
 
-    const addOpt = (id, label) => {
-      const o = document.createElement('option');
-      o.value = id;
-      o.textContent = label;
-      sel.appendChild(o);
-    };
+    // Build ordered map of subcategory → [{id, label}]
+    const groups = {};
+    WEAPON_SUBCATEGORY_ORDER.forEach(sc => { groups[sc] = []; });
 
-    addOpt('baby-missile', `${Weapons.get('baby-missile').name} (∞)`);
+    // Baby missile always first in its group
+    const bm = Weapons.get('baby-missile');
+    const bmSc = bm?.subcategory || 'Direct Fire';
+    if (!groups[bmSc]) groups[bmSc] = [];
+    groups[bmSc].unshift({ id: 'baby-missile', label: `${bm.name} (∞)` });
 
+    // Inventory items (non-utility only)
     Object.keys(player.inventory).forEach(id => {
+      if (id === 'baby-missile') return; // already added
       const w = Weapons.get(id);
-      if (w && !w.utility) {
-        addOpt(id, `${w.name} (${player.inventory[id]})`);
-      }
+      if (!w || w.utility) return;
+      const sc = w.subcategory || 'Other';
+      if (!groups[sc]) groups[sc] = [];
+      groups[sc].push({ id, label: `${w.name} (${player.inventory[id]})` });
+    });
+
+    // Render optgroups in order; skip empty groups
+    const allKeys = [...WEAPON_SUBCATEGORY_ORDER, ...Object.keys(groups).filter(k => !WEAPON_SUBCATEGORY_ORDER.includes(k))];
+    allKeys.forEach(sc => {
+      const items = groups[sc];
+      if (!items || items.length === 0) return;
+      const grp = document.createElement('optgroup');
+      grp.label = sc;
+      items.forEach(({ id, label }) => {
+        const o = document.createElement('option');
+        o.value = id;
+        o.textContent = label;
+        grp.appendChild(o);
+      });
+      sel.appendChild(grp);
     });
   }
 

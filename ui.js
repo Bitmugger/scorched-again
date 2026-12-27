@@ -402,7 +402,31 @@ function openHelp(tab) {
 
 function renderHelpTab(tab) {
   const el = document.getElementById('help-content');
-  if (tab === 'overview') {
+  if (tab === 'controls') {
+    el.innerHTML = `
+      <h3>Keyboard Shortcuts</h3>
+      <table style="width:100%;border-collapse:collapse;line-height:1.9;margin-top:6px">
+        <colgroup><col style="width:40%"><col style="width:60%"></colgroup>
+        <thead><tr><th style="text-align:left;border-bottom:1px solid var(--ui-border);padding-bottom:4px">Key</th>
+          <th style="text-align:left;border-bottom:1px solid var(--ui-border);padding-bottom:4px">Action</th></tr></thead>
+        <tbody>
+          <tr><td><kbd>Space</kbd> / <kbd>Enter</kbd></td><td>Fire</td></tr>
+          <tr><td><kbd>← →</kbd></td><td>Adjust aim angle (1° per key)</td></tr>
+          <tr><td><kbd>↑ ↓</kbd></td><td>Adjust power (1 unit per key)</td></tr>
+          <tr><td><kbd>Tab</kbd></td><td>Cycle tank forward</td></tr>
+          <tr><td><kbd>Shift-Tab</kbd></td><td>Cycle tank backward</td></tr>
+          <tr><td><kbd>A</kbd></td><td>Open Armoury (shop)</td></tr>
+          <tr><td><kbd>E</kbd></td><td>Open Equipment</td></tr>
+          <tr><td><kbd>S</kbd></td><td>Open Scoreboard / Battle Log</td></tr>
+          <tr><td><kbd>H</kbd> / <kbd>?</kbd></td><td>Open this Help overlay</td></tr>
+          <tr><td><kbd>]</kbd> / <kbd>W</kbd></td><td>Next weapon in list</td></tr>
+          <tr><td><kbd>[</kbd> / <kbd>Q</kbd></td><td>Previous weapon in list</td></tr>
+          <tr><td><kbd>F</kbd></td><td>Open Equipment (fuel shortcut)</td></tr>
+          <tr><td><kbd>Shift</kbd> (hold)</td><td>Reveal all tank names and health</td></tr>
+        </tbody>
+      </table>
+      <p style="margin-top:12px;opacity:0.65;font-size:0.9em">Letter shortcuts are suppressed when any dialog or input is focused. Surrender has no shortcut by design.</p>`;
+  } else if (tab === 'overview') {
     el.innerHTML = `
       <p>Scorched Again is a turn-based artillery game. Players take turns aiming and firing at each other. The last tank standing wins the battle.</p>
       <h3>How it works</h3>
@@ -412,15 +436,6 @@ function renderHelpTab(tab) {
         <li><strong>Battle</strong> — all rounds until one team (or none) is left standing</li>
       </ul>
       <p style="margin-top:8px">Each team has a number of tanks (lives). Lose a tank each time you are eliminated in a battle. The game continues with new battles until only one team has tanks remaining.</p>
-      <h3>Controls</h3>
-      <ul style="margin:8px 0 0 16px;line-height:1.8">
-        <li>Arrow Left/Right — adjust aim angle</li>
-        <li>Arrow Up/Down — adjust power</li>
-        <li>Space — fire</li>
-        <li>Tab — cycle tank focus forward (your tanks)</li>
-        <li>Shift-Tab — cycle tank focus backward</li>
-        <li>Hold Shift — reveal all tank names and health bars</li>
-      </ul>
       <h3>Economy</h3>
       <p>Earn cash by killing enemies (+$500) and surviving a battle (+$200). Spend it at the Shop on weapons and equipment.</p>`;
   } else if (tab === 'environments') {
@@ -679,6 +694,51 @@ function openEquipmentOverlay(player) {
 
   const bnEl = document.getElementById('equipment-battle-name');
   if (bnEl) bnEl.textContent = G.battleName || '';
+
+  // ── Right column: Parachutes & Passive ──────────────────────────────
+  const passiveEl = document.getElementById('passive-equip-items');
+  if (passiveEl) {
+    passiveEl.innerHTML = '';
+    const chuteTypes = Object.keys(player.inventory).filter(id => {
+      const w = Weapons.get(id);
+      return w && w.chute;
+    });
+    // "None" option
+    const noneRow = document.createElement('div');
+    noneRow.className = 'passive-equip-row';
+    const noneLabel = document.createElement('label');
+    const noneRadio = document.createElement('input');
+    noneRadio.type = 'radio'; noneRadio.name = 'passive-chute'; noneRadio.value = '';
+    noneRadio.checked = !player.activeChuteId;
+    noneRadio.addEventListener('change', () => { player.activeChuteId = null; });
+    noneLabel.appendChild(noneRadio);
+    noneLabel.appendChild(document.createTextNode(' None'));
+    noneRow.appendChild(noneLabel);
+    passiveEl.appendChild(noneRow);
+
+    if (chuteTypes.length === 0) {
+      const msg = document.createElement('p');
+      msg.style.cssText = 'opacity:0.6;font-size:0.85em;margin-top:8px';
+      msg.textContent = 'No parachutes in inventory.';
+      passiveEl.appendChild(msg);
+    } else {
+      chuteTypes.forEach(id => {
+        const w = Weapons.get(id);
+        const qty = player.inventory[id] || 0;
+        const row = document.createElement('div');
+        row.className = 'passive-equip-row';
+        const label = document.createElement('label');
+        const radio = document.createElement('input');
+        radio.type = 'radio'; radio.name = 'passive-chute'; radio.value = id;
+        radio.checked = player.activeChuteId === id;
+        radio.addEventListener('change', () => { player.activeChuteId = id; });
+        label.appendChild(radio);
+        label.appendChild(document.createTextNode(` ${w.name} (x${qty})`));
+        row.appendChild(label);
+        passiveEl.appendChild(row);
+      });
+    }
+  }
 
   function refresh() {
     itemsEl.innerHTML = '';
@@ -1100,63 +1160,10 @@ function runFscSolver(player, target) {
   redraw();
 }
 
-// ── Passive equipment overlay (parachutes) ──────────────────────────────
+// ── Passive equipment overlay — now merged into equipment overlay ────────
 function openPassiveEquipOverlay(player) {
-  const overlay = document.getElementById('passive-equip-overlay');
-  const itemsEl = document.getElementById('passive-equip-items');
-  overlay.classList.remove('hidden');
-
-  const bnEl = document.getElementById('passive-battle-name');
-  if (bnEl) bnEl.textContent = G.battleName || '';
-
-  itemsEl.innerHTML = '';
-
-  // Find owned parachute types
-  const chuteTypes = Object.keys(player.inventory).filter(id => {
-    const w = Weapons.get(id);
-    return w && w.chute;
-  });
-
-  // "None" option
-  const noneRow = document.createElement('div');
-  noneRow.className = 'passive-equip-row';
-  const noneLabel = document.createElement('label');
-  const noneRadio = document.createElement('input');
-  noneRadio.type = 'radio';
-  noneRadio.name = 'passive-chute';
-  noneRadio.value = '';
-  noneRadio.checked = !player.activeChuteId;
-  noneRadio.addEventListener('change', () => { player.activeChuteId = null; });
-  noneLabel.appendChild(noneRadio);
-  noneLabel.appendChild(document.createTextNode(' None'));
-  noneRow.appendChild(noneLabel);
-  itemsEl.appendChild(noneRow);
-
-  chuteTypes.forEach(id => {
-    const w = Weapons.get(id);
-    const qty = player.inventory[id] || 0;
-    const row = document.createElement('div');
-    row.className = 'passive-equip-row';
-    const label = document.createElement('label');
-    const radio = document.createElement('input');
-    radio.type = 'radio';
-    radio.name = 'passive-chute';
-    radio.value = id;
-    radio.checked = player.activeChuteId === id;
-    radio.addEventListener('change', () => { player.activeChuteId = id; });
-    label.appendChild(radio);
-    label.appendChild(document.createTextNode(` ${w.name} (x${qty})`));
-    row.appendChild(label);
-    itemsEl.appendChild(row);
-  });
-
-  if (chuteTypes.length === 0) {
-    const msg = document.createElement('p');
-    msg.style.opacity = '0.6';
-    msg.style.fontSize = '0.85em';
-    msg.textContent = 'No parachutes in inventory. Buy some at the Shop.';
-    itemsEl.appendChild(msg);
-  }
+  // Redirect to the combined equipment overlay which includes passive gear
+  openEquipmentOverlay(player);
 }
 
 export {

@@ -608,9 +608,10 @@ function animateRolling(weapon, impact, shooter) {
   const friction = weapon.rollerFriction || 0.015;
   const gravAccPx = G.gravity * PX_PER_M * DT * DT;  // px per tick²
 
-  let rotAngle  = 0;
-  let prevDir   = Math.sign(vx) || 1;
-  let reversals = 0;
+  let rotAngle         = 0;
+  let prevDir          = Math.sign(vx) || 1;
+  let reversals        = 0;
+  let reversalCooldown = 0;  // suppress stall check while physics builds post-reversal speed
   const STOP_SPEED = 0.3;  // px per tick — below this speed, explode
 
   function explode() {
@@ -697,14 +698,17 @@ function animateRolling(weapon, impact, shooter) {
         });
       }
 
-      // Stop condition — but reverse if stalled on an uphill slope (#217)
-      if (Math.abs(vx) < STOP_SPEED) {
+      // Stall check — reverse direction if uphill; let gravity/physics take over (#217)
+      if (reversalCooldown > 0) {
+        reversalCooldown--;
+      } else if (Math.abs(vx) < STOP_SPEED) {
         const aheadX   = x + (Math.sign(vx) || 1) * 3;
         const isUphill = Terrain.groundAt(Math.round(aheadX)) < Terrain.groundAt(Math.round(x));
         if (isUphill && reversals < 5) {
-          vx = -(Math.sign(vx) || 1) * STOP_SPEED * 1.5;  // kick back downhill
+          vx = -vx;  // pure physics reversal — slope force will accelerate it downhill
           prevDir = Math.sign(vx);
           reversals++;
+          reversalCooldown = 20; // suppress re-check while momentum rebuilds
         } else {
           shouldExplode = true; break;
         }

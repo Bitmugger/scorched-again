@@ -102,9 +102,8 @@ export function splitAtApex({ apexX, apexY, numProjectiles, parentVx,
       const offsetDeg = t * spread;
 
       // Convert offset angle to velocity components.
-      // Spread is symmetric around straight-down from the apex — no warhead inherits
-      // the pre-split horizontal trajectory.  For odd N, the centremost warhead (t=0)
-      // fires straight down; all others fan out symmetrically left and right.
+      // Spread is relative to straight-down; parent's horizontal velocity is added to all
+      // warheads so the cluster drifts downrange at the same speed as the original shot.
       const vx_ms = Math.sin(offsetDeg * Math.PI / 180) * kick;
       const vy_ms = -kick * Math.cos(offsetDeg * Math.PI / 180); // downward in metres
 
@@ -113,7 +112,7 @@ export function splitAtApex({ apexX, apexY, numProjectiles, parentVx,
       const MAX_TICKS = 1500;
       let xm = apexX / PX_PER_M;
       let ym = (canvasHeight - apexY) / PX_PER_M;
-      let vx = vx_ms;
+      let vx = vx_ms + (parentVx || 0); // inherit parent horizontal velocity (#182)
       let vy = vy_ms; // already negative = downward in metre-space (upward in canvas)
 
       const windMs  = wind / 70 * 27.78;

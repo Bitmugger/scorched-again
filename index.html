@@ -4,24 +4,24 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scorched Again</title>
-  <link rel="stylesheet" href="style.css?v=18">
+  <link rel="stylesheet" href="style.css?v=19">
   <!-- importmap: versioning all ES modules so cache is busted with the game version -->
   <script type="importmap">
   {
     "imports": {
-      "./ai.js":          "./ai.js?v=32",
-      "./animations.js":  "./animations.js?v=32",
-      "./demo.js":        "./demo.js?v=32",
-      "./entities.js":    "./entities.js?v=32",
-      "./game.js":        "./game.js?v=32",
-      "./physics.js":     "./physics.js?v=32",
-      "./renderer.js":    "./renderer.js?v=32",
-      "./shop.js":        "./shop.js?v=32",
-      "./state.js":       "./state.js?v=32",
-      "./terrain.js":     "./terrain.js?v=32",
-      "./ui.js":          "./ui.js?v=32",
-      "./weapon-info.js": "./weapon-info.js?v=32",
-      "./weapons.js":     "./weapons.js?v=32"
+      "./ai.js":          "./ai.js?v=33",
+      "./animations.js":  "./animations.js?v=33",
+      "./demo.js":        "./demo.js?v=33",
+      "./entities.js":    "./entities.js?v=33",
+      "./game.js":        "./game.js?v=33",
+      "./physics.js":     "./physics.js?v=33",
+      "./renderer.js":    "./renderer.js?v=33",
+      "./shop.js":        "./shop.js?v=33",
+      "./state.js":       "./state.js?v=33",
+      "./terrain.js":     "./terrain.js?v=33",
+      "./ui.js":          "./ui.js?v=33",
+      "./weapon-info.js": "./weapon-info.js?v=33",
+      "./weapons.js":     "./weapons.js?v=33"
     }
   }
   </script>
@@ -84,10 +84,9 @@
         <input type="range" id="power" min="1" max="100" value="50">
       </div>
       <select id="weapon-select"></select>
-      <button id="shop-btn">Armoury</button>
-      <button id="use-equipment-btn">Equipment</button>
-      <button id="passive-equip-btn">Passive</button>
-      <button id="fire-btn">Fire</button>
+      <button id="use-equipment-btn">Equipment [E]</button>
+      <button id="shop-btn">Armoury [A]</button>
+      <button id="fire-btn">Fire [Space]</button>
       <button id="surrender-btn">Surrender</button>
     </div>
   </div>
@@ -149,17 +148,8 @@
     </div>
   </div>
 
-  <!-- Passive equipment overlay -->
-  <div id="passive-equip-overlay" class="hidden">
-    <div id="passive-equip-panel">
-      <div class="dialog-chrome">
-        <div class="dialog-battle-name" id="passive-battle-name"></div>
-        <div class="dialog-title-line">Passive Equipment</div>
-      </div>
-      <div id="passive-equip-items"></div>
-      <button id="passive-equip-close-btn">Close</button>
-    </div>
-  </div>
+  <!-- Passive equipment overlay (retired — merged into equipment overlay) -->
+  <div id="passive-equip-overlay" class="hidden"></div>
 
   <!-- Equipment overlay -->
   <div id="equipment-overlay" class="hidden">
@@ -168,7 +158,16 @@
         <div class="dialog-battle-name" id="equipment-battle-name"></div>
         <div class="dialog-title-line">Use Equipment</div>
       </div>
-      <div id="equipment-items"></div>
+      <div id="equipment-columns">
+        <div class="equipment-col">
+          <div class="equip-col-header">Active Equipment</div>
+          <div id="equipment-items"></div>
+        </div>
+        <div class="equipment-col">
+          <div class="equip-col-header">Parachutes &amp; Passive</div>
+          <div id="passive-equip-items"></div>
+        </div>
+      </div>
       <button id="equipment-close-btn">Close</button>
     </div>
   </div>
@@ -488,6 +487,7 @@
       </div>
       <div id="help-tabs">
         <button class="help-tab active" data-tab="overview">Overview</button>
+        <button class="help-tab" data-tab="controls">Controls</button>
         <button class="help-tab" data-tab="environments">Environments</button>
         <button class="help-tab" data-tab="scoring">Scoring / Economy</button>
         <button class="help-tab" data-tab="weapons">Weapons</button>
@@ -501,6 +501,6 @@
 
 </div>
 
-<script type="module" src="game.js?v=32"></script>
+<script type="module" src="game.js?v=33"></script>
 </body>
 </html>
