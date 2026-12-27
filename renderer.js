@@ -3851,6 +3851,145 @@ function renderTankSpriteToCanvas(canvasEl, spriteId, colour, angle, s) {
   _drawTankSprite(ctx, sprite, canvasEl.width / 2, canvasEl.height - pad, colour, angle, s);
 }
 
+// Render a balloon sprite + basket onto an off-screen canvas for the DEV review panel.
+function renderBalloonSpriteToCanvas(canvasEl, spriteId, s) {
+  const sprite   = BALLOON_SPRITES[spriteId];
+  if (!sprite) return;
+  const basketH  = 10;
+  const basketGap = 6;
+  const pad      = 10;
+  const W        = Math.ceil(sprite.w * s) + pad * 2;
+  const H        = Math.ceil((sprite.h + basketGap + basketH) * s) + pad * 2;
+  canvasEl.width  = W;
+  canvasEl.height = H;
+  const ctx = canvasEl.getContext('2d');
+  // Sky background
+  ctx.fillStyle = '#5ba3d4';
+  ctx.fillRect(0, 0, W, H);
+
+  const originX = pad;
+  const originY = pad;
+  // Draw sprite rects
+  for (const [col, row, rw, rh, colour] of sprite.rects) {
+    ctx.fillStyle = colour;
+    ctx.fillRect((originX + col) * s, (originY + row) * s, rw * s, rh * s);
+  }
+  // Basket position
+  const basketW  = 14;
+  const basketY  = originY + sprite.h + basketGap;
+  const bxCenter = originX + sprite.w / 2;
+  // Ropes
+  const halfW = sprite.w / 2;
+  ctx.strokeStyle = 'rgba(90,55,10,0.80)';
+  ctx.lineWidth   = 0.9 * s;
+  for (const anchor of sprite.ropeAnchors) {
+    const ax = (originX + anchor.x) * s;
+    const ay = (originY + anchor.y) * s;
+    const targetX = anchor.x < halfW
+      ? (bxCenter - basketW * 0.5) * s
+      : (bxCenter + basketW * 0.5) * s;
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(targetX, basketY * s);
+    ctx.stroke();
+    // Anchor dot
+    ctx.fillStyle = '#00cc00';
+    ctx.fillRect(ax - 1.5 * s, ay - 1.5 * s, 3 * s, 3 * s);
+  }
+  // Basket
+  ctx.fillStyle = '#7a5215';
+  ctx.fillRect((bxCenter - basketW / 2) * s, basketY * s, basketW * s, basketH * s);
+  ctx.strokeStyle = 'rgba(0,0,0,0.40)';
+  ctx.lineWidth = 1 * s;
+  ctx.strokeRect((bxCenter - basketW / 2) * s, basketY * s, basketW * s, basketH * s);
+}
+
+// Render a plane sprite onto a canvas for the DEV review panel.
+// flip: 1 = right-facing, -1 = left-facing.
+function renderPlaneSpriteToCanvas(canvasEl, spriteId, s, flip) {
+  const sprite = AIRPLANE_SPRITES[spriteId];
+  if (!sprite) return;
+  const pad   = 10;
+  const W     = Math.ceil(sprite.w * s) + pad * 2;
+  const H     = Math.ceil(sprite.h * s) + pad * 2;
+  canvasEl.width  = W;
+  canvasEl.height = H;
+  const ctx = canvasEl.getContext('2d');
+  // Sky background
+  ctx.fillStyle = '#5ba3d4';
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.save();
+  const cx = W / 2;
+  const cy = H / 2;
+  ctx.translate(cx, cy);
+  if (flip < 0) ctx.scale(-1, 1);
+
+  const ox = -Math.round(sprite.w / 2);
+  const oy = -Math.round(sprite.h / 2);
+  for (const [col, row, rw, rh, colour] of sprite.rects) {
+    ctx.fillStyle = colour;
+    ctx.fillRect((ox + col) * s, (oy + row) * s, rw * s, rh * s);
+  }
+  // Propeller marker
+  if (sprite.propellerAt) {
+    const ppx = (ox + sprite.propellerAt.x) * s;
+    const ppy = (oy + sprite.propellerAt.y) * s;
+    ctx.strokeStyle = 'rgba(60,60,60,0.85)';
+    ctx.lineWidth = 2 * s;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(ppx, ppy - 8 * s);
+    ctx.lineTo(ppx, ppy + 8 * s);
+    ctx.stroke();
+    ctx.fillStyle = '#ff6600';
+    ctx.beginPath();
+    ctx.arc(ppx, ppy, 2.5 * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Banner attachment marker
+  if (sprite.bannerAt) {
+    const bpx = (ox + sprite.bannerAt.x) * s;
+    const bpy = (oy + sprite.bannerAt.y) * s;
+    ctx.fillStyle = '#ffe000';
+    ctx.beginPath();
+    ctx.arc(bpx, bpy, 2.5 * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+// Render an alien sprite onto a canvas for the DEV review panel.
+function renderAlienSpriteToCanvas(canvasEl, spriteId, s) {
+  const sprite = ALIEN_SPRITES[spriteId];
+  if (!sprite) return;
+  const pad = 10;
+  const W   = Math.ceil(sprite.w * s) + pad * 2;
+  const H   = Math.ceil(sprite.h * s) + pad * 2;
+  canvasEl.width  = W;
+  canvasEl.height = H;
+  const ctx = canvasEl.getContext('2d');
+  // Space background
+  ctx.fillStyle = '#0d0d1a';
+  ctx.fillRect(0, 0, W, H);
+
+  const originX = pad / 2;
+  const originY = pad / 2;
+  for (const [col, row, rw, rh, colour] of sprite.rects) {
+    ctx.fillStyle = colour;
+    ctx.fillRect((originX + col) * s, (originY + row) * s, rw * s, rh * s);
+  }
+  // Beam origin marker
+  if (sprite.beamAt) {
+    const bx = (originX + sprite.beamAt.x) * s;
+    const by = (originY + sprite.beamAt.y) * s;
+    ctx.fillStyle = '#00ff88';
+    ctx.beginPath();
+    ctx.arc(bx, by, 2.5 * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 function drawParachute(x, y, colour, canopyRx, canopyRy, sway) {
   const topY    = y - canopyRy - 42;   // top of canopy above the tank
   const centreX = x + sway;
@@ -4048,4 +4187,7 @@ export {
   AIRPLANE_SPRITES,
   ALIEN_SPRITES,
   renderTankSpriteToCanvas,
+  renderBalloonSpriteToCanvas,
+  renderPlaneSpriteToCanvas,
+  renderAlienSpriteToCanvas,
 };
