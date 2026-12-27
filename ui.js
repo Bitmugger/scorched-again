@@ -12,7 +12,7 @@ import * as Physics from './physics.js';
 import * as WeaponInfo from './weapon-info.js';
 import * as Demo from './demo.js';
 import { G } from './state.js';
-import { redraw, drawWindsock, generateBackground } from './renderer.js';
+import { redraw, drawWindsock, generateBackground, showTargetingBanner, hideTargetingBanner } from './renderer.js';
 import { drawExplosion, animateTeleporterSwap } from './animations.js';
 import {
   snapTanksToTerrain, findTankAt,
@@ -849,6 +849,7 @@ function endFuelMove() {
 function enterFscTargetPick(player) {
   G.fscPicking = true;
   G.canvas.style.cursor = 'crosshair';
+  showTargetingBanner('FIRE SOLUTION COMPUTER — CLICK A TANK TO TARGET');
 
   G.floatingMessages.push({
     text: 'Click a tank to target',
@@ -867,7 +868,6 @@ function enterFscTargetPick(player) {
     const mx = (e.clientX - rect.left) * (G.canvas.width / rect.width);
     const my = (e.clientY - rect.top) * (G.canvas.height / rect.height);
 
-    // Find closest living tank within 20 px click radius
     // Find closest living tank within click radius
     const targetResult = findTankAt(mx, my, 30);
     const target = targetResult ? targetResult.player : null;
@@ -878,6 +878,7 @@ function enterFscTargetPick(player) {
     G.canvas.style.cursor = '';
     G.fscPicking = false;
     G.fscUsedThisTurn = true;
+    hideTargetingBanner();
     runFscSolver(player, target);
   }
 
@@ -888,6 +889,7 @@ function enterFscTargetPick(player) {
     if (e.key === 'Escape' && G.fscPicking) {
       G.fscPicking = false;
       G.canvas.style.cursor = '';
+      hideTargetingBanner();
       G.canvas.removeEventListener('click', onCanvasClick);
       document.removeEventListener('keydown', onEscCancel);
     }
@@ -901,6 +903,7 @@ function enterTeleporterTargetPick(player, equipId) {
 
   G.teleporterPicking = true;
   G.canvas.style.cursor = 'crosshair';
+  showTargetingBanner('TELEPORTER — CLICK A TANK TO SWAP WITH');
 
   G.floatingMessages.push({
     text: 'Click a tank to swap with',
@@ -928,6 +931,7 @@ function enterTeleporterTargetPick(player, equipId) {
     document.removeEventListener('keydown', onEscCancel);
     G.canvas.style.cursor = '';
     G.teleporterPicking = false;
+    hideTargetingBanner();
 
     Shop.consume(player, equipId);
 
@@ -942,6 +946,7 @@ function enterTeleporterTargetPick(player, equipId) {
     if (e.key === 'Escape' && G.teleporterPicking) {
       G.teleporterPicking = false;
       G.canvas.style.cursor = '';
+      hideTargetingBanner();
       G.canvas.removeEventListener('click', onCanvasClick);
       document.removeEventListener('keydown', onEscCancel);
     }

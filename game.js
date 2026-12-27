@@ -723,7 +723,7 @@ import {
     } else {
       arrowEl.textContent = G.wind > 0 ? '▶' : '◀';
     }
-    kmhEl.innerHTML = `${kmh} km/h <span style="font-size:1em;font-weight:bold;opacity:0.80">· ${desc}</span>`;
+    kmhEl.innerHTML = `${kmh} km/h <span style="font-size:1em;font-weight:bold;opacity:0.80">· ${desc.toUpperCase()}</span>`;
   }
 
   // ── Game loop (drives particle animation during AIM / DROPPING) ─────────

@@ -952,6 +952,51 @@ function redraw() {
   drawMessages();          // prize/event messages on top of everything
   drawActiveTankMarker();  // active-tank chevrons on top of everything
   drawDamageNumbers();     // floating damage numbers — topmost layer
+  drawTargetingBanner();   // tank-pick mode banner — topmost canvas layer
+}
+
+// ── Targeting banner ──────────────────────────────────────────────────────
+// Full-width stripe in the upper 1/5 of the canvas shown during target-pick
+// modes (FSC, Teleporter, etc.). Fades out over ~1 s when dismissed.
+function drawTargetingBanner() {
+  if (!G.targetingBanner) return;
+  const tb = G.targetingBanner;
+
+  // Fade-out tick (60 frames ≈ 1 s)
+  if (tb.fading) {
+    tb.alpha -= 1 / 60;
+    if (tb.alpha <= 0) { G.targetingBanner = null; return; }
+  }
+
+  const ctx    = G.ctx;
+  const w      = G.canvas.width;
+  const h      = Math.round(G.canvas.height / 5);
+  const cy     = Math.round(h / 2);
+  const fontSize = Math.round(Math.max(18, G.canvas.width / 32));
+
+  ctx.save();
+  ctx.globalAlpha = tb.alpha;
+
+  // Background stripe
+  ctx.fillStyle = 'rgba(0,0,0,0.65)';
+  ctx.fillRect(0, 0, w, h);
+
+  // Message text — bold, accent colour, centred
+  ctx.font      = `bold ${fontSize}px 'Courier New', monospace`;
+  ctx.fillStyle = '#e8c060';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(tb.message, w / 2, cy);
+
+  ctx.restore();
+}
+
+export function showTargetingBanner(message) {
+  G.targetingBanner = { message, alpha: 1, fading: false };
+}
+
+export function hideTargetingBanner() {
+  if (G.targetingBanner) G.targetingBanner.fading = true;
 }
 
 function drawActiveTankMarker() {

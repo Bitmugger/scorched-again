@@ -121,8 +121,7 @@ function updateBalloons() {
   const driftX = G.wind * 0.07;
 
   G.balloons.forEach(b => {
-    if (b.state !== 'float') return;
-
+    // Process waiting state first — must come before the 'float' guard below.
     if (b.state === 'waiting') {
       if (Date.now() > b.waitUntil) {
         b.state = 'float';
@@ -140,7 +139,7 @@ function updateBalloons() {
             b.nextLoopAt = Date.now() + 10000 + Math.random() * 20000;
           }
         } else {
-          // Balloon re-enters from the upwind edge (or stored dir if calm)
+          // Balloon re-enters from the stored dir edge (calm-safe — no reliance on G.wind sign)
           const balloonDir = b.dir || (G.wind >= 0 ? 1 : -1);
           if (Math.random() < 0.15) b.dir = -balloonDir; // occasional direction flip
           else b.dir = balloonDir;
@@ -149,6 +148,8 @@ function updateBalloons() {
       }
       return;
     }
+
+    if (b.state !== 'float') return;
 
     if (b.type === 'balloon' || !b.type) {
       // Drift with wind; minimum speed so balloon always crosses in calm weather

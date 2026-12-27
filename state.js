@@ -75,6 +75,9 @@ export const G = {
   fscWeaponId: null,
   teleporterPicking: false,
 
+  // ── Targeting banner (shown during FSC/teleporter target pick) ──
+  targetingBanner: null,  // null | { message, alpha, fading }
+
   // ── Active mines ──
   activeMines: [],
 
