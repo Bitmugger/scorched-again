@@ -34,6 +34,7 @@ import {
   spawnDamageNumber,
   MUSHROOM_SCALES,
   showTargetingBanner, hideTargetingBanner,
+  showDropMessage, hideDropMessage,
 } from './renderer.js';
 import {
   animateBalloonFall,
@@ -2530,7 +2531,7 @@ import {
     updateTopBar();
 
     const msg = DROP_FLAVOUR[Math.floor(Math.random() * DROP_FLAVOUR.length)];
-    showTargetingBanner(msg);
+    showDropMessage(msg);
 
     // Position all tanks just above the top of the screen; each will fall to its
     // terrain-computed y position.  placeRanks() already set tank.x and tank.y, so
@@ -2600,7 +2601,7 @@ import {
     // All down? Transition to aim phase.
     if (G.droppers.every(d => d.done)) {
       G.droppers = [];
-      hideTargetingBanner();
+      hideDropMessage();
       beginAimPhase();
     }
   }

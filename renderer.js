@@ -1341,6 +1341,21 @@ export function hideTargetingBanner() {
   if (G.targetingBanner) G.targetingBanner.fading = true;
 }
 
+// ── Drop-phase message stripe ─────────────────────────────────────────────
+// Shows the opening-sequence flavour text in the bottom HTML stripe, not
+// overlaid on the canvas (#293).
+export function showDropMessage(text) {
+  const el = document.getElementById('drop-message');
+  if (!el) return;
+  el.textContent = text;
+  el.classList.remove('hidden');
+}
+
+export function hideDropMessage() {
+  const el = document.getElementById('drop-message');
+  if (el) el.classList.add('hidden');
+}
+
 function drawActiveTankMarker() {
   if (G.state !== 'AIM' && G.state !== 'FIRE') return;
   const p = G.players[G.activeIdx];
