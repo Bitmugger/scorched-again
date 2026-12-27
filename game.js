@@ -528,7 +528,7 @@ import {
 
     // Any advanced setting change → mark environment as Custom
     ['opt-terrain','opt-background','opt-cloud-density','opt-shot-wrap',
-     'opt-post-apocalypse','opt-flying-craft','opt-debris','opt-drop-order','opt-price-inflation'].forEach(id => {
+     'opt-post-apocalypse','opt-flying-craft','opt-drop-order','opt-price-inflation'].forEach(id => {
       document.getElementById(id).addEventListener('change', () => {
         document.getElementById('opt-environment').value = 'custom';
       });
@@ -1145,7 +1145,6 @@ import {
     G.flyingCraftEnabled   = document.getElementById('opt-flying-craft').value !== 'off';
     G.balloonMaxWindKmh    = parseInt(document.getElementById('opt-balloon-wind').value, 10) || 20;
     G.shotWrap             = document.getElementById('opt-shot-wrap').value;
-    G.enableDebris         = document.getElementById('opt-debris').value !== 'off';
     G.cloudDensity         = document.getElementById('opt-cloud-density').value;
     G.postApocalypse       = document.getElementById('opt-post-apocalypse').value === 'on';
     G.dropOrder            = document.getElementById('opt-drop-order').value || 'grouped';

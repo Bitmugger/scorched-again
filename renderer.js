@@ -531,7 +531,7 @@ function drawMessages() {
 }
 
 function drawParticles() {
-  if (!G.enableDebris) return;
+  if (Physics.windKmh(G.wind) < 60) return;
   if (!G.particles.length || Math.abs(G.wind) < 0.5) return;
   // Use a darker colour on blue-sky backgrounds so debris is visible
   const dustColour = G.bgType === 'stars' ? '#8a6040' : '#3a2010';
