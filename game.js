@@ -1289,6 +1289,12 @@ import {
       playSound('ui-click');
       openShopForPlayer(player);
     });
+
+    // ── Weapon picker (#294) ───────────────────────────────────────────────────
+    document.getElementById('weapon-name-btn')?.addEventListener('click', openWeaponPicker);
+    document.getElementById('wp-close-btn')?.addEventListener('click', closeWeaponPicker);
+    document.getElementById('weapon-select')?.addEventListener('change', updateWeaponNameBtn);
+
     // surrender-btn removed from HUD (#268); Options accessible via O/S key and top bar
     document.getElementById('surrender-btn')?.addEventListener('click', openOptionsModal);
 
@@ -1835,6 +1841,7 @@ import {
         return;
       }
       if (vis('weapon-info-panel')) { e.preventDefault(); closeWeaponInfo(); return; }
+      if (vis('weapon-picker-overlay')) { e.preventDefault(); closeWeaponPicker(); return; }
       if (vis('help-overlay')) {
         e.preventDefault();
         const ov = document.getElementById('help-overlay');
@@ -1931,7 +1938,10 @@ import {
       } else if (k === 'h' || k === 'H' || k === '?') {
         e.preventDefault();
         openHelp();
-      } else if (k === ']' || k === 'w' || k === 'W') {
+      } else if (k === 'w' || k === 'W') {
+        e.preventDefault();
+        openWeaponPicker();
+      } else if (k === ']') {
         e.preventDefault();
         cycleWeapon(1);
       } else if (k === '[') {
@@ -2898,6 +2908,7 @@ import {
       const opt = sel.querySelector(`option[value="${lastWeaponId}"]`);
       if (opt) sel.value = lastWeaponId;
     }
+    updateWeaponNameBtn();
 
     // Update top bar and angle arc
     setTopBarVisible(true);
@@ -3088,6 +3099,215 @@ import {
       });
       sel.appendChild(grp);
     });
+    updateWeaponNameBtn();
+  }
+
+  function updateWeaponNameBtn() {
+    const sel = document.getElementById('weapon-select');
+    const btn = document.getElementById('weapon-name-btn');
+    if (!btn || !sel) return;
+    const id = sel.value || 'baby-missile';
+    const w  = Weapons.get(id);
+    btn.textContent = w ? w.name : id;
+  }
+
+  function openWeaponPicker() {
+    if (G.state !== 'AIM') return;
+    const player = G.players[G.activeIdx];
+    const overlay = document.getElementById('weapon-picker-overlay');
+    if (!overlay) return;
+
+    // Set header labels
+    const bnEl = document.getElementById('wp-battle-name');
+    if (bnEl) bnEl.textContent = G.battleName || '';
+    const pnEl = document.getElementById('wp-player-name');
+    if (pnEl) { pnEl.textContent = player.name; pnEl.style.color = player.colour; }
+
+    // Clear search
+    const searchEl = document.getElementById('wp-search');
+    if (searchEl) searchEl.value = '';
+
+    buildWeaponPickerRows(player, '', 'default');
+    overlay.classList.remove('hidden');
+
+    // Wire up search + sort
+    if (searchEl) {
+      searchEl.oninput = () => {
+        const sort = document.getElementById('wp-sort')?.value || 'default';
+        buildWeaponPickerRows(player, searchEl.value, sort);
+      };
+      setTimeout(() => searchEl.focus(), 50);
+    }
+    const sortEl = document.getElementById('wp-sort');
+    if (sortEl) {
+      sortEl.onchange = () => {
+        const search = document.getElementById('wp-search')?.value || '';
+        buildWeaponPickerRows(player, search, sortEl.value);
+      };
+    }
+  }
+
+  function closeWeaponPicker() {
+    document.getElementById('weapon-picker-overlay')?.classList.add('hidden');
+  }
+
+  function _wpDmgLabel(weapon) {
+    if (!weapon.damage || weapon.damage === 0) {
+      // No conventional damage — check if it's a special weapon
+      if (weapon.napalm || weapon.roller || weapon.mineField || weapon.tracer ||
+          weapon.spike  || weapon.fill   || weapon.mudFlow  || weapon.digger  ||
+          weapon.sweep  || weapon.fsc    || weapon.alienShield || weapon.dirty === true) {
+        return { text: 'Special', cls: 'wp-dmg-special' };
+      }
+      return { text: 'None', cls: 'wp-dmg-none' };
+    }
+    const d = weapon.damage;
+    if (d > 150) return { text: 'Extreme', cls: 'wp-dmg-extreme' };
+    if (d > 70)  return { text: 'High',    cls: 'wp-dmg-high' };
+    if (d > 30)  return { text: 'Medium',  cls: 'wp-dmg-medium' };
+    return { text: 'Low', cls: 'wp-dmg-low' };
+  }
+
+  function _wpBlastLabel(weapon) {
+    // Non-standard blast weapons
+    if (weapon.napalm || weapon.roller || weapon.mineField || weapon.tracer ||
+        weapon.spike  || weapon.fill   || weapon.mudFlow  || weapon.sweep  ||
+        weapon.fsc    || weapon.alienShield) {
+      return { text: 'Special', cls: 'wp-blast-special' };
+    }
+    if (!weapon.radius || weapon.radius === 0) {
+      return { text: 'None', cls: 'wp-blast-none' };
+    }
+    const r = weapon.radius;  // in metres
+    if (r > 100) return { text: 'Huge',   cls: 'wp-blast-huge' };
+    if (r > 50)  return { text: 'Large',  cls: 'wp-blast-large' };
+    if (r > 20)  return { text: 'Medium', cls: 'wp-blast-medium' };
+    return { text: 'Small', cls: 'wp-blast-small' };
+  }
+
+  function buildWeaponPickerRows(player, searchText, sortMode) {
+    const tbody = document.getElementById('weapon-picker-rows');
+    if (!tbody) return;
+    tbody.innerHTML = '';
+
+    const q = (searchText || '').toLowerCase().trim();
+
+    // Build flat list of owned non-utility weapons
+    const owned = [];
+    // Baby missile always available
+    const bm = Weapons.get('baby-missile');
+    if (bm) owned.push({ id: 'baby-missile', w: bm, qty: Infinity });
+    Object.keys(player.inventory).forEach(id => {
+      if (id === 'baby-missile') return;
+      const w = Weapons.get(id);
+      if (!w || w.utility) return;
+      const qty = player.inventory[id];
+      if (qty > 0) owned.push({ id, w, qty });
+    });
+
+    // Filter by search
+    const filtered = q ? owned.filter(o => o.w.name.toLowerCase().includes(q)) : owned;
+
+    if (sortMode === 'name') {
+      filtered.sort((a, b) => a.w.name.localeCompare(b.w.name));
+    } else if (sortMode === 'damage') {
+      filtered.sort((a, b) => (b.w.damage || 0) - (a.w.damage || 0));
+    }
+    // 'default' keeps subcategory order
+
+    if (filtered.length === 0) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 5;
+      td.textContent = 'No weapons match.';
+      td.style.textAlign = 'center';
+      td.style.color = '#888';
+      td.style.padding = '20px';
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+
+    if (sortMode === 'default') {
+      // Group by subcategory in WEAPON_SUBCATEGORY_ORDER
+      const groups = {};
+      WEAPON_SUBCATEGORY_ORDER.forEach(sc => { groups[sc] = []; });
+      filtered.forEach(o => {
+        const sc = o.w.subcategory || 'Other';
+        if (!groups[sc]) groups[sc] = [];
+        groups[sc].push(o);
+      });
+      const allScs = [...WEAPON_SUBCATEGORY_ORDER, ...Object.keys(groups).filter(k => !WEAPON_SUBCATEGORY_ORDER.includes(k))];
+      allScs.forEach(sc => {
+        const items = groups[sc];
+        if (!items || items.length === 0) return;
+        // Subcat header
+        const htr = document.createElement('tr');
+        htr.className = 'wp-subcat-header';
+        const htd = document.createElement('td');
+        htd.colSpan = 5;
+        htd.textContent = sc;
+        htr.appendChild(htd);
+        tbody.appendChild(htr);
+        items.forEach(o => tbody.appendChild(_buildPickerRow(o, player)));
+      });
+    } else {
+      filtered.forEach(o => tbody.appendChild(_buildPickerRow(o, player)));
+    }
+  }
+
+  function _buildPickerRow({ id, w, qty }, player) {
+    const tr = document.createElement('tr');
+    tr.className = 'wp-row';
+
+    // Weapon name (clickable → weapon info)
+    const nameTd = document.createElement('td');
+    const nameBtn = document.createElement('button');
+    nameBtn.className = 'wp-name-btn';
+    nameBtn.textContent = w.name;
+    nameBtn.title = w.desc || '';
+    nameBtn.addEventListener('click', () => showWeaponInfo(id));
+    nameTd.appendChild(nameBtn);
+    tr.appendChild(nameTd);
+
+    // Damage label
+    const dmg = _wpDmgLabel(w);
+    const dmgTd = document.createElement('td');
+    dmgTd.className = dmg.cls;
+    dmgTd.textContent = dmg.text;
+    tr.appendChild(dmgTd);
+
+    // Blast label
+    const blast = _wpBlastLabel(w);
+    const blastTd = document.createElement('td');
+    blastTd.className = blast.cls;
+    blastTd.textContent = blast.text;
+    tr.appendChild(blastTd);
+
+    // Qty
+    const qtyTd = document.createElement('td');
+    qtyTd.className = 'wp-qty';
+    qtyTd.textContent = qty === Infinity ? '∞' : qty;
+    tr.appendChild(qtyTd);
+
+    // Select button
+    const selTd = document.createElement('td');
+    const selBtn = document.createElement('button');
+    selBtn.className = 'wp-select-btn';
+    selBtn.textContent = 'Select';
+    selBtn.addEventListener('click', () => {
+      const sel = document.getElementById('weapon-select');
+      if (sel) {
+        sel.value = id;
+        sel.dispatchEvent(new Event('change'));
+      }
+      updateWeaponNameBtn();
+      closeWeaponPicker();
+    });
+    selTd.appendChild(selBtn);
+    tr.appendChild(selTd);
+
+    return tr;
   }
 
   function aiTakeTurn(player) {

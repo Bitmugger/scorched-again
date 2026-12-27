@@ -9,19 +9,19 @@
   <script type="importmap">
   {
     "imports": {
-      "./ai.js":          "./ai.js?v=77",
-      "./animations.js":  "./animations.js?v=77",
-      "./demo.js":        "./demo.js?v=77",
-      "./entities.js":    "./entities.js?v=77",
-      "./game.js":        "./game.js?v=77",
-      "./physics.js":     "./physics.js?v=77",
-      "./renderer.js":    "./renderer.js?v=77",
-      "./shop.js":        "./shop.js?v=77",
-      "./state.js":       "./state.js?v=77",
-      "./terrain.js":     "./terrain.js?v=77",
-      "./ui.js":          "./ui.js?v=77",
-      "./weapon-info.js": "./weapon-info.js?v=77",
-      "./weapons.js":     "./weapons.js?v=77"
+      "./ai.js":          "./ai.js?v=78",
+      "./animations.js":  "./animations.js?v=78",
+      "./demo.js":        "./demo.js?v=78",
+      "./entities.js":    "./entities.js?v=78",
+      "./game.js":        "./game.js?v=78",
+      "./physics.js":     "./physics.js?v=78",
+      "./renderer.js":    "./renderer.js?v=78",
+      "./shop.js":        "./shop.js?v=78",
+      "./state.js":       "./state.js?v=78",
+      "./terrain.js":     "./terrain.js?v=78",
+      "./ui.js":          "./ui.js?v=78",
+      "./weapon-info.js": "./weapon-info.js?v=78",
+      "./weapons.js":     "./weapons.js?v=78"
     }
   }
   </script>
@@ -97,7 +97,8 @@
         </div>
         <input type="range" id="power" min="1" max="100" value="50">
       </div>
-      <select id="weapon-select"></select>
+      <select id="weapon-select" style="display:none"></select>
+      <button id="weapon-name-btn" class="weapon-name-btn" title="Open weapon picker [W]">Baby Missile</button>
       <button id="use-equipment-btn">Equipment [E]</button>
       <button id="shop-btn">Armoury [A]</button>
       <button id="fire-btn">Fire [Space]</button>
@@ -106,6 +107,35 @@
 
   <!-- Drop-phase message stripe (shown during DROPPING opening sequence) -->
   <div id="drop-message" class="hidden"></div>
+
+  <!-- Weapon picker dialog (#294) -->
+  <div id="weapon-picker-overlay" class="hidden">
+    <div id="weapon-picker-panel">
+      <div id="weapon-picker-header">
+        <div class="dialog-chrome">
+          <div class="dialog-battle-name" id="wp-battle-name"></div>
+          <div class="dialog-title-line">Select Weapon — <span id="wp-player-name"></span></div>
+        </div>
+        <div id="wp-controls">
+          <input type="text" id="wp-search" placeholder="Search…" autocomplete="off">
+          <select id="wp-sort">
+            <option value="default">Default order</option>
+            <option value="name">Name A–Z</option>
+            <option value="damage">Damage</option>
+          </select>
+        </div>
+      </div>
+      <div id="weapon-picker-body">
+        <table id="weapon-picker-table">
+          <thead><tr><th>Weapon</th><th>Dmg</th><th>Blast</th><th>Qty</th><th></th></tr></thead>
+          <tbody id="weapon-picker-rows"></tbody>
+        </table>
+      </div>
+      <div id="weapon-picker-footer">
+        <button id="wp-close-btn">Close [Esc]</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Shop overlay (visible during BUY state) -->
   <div id="shop-overlay" class="hidden">
@@ -594,6 +624,6 @@
 
 </div>
 
-<script type="module" src="game.js?v=77"></script>
+<script type="module" src="game.js?v=78"></script>
 </body>
 </html>
