@@ -9,6 +9,9 @@ let heights = [];   // length === canvas.width
 let width = 0;
 let canvasHeight = 0;
 
+// Top 20% of canvas is always sky — terrain never intrudes above this line (#204).
+const TERRAIN_CEILING_FRAC = 0.20;
+
   // ── Shared helpers ────────────────────────────────────────────────────────
 
   // Smooth cosine bump centred at cx.
@@ -89,7 +92,7 @@ let canvasHeight = 0;
     }
 
     addNoise(arr, w, h * 0.020);
-    clamp(arr, w, h * 0.06, h * 0.90);
+    clamp(arr, w, h * TERRAIN_CEILING_FRAC, h * 0.90);
     return arr;
   }
 
@@ -117,7 +120,7 @@ let canvasHeight = 0;
     }
 
     addNoise(arr, w, h * 0.015);
-    clamp(arr, w, h * 0.08, h * 0.92);
+    clamp(arr, w, h * TERRAIN_CEILING_FRAC, h * 0.92);
     return arr;
   }
 
@@ -155,7 +158,7 @@ let canvasHeight = 0;
   // ── Plains & Chaos (midpoint displacement) ────────────────────────────────
   const MD_PROFILES = {
     plains: { baseline: 0.72, scale: 0.10, roughness: 0.35, minY: 0.52, maxY: 0.88 },
-    chaos:  { baseline: 0.55, scale: 0.32, roughness: 0.62, minY: 0.12, maxY: 0.90 },
+    chaos:  { baseline: 0.55, scale: 0.32, roughness: 0.62, minY: TERRAIN_CEILING_FRAC, maxY: 0.90 },
   };
 
   function genMidpoint(w, h, prof) {
@@ -283,7 +286,7 @@ export function fill(cx, cy, radius) {
       if (dy2 < 0) continue;
       const arcTop = cy - Math.sqrt(dy2);
       if (arcTop < heights[x]) {
-        heights[x] = Math.max(arcTop, canvasHeight * 0.1);
+        heights[x] = Math.max(arcTop, canvasHeight * TERRAIN_CEILING_FRAC);
       }
     }
   }

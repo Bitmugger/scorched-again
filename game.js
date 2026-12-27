@@ -720,11 +720,16 @@ import {
   // ── Wind simulation ───────────────────────────────────────────────────────
   const KMH_TO_PHYS = 70 / 100;  // 100 km/h → 70 physics units (max gale)
 
+  // Power-curve exponent for wind speed bias (#208).
+  // Values > 1 pull the distribution toward the low end; 1.0 = uniform.
+  const WIND_BIAS_EXPONENT = 1.8;
+
   function randomInitialWind() {
     const minP = G.windMinKmh * KMH_TO_PHYS;
     const maxP = G.windMaxKmh * KMH_TO_PHYS;
     if (maxP === 0) return 0;
-    const mag  = minP + Math.random() * (maxP - minP);
+    const biased = Math.pow(Math.random(), WIND_BIAS_EXPONENT);
+    const mag    = minP + biased * (maxP - minP);
     return (Math.random() < 0.5 ? 1 : -1) * mag;
   }
 
@@ -1782,7 +1787,7 @@ import {
     document.getElementById('top-battle-name').textContent = G.battleName ? 'Battle: ' + G.battleName : '';
     document.getElementById('top-round').textContent = 'Round ' + G.turnCycle;
     document.getElementById('top-turn-cycle').textContent = G.turnCycle > 1 ? 'Cycle ' + G.turnCycle : '';
-    document.getElementById('top-kill-reward').textContent = 'Kill: $' + (G.killReward || 1000).toLocaleString();
+    document.getElementById('top-kill-reward').textContent = 'Kills are worth: $' + (G.killReward || 1000).toLocaleString();
 
     var centre = document.getElementById('top-bar-centre');
     centre.innerHTML = '';

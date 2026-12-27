@@ -43,7 +43,7 @@ body {
   min-height: 44px;
   gap: 10px;
 }
-#top-bar-left { display: flex; gap: 12px; white-space: nowrap; }
+#top-bar-left { display: flex; gap: 22px; white-space: nowrap; }
 #top-bar-centre { display: flex; gap: 6px; flex-wrap: wrap; }
 #top-bar-right { display: flex; gap: 6px; align-items: center; }
 .top-bar-btn { font-size: 13px; padding: 4px 10px; min-height: 32px; opacity: 0.85; }
@@ -696,6 +696,15 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   opacity: 0.35;
   pointer-events: none;
 }
+
+/* ── Fire button — primary action, green (#203) ── */
+#fire-btn {
+  background: #1a7a30;
+  color: #fff;
+  border-color: #28a745;
+  font-weight: bold;
+}
+#fire-btn:hover { background: #28a745; }
 
 /* ── Surrender button (HUD) ── */
 #surrender-btn {
