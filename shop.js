@@ -7,6 +7,7 @@
 //   - Weapons bought here are added to inventory and persist across rounds
 
 import * as Weapons from './weapons.js';
+import { getStatSummary } from './weapon-info.js';
 
 const DEFAULT_INTEREST_RATE = 0.05;   // 5% per round
 
@@ -168,6 +169,10 @@ export function initialInventory() {
           div.appendChild(btn);
         }
 
+        // Hover tooltip (#276)
+        div.addEventListener('mouseenter', () => showItemTooltip(w.id, div));
+        div.addEventListener('mouseleave', hideItemTooltip);
+
         itemsEl.appendChild(div);
       });
     });
@@ -235,4 +240,56 @@ export function open(player, onDone, onTransaction) {
 
     _shopRefresh();
   }
+
+// ── Item hover tooltip (#276) ─────────────────────────────────────────────
+let _ttEl = null;
+
+function _getTooltipEl() {
+  if (!_ttEl) _ttEl = document.getElementById('item-tooltip');
+  return _ttEl;
+}
+
+export function showItemTooltip(weaponId, anchorEl) {
+  const tt = _getTooltipEl();
+  if (!tt) return;
+  const w = Weapons.get(weaponId);
+  if (!w) return;
+
+  const stats = getStatSummary(w);
+  const statHtml = stats.length
+    ? `<div class="tt-stats">${stats.map(s =>
+        `<span class="tt-stat"><span class="tt-sl">${s.label}</span>${s.value}</span>`
+      ).join('')}</div>`
+    : '';
+
+  tt.innerHTML =
+    `<div class="tt-name">${w.name}</div>` +
+    (w.subcategory ? `<div class="tt-cat">${w.subcategory}</div>` : '') +
+    (w.desc ? `<div class="tt-desc">${w.desc}</div>` : '') +
+    statHtml;
+
+  // Position: prefer above, flip below if too close to top
+  const rect = anchorEl.getBoundingClientRect();
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+
+  tt.classList.add('tt-visible');
+  const th = tt.offsetHeight;
+  const tw = tt.offsetWidth;
+
+  let top = rect.top - th - 8;
+  if (top < 8) top = rect.bottom + 8;  // flip below
+  top = Math.max(8, Math.min(vh - th - 8, top));
+
+  let left = rect.left;
+  left = Math.max(8, Math.min(vw - tw - 8, left));
+
+  tt.style.top  = top  + 'px';
+  tt.style.left = left + 'px';
+}
+
+export function hideItemTooltip() {
+  const tt = _getTooltipEl();
+  if (tt) tt.classList.remove('tt-visible');
+}
 
