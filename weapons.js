@@ -43,7 +43,7 @@
 
 const REGISTRY = {
     'baby-missile': {
-      name: 'Sabot Tank Round', subcategory: 'Direct Fire', desc: 'Standard explosive tank round (unlimited supply)',
+      name: 'Sabot Tank Round', subcategory: 'Direct Fire', desc: 'Standard kinetic tank round (unlimited supply)',
       cost: 0, unlimited: true, category: 'weapons',
       radius: 18, damage: 25,
       ejecta: { count: 28, maxHeightM: 120, dustFraction: 0.6 }
@@ -344,8 +344,8 @@ const REGISTRY = {
     },
     // ── Tracer ──
     'tracer': {
-      name: 'Tracer Round', subcategory: 'Fire Control', desc: 'Harmless ranging shot — leaves a persistent cyan trail on screen so you can dial in your aim',
-      cost: 15, category: 'weapons', tracer: true,
+      name: 'Tracer Round', subcategory: 'Direct Fire', desc: 'Harmless ranging shot — leaves a persistent cyan trail on screen so you can dial in your aim',
+      cost: 5, category: 'weapons', tracer: true,
       radius: 0, damage: 0,
     },
 
