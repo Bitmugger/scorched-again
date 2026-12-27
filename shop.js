@@ -185,6 +185,8 @@ export function initialInventory() {
         _shopTab = btn.dataset.tab;
         overlay.querySelectorAll('.shop-tab').forEach(b => b.classList.toggle('active', b === btn));
         searchEl.value = '';
+        // Clear any displayed item help (#288)
+        document.getElementById('weapon-info-panel')?.classList.add('hidden');
         _shopRefresh();
       });
     });
