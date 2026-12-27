@@ -232,11 +232,9 @@ export function nearestObstacleX(state, player, firingAngleDeg) {
     const mem = ensureMemory(player);
     // Switch target every miss (misses >= 1)
     if (!mem.targetId || mem.misses >= 1) {
-      // 25% chance of self-targeting
+      // 25% chance of self-targeting (#339)
       if (Math.random() < 0.25) {
-        // Aim in own direction but deliberately miss
-        const t = pickRandomTarget(state, player);
-        mem.targetId = t ? t.id : null;
+        mem.targetId = player.id; // aim at own tank
       } else {
         const t = pickRandomTarget(state, player);
         mem.targetId = t ? t.id : null;

@@ -2091,6 +2091,11 @@ import {
     // Handled before state guard so it works in any game state.
     if (e.key === 'Escape') {
       const vis = id => !document.getElementById(id)?.classList.contains('hidden');
+      if (vis('advanced-opts')) {
+        e.preventDefault();
+        document.getElementById('advanced-back-btn').click();
+        return;
+      }
       if (vis('log-overlay')) {
         e.preventDefault();
         if (G.battleOver) endGameFromScoreboard();
@@ -2939,6 +2944,9 @@ import {
     G.state = 'DROPPING';
     setTopBarVisible(true);
     updateTopBar();
+    // Disable top-bar buttons during opening sequence (#341)
+    document.getElementById('log-btn').disabled = true;
+    document.getElementById('settings-btn').disabled = true;
 
     const msg = DROP_FLAVOUR[Math.floor(Math.random() * DROP_FLAVOUR.length)];
     showDropMessage(msg);
@@ -3108,6 +3116,9 @@ import {
     advanceToLivingPlayer();
     showHUD();
     G.shiftReleaseTime = Date.now(); // #318: trigger 2+1s label fade on turn start
+    // Re-enable top-bar buttons when opening sequence ends (#341)
+    document.getElementById('log-btn').disabled = false;
+    document.getElementById('settings-btn').disabled = false;
   }
 
   function advanceToLivingPlayer() {

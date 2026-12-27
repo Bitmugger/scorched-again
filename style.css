@@ -1459,12 +1459,13 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 #advanced-opts.advanced-panel.slide-in { opacity: 1; transform: translateX(0); pointer-events: all; }
 #advanced-opts.advanced-panel.hidden { display: none; }
 
-#advanced-back-btn {
-  margin-bottom: 10px;
-  font-size: 0.85em;
-  opacity: 0.8;
+#advanced-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 12px;
+  border-top: 1px solid var(--ui-border);
+  margin-top: 4px;
 }
-#advanced-back-btn:hover { opacity: 1; }
 
 #advanced-opts-fields {
   display: flex;
