@@ -7,7 +7,7 @@ import * as Physics from './physics.js';
 import * as Terrain from './terrain.js';
 import { G } from './state.js';
 import * as Weapons from './weapons.js';
-import { BALLOON_SPRITES } from './renderer.js';
+import { BALLOON_SPRITES, AIRPLANE_SPRITES } from './renderer.js';
 
 // ── Alien audio helpers (use G.audioCtx directly — can't import playSound from
 //    game.js without creating a circular dependency) ────────────────────────────
@@ -262,15 +262,21 @@ function maybeSpawnCraft() {
     const dir = Math.random() < 0.5 ? 1 : -1;
     const spawnX = dir > 0 ? -80 : G.canvas.width + 80;
     const banner = generateBannerText();
-    const hasBanner = Math.random() >= 0.10;
     const safeY = _safeCraftY(G.canvas.height * 0.08, G.canvas.height * 0.26);
     const palette = PLANE_PALETTES[Math.floor(Math.random() * PLANE_PALETTES.length)];
     const DROP_WEAPONS = ['baby-missile', 'roller-s', 'dirt-ball-s', 'mud-bomb-s', 'dirty-dan-1'];
     const dropWeapon = DROP_WEAPONS[Math.floor(Math.random() * DROP_WEAPONS.length)];
     const dropX = G.canvas.width * (0.2 + Math.random() * 0.6);
+    const _pKeys = Object.keys(AIRPLANE_SPRITES);
+    const planeSpriteId = _pKeys[Math.floor(Math.random() * _pKeys.length)];
+    const _ps = AIRPLANE_SPRITES[planeSpriteId];
+    const isJet = _ps.isJet;
+    // Jets fly faster; only prop planes with bannerAt can tow banners
+    const baseSpeed = isJet ? 3.2 + Math.random() * 1.0 : 1.8 + Math.random() * 0.6;
+    const hasBanner = !isJet && !!_ps.bannerAt && Math.random() >= 0.10;
     G.balloons.push({
       type: 'plane', x: spawnX, y: safeY,
-      vy: 0, state: 'float', dir, speed: 1.8 + Math.random() * 0.6,
+      vy: 0, state: 'float', dir, speed: baseSpeed,
       hasBanner, bannerText: hasBanner ? banner.text : '',
       bannerTargetId: hasBanner ? banner.targetId : null,
       palette, propAngle: 0,
@@ -278,7 +284,7 @@ function maybeSpawnCraft() {
       targetY: safeY, nextAltChangeAt: Date.now() + 6000 + Math.random() * 8000,
       dropWeapon: hasBanner ? null : dropWeapon,
       dropX: hasBanner ? null : dropX,
-      dropped: false,
+      dropped: false, spriteId: planeSpriteId,
     });
   } else if (type === 'alien') {
     const dir = Math.random() < 0.5 ? 1 : -1;
