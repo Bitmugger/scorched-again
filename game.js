@@ -52,6 +52,7 @@ import {
 import {
   BALLOON_PALETTES, BANNER_TAUNTS,
   generateBannerText, maybeSpawnCraft, maybeSpawnBalloon,
+  spawnCraftNow,
   updateBalloons, updateDropCrates,
   makeParticle, initParticles, updateParticles,
 } from './entities.js';
@@ -1534,6 +1535,19 @@ import {
       <button class="dev-menu-btn" id="dev-review-balloons-btn">Review Balloons</button>
       <button class="dev-menu-btn" id="dev-review-planes-btn">Review Planes</button>
       <button class="dev-menu-btn" id="dev-review-aliens-btn">Review Aliens</button>
+      <div class="dev-launch-section">
+        <div class="dev-launch-title">Launch Craft</div>
+        <div class="dev-launch-row" id="dev-launch-type-row">
+          <label><input type="radio" name="dev-craft-type" value="balloon" checked> Balloon</label>
+          <label><input type="radio" name="dev-craft-type" value="plane"> Plane</label>
+          <label><input type="radio" name="dev-craft-type" value="alien"> Space Ship</label>
+        </div>
+        <select class="dev-launch-select" id="dev-launch-style"></select>
+        <label class="dev-launch-banner hidden" id="dev-launch-banner-row">
+          <input type="checkbox" id="dev-launch-banner-chk"> With banner
+        </label>
+        <button class="dev-menu-btn" id="dev-launch-btn">Launch</button>
+      </div>
     `;
     document.body.appendChild(devMenu);
 
@@ -1553,6 +1567,47 @@ import {
     document.getElementById('dev-review-balloons-btn').addEventListener('click', () => openBalloonReview());
     document.getElementById('dev-review-planes-btn').addEventListener('click',   () => openPlaneReview());
     document.getElementById('dev-review-aliens-btn').addEventListener('click',   () => openAlienReview());
+
+    // ── Launch Craft (#332) ──────────────────────────────────────────────────
+    const _styleSelect   = document.getElementById('dev-launch-style');
+    const _bannerRow     = document.getElementById('dev-launch-banner-row');
+    const _bannerChk     = document.getElementById('dev-launch-banner-chk');
+
+    const SPRITE_MAPS = {
+      balloon: BALLOON_SPRITES,
+      plane:   AIRPLANE_SPRITES,
+      alien:   ALIEN_SPRITES,
+    };
+
+    function _populateStyles(type) {
+      _styleSelect.innerHTML = '';
+      const sprites = SPRITE_MAPS[type] || {};
+      // First option: Random
+      const rndOpt = document.createElement('option');
+      rndOpt.value = '';
+      rndOpt.textContent = '— Random —';
+      _styleSelect.appendChild(rndOpt);
+      Object.entries(sprites).forEach(([id, sp]) => {
+        const opt = document.createElement('option');
+        opt.value = id;
+        opt.textContent = sp.name || id;
+        _styleSelect.appendChild(opt);
+      });
+      _bannerRow.classList.toggle('hidden', type !== 'plane');
+    }
+
+    _populateStyles('balloon');   // initial state matches default radio
+
+    document.querySelectorAll('input[name="dev-craft-type"]').forEach(radio => {
+      radio.addEventListener('change', () => _populateStyles(radio.value));
+    });
+
+    document.getElementById('dev-launch-btn').addEventListener('click', () => {
+      const type     = document.querySelector('input[name="dev-craft-type"]:checked').value;
+      const spriteId = _styleSelect.value || null;
+      const banner   = type === 'plane' && _bannerChk.checked;
+      spawnCraftNow(type, spriteId, banner);
+    });
   }
 
   // Opens the DEV tank review panel — called from the DEV menu (#290).

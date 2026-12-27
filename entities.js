@@ -596,11 +596,72 @@ function updateParticles() {
   });
 }
 
+// Dev-mode: spawn a specific craft immediately, bypassing spawn timers (#332).
+// type: 'balloon' | 'plane' | 'alien'
+// spriteId: key from BALLOON_SPRITES / AIRPLANE_SPRITES / ALIEN_SPRITES, or null for random
+// withBanner: boolean (plane only)
+function spawnCraftNow(type, spriteId, withBanner) {
+  const dir = Math.random() < 0.5 ? 1 : -1;
+
+  if (type === 'balloon') {
+    const palette  = BALLOON_PALETTES[Math.floor(Math.random() * BALLOON_PALETTES.length)];
+    const id       = spriteId || Object.keys(BALLOON_SPRITES)[Math.floor(Math.random() * Object.keys(BALLOON_SPRITES).length)];
+    const spawnX   = dir > 0 ? -60 : G.canvas.width + 60;
+    G.balloons.push({
+      type: 'balloon', x: spawnX,
+      y: G.canvas.height * (0.06 + Math.random() * 0.24),
+      vy: 0, state: 'float',
+      bobPhase: Math.random() * Math.PI * 2,
+      bobAmp: 4 + Math.random() * 5,
+      palette, dir, spriteId: id,
+    });
+
+  } else if (type === 'plane') {
+    const id      = spriteId || Object.keys(AIRPLANE_SPRITES)[Math.floor(Math.random() * Object.keys(AIRPLANE_SPRITES).length)];
+    const _ps     = AIRPLANE_SPRITES[id];
+    const isJet   = _ps.isJet;
+    const spawnX  = dir > 0 ? -80 : G.canvas.width + 80;
+    const safeY   = _safeCraftY(G.canvas.height * 0.08, G.canvas.height * 0.26);
+    const palette = PLANE_PALETTES[Math.floor(Math.random() * PLANE_PALETTES.length)];
+    const banner  = generateBannerText();
+    const baseSpeed = isJet ? 3.2 + Math.random() * 1.0 : 1.8 + Math.random() * 0.6;
+    const hasBanner = !isJet && !!_ps.bannerAt && withBanner;
+    const DROP_WEAPONS = ['baby-missile', 'roller-s', 'dirt-ball-s', 'mud-bomb-s', 'dirty-dan-1'];
+    const dropWeapon = DROP_WEAPONS[Math.floor(Math.random() * DROP_WEAPONS.length)];
+    const dropX = G.canvas.width * (0.2 + Math.random() * 0.6);
+    G.balloons.push({
+      type: 'plane', x: spawnX, y: safeY,
+      vy: 0, state: 'float', dir, speed: baseSpeed,
+      hasBanner, bannerText: hasBanner ? banner.text : '',
+      bannerTargetId: hasBanner ? banner.targetId : null,
+      palette, propAngle: 0,
+      pitchAngle: 0, pitchTarget: 0,
+      targetY: safeY, nextAltChangeAt: Date.now() + 6000 + Math.random() * 8000,
+      dropWeapon: hasBanner ? null : dropWeapon,
+      dropX: hasBanner ? null : dropX,
+      dropped: false, spriteId: id,
+    });
+
+  } else if (type === 'alien') {
+    const id     = spriteId || Object.keys(ALIEN_SPRITES)[Math.floor(Math.random() * Object.keys(ALIEN_SPRITES).length)];
+    const spawnX = dir > 0 ? -50 : G.canvas.width + 50;
+    const safeY  = _safeCraftY(G.canvas.height * 0.06, G.canvas.height * 0.22);
+    G.balloons.push({
+      type: 'alien', x: spawnX, y: safeY,
+      vy: 0, state: 'float', dir, speed: 2.4 + Math.random() * 0.8,
+      sinePhase: Math.random() * Math.PI * 2, baseY: safeY,
+      laserTimer: 0, laserActive: false, laserY: 0, thrumTimer: 0,
+      spriteId: id,
+    });
+  }
+}
+
 export {
   BALLOON_PALETTES,
   PLANE_PALETTES,
   BANNER_TAUNTS,
   generateBannerText,
+  spawnCraftNow,
   maybeSpawnCraft,
   maybeSpawnBalloon,
   updateBalloons,
