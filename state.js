@@ -5,6 +5,7 @@ export const G = {
   canvas: null,
   ctx: null,
   state: 'MENU',
+  devMode: new URLSearchParams(location.search).has('dev'),
   players: [],
   activeIdx: 0,
   round: 1,
