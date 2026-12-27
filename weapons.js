@@ -195,6 +195,12 @@ const REGISTRY = {
       cost: 230, category: 'weapons', mineField: true, mineCount: 5, mineType: 'heavy', mineDamage: 95, mineRadius: 40, mineLifespan: 4
     },
     // ── Terrain Shapers ──
+    'spike-strip': {
+      name: 'Spike Strip', subcategory: 'Terrain Shapers', desc: 'Fires a 5-warhead MIRV — each bomblet raises a narrow terrain spike. Zero damage, but spikes deter napalm flow, rollers, and tank movement.',
+      cost: 120, category: 'terrain',
+      warheads: 5, radius: 0, damage: 0,
+      spike: true, spikeHeight: 16, spikeWidth: 3,
+    },
     'dirt-ball-s': {
       name: 'Dirt Ball', subcategory: 'Terrain Builders', desc: 'An air launched dirt ball',
       cost: 35, category: 'terrain',

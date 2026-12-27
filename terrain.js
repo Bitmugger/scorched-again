@@ -310,6 +310,20 @@ export function fill(cx, cy, radius) {
     }
   }
 
+// Raise a narrow triangular spike centred at cx.
+// heightPx: how many pixels tall the spike is at its peak.
+// halfWidthPx: half-width of the spike base in pixels (default 3).
+export function spike(cx, heightPx, halfWidthPx = 3) {
+    if (halfWidthPx <= 0) return;
+    const x0 = Math.max(0, Math.round(cx - halfWidthPx));
+    const x1 = Math.min(width - 1, Math.round(cx + halfWidthPx));
+    for (let x = x0; x <= x1; x++) {
+      const t    = Math.abs(x - cx) / halfWidthPx;
+      const rise = heightPx * (1 - t);  // linear taper: full at centre, 0 at edge
+      heights[x] = Math.max(canvasHeight * TERRAIN_CEILING_FRAC, heights[x] - rise);
+    }
+  }
+
 export function groundAt(x) {
     const xi = Math.round(x);
     if (xi < 0 || xi >= width) return canvasHeight;

@@ -276,7 +276,7 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy) {
     subTrails.forEach((s, si) => {
       const end = Math.min(subIdx, s.trail.length - 1);
       if (end < 1) return;
-      G.ctx.strokeStyle = '#ff8844';
+      G.ctx.strokeStyle = weapon.spike ? '#44ffaa' : '#ff8844';
       G.ctx.globalAlpha = 0.7;
       G.ctx.lineWidth = 1.5;
       G.ctx.beginPath();
@@ -290,10 +290,16 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy) {
       if (!resolved[si] && end >= s.trail.length - 1 && s.landed) {
         resolved[si] = true;
         const lp = s.trail[s.trail.length - 1];
-        Terrain.carve(lp.x, lp.y, weapon.radius * PX_PER_M);
-        checkMineSupport();
-        // Apply damage to all tanks in all rosters
-        applySplashDamage(lp.x, lp.y, weapon, shooter);
+        if (weapon.spike) {
+          // Spike Strip: raise a narrow terrain protrusion, trigger buried mines
+          Terrain.spike(lp.x, weapon.spikeHeight || 16, weapon.spikeWidth || 3);
+          checkMineBurial();
+        } else {
+          Terrain.carve(lp.x, lp.y, weapon.radius * PX_PER_M);
+          checkMineSupport();
+          // Apply damage to all tanks in all rosters
+          applySplashDamage(lp.x, lp.y, weapon, shooter);
+        }
         snapTanksToTerrain();
         pending--;
       }
