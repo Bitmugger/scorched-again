@@ -878,7 +878,7 @@ function drawWindsock() {
   // Three white stripe marks perpendicular to sock axis
   for (let i = 1; i <= 3; i++) {
     const f   = i / 4;
-    const wf  = Math.sin(wobblePhase + f * Math.PI) * wobbleAmp * f; // stripe follows wobble
+    const wf  = wobble * f; // stripe follows sock wobble proportionally (#315)
     const sx  = ax + Math.cos(angle) * sockLen * f + perpBaseX * wf;
     const sy  = ay + Math.sin(angle) * sockLen * f + perpBaseY * wf;
     const sr = openR * (1 - f) + closedR * f;
@@ -3328,7 +3328,7 @@ function _drawTankSprite(ctx, sprite, x, y, colour, angle, s) {
   const oy = y - h * s;          // sprite top edge (tank.y = ground = sprite bottom)
 
   for (const [col, row, rw, rh, ck] of rects) {
-    ctx.fillStyle = ck === 'K' ? '#000000' : colour;
+    ctx.fillStyle = ck === 'K' ? '#444444' : colour;
     ctx.fillRect(ox + col * s, oy + row * s, rw * s, rh * s);
   }
 
