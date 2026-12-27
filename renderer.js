@@ -1443,13 +1443,13 @@ function drawTankBody(x, y, colour, angle) {
 
   // ── Hull body — trapezoidal, chamfered front glacis ────────────────────
   const hBot = y;
-  const hTop = y - 11;
+  const hTop = y - 13;    // slightly taller hull for better proportions
   // Hull shape: front (right in unmirrored space) has a raked glacis plate
   G.ctx.fillStyle = colour;
   G.ctx.beginPath();
   G.ctx.moveTo(x - 14, hBot);       // rear-bottom
   G.ctx.lineTo(x + 14, hBot);       // front-bottom
-  G.ctx.lineTo(x + 10, hTop);       // front-top (chamfered)
+  G.ctx.lineTo(x + 10, hTop);       // front-top (chamfered glacis)
   G.ctx.lineTo(x - 12, hTop);       // rear-top
   G.ctx.closePath();
   G.ctx.fill();
@@ -1484,7 +1484,7 @@ function drawTankBody(x, y, colour, angle) {
   G.ctx.closePath();
   G.ctx.fill();
 
-  // ── Turret — offset toward rear (~40% from rear = x - 3 in unmirrored space) ──
+  // ── Turret — offset toward rear (~60% from front = x - 3 in unmirrored space) ──
   const turretX = x - 3;   // rear-biased; will be mirrored for left-facing shots
   const pivotY  = hTop - 1;
 
@@ -1496,16 +1496,28 @@ function drawTankBody(x, y, colour, angle) {
   const barrelAngle = facingLeft ? -(Math.PI / 2 - rad) : (Math.PI / 2 - rad);
   G.ctx.rotate(barrelAngle);
 
-  // Main barrel shaft — longer than before, extends beyond hull
+  // Main barrel shaft — tapered: wider at root (3px), narrower at muzzle (2px)
   G.ctx.fillStyle = colour;
-  G.ctx.fillRect(-1.5, -24, 3, 24);
+  G.ctx.beginPath();
+  G.ctx.moveTo(-1.5, 0);       // root left
+  G.ctx.lineTo( 1.5, 0);       // root right
+  G.ctx.lineTo( 1.0, -24);     // muzzle right (tapered)
+  G.ctx.lineTo(-1.0, -24);     // muzzle left (tapered)
+  G.ctx.closePath();
+  G.ctx.fill();
 
-  // Muzzle brake
+  // Muzzle brake — slightly wider cap at the tip
   G.ctx.fillRect(-2.8, -24, 5.6, 3.5);
 
-  // Barrel shadow
+  // Barrel shadow (right edge darkening for depth)
   G.ctx.fillStyle = 'rgba(0,0,0,0.30)';
-  G.ctx.fillRect(0.5, -20, 1.2, 15);
+  G.ctx.beginPath();
+  G.ctx.moveTo(0.5,  0);
+  G.ctx.lineTo(1.5,  0);
+  G.ctx.lineTo(1.0, -20);
+  G.ctx.lineTo(0.4, -20);
+  G.ctx.closePath();
+  G.ctx.fill();
 
   G.ctx.restore();
 
@@ -1537,6 +1549,23 @@ function drawTankBody(x, y, colour, angle) {
   G.ctx.lineWidth = 0.8;
   G.ctx.beginPath();
   G.ctx.ellipse(turretX, pivotY, 10, 8, 0, Math.PI, 0);
+  G.ctx.stroke();
+
+  // Commander's cupola — small rounded hatch on top of turret
+  const cupolaX = turretX + 3;
+  const cupolaY = pivotY - 7;
+  G.ctx.fillStyle = colour;
+  G.ctx.beginPath();
+  G.ctx.ellipse(cupolaX, cupolaY, 3.5, 2.5, 0, Math.PI, 0);
+  G.ctx.fill();
+  G.ctx.fillStyle = 'rgba(255,255,255,0.18)';
+  G.ctx.beginPath();
+  G.ctx.ellipse(cupolaX - 0.5, cupolaY - 0.5, 2, 1.2, -0.2, Math.PI, 0);
+  G.ctx.fill();
+  G.ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+  G.ctx.lineWidth = 0.6;
+  G.ctx.beginPath();
+  G.ctx.ellipse(cupolaX, cupolaY, 3.5, 2.5, 0, Math.PI, 0);
   G.ctx.stroke();
 
   G.ctx.restore(); // undo mirror transform
