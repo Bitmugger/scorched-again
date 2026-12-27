@@ -1514,7 +1514,7 @@ function _drawTankSprite(ctx, sprite, x, y, colour, angle, s) {
 function drawTankBody(x, y, colour, angle, player) {
   const spriteId = player?.tankSpriteId ?? 'tank1';
   const sprite   = TANK_SPRITES[spriteId] ?? TANK_SPRITES.tank1;
-  const s        = Math.min(1.5, Math.max(1.0, G.canvas.width / 800));
+  const s        = Math.min(1.25, Math.max(1.0, G.canvas.width / 1000));
   _drawTankSprite(G.ctx, sprite, x, y, colour, angle, s);
 }
 
