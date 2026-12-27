@@ -749,9 +749,9 @@ function renderHelpTab(tab) {
 
         <div class="ai-card">
           <div class="ai-card-header"><span class="ai-name">Ricochet</span><span class="ai-difficulty medium">Medium</span></div>
-          <p><em>A specialist who loves unorthodox angles.</em></p>
-          <p><strong>Style:</strong> Prefers Bounce Rounds when available, using high precision with them (±10 m). Falls back to Grunt-level aim with standard weapons.</p>
-          <p><strong>Tips:</strong> If Ricochet is using Bounce Rounds, expect shots from unexpected directions. Terrain carving can limit its bounce paths. Buy it out of Bounce Rounds and it becomes a standard Grunt.</p>
+          <p><em>A cunning fighter that exploits bouncy walls — especially dangerous when wall mode is on.</em></p>
+          <p><strong>Style:</strong> Prefers Bounce Rounds (Bank Shot) when available, using high precision with them (±10 m). Falls back to Grunt-level aim with standard weapons. When Bounce Edge mode is active, it switches to wall-bounce tactics — firing at steep angles toward the nearest wall to attack from unexpected directions.</p>
+          <p><strong>Tips:</strong> Ricochet is at its most dangerous with Bounce Edge enabled — shots can arrive from any direction. Terrain carving can limit its bounce paths. Buy it out of Bounce Rounds and it reverts to a standard Grunt.</p>
         </div>
 
         <div class="ai-card">

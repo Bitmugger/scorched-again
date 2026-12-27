@@ -178,8 +178,26 @@ export function nearestObstacleX(state, player, firingAngleDeg) {
     const target = state.players.find(p => p.id === mem.targetId && p.hp > 0);
     if (!target) { mem.targetId = null; mem.misses = 0; return ricochet(state, player); }
 
-    // Prefer bounce rounds if available
     const hasBounce = player.inventory['bounce-round'] && player.inventory['bounce-round'] > 0;
+
+    // When bouncy walls are active, prefer Bank Shot and attempt wall-bounce shots
+    if (state.shotWrap === 'bounce') {
+      const weaponId = hasBounce ? 'bounce-round' : pickDirectDamageWeapon(player);
+      // Aim toward the nearest wall at a steep angle so the shot bounces back toward the target
+      const nearestWall = player.x < state.canvasWidth / 2 ? 0 : state.canvasWidth;
+      const aimTowardLeft = nearestWall === 0;
+      // Steep angle toward the wall: ~20–45° on the wall side
+      const baseSteepAngle = aimTowardLeft ? 20 + Math.random() * 25 : 135 + Math.random() * 25;
+      const power = 50 + Math.random() * 40;
+      const noiseAngle = (Math.random() - 0.5) * 10;
+      return {
+        angleDeg: baseSteepAngle + noiseAngle,
+        power,
+        weaponId,
+      };
+    }
+
+    // Prefer bounce rounds if available (non-bounce-wall mode)
     if (hasBounce) {
       const noisePos = (Math.random() - 0.5) * 20;    // ±10m
       const noiseWind = (Math.random() - 0.5) * 6;     // ±3 km/h
