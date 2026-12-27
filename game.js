@@ -3004,10 +3004,11 @@ import {
       const groundY = Terrain.groundAt(tank.x) - 8;
 
       if (d.dropY >= groundY) {
-        // Landed — snap to terrain and flatten a small pad
-        d.dropY = groundY;
-        tank.y  = groundY;
+        // Landed — flatten a small pad, then snap Y to the (possibly updated) terrain
         Terrain.carveHemisphere(tank.x, groundY + 8, 18); // #319: radius=(tankW+4)/2=18
+        const snapY = Terrain.groundAt(tank.x) - 8;      // #352: re-read after carve
+        d.dropY = snapY;
+        tank.y  = snapY;
         d.done  = true;
       } else {
         tank.y = d.dropY;
