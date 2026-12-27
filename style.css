@@ -489,7 +489,7 @@ body {
   white-space: nowrap;
 }
 .wp-select-btn:hover { opacity: 0.85; }
-.wp-qty { color: #888; font-size: 0.9em; }
+.wp-qty { color: #fff; font-size: 0.9em; }
 .wp-dmg-none, .wp-blast-none { color: #555; }
 .wp-dmg-low    { color: #88cc44; }
 .wp-dmg-medium { color: #ccaa00; }
@@ -508,15 +508,10 @@ body {
   flex-shrink: 0;
 }
 #wp-close-btn {
-  padding: 7px 20px;
-  background: var(--ui-border);
-  border: none;
-  color: #ccc;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 0.95em;
+  padding: 10px 36px;
+  font-size: 1.1em;
+  font-weight: bold;
 }
-#wp-close-btn:hover { background: #555; }
 
 button {
   background: var(--btn-bg);
@@ -1848,7 +1843,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   border-radius: 8px;
   box-shadow: 0 8px 32px rgba(0,0,0,0.6);
   overflow-y: auto;
-  z-index: 400;
+  z-index: 650;
   display: flex;
   flex-direction: column;
 }

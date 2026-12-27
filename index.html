@@ -4,16 +4,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scorched Again</title>
-  <link rel="stylesheet" href="style.css?v=28">
+  <link rel="stylesheet" href="style.css?v=29">
   <!-- importmap: versioning all ES modules so cache is busted with the game version -->
   <script type="importmap">
   {
     "imports": {
       "./ai.js":          "./ai.js?v=79",
-      "./animations.js":  "./animations.js?v=79",
+      "./animations.js":  "./animations.js?v=80",
       "./demo.js":        "./demo.js?v=79",
       "./entities.js":    "./entities.js?v=79",
-      "./game.js":        "./game.js?v=80",
+      "./game.js":        "./game.js?v=81",
       "./physics.js":     "./physics.js?v=79",
       "./renderer.js":    "./renderer.js?v=79",
       "./shop.js":        "./shop.js?v=79",
@@ -21,7 +21,7 @@
       "./terrain.js":     "./terrain.js?v=79",
       "./ui.js":          "./ui.js?v=79",
       "./weapon-info.js": "./weapon-info.js?v=79",
-      "./weapons.js":     "./weapons.js?v=79"
+      "./weapons.js":     "./weapons.js?v=80"
     }
   }
   </script>
@@ -85,7 +85,7 @@
               <span id="angle-readout">45°</span>
               <span id="angle-dir-r" class="dir-arrow active">▶</span>
             </div>
-            <input type="range" id="angle" min="1" max="179" value="90">
+            <input type="range" id="angle" min="0" max="180" value="0">
           </div>
         </div>
       </div>
@@ -132,7 +132,7 @@
         </table>
       </div>
       <div id="weapon-picker-footer">
-        <button id="wp-close-btn">Close [Esc]</button>
+        <button id="wp-close-btn">Done</button>
       </div>
     </div>
   </div>
@@ -624,6 +624,6 @@
 
 </div>
 
-<script type="module" src="game.js?v=80"></script>
+<script type="module" src="game.js?v=81"></script>
 </body>
 </html>

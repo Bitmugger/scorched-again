@@ -43,7 +43,7 @@
 
 const REGISTRY = {
     'baby-missile': {
-      name: 'Basic Tonk Round', subcategory: 'Direct Fire', desc: 'Standard explosive tank round (unlimited supply)',
+      name: 'Sabot Tank Round', subcategory: 'Direct Fire', desc: 'Standard explosive tank round (unlimited supply)',
       cost: 0, unlimited: true, category: 'weapons',
       radius: 18, damage: 25,
       ejecta: { count: 28, maxHeightM: 120, dustFraction: 0.6 }
