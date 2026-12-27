@@ -11,6 +11,7 @@
   --ui-text:    #d0d0e8;
   --btn-bg:     #3a2a0a;
   --btn-hover:  #5a4a1a;
+  --panel-bg:   rgba(10, 10, 20, 0.97);
 }
 
 body {
@@ -1508,13 +1509,14 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 }
 #log-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  padding: 10px 14px 6px;
   border-bottom: 1px solid var(--ui-border);
 }
-#log-header h2 { margin: 0; font-size: 1.2em; color: var(--accent); }
-#log-close-btn { background: none; border: none; color: var(--ui-text); font-size: 1.4em; cursor: pointer; opacity: 0.7; padding: 0 6px; }
+#log-header .dialog-chrome {
+  flex: 1;
+}
+#log-close-btn { background: none; border: none; color: var(--ui-text); font-size: 1.4em; cursor: pointer; opacity: 0.7; padding: 8px 12px 0; }
 #log-close-btn:hover { opacity: 1; }
 #log-tabs {
   display: flex;
@@ -1878,7 +1880,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 }
 
 #weapon-info-name {
-  font-size: 1.1em;
+  font-size: 1.4em;
   font-weight: bold;
   color: var(--accent);
 }
@@ -1901,7 +1903,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 }
 
 .weapon-stat-badge {
-  font-size: 0.78em;
+  font-size: 0.9em;
   background: rgba(255,255,255,0.08);
   border: 1px solid var(--ui-border);
   border-radius: 4px;
@@ -1915,18 +1917,18 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 
 #weapon-info-desc {
   margin: 0;
-  font-size: 0.88em;
-  line-height: 1.5;
+  font-size: 1.05em;
+  line-height: 1.6;
   opacity: 0.9;
 }
 
 #weapon-info-tips {
   margin: 0;
   padding-left: 18px;
-  font-size: 0.82em;
-  opacity: 0.75;
+  font-size: 1em;
+  opacity: 0.85;
 }
-#weapon-info-tips li { margin-bottom: 3px; }
+#weapon-info-tips li { margin-bottom: 5px; }
 
 #weapon-demo-canvas {
   width: 100%;
