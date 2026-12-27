@@ -67,19 +67,22 @@ function maybeSpawnCraft() {
 
   if (type === 'balloon') {
     const palette = BALLOON_PALETTES[Math.floor(Math.random() * BALLOON_PALETTES.length)];
-    let spawnX;
+    let spawnX, dir;
     const kmh = Physics.windKmh(G.wind);
     if (kmh < 2) {
-      spawnX = Math.random() < 0.5 ? -60 : G.canvas.width + 60;
+      dir = Math.random() < 0.5 ? 1 : -1;
+      spawnX = dir > 0 ? -60 : G.canvas.width + 60;
     } else if (G.wind > 0) {
+      dir = 1;
       spawnX = -60;
     } else {
+      dir = -1;
       spawnX = G.canvas.width + 60;
     }
     G.balloons.push({
       type: 'balloon', x: spawnX, y: G.canvas.height * (0.06 + Math.random() * 0.24),
       vy: 0, state: 'float', bobPhase: Math.random() * Math.PI * 2,
-      bobAmp: 4 + Math.random() * 5, palette,
+      bobAmp: 4 + Math.random() * 5, palette, dir,
     });
   } else if (type === 'plane') {
     const dir = Math.random() < 0.5 ? 1 : -1;
@@ -137,16 +140,21 @@ function updateBalloons() {
             b.nextLoopAt = Date.now() + 10000 + Math.random() * 20000;
           }
         } else {
-          // Balloon re-enters from opposite side of wind
-          b.x = G.wind > 0 ? -60 : G.canvas.width + 60;
+          // Balloon re-enters from the upwind edge (or stored dir if calm)
+          const balloonDir = b.dir || (G.wind >= 0 ? 1 : -1);
+          if (Math.random() < 0.15) b.dir = -balloonDir; // occasional direction flip
+          else b.dir = balloonDir;
+          b.x = b.dir > 0 ? -60 : G.canvas.width + 60;
         }
       }
       return;
     }
 
     if (b.type === 'balloon' || !b.type) {
-      // Original balloon behaviour
-      b.x        += driftX;
+      // Drift with wind; minimum speed so balloon always crosses in calm weather
+      const balloonDir = b.dir || 1;
+      const effectiveDrift = Math.abs(driftX) >= 0.35 ? driftX : balloonDir * 0.45;
+      b.x        += effectiveDrift;
       b.bobPhase += 0.022;
       const groundBelow  = Terrain.groundAt(b.x);
       const basketBottom = b.y + 32;
