@@ -210,7 +210,9 @@ import {
     forEachTank((p, tank) => {
       if (tank.hp <= 0 || !tank.alive) return;
       const groundY = Terrain.groundAt(tank.x) - 8;
-      if (tank.y >= groundY - 2) tank.y = groundY;
+      // Only snap downward — floating tanks settle to the surface.
+      // Tanks below the surface (tank.y > groundY) are buried; leave them in place.
+      if (tank.y < groundY) tank.y = groundY;
     });
   }
 
@@ -1917,6 +1919,22 @@ import {
       angleDeg,
       power,
     });
+
+    // ── Barrel tip check for buried tanks ────────────────────────────────────
+    // If the barrel tip is inside terrain, detonate at the tip immediately.
+    // Turret pivot is 11px above tank.y; barrel shaft is 17px long.
+    {
+      const tank   = player.tankRoster[player.activeTankIdx];
+      const rad    = angleDeg * Math.PI / 180;
+      const pivotY = (tank ? tank.y : player.y) - 11;
+      const tankX  = tank ? tank.x : player.x;
+      const tipX   = tankX  + 17 * Math.cos(rad);
+      const tipY   = pivotY - 17 * Math.sin(rad);
+      if (tipY >= Terrain.groundAt(tipX)) {
+        onImpact(tipX, tipY, weapon, player);
+        return;
+      }
+    }
 
     if (weapon.bounce) {
       animateBounceShot(player, angleDeg, power, weapon);
