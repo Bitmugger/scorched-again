@@ -208,6 +208,7 @@ function generateBannerText() {
 
 function maybeSpawnCraft() {
   if (!G.flyingCraftEnabled) return;
+  if (G.state === 'DROPPING' || G.state === 'BOMBING') return;
   // Never overlap: no plane or alien already on screen or waiting to return (#254)
   if (G.balloons.some(b => b.type === 'plane' || b.type === 'alien')) return;
   // 1–3 minute spawn interval (#254)
