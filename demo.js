@@ -44,7 +44,13 @@ export function start(canvas, weaponId) {
   // ── Terrain: shaped per weapon type ──────────────────────────────────────
   // For napalm/mud: slope downward from impact zone toward defender so the
   // liquid visibly flows downhill.  For everything else: flat.
+  // For rollers: a noticeable downhill slope from landing zone to defender so
+  // the rolling behaviour is clearly visible (#287).
   const impactX = defX; // approximate — refined below once power is known
+
+  // Rollers land short and roll downhill: aim X is ~30% left of defender
+  const ROLLER_AIM_OFFSET = W * 0.28;
+  const rollerAimX = weapon.roller ? defX - ROLLER_AIM_OFFSET : defX;
 
   function groundAt(px) {
     if (weapon.napalm || weapon.mudFlow) {
@@ -53,6 +59,16 @@ export function start(canvas, weaponId) {
       if (px <= slopeStart) return BASE_GROUND_Y - 24;
       const t = (px - slopeStart) / (W - slopeStart);
       return (BASE_GROUND_Y - 24) + t * 28;  // slopes 28px lower at right
+    }
+    if (weapon.roller) {
+      // Elevated flat zone left of slope start; slope downhill into valley where
+      // the defender sits so the roller visibly rolls toward the target (#287)
+      const slopeStart = rollerAimX - W * 0.04;
+      const slopeEnd   = defX - W * 0.02;
+      if (px <= slopeStart) return BASE_GROUND_Y - 22;
+      if (px >= slopeEnd)   return BASE_GROUND_Y + 10;
+      const t = (px - slopeStart) / (slopeEnd - slopeStart);
+      return (BASE_GROUND_Y - 22) + t * 32;  // 32px drop over the slope
     }
     return BASE_GROUND_Y;
   }
@@ -69,17 +85,21 @@ export function start(canvas, weaponId) {
   const terrainStrip = buildTerrainStrip();
 
   // ── Scoring power for a given angle (in degrees, 0=right, 90=up) ─────────
+  // For rollers, target rollerAimX (short of the defender) so the rolling
+  // behaviour is visible in the demo (#287).
+  const _aimX = weapon.roller ? rollerAimX : defX;
+
   function findPower(angleDeg) {
     let lo = 1, hi = 100;
     for (let i = 0; i < 20; i++) {
       const mid = (lo + hi) / 2;
       const landX = shotLandX(angleDeg, mid);
       if (landX === null) return null;
-      if (landX < defX) lo = mid; else hi = mid;
+      if (landX < _aimX) lo = mid; else hi = mid;
     }
     const p = (lo + hi) / 2;
     const lx = shotLandX(angleDeg, p);
-    if (lx === null || Math.abs(lx - defX) > 25) return null;
+    if (lx === null || Math.abs(lx - _aimX) > 25) return null;
     return Math.round(p);
   }
 
