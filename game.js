@@ -3176,7 +3176,9 @@ import {
 
     updateWindDisplay();
     drawWindsock();
-    G.labelShowTime    = Date.now();
+    // #347: only auto-show labels at the start of each round (turnsThisCycle===0);
+    // within a round, labels stay hidden — use SHIFT to reveal on demand
+    G.labelShowTime    = (G.turnsThisCycle === 0) ? Date.now() : Date.now() - 7000;
     G.shiftHeld        = false;
     G.shiftReleaseTime = null;
     document.getElementById('hud').classList.remove('shift-active');
