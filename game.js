@@ -231,26 +231,31 @@ import {
 
   // ── Environment presets ──────────────────────────────────────────────────
   const ENV_PRESETS = {
-    'classic':        { terrain: 'hilly',     background: 'sunny',  windPreset: 'mild',   windMin: 0,  windMax: 25,  cloudDensity: 'light', shotWrap: 'off',  postApocalypse: 'off' },
-    'mountain-siege': { terrain: 'mountains', background: 'stormy', windPreset: 'strong', windMin: 25, windMax: 60,  cloudDensity: 'medium', shotWrap: 'off', postApocalypse: 'off' },
-    'canyon-duel':    { terrain: 'canyon',    background: 'sunny',  windPreset: 'mild',   windMin: 0,  windMax: 25,  cloudDensity: 'light', shotWrap: 'off',  postApocalypse: 'off' },
-    'night-raid':     { terrain: 'hilly',     background: 'stars',  windPreset: 'strong', windMin: 25, windMax: 60,  cloudDensity: 'off',   shotWrap: 'off',  postApocalypse: 'off' },
-    'wasteland':      { terrain: 'plains',    background: 'stars',  windPreset: 'mild',   windMin: 0,  windMax: 25,  cloudDensity: 'off',   shotWrap: 'off',  postApocalypse: 'on' },
-    'chaos':          { terrain: 'chaos',     background: 'stormy', windPreset: 'gale',   windMin: 50, windMax: 100, cloudDensity: 'heavy', shotWrap: 'wrap', postApocalypse: 'on' },
-    'alien-front':    { terrain: 'mountains', background: 'stars',  windPreset: 'gale',   windMin: 50, windMax: 100, cloudDensity: 'off',   shotWrap: 'wrap', postApocalypse: 'on' },
+    'classic':        { terrain: 'hilly',     background: 'sunny',  windPreset: 'mild',   windMin: 0,  windMax: 25,  cloudDensity: 'light',  shotWrap: 'off',  postApocalypse: 'off', gravity: '9.8',  gravityMs2: 9.8,  flyingCraft: 'on',  balloonWind: 20, dropOrder: 'grouped' },
+    'mountain-siege': { terrain: 'mountains', background: 'stormy', windPreset: 'strong', windMin: 25, windMax: 60,  cloudDensity: 'medium', shotWrap: 'off',  postApocalypse: 'off', gravity: '9.8',  gravityMs2: 9.8,  flyingCraft: 'on',  balloonWind: 20, dropOrder: 'grouped' },
+    'canyon-duel':    { terrain: 'canyon',    background: 'sunny',  windPreset: 'mild',   windMin: 0,  windMax: 25,  cloudDensity: 'light',  shotWrap: 'off',  postApocalypse: 'off', gravity: '9.8',  gravityMs2: 9.8,  flyingCraft: 'on',  balloonWind: 20, dropOrder: 'grouped' },
+    'night-raid':     { terrain: 'hilly',     background: 'stars',  windPreset: 'strong', windMin: 25, windMax: 60,  cloudDensity: 'off',    shotWrap: 'off',  postApocalypse: 'off', gravity: '9.8',  gravityMs2: 9.8,  flyingCraft: 'on',  balloonWind: 20, dropOrder: 'grouped' },
+    'wasteland':      { terrain: 'plains',    background: 'stars',  windPreset: 'mild',   windMin: 0,  windMax: 25,  cloudDensity: 'off',    shotWrap: 'off',  postApocalypse: 'on',  gravity: '9.8',  gravityMs2: 9.8,  flyingCraft: 'off', balloonWind: 20, dropOrder: 'grouped' },
+    'chaos':          { terrain: 'chaos',     background: 'stormy', windPreset: 'gale',   windMin: 50, windMax: 100, cloudDensity: 'heavy',  shotWrap: 'wrap', postApocalypse: 'on',  gravity: '19.6', gravityMs2: 19.6, flyingCraft: 'on',  balloonWind: 20, dropOrder: 'random' },
+    'alien-front':    { terrain: 'mountains', background: 'stars',  windPreset: 'gale',   windMin: 50, windMax: 100, cloudDensity: 'off',    shotWrap: 'wrap', postApocalypse: 'on',  gravity: '1.62', gravityMs2: 1.62, flyingCraft: 'off', balloonWind: 20, dropOrder: 'grouped' },
   };
 
   function applyEnvironmentPreset(presetId) {
     const p = ENV_PRESETS[presetId];
     if (!p) return;
-    document.getElementById('opt-terrain').value       = p.terrain;
-    document.getElementById('opt-background').value     = p.background;
-    document.getElementById('opt-wind-preset').value    = p.windPreset;
-    document.getElementById('opt-wind-min').value       = p.windMin;
-    document.getElementById('opt-wind-max').value       = p.windMax;
-    document.getElementById('opt-cloud-density').value  = p.cloudDensity;
-    document.getElementById('opt-shot-wrap').value      = p.shotWrap;
-    document.getElementById('opt-post-apocalypse').value = p.postApocalypse;
+    document.getElementById('opt-terrain').value          = p.terrain;
+    document.getElementById('opt-background').value       = p.background;
+    document.getElementById('opt-wind-preset').value      = p.windPreset;
+    document.getElementById('opt-wind-min').value         = p.windMin;
+    document.getElementById('opt-wind-max').value         = p.windMax;
+    document.getElementById('opt-cloud-density').value    = p.cloudDensity;
+    document.getElementById('opt-shot-wrap').value        = p.shotWrap;
+    document.getElementById('opt-post-apocalypse').value  = p.postApocalypse;
+    document.getElementById('opt-gravity').value          = p.gravity;
+    document.getElementById('opt-gravity-ms2').value      = p.gravityMs2;
+    document.getElementById('opt-flying-craft').value     = p.flyingCraft;
+    document.getElementById('opt-balloon-wind').value     = p.balloonWind;
+    document.getElementById('opt-drop-order').value       = p.dropOrder;
     regenBattleName();
   }
 
