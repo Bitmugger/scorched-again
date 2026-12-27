@@ -3115,10 +3115,7 @@ import {
     G.state = 'AIM';
     advanceToLivingPlayer();
     showHUD();
-    G.shiftReleaseTime = Date.now(); // #318: trigger 2+1s label fade on turn start
-    // Re-enable top-bar buttons when opening sequence ends (#341)
-    document.getElementById('log-btn').disabled = false;
-    document.getElementById('settings-btn').disabled = false;
+    G.shiftReleaseTime = Date.now(); // #318: trigger 2+1s label fade after drop phase
   }
 
   function advanceToLivingPlayer() {
@@ -3145,6 +3142,9 @@ import {
     G.fscPicking      = false;
     G.fscWeaponId     = null;
     document.getElementById('hud').classList.remove('invisible', 'inactive');
+    // Re-enable top-bar buttons on every AIM start (#341 regression fix)
+    document.getElementById('log-btn').disabled = false;
+    document.getElementById('settings-btn').disabled = false;
     const activeTankForName = player.tankRoster[player.activeTankIdx];
     // #241: show tank name in team colour + HP only
     const tankLabel = activeTankForName && activeTankForName.name
