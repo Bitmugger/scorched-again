@@ -207,12 +207,19 @@ body {
   flex-shrink: 0;
 }
 
+#hud-right {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 1vw, 18px);
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
 #aim-controls {
   display: flex;
   gap: 14px;
   align-items: center;
   flex-wrap: wrap;
-  margin-left: auto;
 }
 
 #angle-group, #power-group {

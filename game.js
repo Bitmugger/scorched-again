@@ -2751,7 +2751,7 @@ import {
         // Landed — snap to terrain and flatten a small pad
         d.dropY = groundY;
         tank.y  = groundY;
-        Terrain.carveHemisphere(tank.x, groundY + 8, 22);
+        Terrain.carveHemisphere(tank.x, groundY + 8, 18); // #319: radius=(tankW+4)/2=18
         d.done  = true;
       } else {
         tank.y = d.dropY;
@@ -2857,6 +2857,7 @@ import {
     G.state = 'AIM';
     advanceToLivingPlayer();
     showHUD();
+    G.shiftReleaseTime = Date.now(); // #318: trigger 2+1s label fade on turn start
   }
 
   function advanceToLivingPlayer() {
