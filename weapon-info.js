@@ -87,6 +87,11 @@ const INFO = {
     tips: ["Aim from a high elevation for maximum roll distance.", "The Avalanche barely slows on gentle slopes — it can cross almost flat terrain.", "Absolutely devastating when it rolls through an occupied valley."],
     demoAngle: 42,
   },
+  'spike-strip': {
+    narrative: "Fires a 5-warhead MIRV — but instead of craters, each bomblet punches a narrow spike up from the terrain. Zero direct damage, but spikes are lethal chokepoints: napalm pools behind them, rollers deflect off them, and any tank dumb enough to drive into one will regret it.",
+    tips: ["Seed spikes in a napalm user's downhill flow path — the spikes dam the fire and waste the shot.", "Plant spikes just uphill from your own position to deflect incoming rollers.", "A spike on top of a buried mine triggers the mine instantly."],
+    demoAngle: 50,
+  },
   'dirt-ball-s': {
     narrative: "Builds terrain rather than destroying it. Use Dirt Balls to construct cover for yourself or block enemies from moving.",
     tips: ["Fire at close range to build a wall between you and an aggressive enemy.", "Dump terrain into depressions to give yourself a better firing platform.", "No damage on impact — purely a terrain shaping tool."],
@@ -410,6 +415,11 @@ export function getStatSummary(weapon) {
   if (weapon.napalmVolume) {
     const tier = weapon.napalmVolume >= 5000 ? 'Massive' : weapon.napalmVolume >= 2000 ? 'Heavy' : weapon.napalmVolume >= 1000 ? 'Medium' : 'Light';
     stats.push({ label: 'Flow Volume', value: tier });
+  }
+
+  if (weapon.spike) {
+    stats.push({ label: 'Effect', value: 'Terrain spike' });
+    stats.push({ label: 'Spike Height', value: (weapon.spikeHeight || 16) + ' px' });
   }
 
   return stats;
