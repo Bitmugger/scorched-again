@@ -1026,7 +1026,8 @@ import {
     const nameInput  = document.getElementById('opt-battle-name').value.trim();
     G.battleName       = nameInput || G.generatedBattleName;
     const startCash  = parseInt(document.getElementById('opt-starting-cash').value, 10) || 0;
-    const packBudget = parseInt(document.getElementById('opt-weapon-pack').value, 10) || 0;
+    const packValue  = document.getElementById('opt-weapon-pack').value;
+    const packBudget = packValue === 'all' ? 'all' : (parseInt(packValue, 10) || 0);
     generateBackground();
     G.windMinKmh  = Math.max(0, parseInt(document.getElementById('opt-wind-min').value, 10) || 0);
     G.windMaxKmh  = Math.max(G.windMinKmh, parseInt(document.getElementById('opt-wind-max').value, 10) || 30);
@@ -1140,8 +1141,20 @@ import {
   }
 
   // Give every player the same randomly-assembled weapon pack worth up to `budget`.
+  // Pass budget='all' for Loaded for Bear (1 of every weapon and equipment).
   // Pack value is not deducted from their cash.
   function giveStarterPack(budget) {
+    if (budget === 'all') {
+      const pack = {};
+      Weapons.shopList().forEach(w => { pack[w.id] = 1; });
+      G.players.forEach(p => {
+        Object.entries(pack).forEach(([id, qty]) => {
+          p.inventory[id] = (p.inventory[id] || 0) + qty;
+        });
+      });
+      return;
+    }
+
     if (!budget || budget <= 0) return;
 
     const pool = Weapons.shopList().filter(w => !w.utility && w.cost <= budget);
