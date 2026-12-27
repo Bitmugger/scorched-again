@@ -9,19 +9,19 @@
   <script type="importmap">
   {
     "imports": {
-      "./ai.js":          "./ai.js?v=72",
-      "./animations.js":  "./animations.js?v=72",
-      "./demo.js":        "./demo.js?v=72",
-      "./entities.js":    "./entities.js?v=72",
-      "./game.js":        "./game.js?v=72",
-      "./physics.js":     "./physics.js?v=72",
-      "./renderer.js":    "./renderer.js?v=72",
-      "./shop.js":        "./shop.js?v=72",
-      "./state.js":       "./state.js?v=72",
-      "./terrain.js":     "./terrain.js?v=72",
-      "./ui.js":          "./ui.js?v=72",
-      "./weapon-info.js": "./weapon-info.js?v=72",
-      "./weapons.js":     "./weapons.js?v=72"
+      "./ai.js":          "./ai.js?v=73",
+      "./animations.js":  "./animations.js?v=73",
+      "./demo.js":        "./demo.js?v=73",
+      "./entities.js":    "./entities.js?v=73",
+      "./game.js":        "./game.js?v=73",
+      "./physics.js":     "./physics.js?v=73",
+      "./renderer.js":    "./renderer.js?v=73",
+      "./shop.js":        "./shop.js?v=73",
+      "./state.js":       "./state.js?v=73",
+      "./terrain.js":     "./terrain.js?v=73",
+      "./ui.js":          "./ui.js?v=73",
+      "./weapon-info.js": "./weapon-info.js?v=73",
+      "./weapons.js":     "./weapons.js?v=73"
     }
   }
   </script>
@@ -172,6 +172,9 @@
 
   <!-- Full-screen fade overlay for end-of-battle transition -->
   <div id="fade-overlay"></div>
+
+  <!-- Weapon/equipment hover tooltip (#276) -->
+  <div id="item-tooltip" role="tooltip" aria-hidden="true"></div>
 
   <!-- Legacy surrender-dialog (kept for compatibility — hidden via JS) -->
   <div id="surrender-dialog" class="hidden"></div>
@@ -584,6 +587,6 @@
 
 </div>
 
-<script type="module" src="game.js?v=72"></script>
+<script type="module" src="game.js?v=73"></script>
 </body>
 </html>

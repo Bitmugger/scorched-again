@@ -768,6 +768,9 @@ function openEquipmentOverlay(player) {
         label.appendChild(radio);
         label.appendChild(document.createTextNode(` ${w.name} (x${qty})`));
         row.appendChild(label);
+        // Hover tooltip (#276)
+        row.addEventListener('mouseenter', () => Shop.showItemTooltip(id, row));
+        row.addEventListener('mouseleave', Shop.hideItemTooltip);
         passiveEl.appendChild(row);
       });
     }
@@ -793,6 +796,10 @@ function openEquipmentOverlay(player) {
       div.className = 'equip-item';
 
       div.innerHTML = `<span class="item-name">${w.name}</span><span class="item-qty">x${qty}</span>`;
+
+      // Hover tooltip (#276)
+      div.addEventListener('mouseenter', () => Shop.showItemTooltip(id, div));
+      div.addEventListener('mouseleave', Shop.hideItemTooltip);
 
       const useBtn = document.createElement('button');
       useBtn.textContent = 'Use';
