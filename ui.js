@@ -497,23 +497,30 @@ function renderHelpTab(tab) {
   } else if (tab === 'scoring') {
     el.innerHTML = `
       <p>Three scoring modes are available. Points are tallied across the battle.</p>
-      <h3>Scoring</h3>
+      <h3>Scoring Modes</h3>
       <ul style="margin:8px 0 0 16px;line-height:1.8">
         <li><strong>Kills</strong> — +100 per enemy tank destroyed, +250 for aircraft/balloons, −100 for destroying your own tank (unless Self-Destruct is used).</li>
         <li><strong>Damage</strong> — +1 point per HP of damage dealt to enemy tanks, +250 for aircraft/balloons, −100 for self-kill.</li>
         <li><strong>Money</strong> — Score equals total kill reward cash earned. Destroying your own tank deducts what that kill would have been worth.</li>
         <li><strong>Self-Destruct</strong> — Destroys your tank but awards no kill or score to any enemy.</li>
-      </ul>
-      <h3>Economy</h3>
+      </ul>`;
+  } else if (tab === 'economy') {
+    el.innerHTML = `
+      <p>Earn cash by fighting well. Spend it at the Armoury between battles.</p>
+      <h3>Earning Cash</h3>
       <ul style="margin:8px 0 0 16px;line-height:1.8">
-        <li><strong>Interest</strong> — Applied to cash on hand at the end of each round (default 5%). Example: $1,000 at 5% → $1,050 next round.</li>
-        <li><strong>Kill Rewards</strong> — Three modes:
-          <ul style="margin:4px 0 0 16px;line-height:1.8">
-            <li><em>Fixed</em> — $1,000 per kill, every round.</li>
-            <li><em>Progressive (kills)</em> — Reward scales with the total kill count this match. Caps at $5,000 per kill.</li>
-            <li><em>Progressive (rounds)</em> — Reward scales with the current round number. Caps at $5,000 per kill.</li>
-          </ul>
-        </li>
+        <li><strong>Kill Reward</strong> — Paid for each enemy tank you destroy. Amount depends on the Kill Rewards mode setting.</li>
+        <li><strong>Survival Bonus</strong> — Earned for surviving to the end of a battle ($200 by default).</li>
+      </ul>
+      <h3>Kill Rewards Modes</h3>
+      <ul style="margin:8px 0 0 16px;line-height:1.8">
+        <li><em>Fixed</em> — $1,000 per kill, every round.</li>
+        <li><em>Progressive (kills)</em> — Reward scales with the total kill count this match. Caps at $5,000 per kill.</li>
+        <li><em>Progressive (rounds)</em> — Reward scales with the current round number. Caps at $5,000 per kill.</li>
+      </ul>
+      <h3>Interest</h3>
+      <ul style="margin:8px 0 0 16px;line-height:1.8">
+        <li>Applied to cash on hand at the end of each round (default 5%). Example: $1,000 at 5% → $1,050 next round.</li>
         <li>Destroying your own tank still increments the kill counter but pays out nothing.</li>
         <li>The current kill reward value is shown in the top status bar during battle.</li>
       </ul>`;
@@ -536,9 +543,8 @@ function renderHelpTab(tab) {
     var allWeapons = [{ id: 'baby-missile', ...Weapons.get('baby-missile'), unlimited: true }]
       .concat(Weapons.shopList());
 
-    // Split into Weapons (fired) and Equipment (utility)
+    // Only fired weapons on the Weapons tab
     var firedWeapons = allWeapons.filter(w => !w.utility);
-    var equipment    = allWeapons.filter(w =>  w.utility);
 
     // Sort state: { col: 'name'|'cost'|'damage'|'radius', dir: 1|-1 }
     var sortState = { col: 'name', dir: 1 };
@@ -607,12 +613,9 @@ function renderHelpTab(tab) {
     function renderAll(query) {
       var q = (query || '').toLowerCase();
       var fw = q ? firedWeapons.filter(w => w.name.toLowerCase().includes(q) || (w.subcategory || '').toLowerCase().includes(q)) : firedWeapons;
-      var eq = q ? equipment.filter(w => w.name.toLowerCase().includes(q) || (w.subcategory || '').toLowerCase().includes(q)) : equipment;
       var container = el.querySelector('#weapons-list-body');
       if (container) {
-        container.innerHTML =
-          '<h3 style="margin:0 0 6px;color:var(--accent)">Weapons</h3>' + buildTable(fw) +
-          '<h3 style="margin:16px 0 6px;color:var(--accent)">Equipment</h3>' + buildTable(eq);
+        container.innerHTML = buildTable(fw);
         // Re-attach sort listeners after each render
         container.querySelectorAll('.sort-th').forEach(th => {
           th.addEventListener('click', () => {
@@ -630,7 +633,7 @@ function renderHelpTab(tab) {
     }
 
     el.innerHTML =
-      '<div style="margin-bottom:8px"><input type="text" id="weapons-search" placeholder="Search weapons &amp; equipment…" style="width:100%;background:var(--btn-bg);color:var(--ui-text);border:1px solid var(--ui-border);padding:4px 8px;border-radius:3px;font-family:inherit"></div>' +
+      '<div style="margin-bottom:8px"><input type="text" id="weapons-search" placeholder="Search weapons…" style="width:100%;background:var(--btn-bg);color:var(--ui-text);border:1px solid var(--ui-border);padding:4px 8px;border-radius:3px;font-family:inherit"></div>' +
       '<div id="weapons-list-body"></div>';
 
     renderAll('');
@@ -638,6 +641,93 @@ function renderHelpTab(tab) {
     // Wire up live search
     var searchEl = el.querySelector('#weapons-search');
     if (searchEl) searchEl.addEventListener('input', e => renderAll(e.target.value));
+  } else if (tab === 'equipment') {
+    // Equipment tab — utility items only (#275)
+    var equipment = allWeapons.filter(w => w.utility);
+
+    var eqSortState = { col: 'name', dir: 1 };
+
+    function eqSortVal(w, col) {
+      if (col === 'cost')   return w.unlimited ? 0 : (w.cost || 0);
+      if (col === 'damage') return w.damage || 0;
+      if (col === 'radius') return w.radius || 0;
+      return w.name.toLowerCase();
+    }
+
+    function buildEqTable(items) {
+      if (!items.length) return '';
+      var COLS = [
+        { key: 'name', label: 'Name' },
+        { key: 'cost', label: 'Cost' },
+        { key: null,   label: 'Effect' },
+      ];
+      var headerCells = COLS.map(c => {
+        if (!c.key) return '<th>Effect</th>';
+        var arrow = eqSortState.col === c.key ? (eqSortState.dir > 0 ? ' ▲' : ' ▼') : '';
+        return '<th class="sort-th" data-col="' + c.key + '" style="cursor:pointer;user-select:none">' + c.label + arrow + '</th>';
+      }).join('');
+
+      var sorted;
+      if (eqSortState.col === 'name') {
+        var eqGroups = {};
+        items.forEach(w => {
+          var sc = w.subcategory || 'Other';
+          if (!eqGroups[sc]) eqGroups[sc] = [];
+          eqGroups[sc].push(w);
+        });
+        var html = '<table><tr>' + headerCells + '</tr>';
+        Object.keys(eqGroups).forEach(sc => {
+          html += '<tr><td colspan="3" class="help-subcat">' + sc + '</td></tr>';
+          eqGroups[sc].forEach(w => {
+            html += '<tr class="help-weapon-row" data-weapon-id="' + w.id + '"><td>' + w.name + '</td><td>' +
+              (w.unlimited ? 'Free' : '$' + w.cost) + '</td><td>' + (w.desc || '') + '</td></tr>';
+          });
+        });
+        html += '</table>';
+        return html;
+      } else {
+        sorted = items.slice().sort((a, b) => {
+          var av = eqSortVal(a, eqSortState.col), bv = eqSortVal(b, eqSortState.col);
+          return av < bv ? -eqSortState.dir : av > bv ? eqSortState.dir : 0;
+        });
+        var html = '<table><tr>' + headerCells + '</tr>';
+        sorted.forEach(w => {
+          html += '<tr class="help-weapon-row" data-weapon-id="' + w.id + '"><td>' + w.name + '</td><td>' +
+            (w.unlimited ? 'Free' : '$' + w.cost) + '</td><td>' + (w.desc || '') + '</td></tr>';
+        });
+        html += '</table>';
+        return html;
+      }
+    }
+
+    function renderEqAll(query) {
+      var q = (query || '').toLowerCase();
+      var eq = q ? equipment.filter(w => w.name.toLowerCase().includes(q) || (w.subcategory || '').toLowerCase().includes(q)) : equipment;
+      var container = el.querySelector('#equip-list-body');
+      if (container) {
+        container.innerHTML = buildEqTable(eq);
+        container.querySelectorAll('.sort-th').forEach(th => {
+          th.addEventListener('click', () => {
+            var col = th.dataset.col;
+            if (eqSortState.col === col) { eqSortState.dir *= -1; }
+            else { eqSortState.col = col; eqSortState.dir = 1; }
+            renderEqAll(el.querySelector('#equip-search')?.value || '');
+          });
+        });
+        container.querySelectorAll('.help-weapon-row').forEach(row => {
+          row.addEventListener('click', () => showWeaponInfo(row.dataset.weaponId));
+        });
+      }
+    }
+
+    el.innerHTML =
+      '<div style="margin-bottom:8px"><input type="text" id="equip-search" placeholder="Search equipment…" style="width:100%;background:var(--btn-bg);color:var(--ui-text);border:1px solid var(--ui-border);padding:4px 8px;border-radius:3px;font-family:inherit"></div>' +
+      '<div id="equip-list-body"></div>';
+
+    renderEqAll('');
+
+    var eqSearchEl = el.querySelector('#equip-search');
+    if (eqSearchEl) eqSearchEl.addEventListener('input', e => renderEqAll(e.target.value));
   } else if (tab === 'computers') {
     el.innerHTML = `
       <p>When you add a computer team you can choose its personality. Each personality has a distinct playstyle, accuracy, and tactical preference.</p>

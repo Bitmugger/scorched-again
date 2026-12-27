@@ -4,24 +4,24 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scorched Again</title>
-  <link rel="stylesheet" href="style.css?v=26">
+  <link rel="stylesheet" href="style.css?v=27">
   <!-- importmap: versioning all ES modules so cache is busted with the game version -->
   <script type="importmap">
   {
     "imports": {
-      "./ai.js":          "./ai.js?v=73",
-      "./animations.js":  "./animations.js?v=73",
-      "./demo.js":        "./demo.js?v=73",
-      "./entities.js":    "./entities.js?v=73",
-      "./game.js":        "./game.js?v=73",
-      "./physics.js":     "./physics.js?v=73",
-      "./renderer.js":    "./renderer.js?v=73",
-      "./shop.js":        "./shop.js?v=73",
-      "./state.js":       "./state.js?v=73",
-      "./terrain.js":     "./terrain.js?v=73",
-      "./ui.js":          "./ui.js?v=73",
-      "./weapon-info.js": "./weapon-info.js?v=73",
-      "./weapons.js":     "./weapons.js?v=73"
+      "./ai.js":          "./ai.js?v=74",
+      "./animations.js":  "./animations.js?v=74",
+      "./demo.js":        "./demo.js?v=74",
+      "./entities.js":    "./entities.js?v=74",
+      "./game.js":        "./game.js?v=74",
+      "./physics.js":     "./physics.js?v=74",
+      "./renderer.js":    "./renderer.js?v=74",
+      "./shop.js":        "./shop.js?v=74",
+      "./state.js":       "./state.js?v=74",
+      "./terrain.js":     "./terrain.js?v=74",
+      "./ui.js":          "./ui.js?v=74",
+      "./weapon-info.js": "./weapon-info.js?v=74",
+      "./weapons.js":     "./weapons.js?v=74"
     }
   }
   </script>
@@ -569,24 +569,28 @@
     <div id="help-panel">
       <div class="dialog-chrome">
         <div class="dialog-battle-name" id="help-battle-name"></div>
-        <div class="dialog-title-line">Help &amp; Weapons</div>
+        <div class="dialog-title-line">Help</div>
       </div>
-      <div id="help-tabs">
-        <button class="help-tab active" data-tab="overview">Overview</button>
-        <button class="help-tab" data-tab="controls">Controls</button>
-        <button class="help-tab" data-tab="environments">Environments</button>
-        <button class="help-tab" data-tab="scoring">Scoring / Economy</button>
-        <button class="help-tab" data-tab="weapons">Weapons</button>
-        <button class="help-tab" data-tab="computers">Computers</button>
-        <button class="help-tab" data-tab="history">History</button>
+      <div id="help-body">
+        <div id="help-tabs">
+          <button class="help-tab active" data-tab="overview">Overview</button>
+          <button class="help-tab" data-tab="controls">Controls</button>
+          <button class="help-tab" data-tab="environments">Environments</button>
+          <button class="help-tab" data-tab="scoring">Scoring</button>
+          <button class="help-tab" data-tab="economy">Economy</button>
+          <button class="help-tab" data-tab="weapons">Weapons</button>
+          <button class="help-tab" data-tab="equipment">Equipment</button>
+          <button class="help-tab" data-tab="computers">Computers</button>
+          <button class="help-tab" data-tab="history">History</button>
+        </div>
+        <div id="help-content"></div>
       </div>
-      <div id="help-content"></div>
       <button id="help-close-btn">Close</button>
     </div>
   </div>
 
 </div>
 
-<script type="module" src="game.js?v=73"></script>
+<script type="module" src="game.js?v=74"></script>
 </body>
 </html>
