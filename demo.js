@@ -41,17 +41,23 @@ export function start(canvas, weaponId) {
   const atkX = Math.round(W * 0.14);
   const defX = Math.round(W * 0.80);
 
-  // ── Terrain: shaped per weapon type ──────────────────────────────────────
-  // For napalm/mud: slope downward from impact zone toward defender so the
-  // liquid visibly flows downhill.  For everything else: flat.
-  // For rollers: a noticeable downhill slope from landing zone to defender so
-  // the rolling behaviour is clearly visible (#287).
-  const impactX = defX; // approximate — refined below once power is known
-
-  // Rollers land short and roll downhill: aim X is ~30% left of defender
+  // ── Aim X adjustments per weapon type ────────────────────────────────────
+  // Rollers land short and roll downhill: aim X is ~28% left of defender
   const ROLLER_AIM_OFFSET = W * 0.28;
   const rollerAimX = weapon.roller ? defX - ROLLER_AIM_OFFSET : defX;
 
+  // Digger lands just short of enemy to show terrain carving (#297)
+  const diggerAimX = weapon.digger ? defX - 18 : defX;
+
+  // Betty lands short so bounces carry it to the target (#299)
+  const bettyAimX = weapon.betty ? defX - Math.round(W * 0.30) : defX;
+
+  const _aimX = weapon.roller ? rollerAimX
+              : weapon.digger ? diggerAimX
+              : weapon.betty  ? bettyAimX
+              : defX;
+
+  // ── Terrain: shaped per weapon type ──────────────────────────────────────
   function groundAt(px) {
     if (weapon.napalm || weapon.mudFlow) {
       // Flat left of attacker; gentle slope from mid-canvas down to right edge
@@ -76,33 +82,16 @@ export function start(canvas, weaponId) {
   const tankY_atk = groundAt(atkX) - TANK_H;
   const tankY_def = groundAt(defX) - TANK_H;
 
-  // Build pixel-height terrain strip for napalm/mud drawing
+  // Build pixel-height terrain strip (mutable for digger crater animation)
   function buildTerrainStrip() {
     const strip = new Int32Array(W);
     for (let x = 0; x < W; x++) strip[x] = Math.round(groundAt(x));
     return strip;
   }
   const terrainStrip = buildTerrainStrip();
+  const terrainBase  = Int32Array.from(terrainStrip);  // original values for reset
 
-  // ── Scoring power for a given angle (in degrees, 0=right, 90=up) ─────────
-  // For rollers, target rollerAimX (short of the defender) so the rolling
-  // behaviour is visible in the demo (#287).
-  const _aimX = weapon.roller ? rollerAimX : defX;
-
-  function findPower(angleDeg) {
-    let lo = 1, hi = 100;
-    for (let i = 0; i < 20; i++) {
-      const mid = (lo + hi) / 2;
-      const landX = shotLandX(angleDeg, mid);
-      if (landX === null) return null;
-      if (landX < _aimX) lo = mid; else hi = mid;
-    }
-    const p = (lo + hi) / 2;
-    const lx = shotLandX(angleDeg, p);
-    if (lx === null || Math.abs(lx - _aimX) > 25) return null;
-    return Math.round(p);
-  }
-
+  // ── Power-finding helpers ─────────────────────────────────────────────────
   function shotLandX(angleDeg, power) {
     let landX = null;
     Physics.simulate({
@@ -118,12 +107,52 @@ export function start(canvas, weaponId) {
     return landX;
   }
 
+  function findPower(angleDeg) {
+    let lo = 1, hi = 100;
+    for (let i = 0; i < 20; i++) {
+      const mid = (lo + hi) / 2;
+      const landX = shotLandX(angleDeg, mid);
+      if (landX === null) return null;
+      if (landX < _aimX) lo = mid; else hi = mid;
+    }
+    const p = (lo + hi) / 2;
+    const lx = shotLandX(angleDeg, p);
+    if (lx === null || Math.abs(lx - _aimX) > 25) return null;
+    return Math.round(p);
+  }
+
+  // Find angle+power that makes the shot overshoot defX, bounce off right wall,
+  // and return to land near defX — used for bank shot (#301).
+  function findBouncePower() {
+    for (let angle = 55; angle <= 80; angle += 5) {
+      for (let p = 35; p <= 90; p += 3) {
+        const pts = computeBounceTrail(angle, p);
+        const hasWallBounce = pts.some(pt => pt.bounce);
+        if (!hasWallBounce) continue;
+        const last = pts[pts.length - 1];
+        if (last && Math.abs(last.x - defX) < 70) return { angle, power: p };
+      }
+    }
+    return null;
+  }
+
   // ── State per shot ────────────────────────────────────────────────────────
   const info = WeaponInfo.getInfo(weaponId);
   const baseAngle = (info?.demoAngle) || 45;
-  let currentAngle = baseAngle;
-  let currentPower = findPower(currentAngle) || 50;
+
+  // Bank shot: use an angle+power combination that demonstrates overshoot+bounce
+  let currentAngle, currentPower;
+  if (weapon.bounce) {
+    const bp = findBouncePower();
+    currentAngle = bp ? bp.angle : baseAngle;
+    currentPower = bp ? bp.power : 50;
+  } else {
+    currentAngle = baseAngle;
+    currentPower = findPower(currentAngle) || 50;
+  }
+
   // 'waiting' | 'flying' | 'exploding' | 'flowing' | 'filling' | 'pausing'
+  // | 'rolling' | 'betty-bouncing' | 'digging' | 'sweeping' | 'sweeping-mine'
   let shotPhase = 'waiting';
 
   let trailPts = [];
@@ -137,16 +166,44 @@ export function start(canvas, weaponId) {
   let defHp = 100;
   let atkHp = 100;
 
-  // Mine state
+  // Mine state (mine field + mine sweeper)
   let demoMines = [];
 
   // MIRV sub-warhead trails
-  let mirvTrails = [];    // [{ pts, idx, exploded }]
+  let mirvTrails    = [];    // [{ pts, idx, exploded, x, y, age }]
   let mirvSplitDone = false;
+  let mirvSplitIdx  = -1;   // trail index where split happened — trail stops here (#296)
 
-  // Sweep animation state (Debris Sweeper)
+  // Mine Field bomblet state (#296) — plays like MIRV but lands mines
+  let mineFieldSplitDone = false;
+  let mineBomblets = [];     // { pts, idx, landed, x, y }
+
+  // Debris/mine sweeper sweep animation
   let sweepRadius = 0;
   let sweepMaxR   = Math.min((weapon.radius || 32) * (W / 1000) * 1.6, 80);
+
+  // Mine sweeper sweep at impact point (#303)
+  let mineSweepRadius = 0;
+  let mineSweepX = 0, mineSweepY = 0;
+  let mineSweepMaxR = weapon.sweep ? Math.min((weapon.sweepRadius || 60) * (W / 1000) * 1.6, 90) : 0;
+
+  // Roller rolling state (#298)
+  let rollerBall = null;   // { x, vx }
+
+  // Betty bounce chain state (#299)
+  const BETTY_BOUNCES = 3;
+  let bettyBounceNum  = 0;
+  let bettyArcPts     = [];  // pre-computed arc for current bounce
+  let bettyArcIdx     = 0;
+  let bettyExplodeAge = 0;
+  let bettyExplodeX   = 0, bettyExplodeY = 0;
+  let bettySmallRadius = Math.min(explosionRadius * 0.6, 16);
+
+  // Digger crater state (#297)
+  let craterX         = 0;
+  let craterAge       = 0;
+  const CRATER_MAX_AGE = 35;
+  const craterR       = Math.min((weapon.radius || 35) * (W / 1400) * 1.1, 36);
 
   // Napalm / mud flow state
   let flowCells = [];      // { x, y, alpha, age }
@@ -309,24 +366,25 @@ export function start(canvas, weaponId) {
 
   function drawMines() {
     demoMines.forEach(m => {
-      ctx.fillStyle = '#ff4';
+      // Highlight mines being swept (#303)
+      const beingSwept = weapon.sweep && mineSweepRadius > 0 &&
+        Math.hypot(m.x - mineSweepX, (terrainStrip[Math.round(m.x)] - 4) - mineSweepY) < mineSweepRadius;
+      ctx.fillStyle = beingSwept ? '#fff' : '#ff4';
       ctx.beginPath();
       ctx.arc(m.x, terrainStrip[Math.round(m.x)] - 4, 4, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#a80';
+      ctx.strokeStyle = beingSwept ? '#44ccff' : '#a80';
       ctx.lineWidth = 1;
       ctx.stroke();
     });
   }
 
   // ── Napalm / mud flow ─────────────────────────────────────────────────────
-  // Spawns cells that flow downhill from the impact point.
   function spawnFlow(startX) {
     flowCells = [];
     const isMud = weapon.mudFlow;
-    // Spawn cells outward in both directions, more to the right (downhill on slope)
     for (let i = 0; i < 48; i++) {
-      const dir = i < 36 ? 1 : -1;  // 36 flow right, 12 flow left
+      const dir = i < 36 ? 1 : -1;
       const delay = Math.floor(i * 1.2);
       flowCells.push({ x: startX, dir, delay, age: -delay, isMud });
     }
@@ -335,16 +393,13 @@ export function start(canvas, weaponId) {
   function tickFlow() {
     flowCells.forEach(c => {
       c.age++;
-      if (c.age < 0) return;  // still delayed
-      // Flow 2px per frame along the terrain surface
+      if (c.age < 0) return;
       c.x += c.dir * 2;
       c.x = Math.max(0, Math.min(W - 1, c.x));
-      // Deal damage to defender when a cell passes over it
       if (Math.abs(c.x - defX) < 6 && c.age > 0 && c.age < 3) {
         defHp = Math.max(0, defHp - 4);
       }
     });
-    // Remove expired cells
     flowCells = flowCells.filter(c => c.age < FLOW_LIFE);
   }
 
@@ -357,7 +412,6 @@ export function start(canvas, weaponId) {
         ? `rgba(100, 70, 40, ${alpha})`
         : `rgba(255, 100, 20, ${alpha * 0.85})`;
       ctx.fillRect(c.x - 1, groundY - 5, 3, 5);
-      // Bright top edge
       ctx.fillStyle = c.isMud
         ? `rgba(140, 100, 60, ${alpha * 0.6})`
         : `rgba(255, 200, 60, ${alpha * 0.6})`;
@@ -398,7 +452,7 @@ export function start(canvas, weaponId) {
       const alpha = Math.min(1, d.r / d.maxR) * 0.75;
       ctx.fillStyle = `rgba(100, 80, 55, ${alpha})`;
       ctx.beginPath();
-      ctx.ellipse(d.x, groundY, d.r, d.r * 0.55, 0, 0, Math.PI, true); // upper half dome
+      ctx.ellipse(d.x, groundY, d.r, d.r * 0.55, 0, 0, Math.PI, true);
       ctx.fill();
       ctx.strokeStyle = `rgba(140, 110, 75, ${alpha})`;
       ctx.lineWidth = 1;
@@ -406,48 +460,86 @@ export function start(canvas, weaponId) {
     });
   }
 
+  // ── Betty bounce arc computation ──────────────────────────────────────────
+  // Compute a parabolic arc from (x0, y0) to (x1, y1) with height h.
+  function computeArc(x0, y0, x1, y1, h) {
+    const steps = Math.max(20, Math.round(Math.abs(x1 - x0) * 0.8));
+    const pts = [];
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const x = x0 + (x1 - x0) * t;
+      const y = y0 + (y1 - y0) * t - Math.sin(t * Math.PI) * h;
+      pts.push({ x, y });
+    }
+    return pts;
+  }
+
   // ── Fire and loop logic ───────────────────────────────────────────────────
 
   function resetShot() {
-    const offset = (Math.random() * 30 - 15);
-    let tryAngle = Math.max(20, Math.min(80, baseAngle + offset));
-    const p = findPower(tryAngle);
-    if (p !== null) {
-      currentAngle = tryAngle;
-      currentPower = p;
-    } else {
-      currentAngle = baseAngle;
-      currentPower = findPower(baseAngle) || 50;
+    // Reset terrain for digger (restore original strip)
+    if (weapon.digger) {
+      for (let x = 0; x < W; x++) terrainStrip[x] = terrainBase[x];
     }
 
-    trailPts = weapon.bounce ? computeBounceTrail(currentAngle, currentPower)
-                             : computeTrail(currentAngle, currentPower);
-    trailIdx  = 0;
-    explosionAge = 0;
-    flowCells = [];
-    fillDomes = [];
-    mirvTrails = [];
-    mirvSplitDone = false;
-    sweepRadius = 0;
-    shotPhase = weapon.sweepHemi ? 'sweeping' : 'flying';
+    // Reset state
+    trailIdx       = 0;
+    explosionAge   = 0;
+    flowCells      = [];
+    fillDomes      = [];
+    mirvTrails     = [];
+    mirvSplitDone  = false;
+    mirvSplitIdx   = -1;
+    mineFieldSplitDone = false;
+    mineBomblets   = [];
+    sweepRadius    = 0;
+    mineSweepRadius = 0;
+    rollerBall     = null;
+    bettyBounceNum = 0;
+    bettyArcPts    = [];
+    bettyArcIdx    = 0;
+    bettyExplodeAge = 0;
+    craterX        = 0;
+    craterAge      = 0;
+    demoMines      = [];
 
-    if (weapon.mineField) {
-      demoMines = [];
-      const count = weapon.mineCount || 3;
-      const spread = W * 0.18;
-      for (let i = 0; i < count; i++) {
-        demoMines.push({ x: defX + (Math.random() - 0.5) * spread });
+    // For mine sweeper: pre-place mines near defX so sweeping is visible (#303)
+    if (weapon.sweep) {
+      const spread = Math.min(mineSweepMaxR * 0.9, W * 0.14);
+      for (let i = 0; i < 4; i++) {
+        demoMines.push({ x: defX + (Math.random() * 2 - 1) * spread });
       }
     }
-    defHp = 100;
+
+    // Bank shot: recalculate angle/power for overshoot+bounce demo (#301)
+    if (weapon.bounce) {
+      const bp = findBouncePower();
+      currentAngle = bp ? bp.angle : baseAngle;
+      currentPower = bp ? bp.power : 50;
+    } else {
+      const offset = (Math.random() * 30 - 15);
+      let tryAngle = Math.max(20, Math.min(80, baseAngle + offset));
+      const p = findPower(tryAngle);
+      if (p !== null) {
+        currentAngle = tryAngle;
+        currentPower = p;
+      } else {
+        currentAngle = baseAngle;
+        currentPower = findPower(baseAngle) || 50;
+      }
+    }
+
+    trailPts  = weapon.bounce ? computeBounceTrail(currentAngle, currentPower)
+                              : computeTrail(currentAngle, currentPower);
+    shotPhase = weapon.sweepHemi ? 'sweeping' : 'flying';
+    defHp     = 100;
   }
 
-  // Initial mine setup
-  if (weapon.mineField) {
-    const count = weapon.mineCount || 3;
-    const spread = W * 0.18;
-    for (let i = 0; i < count; i++) {
-      demoMines.push({ x: defX + (Math.random() - 0.5) * spread });
+  // Initial mine sweeper mines
+  if (weapon.sweep) {
+    const spread = Math.min(mineSweepMaxR * 0.9, W * 0.14);
+    for (let i = 0; i < 4; i++) {
+      demoMines.push({ x: defX + (Math.random() * 2 - 1) * spread });
     }
   }
 
@@ -479,8 +571,8 @@ export function start(canvas, weaponId) {
     drawTank(atkX, tankY_atk, atkHp, true);
     drawTank(defX, tankY_def, defHp, false);
 
+    // ── Debris sweeper: in-place hemisphere sweep at attacker position ────
     if (shotPhase === 'sweeping') {
-      // Debris sweeper: in-place sweep at attacker position
       sweepRadius += sweepMaxR / 30;
       const prog = sweepRadius / sweepMaxR;
       if (prog <= 1) {
@@ -499,52 +591,103 @@ export function start(canvas, weaponId) {
         _timer = setTimeout(() => { _timer = null; resetShot(); tick(); }, 1800);
         return;
       }
+
+    // ── Flying ────────────────────────────────────────────────────────────
     } else if (shotPhase === 'flying') {
-      trailIdx = Math.min(trailIdx + TRAIL_SPEED, trailPts.length - 1);
-      drawTrailSoFar(trailIdx);
-      const pt = trailPts[trailIdx];
-      drawShot(pt);
 
-      // MIRV: split at apex
-      if (weapon.warheads && !mirvSplitDone && trailIdx > 3) {
-        const prev = trailPts[trailIdx - 1];
-        const curr = trailPts[trailIdx];
-        const atApex = prev && curr && prev.y > curr.y; // y decreasing = still rising
-        const pastApex = prev && curr && prev.y < curr.y; // y increasing = descending
-        if (pastApex && mirvTrails.length === 0) {
-          mirvSplitDone = true;
-          const nWarheads = Math.min(weapon.warheads || 3, 5);
-          const baseSpread = W * 0.08;
-          for (let w = 0; w < nWarheads; w++) {
-            const targetX = defX - baseSpread * (nWarheads - 1) / 2 + w * baseSpread + (Math.random() * 20 - 10);
-            const splitPts = [];
-            const sx = curr.x, sy = curr.y;
-            const dx = targetX - sx, dy = (terrainStrip[Math.round(Math.max(0, Math.min(W-1, targetX)))] || BASE_GROUND_Y) - sy;
-            const steps = Math.max(30, Math.abs(dx) + Math.abs(dy));
-            for (let s = 0; s <= steps; s++) {
-              const t = s / steps;
-              const arcY = sy + dy * t - Math.sin(t * Math.PI) * 40;
-              splitPts.push({ x: sx + dx * t, y: arcY });
+      if (!mirvSplitDone && !mineFieldSplitDone) {
+        // Advance trail
+        trailIdx = Math.min(trailIdx + TRAIL_SPEED, trailPts.length - 1);
+        drawTrailSoFar(trailIdx);
+        const pt = trailPts[trailIdx];
+        drawShot(pt);
+
+        // Bank shot: flash at bounce waypoints (#301)
+        if (weapon.bounce && trailIdx > 0) {
+          const prevPt = trailPts[trailIdx - 1];
+          if (pt && prevPt && pt.bounce) {
+            ctx.save();
+            ctx.globalAlpha = 0.9;
+            ctx.strokeStyle = '#44aaff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 7, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        // MIRV: split at apex (#296 fix — record split index, don't jump trailIdx)
+        if (weapon.warheads && trailIdx > 3) {
+          const prev = trailPts[trailIdx - 1];
+          const curr = trailPts[trailIdx];
+          const pastApex = prev && curr && prev.y < curr.y;
+          if (pastApex && mirvTrails.length === 0) {
+            mirvSplitDone = true;
+            mirvSplitIdx  = trailIdx;
+            const nWarheads = Math.min(weapon.warheads || 3, 5);
+            const baseSpread = W * 0.08;
+            for (let w = 0; w < nWarheads; w++) {
+              const targetX = defX - baseSpread * (nWarheads - 1) / 2 + w * baseSpread + (Math.random() * 20 - 10);
+              const sx = curr.x, sy = curr.y;
+              const groundY = terrainStrip[Math.round(Math.max(0, Math.min(W-1, targetX)))] || BASE_GROUND_Y;
+              const dx = targetX - sx, dy = groundY - sy;
+              const steps = Math.max(30, Math.abs(dx) + Math.abs(dy));
+              const splitPts = [];
+              for (let s = 0; s <= steps; s++) {
+                const t = s / steps;
+                splitPts.push({ x: sx + dx * t, y: sy + dy * t - Math.sin(t * Math.PI) * 40 });
+              }
+              mirvTrails.push({ pts: splitPts, idx: 0, exploded: false, x: 0, y: 0, age: 0 });
             }
-            mirvTrails.push({ pts: splitPts, idx: 0, exploded: false, x: 0, y: 0, age: 0 });
           }
-          trailIdx = trailPts.length - 1; // skip rest of main trail
         }
-      }
 
-      if (trailIdx >= trailPts.length - 1 && !weapon.warheads) {
-        explosionX = pt ? pt.x : defX;
-        explosionY = pt ? pt.y : (terrainStrip[defX] || BASE_GROUND_Y);
-        explosionAge = 0;
-        if (weapon.damage) {
-          const hitDist = Math.abs(explosionX - defX);
-          if (hitDist < explosionRadius) {
-            defHp = Math.max(0, defHp - Math.round(weapon.damage * (1 - hitDist / explosionRadius)));
+        // Mine Field: split at apex into bomblets that land as mines (#296)
+        if (weapon.mineField && trailIdx > 3) {
+          const prev = trailPts[trailIdx - 1];
+          const curr = trailPts[trailIdx];
+          const pastApex = prev && curr && prev.y < curr.y;
+          if (pastApex && mineBomblets.length === 0) {
+            mineFieldSplitDone = true;
+            mirvSplitIdx = trailIdx;
+            const nMines   = weapon.mineCount || 3;
+            const spread   = W * 0.18;
+            const sx = curr.x, sy = curr.y;
+            for (let m = 0; m < nMines; m++) {
+              const targetX = defX + (m - (nMines - 1) / 2) * (spread / Math.max(nMines - 1, 1));
+              const groundY = terrainStrip[Math.round(Math.max(0, Math.min(W-1, targetX)))] || BASE_GROUND_Y;
+              const dx = targetX - sx, dy = groundY - sy;
+              const steps = Math.max(30, Math.abs(dx) + Math.abs(dy));
+              const pts = [];
+              for (let s = 0; s <= steps; s++) {
+                const t = s / steps;
+                pts.push({ x: sx + dx * t, y: sy + dy * t - Math.sin(t * Math.PI) * 35 });
+              }
+              mineBomblets.push({ pts, idx: 0, landed: false, x: 0, y: 0 });
+            }
           }
         }
-        shotPhase = 'exploding';
+
+        // Normal weapon: explode when trail ends
+        if (trailIdx >= trailPts.length - 1 && !weapon.warheads && !weapon.mineField) {
+          explosionX   = pt ? pt.x : defX;
+          explosionY   = pt ? pt.y : (terrainStrip[defX] || BASE_GROUND_Y);
+          explosionAge = 0;
+          if (weapon.damage) {
+            const hitDist = Math.abs(explosionX - defX);
+            if (hitDist < explosionRadius) {
+              defHp = Math.max(0, defHp - Math.round(weapon.damage * (1 - hitDist / explosionRadius)));
+            }
+          }
+          shotPhase = 'exploding';
+        }
+
+      // ── MIRV sub-warheads ──────────────────────────────────────────────
       } else if (mirvSplitDone) {
-        // Draw MIRV sub-warheads
+        // Draw main trail only up to split point (fixes superacceleration #296)
+        drawTrailSoFar(mirvSplitIdx);
+
         let allExploded = true;
         mirvTrails.forEach(mt => {
           if (!mt.exploded) {
@@ -566,7 +709,6 @@ export function start(canvas, weaponId) {
             }
           }
         });
-        // Draw warhead explosions
         mirvTrails.forEach(mt => {
           if (mt.exploded && mt.age !== undefined) {
             mt.age++;
@@ -587,7 +729,41 @@ export function start(canvas, weaponId) {
           _timer = setTimeout(() => { _timer = null; resetShot(); tick(); }, 2000);
           return;
         }
+
+      // ── Mine Field bomblets ────────────────────────────────────────────
+      } else if (mineFieldSplitDone) {
+        drawTrailSoFar(mirvSplitIdx);
+
+        let allLanded = true;
+        mineBomblets.forEach(mb => {
+          if (!mb.landed) {
+            mb.idx = Math.min(mb.idx + TRAIL_SPEED, mb.pts.length - 1);
+            const p = mb.pts[mb.idx];
+            ctx.fillStyle = '#ffcc44';
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
+            ctx.fill();
+            if (mb.idx >= mb.pts.length - 1) {
+              mb.landed = true;
+              mb.x = p.x;
+              mb.y = p.y;
+              demoMines.push({ x: mb.x });
+            } else {
+              allLanded = false;
+            }
+          }
+        });
+
+        if (allLanded) {
+          // Show mines for a moment, then reset
+          shotPhase = 'pausing';
+          _raf = null;
+          _timer = setTimeout(() => { _timer = null; resetShot(); tick(); }, 2500);
+          return;
+        }
       }
+
+    // ── Exploding ─────────────────────────────────────────────────────────
     } else if (shotPhase === 'exploding') {
       drawTrailSoFar(trailPts.length);
       drawExplosion(explosionAge);
@@ -595,30 +771,58 @@ export function start(canvas, weaponId) {
 
       const explodeDone = explosionAge > 22;
       if (explodeDone) {
-        // Transition to weapon-specific post-impact phase
         if (weapon.napalm || weapon.mudFlow) {
           spawnFlow(explosionX);
           shotPhase = 'flowing';
         } else if (weapon.fill || weapon.dirtyDan) {
           spawnFillDomes(explosionX);
           shotPhase = 'filling';
+        } else if (weapon.roller) {
+          // Transition to rolling phase (#298)
+          rollerBall = { x: explosionX, vx: 1.8 };
+          shotPhase  = 'rolling';
+        } else if (weapon.digger) {
+          // Transition to terrain-carving phase (#297)
+          craterX   = explosionX;
+          craterAge = 0;
+          shotPhase = 'digging';
+        } else if (weapon.betty) {
+          // Begin bounce chain (#299): first arc from impact toward defX
+          const stepX = (defX - bettyAimX) / BETTY_BOUNCES;
+          const startX = explosionX;
+          const startY = terrainStrip[Math.round(Math.max(0, Math.min(W-1, startX)))] || BASE_GROUND_Y;
+          const endX   = startX + stepX;
+          const endY   = terrainStrip[Math.round(Math.max(0, Math.min(W-1, endX)))] || BASE_GROUND_Y;
+          bettyArcPts   = computeArc(startX, startY, endX, endY, 28);
+          bettyArcIdx   = 0;
+          bettyBounceNum = 1;
+          bettyExplodeAge = -1;
+          shotPhase = 'betty-bouncing';
+        } else if (weapon.sweep) {
+          // Mine sweeper sweep at impact point (#303)
+          mineSweepX    = explosionX;
+          mineSweepY    = explosionY;
+          mineSweepRadius = 0;
+          shotPhase = 'sweeping-mine';
         } else {
-          // No special post-impact — go straight to pause
           shotPhase = 'pausing';
           _raf = null;
           _timer = setTimeout(() => { _timer = null; resetShot(); tick(); }, 2200);
           return;
         }
       }
+
+    // ── Flowing (napalm/mud) ───────────────────────────────────────────────
     } else if (shotPhase === 'flowing') {
       drawTrailSoFar(trailPts.length);
       if (flowCells.length === 0) {
-        // Flow finished
         shotPhase = 'pausing';
         _raf = null;
         _timer = setTimeout(() => { _timer = null; resetShot(); tick(); }, 1800);
         return;
       }
+
+    // ── Filling (dirt domes) ───────────────────────────────────────────────
     } else if (shotPhase === 'filling') {
       drawTrailSoFar(trailPts.length);
       const allDone = fillDomes.every(d => d.r >= d.maxR);
@@ -626,6 +830,157 @@ export function start(canvas, weaponId) {
         shotPhase = 'pausing';
         _raf = null;
         _timer = setTimeout(() => { _timer = null; resetShot(); tick(); }, 2000);
+        return;
+      }
+
+    // ── Rolling (#298) ────────────────────────────────────────────────────
+    } else if (shotPhase === 'rolling') {
+      if (rollerBall) {
+        const ix = Math.round(Math.max(0, Math.min(W - 2, rollerBall.x)));
+        const nextIx = Math.round(Math.max(0, Math.min(W - 1, ix + 1)));
+        const slope  = terrainStrip[nextIx] - terrainStrip[ix];
+        rollerBall.vx += slope * 0.08;
+        rollerBall.vx = Math.max(0.3, rollerBall.vx * (1 - (weapon.rollerFriction || 0.02) * 15));
+        rollerBall.x  += rollerBall.vx;
+        rollerBall.x   = Math.min(rollerBall.x, W - 1);
+
+        const ballY = terrainStrip[Math.round(rollerBall.x)] - 5;
+        ctx.fillStyle = '#ffe080';
+        ctx.strokeStyle = '#cc8800';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(rollerBall.x, ballY, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Reached defender or stopped
+        if (rollerBall.x >= defX - 8 || rollerBall.vx < 0.4) {
+          explosionX   = rollerBall.x;
+          explosionY   = terrainStrip[Math.round(rollerBall.x)] || BASE_GROUND_Y;
+          explosionAge = 0;
+          const hitDist = Math.abs(explosionX - defX);
+          if (hitDist < explosionRadius) {
+            defHp = Math.max(0, defHp - Math.round(weapon.damage * (1 - hitDist / explosionRadius)));
+          }
+          rollerBall = null;
+          shotPhase  = 'exploding';
+        }
+      }
+
+    // ── Digging / crater (#297) ───────────────────────────────────────────
+    } else if (shotPhase === 'digging') {
+      craterAge++;
+      const prog = craterAge / CRATER_MAX_AGE;
+
+      // Deepen terrain strip in a crater shape
+      const cx = Math.round(craterX);
+      const depth = craterR * prog;
+      for (let dx = -Math.round(craterR); dx <= Math.round(craterR); dx++) {
+        const xi = Math.max(0, Math.min(W - 1, cx + dx));
+        const dist = Math.abs(dx);
+        if (dist > craterR) continue;
+        const dip = depth * Math.sqrt(1 - (dist / craterR) ** 2);
+        terrainStrip[xi] = Math.round(terrainBase[xi] + dip);
+      }
+
+      // Draw glowing rim
+      const glow = Math.max(0, 1 - prog);
+      ctx.save();
+      ctx.globalAlpha = glow * 0.7;
+      ctx.strokeStyle = '#ff8844';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(craterX, terrainStrip[cx], craterR * prog, Math.PI, 0);
+      ctx.stroke();
+      ctx.restore();
+
+      if (craterAge >= CRATER_MAX_AGE) {
+        shotPhase = 'pausing';
+        _raf = null;
+        _timer = setTimeout(() => { _timer = null; resetShot(); tick(); }, 2500);
+        return;
+      }
+
+    // ── Betty bounce chain (#299) ─────────────────────────────────────────
+    } else if (shotPhase === 'betty-bouncing') {
+      const stepX = (defX - bettyAimX) / BETTY_BOUNCES;
+
+      if (bettyExplodeAge < 0) {
+        // Flying arc
+        bettyArcIdx = Math.min(bettyArcIdx + TRAIL_SPEED, bettyArcPts.length - 1);
+        const p = bettyArcPts[bettyArcIdx];
+        if (p) {
+          ctx.fillStyle = '#ffaa44';
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (bettyArcIdx >= bettyArcPts.length - 1 && p) {
+          bettyExplodeX   = p.x;
+          bettyExplodeY   = p.y;
+          bettyExplodeAge = 0;
+          const hitDist = Math.abs(p.x - defX);
+          if (hitDist < bettySmallRadius * 2) {
+            defHp = Math.max(0, defHp - Math.round((weapon.damage || 45) * 0.5));
+          }
+        }
+      } else {
+        // Explosion ring at current bounce landing
+        bettyExplodeAge++;
+        const maxAge = 20;
+        if (bettyExplodeAge <= maxAge) {
+          const r = bettySmallRadius * (bettyExplodeAge / maxAge);
+          const a = 1 - bettyExplodeAge / maxAge;
+          ctx.strokeStyle = `rgba(255,160,50,${a})`;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(bettyExplodeX, bettyExplodeY, r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        if (bettyExplodeAge > maxAge) {
+          if (bettyBounceNum < BETTY_BOUNCES) {
+            const prevX = bettyExplodeX;
+            const prevY = terrainStrip[Math.round(Math.max(0, Math.min(W-1, prevX)))] || BASE_GROUND_Y;
+            const nextX = prevX + stepX;
+            const nextY = terrainStrip[Math.round(Math.max(0, Math.min(W-1, nextX)))] || BASE_GROUND_Y;
+            const ht    = 28 - bettyBounceNum * 6;
+            bettyArcPts  = computeArc(prevX, prevY, nextX, nextY, Math.max(ht, 10));
+            bettyArcIdx  = 0;
+            bettyExplodeAge = -1;
+            bettyBounceNum++;
+          } else {
+            shotPhase = 'pausing';
+            _raf = null;
+            _timer = setTimeout(() => { _timer = null; resetShot(); tick(); }, 2000);
+            return;
+          }
+        }
+      }
+
+    // ── Mine sweeper sweep at impact (#303) ──────────────────────────────
+    } else if (shotPhase === 'sweeping-mine') {
+      mineSweepRadius += mineSweepMaxR / 30;
+      const prog = mineSweepRadius / mineSweepMaxR;
+      if (prog <= 1) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0.1, 1 - prog);
+        ctx.strokeStyle = '#44ccff';
+        ctx.lineWidth   = 2.5;
+        ctx.beginPath();
+        ctx.arc(mineSweepX, mineSweepY, mineSweepRadius, 0, Math.PI * 2);
+        ctx.stroke();
+        // Inner fill glow
+        ctx.globalAlpha = (1 - prog) * 0.12;
+        ctx.fillStyle = '#44ccff';
+        ctx.beginPath();
+        ctx.arc(mineSweepX, mineSweepY, mineSweepRadius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      if (mineSweepRadius >= mineSweepMaxR) {
+        shotPhase = 'pausing';
+        _raf = null;
+        _timer = setTimeout(() => { _timer = null; resetShot(); tick(); }, 2200);
         return;
       }
     }
