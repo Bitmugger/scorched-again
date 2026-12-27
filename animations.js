@@ -1374,21 +1374,11 @@ function animateBounceShot(shooter, angleDeg, power, weapon) {
     const cpx = xm * PX_PER_M;
     const cpy = G.canvas.height - ym * PX_PER_M;
 
-    // Bounce off walls — only when shotWrap mode is 'bounce'
+    // Bank Shot always ricochets off walls and ceiling regardless of shotWrap setting (#348)
     let bounced = false;
-    if (G.shotWrap === 'bounce') {
-      if (cpx < 0)                   { xm = 0; vx = Math.abs(vx); bounces++; bounced = true; }
-      else if (cpx > G.canvas.width) { xm = G.canvas.width / PX_PER_M; vx = -Math.abs(vx); bounces++; bounced = true; }
-      // Bounce off ceiling
-      if (cpy < 0) { ym = G.canvas.height / PX_PER_M; vy = -Math.abs(vy); bounces++; bounced = true; }
-    } else if (G.shotWrap === 'wrap') {
-      // Wrap mode: position wraps, no bounce
-      if (cpx < 0)                   { xm += G.canvas.width / PX_PER_M; }
-      else if (cpx > G.canvas.width) { xm -= G.canvas.width / PX_PER_M; }
-    } else {
-      // Off / standard mode: shot exits at edge, stop trail
-      if (cpx < 0 || cpx > G.canvas.width) break;
-    }
+    if (cpx < 0)                   { xm = 0; vx = Math.abs(vx); bounces++; bounced = true; }
+    else if (cpx > G.canvas.width) { xm = G.canvas.width / PX_PER_M; vx = -Math.abs(vx); bounces++; bounced = true; }
+    if (cpy < 0)                   { ym = G.canvas.height / PX_PER_M; vy = -Math.abs(vy); bounces++; bounced = true; }
 
     const fpx = xm * PX_PER_M;
     const fpy = G.canvas.height - ym * PX_PER_M;
