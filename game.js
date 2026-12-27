@@ -1696,6 +1696,41 @@ import {
       document.getElementById('hud').classList.add('shift-active');
       return;
     }
+
+    // ── ESC: close topmost open overlay (#286) ────────────────────────────
+    // Handled before state guard so it works in any game state.
+    if (e.key === 'Escape') {
+      const vis = id => !document.getElementById(id)?.classList.contains('hidden');
+      if (vis('log-overlay')) {
+        e.preventDefault();
+        if (G.battleOver) endGameFromScoreboard();
+        else { document.getElementById('log-overlay').classList.add('hidden'); resumeGame(); }
+        return;
+      }
+      if (vis('options-modal'))    { e.preventDefault(); closeOptionsModal(); return; }
+      if (vis('settings-overlay')) { e.preventDefault(); applySettings();     return; }
+      if (vis('equipment-overlay')) {
+        e.preventDefault();
+        document.getElementById('equipment-overlay').classList.add('hidden');
+        resumeGame();
+        return;
+      }
+      if (vis('shop-overlay')) {
+        e.preventDefault();
+        document.getElementById('shop-done-btn').click();
+        return;
+      }
+      if (vis('weapon-info-panel')) { e.preventDefault(); closeWeaponInfo(); return; }
+      if (vis('help-overlay')) {
+        e.preventDefault();
+        const ov = document.getElementById('help-overlay');
+        ov.classList.remove('slide-in');
+        setTimeout(() => ov.classList.add('hidden'), 450);
+        closeWeaponInfo();
+        return;
+      }
+    }
+
     if (G.state !== 'AIM') return;
     if (G.players[G.activeIdx] && G.players[G.activeIdx].aiType) return;
 
