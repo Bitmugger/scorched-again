@@ -1785,35 +1785,28 @@ import {
       title.textContent = `${id}  —  ${sprite.name}  (${sprite.w}×${sprite.h}px${attrs.length ? '  |  ' + attrs.join('  ·  ') : ''})`;
       section.appendChild(title);
 
-      // Two rows: right-facing then left-facing
-      for (const { dir, flip, label: dirLabel } of [{ dir: 'Right →', flip: 1 }, { dir: '← Left', flip: -1 }]) {
-        const dirTitle = document.createElement('div');
-        dirTitle.style.cssText = 'color:#666;font-size:11px;margin:6px 0 4px;';
-        dirTitle.textContent = dirLabel;
-        section.appendChild(dirTitle);
+      // Right-facing only (left-facing is a mirror; no need to review separately)
+      const row = document.createElement('div');
+      row.className = 'dev-review-sprite-row';
 
-        const row = document.createElement('div');
-        row.className = 'dev-review-sprite-row';
+      PREVIEW_SCALES.forEach(({ label, s }) => {
+        const cell = document.createElement('div');
+        cell.style.textAlign = 'center';
 
-        PREVIEW_SCALES.forEach(({ label, s }) => {
-          const cell = document.createElement('div');
-          cell.style.textAlign = 'center';
+        const cvs = document.createElement('canvas');
+        cvs.style.cssText = 'display:block;border:1px solid #333;';
+        renderPlaneSpriteToCanvas(cvs, id, s, 1);
 
-          const cvs = document.createElement('canvas');
-          cvs.style.cssText = 'display:block;border:1px solid #333;';
-          renderPlaneSpriteToCanvas(cvs, id, s, flip);
+        const lbl = document.createElement('div');
+        lbl.className = 'dev-review-sprite-label';
+        lbl.textContent = `${label} · ${cvs.width}×${cvs.height}px`;
 
-          const lbl = document.createElement('div');
-          lbl.className = 'dev-review-sprite-label';
-          lbl.textContent = `${label} · ${cvs.width}×${cvs.height}px`;
+        cell.appendChild(cvs);
+        cell.appendChild(lbl);
+        row.appendChild(cell);
+      });
 
-          cell.appendChild(cvs);
-          cell.appendChild(lbl);
-          row.appendChild(cell);
-        });
-
-        section.appendChild(row);
-      }
+      section.appendChild(row);
 
       content.appendChild(section);
     });
