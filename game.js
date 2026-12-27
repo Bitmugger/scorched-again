@@ -1343,14 +1343,13 @@ import {
       if (G.state === 'MENU' || G.state === 'FIRE') return;
       openBattleLog('scoreboard');
     });
-    document.getElementById('log-close-btn').addEventListener('click', () => {
-      if (G.battleOver) {
-        endGameFromScoreboard();
-        return;
-      }
+    const _logClose = () => {
+      if (G.battleOver) { endGameFromScoreboard(); return; }
       document.getElementById('log-overlay').classList.add('hidden');
       resumeGame();
-    });
+    };
+    document.getElementById('log-close-btn').addEventListener('click', _logClose);
+    document.getElementById('log-footer-close-btn').addEventListener('click', _logClose);
     document.querySelectorAll('.log-tab').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.log-tab').forEach(b => b.classList.remove('active'));
