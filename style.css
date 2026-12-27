@@ -95,7 +95,7 @@ body {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 8px;
+  gap: 20px;
 }
 #player-name {
   font-size: 2em;
@@ -230,7 +230,7 @@ body {
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.25s;
-  padding-bottom: 4px;
+  padding-bottom: 18px;
   z-index: 10;
 }
 #hud.shift-active .hud-shift-label {
