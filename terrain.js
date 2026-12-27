@@ -310,3 +310,30 @@ export function deposit(x, heightPx) {
 export function profileNames() {
     return ['mountains', 'hilly', 'plains', 'canyon', 'chaos'];
   }
+
+  // Rescale the existing terrain to a new canvas size without regenerating it.
+  // Resamples the heights array horizontally (bilinear) and scales Y values
+  // proportionally so craters and hills retain their shapes.
+export function rescale(newW, newH) {
+    if (!heights.length || !width || !canvasHeight) return;
+    const oldW = width;
+    const oldH = canvasHeight;
+    const scaleX = oldW / newW;
+    const scaleY = newH / oldH;
+
+    const newHeights = new Array(newW);
+    for (let nx = 0; nx < newW; nx++) {
+      // Map new pixel column back to old coordinate (fractional)
+      const ox = nx * scaleX;
+      const ox0 = Math.floor(ox);
+      const ox1 = Math.min(ox0 + 1, oldW - 1);
+      const t   = ox - ox0;
+      // Bilinear interpolation between adjacent columns, then scale Y
+      const oldY = heights[ox0] * (1 - t) + heights[ox1] * t;
+      newHeights[nx] = oldY * scaleY;
+    }
+
+    heights      = newHeights;
+    width        = newW;
+    canvasHeight = newH;
+  }

@@ -917,12 +917,13 @@ import {
 
     if (G.state === 'MENU') return;
 
-    if (G.state === 'AIM' || G.state === 'ENDROUND') {
-      // Full refresh: new canvas size means new terrain, background, and particle positions
-      Terrain.generate(G.canvas.width, G.canvas.height, G.terrainProfile);
+    if (G.state === 'AIM' || G.state === 'ENDROUND' || G.state === 'FIRE' || G.state === 'DROPPING' || G.state === 'BOMBING') {
+      // Rescale existing terrain to the new canvas dimensions — preserves craters/damage
+      Terrain.rescale(G.canvas.width, G.canvas.height);
       generateBackground();
       initParticles();
       placeRanks();
+      snapTanksToTerrain();
       if (G.state === 'AIM') {
         updateAimDisplay();
         updateWindDisplay();
