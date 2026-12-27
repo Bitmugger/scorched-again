@@ -727,9 +727,10 @@ function drawWindsock() {
   const ax   = px, ay = topY;
 
   // Animated wobble: tail oscillates perpendicular to sock axis
-  // Amplitude scales with wind speed; frequency ~1.5 Hz
-  const wobbleAmp   = H * 0.07 * t;  // zero when calm, up to 7% canvas height at gale
-  const wobblePhase = Date.now() / 650;  // ~1.5 Hz
+  // Amplitude scales with wind speed; frequency increases with wind
+  const wobbleAmp   = H * 0.28 * t;               // zero at calm, 28% canvas height at gale
+  const wobbleFreq  = 800 - t * 450;               // 800ms (1.25 Hz) calm → 350ms (2.85 Hz) gale
+  const wobblePhase = Date.now() / wobbleFreq;
   const wobble      = Math.sin(wobblePhase) * wobbleAmp;
 
   // Tip displaced by wobble perpendicular to main axis
