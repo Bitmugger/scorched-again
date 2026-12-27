@@ -2580,6 +2580,7 @@ import {
       allTanks.forEach((t, i) => {
         t.x = positions[i];
         t.y = Terrain.groundAt(t.x) - 8;
+        t.angle = t.x < G.canvas.width / 2 ? 5 : 175;
       });
       return;
     }
@@ -2599,6 +2600,7 @@ import {
         const aliveIdx = p.tankRoster.slice(0, ti + 1).filter(tt => tt.alive).length;
         t.x = zoneStart + spacing * aliveIdx;
         t.y = Terrain.groundAt(t.x) - 8;
+        t.angle = t.x < G.canvas.width / 2 ? 5 : 175;
       });
     });
   }
