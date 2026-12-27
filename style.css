@@ -1156,6 +1156,24 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 #settings-apply-btn { padding: 9px 24px; font-size: 1em; }
 #settings-btn { font-size: 0.85em; opacity: 0.8; }
 
+/* Battlefield read-only badges in settings panel */
+#settings-battlefield-row {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 8px 0 12px;
+}
+.settings-info-badge {
+  font-size: 0.95em;
+  opacity: 0.75;
+}
+.settings-info-badge strong {
+  color: var(--accent);
+  font-weight: bold;
+  opacity: 1;
+}
+#settings-craft-row { padding-bottom: 4px; }
+
 /* ── Advanced settings animated panel ── */
 #advanced-config {
   margin-top: 16px;

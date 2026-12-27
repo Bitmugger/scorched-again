@@ -82,6 +82,18 @@ function openSettingsPanel() {
   const bnEl = document.getElementById('settings-battle-name');
   if (bnEl) bnEl.textContent = G.battleName || '';
 
+  // Battlefield info (read-only resolved values)
+  const TERRAIN_LABEL = { hilly: 'Hilly', mountains: 'Mountains', plains: 'Plains', canyon: 'Canyon', chaos: 'Chaos' };
+  const SKY_LABEL     = { stars: 'Stars', sunny: 'Sunny', stormy: 'Stormy' };
+  const terrEl = document.getElementById('settings-terrain-display');
+  const skyEl  = document.getElementById('settings-sky-display');
+  if (terrEl) terrEl.textContent = TERRAIN_LABEL[G.terrainProfile] || G.terrainProfile || '—';
+  if (skyEl)  skyEl.textContent  = SKY_LABEL[G.bgType]            || G.bgType        || '—';
+
+  // Flying craft toggle
+  const craftSel = document.getElementById('settings-flying-craft');
+  if (craftSel) craftSel.value = G.flyingCraftEnabled ? 'on' : 'off';
+
   // Populate player rows
   const rows = document.getElementById('settings-player-rows');
   rows.innerHTML = '';
@@ -158,6 +170,10 @@ function applySettings() {
   G.gravity = gravSel === 'custom'
     ? Math.max(0.1, parseFloat(document.getElementById('settings-gravity-ms2').value) || 9.8)
     : parseFloat(gravSel);
+
+  // Apply flying craft toggle
+  const craftSel = document.getElementById('settings-flying-craft');
+  if (craftSel) G.flyingCraftEnabled = craftSel.value !== 'off';
 
   document.getElementById('settings-overlay').classList.add('hidden');
   resumeGame();

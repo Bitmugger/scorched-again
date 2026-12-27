@@ -267,6 +267,90 @@ import {
     // 'custom' — leave all controls as the user set them
   }
 
+  // ── Last-used config restore (#278) ─────────────────────────────────────
+  const LAST_CONFIG_KEY = 'scorched-last-config';
+
+  function saveLastConfig() {
+    try {
+      const get = id => document.getElementById(id)?.value;
+      localStorage.setItem(LAST_CONFIG_KEY, JSON.stringify({
+        players:        playerDefs.map(p => ({ ...p })),
+        terrain:        get('opt-terrain'),
+        background:     get('opt-background'),
+        windPreset:     get('opt-wind-preset'),
+        windMin:        get('opt-wind-min'),
+        windMax:        get('opt-wind-max'),
+        cloudDensity:   get('opt-cloud-density'),
+        shotWrap:       get('opt-shot-wrap'),
+        postApocalypse: get('opt-post-apocalypse'),
+        gravity:        get('opt-gravity'),
+        gravityMs2:     get('opt-gravity-ms2'),
+        flyingCraft:    get('opt-flying-craft'),
+        balloonWind:    get('opt-balloon-wind'),
+        tanks:          get('opt-tanks'),
+        maxTanks:       get('opt-max-tanks'),
+        dropOrder:      get('opt-drop-order'),
+        startingCash:   get('opt-starting-cash'),
+        weaponPack:     get('opt-weapon-pack'),
+        scoreMode:      get('opt-score-mode'),
+        rewardMode:     get('opt-reward-mode'),
+        interestRate:   get('opt-interest-rate'),
+        priceInflation: get('opt-price-inflation'),
+        rounds:         get('opt-rounds'),
+        environment:    get('opt-environment'),
+      }));
+    } catch (_) {}
+  }
+
+  function restoreLastConfig() {
+    try {
+      const raw = localStorage.getItem(LAST_CONFIG_KEY);
+      if (!raw) return;
+      const cfg = JSON.parse(raw);
+
+      // Restore players
+      if (Array.isArray(cfg.players) && cfg.players.length >= 2) {
+        playerDefs.length = 0;
+        cfg.players.forEach(p => playerDefs.push({ ...p }));
+        buildMenu();
+      }
+
+      // Restore form fields
+      const setVal = (id, val) => {
+        if (val === undefined || val === null) return;
+        const el = document.getElementById(id);
+        if (el) el.value = val;
+      };
+      setVal('opt-terrain',        cfg.terrain);
+      setVal('opt-background',     cfg.background);
+      setVal('opt-wind-preset',    cfg.windPreset);
+      setVal('opt-wind-min',       cfg.windMin);
+      setVal('opt-wind-max',       cfg.windMax);
+      setVal('opt-cloud-density',  cfg.cloudDensity);
+      setVal('opt-shot-wrap',      cfg.shotWrap);
+      setVal('opt-post-apocalypse',cfg.postApocalypse);
+      setVal('opt-gravity',        cfg.gravity);
+      setVal('opt-gravity-ms2',    cfg.gravityMs2);
+      setVal('opt-flying-craft',   cfg.flyingCraft);
+      setVal('opt-balloon-wind',   cfg.balloonWind);
+      setVal('opt-tanks',          cfg.tanks);
+      setVal('opt-max-tanks',      cfg.maxTanks);
+      setVal('opt-drop-order',     cfg.dropOrder);
+      setVal('opt-starting-cash',  cfg.startingCash);
+      setVal('opt-weapon-pack',    cfg.weaponPack);
+      setVal('opt-score-mode',     cfg.scoreMode);
+      setVal('opt-reward-mode',    cfg.rewardMode);
+      setVal('opt-interest-rate',  cfg.interestRate);
+      setVal('opt-price-inflation',cfg.priceInflation);
+      setVal('opt-rounds',         cfg.rounds);
+      // Environment dropdown — just set value, don't re-apply preset (specific fields already set)
+      if (cfg.environment) {
+        const envEl = document.getElementById('opt-environment');
+        if (envEl) envEl.value = cfg.environment;
+      }
+    } catch (_) {}
+  }
+
   // ── Custom Environment Presets (#126) ───────────────────────────────────
   const CUSTOM_PRESETS_KEY = 'scorched-env-presets';
   // Reserved names — cannot be used for custom presets
@@ -1106,6 +1190,7 @@ import {
 
     // Environment preset selector — factory presets, user presets, and Custom
     refreshEnvDropdown();
+    restoreLastConfig(); // pre-fill from last session (#278)
     document.getElementById('opt-environment').addEventListener('change', e => {
       const val = e.target.value;
       if (val.startsWith('custom-preset:')) {
@@ -2042,6 +2127,7 @@ import {
     G.round = 1;
     G.battleLog = [];
     G.battleOver = false;
+    saveLastConfig(); // persist settings for next session (#278)
     giveStarterPack(packBudget);
     document.getElementById('menu-overlay').classList.add('hidden');
     startGameLoop();

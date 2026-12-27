@@ -4,24 +4,24 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scorched Again</title>
-  <link rel="stylesheet" href="style.css?v=25">
+  <link rel="stylesheet" href="style.css?v=26">
   <!-- importmap: versioning all ES modules so cache is busted with the game version -->
   <script type="importmap">
   {
     "imports": {
-      "./ai.js":          "./ai.js?v=67",
-      "./animations.js":  "./animations.js?v=67",
-      "./demo.js":        "./demo.js?v=67",
-      "./entities.js":    "./entities.js?v=67",
-      "./game.js":        "./game.js?v=67",
-      "./physics.js":     "./physics.js?v=67",
-      "./renderer.js":    "./renderer.js?v=67",
-      "./shop.js":        "./shop.js?v=67",
-      "./state.js":       "./state.js?v=67",
-      "./terrain.js":     "./terrain.js?v=67",
-      "./ui.js":          "./ui.js?v=67",
-      "./weapon-info.js": "./weapon-info.js?v=67",
-      "./weapons.js":     "./weapons.js?v=67"
+      "./ai.js":          "./ai.js?v=68",
+      "./animations.js":  "./animations.js?v=68",
+      "./demo.js":        "./demo.js?v=68",
+      "./entities.js":    "./entities.js?v=68",
+      "./game.js":        "./game.js?v=68",
+      "./physics.js":     "./physics.js?v=68",
+      "./renderer.js":    "./renderer.js?v=68",
+      "./shop.js":        "./shop.js?v=68",
+      "./state.js":       "./state.js?v=68",
+      "./terrain.js":     "./terrain.js?v=68",
+      "./ui.js":          "./ui.js?v=68",
+      "./weapon-info.js": "./weapon-info.js?v=68",
+      "./weapons.js":     "./weapons.js?v=68"
     }
   }
   </script>
@@ -215,6 +215,22 @@
 
       <h3>Teams</h3>
       <div id="settings-player-rows"></div>
+
+      <h3>Battlefield</h3>
+      <div id="settings-battlefield-row">
+        <span class="settings-info-badge">Terrain: <strong id="settings-terrain-display">—</strong></span>
+        <span class="settings-info-badge">Sky: <strong id="settings-sky-display">—</strong></span>
+      </div>
+
+      <h3>Flying Craft</h3>
+      <div id="settings-craft-row">
+        <label>Planes &amp; Aliens
+          <select id="settings-flying-craft">
+            <option value="on">On</option>
+            <option value="off">Off</option>
+          </select>
+        </label>
+      </div>
 
       <h3>Wind</h3>
       <div id="settings-wind-row">
@@ -568,6 +584,6 @@
 
 </div>
 
-<script type="module" src="game.js?v=67"></script>
+<script type="module" src="game.js?v=68"></script>
 </body>
 </html>
