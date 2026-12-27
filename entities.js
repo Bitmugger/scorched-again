@@ -233,6 +233,25 @@ function updateBalloons() {
         }
         b.laserEndX = tx;
         b.laserEndY = ty;
+
+        // Damage tanks inside the laser cone (10 HP, bypasses shields, once per activation)
+        const LASER_DAMAGE  = 10;
+        const CONE_HALF_RAD = 6 * Math.PI / 180;
+        const ox = b.x, oy = b.y + 6;
+        const beamDist = Math.hypot(b.laserEndX - ox, b.laserEndY - oy);
+        G.players.forEach(p => {
+          p.tankRoster.forEach(tank => {
+            if (!tank.alive || tank.hp <= 0) return;
+            const dx = tank.x - ox, dy = tank.y - oy;
+            const proj = dx * sinA + dy * cosA;
+            if (proj <= 0 || proj > beamDist) return;
+            const perp = Math.abs(dx * cosA - dy * sinA);
+            if (perp > proj * Math.tan(CONE_HALF_RAD)) return;
+            tank.hp = Math.max(0, tank.hp - LASER_DAMAGE);
+            if (!G.floatingMessages) G.floatingMessages = [];
+            G.floatingMessages.push({ text: `-${LASER_DAMAGE}`, x: tank.x, y: tank.y - 30, age: 0, maxAge: 90, colour: '#80ffcc' });
+          });
+        });
       }
       if (b.laserActive && b.laserTimer > 15) {
         b.laserActive = false;

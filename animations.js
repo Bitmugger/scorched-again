@@ -383,6 +383,19 @@ function onImpact(weapon, impact, shooter, power) {
     return;
   }
 
+  // Debris Sweeper: carves a flat hemisphere at impact, also clears mines
+  if (weapon.sweepHemi) {
+    var hemRadius = weapon.radius * (G.canvas.width / 1000);
+    var baseY = Terrain.groundAt(ix);
+    Terrain.carveHemisphere(ix, baseY, hemRadius);
+    G.activeMines = G.activeMines.filter(function(mine) {
+      return Math.hypot(mine.x - ix, mine.y - iy) >= hemRadius;
+    });
+    G.activeSweeps.push({ x: ix, y: baseY, radiusPx: hemRadius, startTime: Date.now(), duration: 600 });
+    setTimeout(function() { nextTurn(); }, 700);
+    return;
+  }
+
   // Gopher Hole: burrows through terrain, detonates from inside
   if (weapon.gopher) {
     if (impact.tankHit) {

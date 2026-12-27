@@ -158,6 +158,14 @@ const REGISTRY = {
       name: 'Heavy Mine Sweeper', subcategory: 'Mine Sweepers', desc: 'Clears a larger mine area without terrain damage',
       cost: 110, category: 'weapons', sweep: true, sweepRadius: 110
     },
+    'debris-sweeper': {
+      name: 'Debris Sweeper', subcategory: 'Mine Sweepers', desc: 'Blasts debris from a wide area, clearing a flat half-circle of terrain',
+      cost: 100, category: 'weapons', sweepHemi: true, radius: 32
+    },
+    'debris-sweeper-2': {
+      name: 'Heavy Debris Sweeper', subcategory: 'Mine Sweepers', desc: 'Clears a larger half-circle of terrain debris',
+      cost: 200, category: 'weapons', sweepHemi: true, radius: 48
+    },
     // ── Mine Field variants ──
     'minefield-3-light': {
       name: 'Lite Mine Field-3', subcategory: 'Mine Fields', desc: 'Drops 3 lite proximity mines',

@@ -274,6 +274,22 @@ export function carve(cx, cy, radius) {
     }
   }
 
+// Flatten/clear debris in a half-circle below baseY — raises terrain to baseY
+// within the circle, leaving a flat-bottomed landing zone.
+export function carveHemisphere(cx, baseY, radius) {
+    const r2 = radius * radius;
+    const x0 = Math.max(0, Math.floor(cx - radius));
+    const x1 = Math.min(width - 1, Math.ceil(cx + radius));
+    for (let x = x0; x <= x1; x++) {
+      const dx = x - cx;
+      if (dx * dx > r2) continue;
+      // Only affect columns where terrain is above baseY (there is debris to clear)
+      if (heights[x] < baseY) {
+        heights[x] = Math.min(baseY, canvasHeight * 0.95);
+      }
+    }
+  }
+
 export function fill(cx, cy, radius) {
     // Deposit terrain: raise the surface at each column (decrease heights[x]),
     // using the top arc of the fill circle.

@@ -152,12 +152,64 @@ function updateClouds() {
   });
 }
 
+// Build a teardrop/onion envelope path centred at (cx, cy).
+// The shape is wide at the equator (~0.4 * h from top), tapering to a pointed
+// crown and flaring into a short skirt at the bottom.
+//   h  = total envelope height
+//   rMax = maximum half-width (at equator)
+function _balloonEnvelopePath(ctx, cx, cy, h, rMax) {
+  // key Y positions (relative to top of envelope)
+  const top     = cy - h * 0.50;   // crown (apex)
+  const eq      = cy - h * 0.08;   // equator (widest point, slightly above centre)
+  const skirtT  = cy + h * 0.42;   // top of skirt flare
+  const skirtB  = cy + h * 0.50;   // bottom of skirt (widest part of flare)
+
+  ctx.beginPath();
+  // Crown → right equator (right side, top half)
+  ctx.moveTo(cx, top);
+  ctx.bezierCurveTo(
+    cx + rMax * 0.55, top,
+    cx + rMax,        eq - h * 0.25,
+    cx + rMax,        eq
+  );
+  // Right equator → right skirt top
+  ctx.bezierCurveTo(
+    cx + rMax,        eq + h * 0.22,
+    cx + rMax * 0.70, skirtT,
+    cx + rMax * 0.62, skirtT
+  );
+  // Right skirt flare
+  ctx.bezierCurveTo(
+    cx + rMax * 0.70, skirtT + (skirtB - skirtT) * 0.3,
+    cx + rMax * 0.50, skirtB,
+    cx,               skirtB
+  );
+  // Mirror left side
+  ctx.bezierCurveTo(
+    cx - rMax * 0.50, skirtB,
+    cx - rMax * 0.70, skirtT + (skirtB - skirtT) * 0.3,
+    cx - rMax * 0.62, skirtT
+  );
+  ctx.bezierCurveTo(
+    cx - rMax * 0.70, skirtT,
+    cx - rMax,        eq + h * 0.22,
+    cx - rMax,        eq
+  );
+  ctx.bezierCurveTo(
+    cx - rMax,        eq - h * 0.25,
+    cx - rMax * 0.55, top,
+    cx,               top
+  );
+  ctx.closePath();
+}
+
 function drawBalloon(b) {
   const bx = Math.round(b.x);
   const by = Math.round(b.y + Math.sin(b.bobPhase) * (b.bobAmp * 0.25));
-  const rx = 22, ry = 30;    // envelope semi-axes (slightly larger)
+  const ENV_H    = 62;   // total envelope height (px)
+  const ENV_RMAX = 24;   // max half-width at equator
 
-  // Calculate wind lean
+  // ── Wind lean / falling tilt ─────────────────────────────────────────
   const kmh = Physics.windKmh(G.wind);
   let lean = 0;
   if (kmh > 10 && kmh < 20) {
@@ -165,8 +217,6 @@ function drawBalloon(b) {
   } else if (kmh >= 20) {
     lean = (0.08 + (kmh - 20) / 80 * 0.12) * (G.wind > 0 ? 1 : -1);
   }
-
-  // Apply lean rotation (wind lean or falling tilt) around balloon centre
   const tilt = b.state === 'falling' ? Math.sin(Date.now() * 0.01) * 0.3 + 0.5 : lean;
   if (tilt !== 0) {
     G.ctx.save();
@@ -175,64 +225,108 @@ function drawBalloon(b) {
     G.ctx.translate(-bx, -by);
   }
 
-  // ── Envelope with vertical colour stripes (clipped to ellipse) ──────
+  const envTop    = by - ENV_H * 0.50;
+  const skirtBotY = by + ENV_H * 0.50;
+
+  // ── Clipped wavy horizontal colour bands ────────────────────────────
   G.ctx.save();
-  G.ctx.beginPath();
-  G.ctx.ellipse(bx, by, rx, ry, 0, 0, Math.PI * 2);
+  _balloonEnvelopePath(G.ctx, bx, by, ENV_H, ENV_RMAX);
   G.ctx.clip();
 
   const cols   = b.palette;
-  const nS     = cols.length * 2;
-  const sw     = (rx * 2) / nS;
-  for (let i = 0; i < nS; i++) {
+  const nBands = cols.length;
+  const bandH  = ENV_H / nBands;
+  const waveAmp = 2.5;
+  const waveFreq = Math.PI * 2.4 / (ENV_RMAX * 2);
+
+  for (let i = 0; i < nBands; i++) {
+    const bandTop = envTop + i * bandH;
     G.ctx.fillStyle = cols[i % cols.length];
-    G.ctx.fillRect(bx - rx + i * sw, by - ry, sw + 0.5, ry * 2);
+    // Wavy filled band: trace the top wave, then straight bottom, then back
+    G.ctx.beginPath();
+    for (let sx = -ENV_RMAX; sx <= ENV_RMAX; sx += 2) {
+      const wy = bandTop + waveAmp * Math.sin(sx * waveFreq + i * 1.1);
+      if (sx === -ENV_RMAX) G.ctx.moveTo(bx + sx, wy);
+      else G.ctx.lineTo(bx + sx, wy);
+    }
+    G.ctx.lineTo(bx + ENV_RMAX, bandTop + bandH);
+    for (let sx = ENV_RMAX; sx >= -ENV_RMAX; sx -= 2) {
+      G.ctx.lineTo(bx + sx, bandTop + bandH);
+    }
+    G.ctx.closePath();
+    G.ctx.fill();
   }
 
   // Top gleam
-  const gleam = G.ctx.createRadialGradient(bx - 7, by - 12, 1, bx - 4, by - 9, 13);
-  gleam.addColorStop(0, 'rgba(255,255,255,0.50)');
+  const gleam = G.ctx.createRadialGradient(bx - 8, envTop + 6, 1, bx - 4, envTop + 10, 14);
+  gleam.addColorStop(0, 'rgba(255,255,255,0.52)');
   gleam.addColorStop(1, 'rgba(255,255,255,0)');
   G.ctx.fillStyle = gleam;
-  G.ctx.fillRect(bx - rx, by - ry, rx * 2, ry * 2);
+  G.ctx.fillRect(bx - ENV_RMAX, envTop, ENV_RMAX * 2, ENV_H);
 
   G.ctx.restore();
 
-  // Envelope outline
-  G.ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+  // ── Gore seam lines ──────────────────────────────────────────────────
+  const nGores = cols.length * 2;
+  G.ctx.save();
+  _balloonEnvelopePath(G.ctx, bx, by, ENV_H, ENV_RMAX);
+  G.ctx.clip();
+  G.ctx.strokeStyle = 'rgba(0,0,0,0.13)';
+  G.ctx.lineWidth   = 0.8;
+  for (let g = 0; g < nGores; g++) {
+    const gx = bx - ENV_RMAX + (g + 0.5) * (ENV_RMAX * 2 / nGores);
+    G.ctx.beginPath();
+    G.ctx.moveTo(gx, envTop);
+    G.ctx.lineTo(gx, skirtBotY);
+    G.ctx.stroke();
+  }
+  G.ctx.restore();
+
+  // ── Envelope outline ─────────────────────────────────────────────────
+  G.ctx.strokeStyle = 'rgba(0,0,0,0.30)';
   G.ctx.lineWidth   = 1.5;
-  G.ctx.beginPath();
-  G.ctx.ellipse(bx, by, rx, ry, 0, 0, Math.PI * 2);
+  _balloonEnvelopePath(G.ctx, bx, by, ENV_H, ENV_RMAX);
   G.ctx.stroke();
 
-  // ── Ropes ────────────────────────────────────────────────────────────
-  const ropeTopY  = by + ry * 0.55;
-  const basketY   = by + ry + 7;
-  const basketW   = 12;
-  const ropeAnch  = [[-rx * 0.45, -basketW * 0.5], [rx * 0.45, basketW * 0.5],
-                     [-rx * 0.45,  basketW * 0.5], [rx * 0.45, -basketW * 0.5]];
-  G.ctx.strokeStyle = 'rgba(90,55,10,0.75)';
+  // ── Ropes (4 lines from skirt bottom to basket corners) ──────────────
+  const basketW  = 14;
+  const basketH  = 10;
+  const basketY  = skirtBotY + 6;
+  const ropeAnch = [
+    [bx - ENV_RMAX * 0.42, skirtBotY - 4,  bx - basketW * 0.5, basketY],
+    [bx + ENV_RMAX * 0.42, skirtBotY - 4,  bx + basketW * 0.5, basketY],
+    [bx - ENV_RMAX * 0.18, skirtBotY,       bx - basketW * 0.2, basketY],
+    [bx + ENV_RMAX * 0.18, skirtBotY,       bx + basketW * 0.2, basketY],
+  ];
+  G.ctx.strokeStyle = 'rgba(90,55,10,0.80)';
   G.ctx.lineWidth   = 0.9;
-  ropeAnch.forEach(([ex, bx2]) => {
+  ropeAnch.forEach(([x1, y1, x2, y2]) => {
     G.ctx.beginPath();
-    G.ctx.moveTo(bx + ex, ropeTopY);
-    G.ctx.lineTo(bx + bx2, basketY);
+    G.ctx.moveTo(x1, y1);
+    G.ctx.lineTo(x2, y2);
     G.ctx.stroke();
   });
 
   // ── Basket ───────────────────────────────────────────────────────────
   G.ctx.fillStyle   = '#7a5215';
-  G.ctx.fillRect(bx - basketW / 2, basketY, basketW, 8);
-  G.ctx.strokeStyle = 'rgba(0,0,0,0.38)';
+  G.ctx.fillRect(bx - basketW / 2, basketY, basketW, basketH);
+  G.ctx.strokeStyle = 'rgba(0,0,0,0.40)';
   G.ctx.lineWidth   = 1;
-  G.ctx.strokeRect(bx - basketW / 2, basketY, basketW, 8);
+  G.ctx.strokeRect(bx - basketW / 2, basketY, basketW, basketH);
   // Wicker lines
-  G.ctx.strokeStyle = 'rgba(0,0,0,0.20)';
+  G.ctx.strokeStyle = 'rgba(0,0,0,0.22)';
   G.ctx.lineWidth   = 0.6;
-  for (const ly of [basketY + 2.5, basketY + 5]) {
+  for (const ly of [basketY + 3, basketY + 6]) {
     G.ctx.beginPath();
     G.ctx.moveTo(bx - basketW / 2, ly);
     G.ctx.lineTo(bx + basketW / 2, ly);
+    G.ctx.stroke();
+  }
+  // Vertical wicker lines
+  for (const lx of [bx - basketW * 0.25, bx, bx + basketW * 0.25]) {
+    G.ctx.beginPath();
+    G.ctx.moveTo(lx, basketY);
+    G.ctx.lineTo(lx, basketY + basketH);
     G.ctx.stroke();
   }
 
