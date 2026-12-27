@@ -3644,6 +3644,7 @@ import {
       terrain:      Terrain,
       canvasWidth:  G.canvas.width,
       canvasHeight: G.canvas.height,
+      shotWrap:     G.shotWrap,
     };
   }
 
