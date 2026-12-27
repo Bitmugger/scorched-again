@@ -1411,171 +1411,109 @@ function drawActiveTankMarker() {
   G.ctx.restore();
 }
 
-function drawTankBody(x, y, colour, angle) {
+// ── Tank sprite system (#290) ─────────────────────────────────────────────
+// Each sprite is a 32×18 logical grid decoded from the reference pixel art.
+// Shapes are expressed as [col, row, width, height, colourKey] rectangles so
+// they scale cleanly to any canvas size (multiply all coords by scale factor s).
+// colourKey: 'R' = team colour, 'K' = black (treads).
+// Barrel pivot: pivotCol/pivotRow (the green pixel in the source PNG).
+const TANK_SPRITES = {
+  tank1: {
+    w: 32, h: 18,
+    pivotCol: 13, pivotRow: 5,
+    rects: [
+      // ── Red turret + hull ───────────────────────────────────────────────
+      [10,  0,  6,  2, 'R'],   // commander hatch cap (rows 0–1)
+      [10,  2,  8,  1, 'R'],   // step out (row 2)
+      [ 7,  3, 11,  1, 'R'],   // step out (row 3)
+      [ 5,  4, 14,  4, 'R'],   // turret body (rows 4–7)
+      [ 8,  8, 11,  1, 'R'],   // turret base step (row 8)
+      [ 4,  9, 24,  1, 'R'],   // hull (row 9)
+      [ 2, 10, 28,  1, 'R'],   // hull (row 10)
+      [ 1, 11, 30,  1, 'R'],   // hull (row 11)
+      [ 0, 12, 32,  1, 'R'],   // hull full width (row 12)
+      [ 0, 13,  2,  1, 'R'],   // left hull overhang (row 13)
+      [30, 13,  2,  1, 'R'],   // right hull overhang (row 13)
+      // ── Black track ─────────────────────────────────────────────────────
+      [ 2, 13, 28,  1, 'K'],   // track row 13
+      [ 1, 14, 30,  1, 'K'],   // track row 14
+      [ 1, 15,  5,  1, 'K'],   // row 15 — left of wheel gaps
+      [ 9, 15,  3,  1, 'K'],   // row 15 — between gaps
+      [15, 15,  3,  1, 'K'],   // row 15 — between gaps
+      [20, 15,  4,  1, 'K'],   // row 15 — between gaps
+      [26, 15,  5,  1, 'K'],   // row 15 — right of wheel gaps
+      [ 2, 16, 28,  1, 'K'],   // track row 16
+      [ 4, 17, 24,  1, 'K'],   // track row 17
+      // Road wheel gaps (white holes in row 15) are simply undrawn — background shows through.
+    ],
+  },
+};
+
+// Core sprite renderer — context-agnostic so the DEV review panel can call it too.
+// x/y = canvas position of sprite bottom-centre. s = scale factor (px per sprite unit).
+function _drawTankSprite(ctx, sprite, x, y, colour, angle, s) {
+  const { w, h, pivotCol, pivotRow, rects } = sprite;
+  const facingLeft = angle > 90;
   const rad = angle * Math.PI / 180;
+
   x = Math.round(x); y = Math.round(y);
 
-  // Determine facing direction from angle:
-  // aimInternal ≤ 90 → firing right; > 90 → firing left.
-  // When firing left we mirror the hull so the turret stays at the rear.
-  const facingLeft = angle > 90;
-  const mirror = facingLeft ? -1 : 1;  // scale factor for horizontal flip
+  ctx.save();
+  ctx.translate(x, 0);
+  ctx.scale(facingLeft ? -1 : 1, 1);   // mirror around tank centre for left-facing aim
+  ctx.translate(-x, 0);
 
-  G.ctx.save();
-  // Mirror around tank centre
-  G.ctx.translate(x, 0);
-  G.ctx.scale(mirror, 1);
-  G.ctx.translate(-x, 0);
+  const ox = x - (w / 2) * s;   // sprite left edge
+  const oy = y - h * s;          // sprite top edge (tank.y = ground = sprite bottom)
 
-  // ── Tracks ──────────────────────────────────────────────────────────────
-  G.ctx.fillStyle = '#28281e';
-  G.ctx.beginPath();
-  G.ctx.roundRect(x - 16, y, 32, 7, 3);
-  G.ctx.fill();
-
-  // Road-wheel nubs
-  G.ctx.fillStyle = '#1c1c14';
-  for (let i = 0; i < 5; i++) {
-    const wx = x - 12 + i * 6;
-    G.ctx.beginPath();
-    G.ctx.arc(wx, y + 6, 2.4, 0, Math.PI * 2);
-    G.ctx.fill();
+  for (const [col, row, rw, rh, ck] of rects) {
+    ctx.fillStyle = ck === 'K' ? '#000000' : colour;
+    ctx.fillRect(ox + col * s, oy + row * s, rw * s, rh * s);
   }
 
-  // Track highlight
-  G.ctx.fillStyle = 'rgba(255,255,255,0.09)';
-  G.ctx.beginPath();
-  G.ctx.roundRect(x - 15, y + 1, 30, 2, 1);
-  G.ctx.fill();
+  // ── Barrel — rotated around pivot, drawn on top of sprite ────────────────
+  const pivotX = ox + (pivotCol + 0.5) * s;
+  const pivotY = oy + (pivotRow + 0.5) * s;
 
-  // ── Hull body — trapezoidal, chamfered front glacis ────────────────────
-  const hBot = y;
-  const hTop = y - 13;    // slightly taller hull for better proportions
-  // Hull shape: front (right in unmirrored space) has a raked glacis plate
-  G.ctx.fillStyle = colour;
-  G.ctx.beginPath();
-  G.ctx.moveTo(x - 14, hBot);       // rear-bottom
-  G.ctx.lineTo(x + 14, hBot);       // front-bottom
-  G.ctx.lineTo(x + 10, hTop);       // front-top (chamfered glacis)
-  G.ctx.lineTo(x - 12, hTop);       // rear-top
-  G.ctx.closePath();
-  G.ctx.fill();
+  ctx.save();
+  ctx.translate(pivotX, pivotY);
+  // aimInternal: 90° = straight up. Mirror flips the angle for left-facing.
+  ctx.rotate(facingLeft ? -(Math.PI / 2 - rad) : (Math.PI / 2 - rad));
 
-  // Hull top highlight
-  G.ctx.fillStyle = 'rgba(255,255,255,0.22)';
-  G.ctx.beginPath();
-  G.ctx.moveTo(x - 12, hTop);
-  G.ctx.lineTo(x + 10, hTop);
-  G.ctx.lineTo(x + 8,  hTop + 3);
-  G.ctx.lineTo(x - 10, hTop + 3);
-  G.ctx.closePath();
-  G.ctx.fill();
+  ctx.fillStyle = colour;
+  ctx.beginPath();
+  ctx.moveTo(-1.5 * s,      0);   // root left
+  ctx.lineTo( 1.5 * s,      0);   // root right
+  ctx.lineTo( 1.0 * s, -24 * s);  // muzzle right (tapered)
+  ctx.lineTo(-1.0 * s, -24 * s);  // muzzle left
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillRect(-2.8 * s, -24 * s, 5.6 * s, 3.5 * s);  // muzzle brake
 
-  // Hull lower shadow
-  G.ctx.fillStyle = 'rgba(0,0,0,0.22)';
-  G.ctx.beginPath();
-  G.ctx.moveTo(x - 14, hBot);
-  G.ctx.lineTo(x + 14, hBot);
-  G.ctx.lineTo(x + 11, hBot - 3);
-  G.ctx.lineTo(x - 11, hBot - 3);
-  G.ctx.closePath();
-  G.ctx.fill();
+  ctx.restore();
+  ctx.restore();
+}
 
-  // Glacis plate shadow (angled front face)
-  G.ctx.fillStyle = 'rgba(0,0,0,0.18)';
-  G.ctx.beginPath();
-  G.ctx.moveTo(x + 14, hBot);
-  G.ctx.lineTo(x + 10, hTop);
-  G.ctx.lineTo(x + 8,  hTop);
-  G.ctx.lineTo(x + 12, hBot);
-  G.ctx.closePath();
-  G.ctx.fill();
+// Game-facing wrapper — uses G.ctx and auto-scales to canvas width.
+// player is optional; falls back to tank1 if no tankSpriteId assigned.
+function drawTankBody(x, y, colour, angle, player) {
+  const spriteId = player?.tankSpriteId ?? 'tank1';
+  const sprite   = TANK_SPRITES[spriteId] ?? TANK_SPRITES.tank1;
+  const s        = G.canvas.width / 800;
+  _drawTankSprite(G.ctx, sprite, x, y, colour, angle, s);
+}
 
-  // ── Turret — offset toward rear (~60% from front = x - 3 in unmirrored space) ──
-  const turretX = x - 3;   // rear-biased; will be mirrored for left-facing shots
-  const pivotY  = hTop - 1;
-
-  // Barrel (drawn before dome so dome caps the root)
-  G.ctx.save();
-  G.ctx.translate(turretX, pivotY);
-  // angle is aimInternal (1-179); for mirrored tank we must also mirror the barrel angle.
-  // When mirrored (facingLeft), the displayed angle is 180-angle from straight-up.
-  const barrelAngle = facingLeft ? -(Math.PI / 2 - rad) : (Math.PI / 2 - rad);
-  G.ctx.rotate(barrelAngle);
-
-  // Main barrel shaft — tapered: wider at root (3px), narrower at muzzle (2px)
-  G.ctx.fillStyle = colour;
-  G.ctx.beginPath();
-  G.ctx.moveTo(-1.5, 0);       // root left
-  G.ctx.lineTo( 1.5, 0);       // root right
-  G.ctx.lineTo( 1.0, -24);     // muzzle right (tapered)
-  G.ctx.lineTo(-1.0, -24);     // muzzle left (tapered)
-  G.ctx.closePath();
-  G.ctx.fill();
-
-  // Muzzle brake — slightly wider cap at the tip
-  G.ctx.fillRect(-2.8, -24, 5.6, 3.5);
-
-  // Barrel shadow (right edge darkening for depth)
-  G.ctx.fillStyle = 'rgba(0,0,0,0.30)';
-  G.ctx.beginPath();
-  G.ctx.moveTo(0.5,  0);
-  G.ctx.lineTo(1.5,  0);
-  G.ctx.lineTo(1.0, -20);
-  G.ctx.lineTo(0.4, -20);
-  G.ctx.closePath();
-  G.ctx.fill();
-
-  G.ctx.restore();
-
-  // Turret dome base ring
-  G.ctx.fillStyle = colour;
-  G.ctx.beginPath();
-  G.ctx.ellipse(turretX, pivotY, 10, 3.5, 0, 0, Math.PI * 2);
-  G.ctx.fill();
-
-  // Upper dome
-  G.ctx.beginPath();
-  G.ctx.ellipse(turretX, pivotY, 10, 8, 0, Math.PI, 0);
-  G.ctx.fill();
-
-  // Gleam
-  G.ctx.fillStyle = 'rgba(255,255,255,0.28)';
-  G.ctx.beginPath();
-  G.ctx.ellipse(turretX - 3, pivotY - 3, 5, 3.5, -0.3, Math.PI, 0);
-  G.ctx.fill();
-
-  // Rim shadow
-  G.ctx.fillStyle = 'rgba(0,0,0,0.20)';
-  G.ctx.beginPath();
-  G.ctx.ellipse(turretX, pivotY, 10, 3.5, 0, Math.PI, 0);
-  G.ctx.fill();
-
-  // Outline
-  G.ctx.strokeStyle = 'rgba(0,0,0,0.30)';
-  G.ctx.lineWidth = 0.8;
-  G.ctx.beginPath();
-  G.ctx.ellipse(turretX, pivotY, 10, 8, 0, Math.PI, 0);
-  G.ctx.stroke();
-
-  // Commander's cupola — small rounded hatch on top of turret
-  const cupolaX = turretX + 3;
-  const cupolaY = pivotY - 7;
-  G.ctx.fillStyle = colour;
-  G.ctx.beginPath();
-  G.ctx.ellipse(cupolaX, cupolaY, 3.5, 2.5, 0, Math.PI, 0);
-  G.ctx.fill();
-  G.ctx.fillStyle = 'rgba(255,255,255,0.18)';
-  G.ctx.beginPath();
-  G.ctx.ellipse(cupolaX - 0.5, cupolaY - 0.5, 2, 1.2, -0.2, Math.PI, 0);
-  G.ctx.fill();
-  G.ctx.strokeStyle = 'rgba(0,0,0,0.25)';
-  G.ctx.lineWidth = 0.6;
-  G.ctx.beginPath();
-  G.ctx.ellipse(cupolaX, cupolaY, 3.5, 2.5, 0, Math.PI, 0);
-  G.ctx.stroke();
-
-  G.ctx.restore(); // undo mirror transform
+// DEV review panel helper — draws one sprite to an arbitrary canvas element.
+// Sets canvas dimensions automatically to fit the sprite + barrel at given scale.
+function renderTankSpriteToCanvas(canvasEl, spriteId, colour, angle, s) {
+  const sprite  = TANK_SPRITES[spriteId] ?? TANK_SPRITES.tank1;
+  const barrelH = 24 * s;
+  const pad     = 4;
+  canvasEl.width  = Math.ceil(sprite.w * s) + pad * 2;
+  canvasEl.height = Math.ceil(sprite.h * s + barrelH) + pad * 2;
+  const ctx = canvasEl.getContext('2d');
+  ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+  _drawTankSprite(ctx, sprite, canvasEl.width / 2, canvasEl.height - pad, colour, angle, s);
 }
 
 function drawParachute(x, y, colour, canopyRx, canopyRy, sway) {
@@ -1679,7 +1617,7 @@ function drawTanks() {
         drawParachute(x, y, p.colour, 24, 14, sway);
       }
 
-      drawTankBody(x, y, p.colour, angle);
+      drawTankBody(x, y, p.colour, angle, p);
 
       // Draw burning flames
       if (p.burning && ti === p.activeTankIdx) {
@@ -1770,4 +1708,6 @@ export {
   drawTanks,
   drawBombs,
   MUSHROOM_SCALES,
+  TANK_SPRITES,
+  renderTankSpriteToCanvas,
 };

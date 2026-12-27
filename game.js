@@ -33,6 +33,7 @@ import {
   drawActiveTankMarker, drawTankBody, drawParachute, drawTanks,
   spawnDamageNumber,
   MUSHROOM_SCALES,
+  TANK_SPRITES, renderTankSpriteToCanvas,
   showTargetingBanner, hideTargetingBanner,
 } from './renderer.js';
 import {
@@ -1530,9 +1531,82 @@ import {
       if (typeof openTankReview === 'function') {
         openTankReview();
       } else {
-        alert('Tank review not yet implemented (#290).');
       }
     });
+  }
+
+  // Opens the DEV tank review panel — called from the DEV menu (#290).
+  // Shows every registered TANK_SPRITES entry at four sizes.
+  function openTankReview() {
+    let panel = document.getElementById('dev-tank-review');
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.id = 'dev-tank-review';
+      panel.className = 'hidden';
+
+      const header = document.createElement('div');
+      header.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;';
+      header.innerHTML = '<span class="dev-review-title">Tank Review</span>';
+      const closeBtn = document.createElement('button');
+      closeBtn.className = 'dev-menu-btn';
+      closeBtn.style.cssText = 'width:auto;margin:0;';
+      closeBtn.textContent = '✕ Close';
+      closeBtn.addEventListener('click', () => panel.classList.add('hidden'));
+      header.appendChild(closeBtn);
+      panel.appendChild(header);
+
+      const content = document.createElement('div');
+      content.id = 'dev-review-content';
+      panel.appendChild(content);
+      document.body.appendChild(panel);
+    }
+
+    const content = document.getElementById('dev-review-content');
+    content.innerHTML = '';
+
+    const PREVIEW_SCALES = [
+      { label: 'Small (0.75×)',  s: 0.75 },
+      { label: 'Normal (1×)',    s: 1.0  },
+      { label: 'Large (1.5×)',   s: 1.5  },
+      { label: 'Double (3×)',    s: 3.0  },
+    ];
+    const PREVIEW_COLOUR  = '#c84040';   // neutral red — shows team colour tinting
+    const PREVIEW_ANGLE   = 70;          // slightly off-straight so barrel is visible
+
+    Object.entries(TANK_SPRITES).forEach(([id, sprite]) => {
+      const section = document.createElement('div');
+      section.style.marginBottom = '28px';
+
+      const title = document.createElement('div');
+      title.style.cssText = 'color:#aaa;font-size:12px;margin-bottom:10px;text-transform:uppercase;letter-spacing:.06em;';
+      title.textContent = `Sprite: ${id}  (${sprite.w}×${sprite.h} units, pivot col ${sprite.pivotCol} row ${sprite.pivotRow})`;
+      section.appendChild(title);
+
+      const row = document.createElement('div');
+      row.className = 'dev-review-sprite-row';
+
+      PREVIEW_SCALES.forEach(({ label, s }) => {
+        const cell = document.createElement('div');
+        cell.style.textAlign = 'center';
+
+        const cvs = document.createElement('canvas');
+        cvs.style.cssText = 'display:block;border:1px solid #333;background:#1a1a2a;';
+        renderTankSpriteToCanvas(cvs, id, PREVIEW_COLOUR, PREVIEW_ANGLE, s);
+
+        const lbl = document.createElement('div');
+        lbl.className = 'dev-review-sprite-label';
+        lbl.textContent = `${label} · ${cvs.width}×${cvs.height}px`;
+
+        cell.appendChild(cvs);
+        cell.appendChild(lbl);
+        row.appendChild(cell);
+      });
+
+      section.appendChild(row);
+      content.appendChild(section);
+    });
+
+    panel.classList.remove('hidden');
   }
 
   // ── Wind simulation ───────────────────────────────────────────────────────
@@ -2197,6 +2271,13 @@ import {
     G.players.forEach(p => {
       const slots = p.totalTanks || G.tanksPerPlayer;
       p.tankNames = Array.from({ length: slots }, () => namePool[nameIdx++ % namePool.length]);
+    });
+
+    // Assign a random tank sprite to each player (#290).
+    // Multiple players may share a sprite — that is intentional.
+    const spriteIds = Object.keys(TANK_SPRITES);
+    G.players.forEach(p => {
+      p.tankSpriteId = spriteIds[Math.floor(Math.random() * spriteIds.length)];
     });
 
     G.round = 1;
