@@ -1446,6 +1446,10 @@ import {
         G.shiftReleaseTime = Date.now();
         document.getElementById('hud').classList.remove('shift-active');
       }
+      // Key-hold acceleration: stop interval on arrow key release (#309)
+      if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)) {
+        _stopHold(e.key);
+      }
     });
 
     // Advanced settings panel slide
@@ -1803,9 +1807,26 @@ import {
     updateAimDisplay();
   }
 
+  // ── Key-hold acceleration (#309) ─────────────────────────────────────────
+  // Tracks held arrow keys and applies 1×/2×/3× speed ramp.
+  const _heldKeys = {};
+  function _startHold(key, applyFn) {
+    if (_heldKeys[key]) return; // already tracking this key
+    applyFn(); // immediate first step
+    const start = Date.now();
+    _heldKeys[key] = setInterval(() => {
+      const heldMs = Date.now() - start;
+      const steps = heldMs < 500 ? 1 : heldMs < 1000 ? 2 : 3;
+      for (let i = 0; i < steps; i++) applyFn();
+    }, 50);
+  }
+  function _stopHold(key) {
+    if (_heldKeys[key]) { clearInterval(_heldKeys[key]); delete _heldKeys[key]; }
+  }
+
   function onAngleSlider(e) {
     // Slider position → aimInternal: centre (90) = straight up
-    G.aimInternal = Math.max(1, Math.min(179, 180 - parseInt(e.target.value, 10)));
+    G.aimInternal = Math.max(0, Math.min(180, 180 - parseInt(e.target.value, 10)));
     updateAimDisplay();
   }
 
@@ -1885,27 +1906,35 @@ import {
 
     if (e.key === 'ArrowLeft') {
       e.preventDefault();
-      G.aimInternal = Math.min(179, G.aimInternal + 1);
-      updateAimDisplay();
-      playSound('tick');
+      _startHold('ArrowLeft', () => {
+        G.aimInternal = Math.min(180, G.aimInternal + 1);
+        updateAimDisplay();
+        playSound('tick');
+      });
     } else if (e.key === 'ArrowRight') {
       e.preventDefault();
-      G.aimInternal = Math.max(1, G.aimInternal - 1);
-      updateAimDisplay();
-      playSound('tick');
+      _startHold('ArrowRight', () => {
+        G.aimInternal = Math.max(0, G.aimInternal - 1);
+        updateAimDisplay();
+        playSound('tick');
+      });
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      const el = document.getElementById('power');
-      const maxPower = Math.max(20, G.players[G.activeIdx].hp);
-      el.value = Math.min(maxPower, parseInt(el.value, 10) + 1);
-      document.getElementById('power-value').textContent = el.value;
-      playSound('tick');
+      _startHold('ArrowUp', () => {
+        const el = document.getElementById('power');
+        const maxPower = Math.max(20, G.players[G.activeIdx].hp);
+        el.value = Math.min(maxPower, parseInt(el.value, 10) + 1);
+        document.getElementById('power-value').textContent = el.value;
+        playSound('tick');
+      });
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
-      const el = document.getElementById('power');
-      el.value = Math.max(1, parseInt(el.value, 10) - 1);
-      document.getElementById('power-value').textContent = el.value;
-      playSound('tick');
+      _startHold('ArrowDown', () => {
+        const el = document.getElementById('power');
+        el.value = Math.max(1, parseInt(el.value, 10) - 1);
+        document.getElementById('power-value').textContent = el.value;
+        playSound('tick');
+      });
     } else if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
       onFire();
@@ -1993,7 +2022,7 @@ import {
 
     // Restore new tank's aim state
     const newTank = roster[p.activeTankIdx];
-    G.aimInternal = newTank.angle || 90;
+    G.aimInternal = newTank.angle !== undefined ? newTank.angle : 0;
     updateAimDisplay();
     const powerEl = document.getElementById('power');
     powerEl.value = newTank.power || 50;
@@ -2894,7 +2923,7 @@ import {
 
     // Restore aim from the active tank's per-tank memory
     const activeTank = player.tankRoster[player.activeTankIdx];
-    G.aimInternal = activeTank ? activeTank.angle : (player.lastAimInternal !== undefined ? player.lastAimInternal : 90);
+    G.aimInternal = activeTank ? (activeTank.angle !== undefined ? activeTank.angle : 0) : (player.lastAimInternal !== undefined ? player.lastAimInternal : 0);
     const lastPower = activeTank ? activeTank.power : (player.lastPower !== undefined ? player.lastPower : 50);
     document.getElementById('power').value = lastPower;
     document.getElementById('power-value').textContent = lastPower;
@@ -3267,10 +3296,13 @@ import {
     const nameBtn = document.createElement('button');
     nameBtn.className = 'wp-name-btn';
     nameBtn.textContent = w.name;
-    nameBtn.title = w.desc || '';
     nameBtn.addEventListener('click', () => showWeaponInfo(id));
     nameTd.appendChild(nameBtn);
     tr.appendChild(nameTd);
+
+    // Hover tooltip matching Armoury style (#307)
+    tr.addEventListener('mouseenter', () => Shop.showItemTooltip(id, tr));
+    tr.addEventListener('mouseleave', Shop.hideItemTooltip);
 
     // Damage label
     const dmg = _wpDmgLabel(w);
@@ -3332,7 +3364,7 @@ import {
     const snapshot = buildStateSnapshot();
     const shot = AI.choose(snapshot, player);
 
-    G.aimInternal = Math.max(1, Math.min(179, Math.round(shot.angleDeg)));
+    G.aimInternal = Math.max(0, Math.min(180, Math.round(shot.angleDeg)));
     updateAimDisplay();
     const maxPower = Math.max(20, player.hp);
     const aiPower = Math.min(maxPower, Math.round(shot.power));

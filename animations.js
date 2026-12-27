@@ -184,31 +184,34 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
   // Animate trail frame by frame
   let trailIdx = 0;
   const STEP = 2;  // frames advanced per rAF tick — reduced for slower visual flight
+  const RENDER_START = 4;  // skip rendering for first N steps — hides barrel-exit overlap (#308)
   const isTracer = !!weapon.tracer;
   const trailColour = isTracer ? '#00e8ff' : '#ffcc44';
 
   function frame() {
     redraw();
 
-    // Tracer: draw the FULL path from start to current position
-    // Regular shot: draw only a short tail (last 30 pts)
-    const start = isTracer ? 0 : Math.max(0, trailIdx - 30);
-    G.ctx.strokeStyle = trailColour;
-    G.ctx.lineWidth = isTracer ? 1.5 : 2;
-    if (isTracer) G.ctx.setLineDash([6, 4]);
-    G.ctx.beginPath();
-    G.ctx.moveTo(trail[start].x, trail[start].y);
-    for (let i = start + 1; i <= trailIdx; i++) {
-      G.ctx.lineTo(trail[i].x, trail[i].y);
-    }
-    G.ctx.stroke();
-    if (isTracer) G.ctx.setLineDash([]);
+    if (trailIdx >= RENDER_START) {
+      // Tracer: draw the FULL path from start to current position
+      // Regular shot: draw only a short tail (last 30 pts)
+      const start = isTracer ? 0 : Math.max(RENDER_START, trailIdx - 30);
+      G.ctx.strokeStyle = trailColour;
+      G.ctx.lineWidth = isTracer ? 1.5 : 2;
+      if (isTracer) G.ctx.setLineDash([6, 4]);
+      G.ctx.beginPath();
+      G.ctx.moveTo(trail[start].x, trail[start].y);
+      for (let i = start + 1; i <= trailIdx; i++) {
+        G.ctx.lineTo(trail[i].x, trail[i].y);
+      }
+      G.ctx.stroke();
+      if (isTracer) G.ctx.setLineDash([]);
 
-    // Draw projectile dot
-    G.ctx.beginPath();
-    G.ctx.arc(trail[trailIdx].x, trail[trailIdx].y, 3, 0, Math.PI * 2);
-    G.ctx.fillStyle = trailColour;
-    G.ctx.fill();
+      // Draw projectile dot
+      G.ctx.beginPath();
+      G.ctx.arc(trail[trailIdx].x, trail[trailIdx].y, 3, 0, Math.PI * 2);
+      G.ctx.fillStyle = trailColour;
+      G.ctx.fill();
+    }
 
     trailIdx = Math.min(trailIdx + STEP, trail.length - 1);
 
