@@ -42,8 +42,9 @@ export function start(canvas, weaponId) {
   const defX = Math.round(W * 0.80);
 
   // ── Aim X adjustments per weapon type ────────────────────────────────────
-  // Rollers land short and roll downhill: aim X is ~28% left of defender
-  const ROLLER_AIM_OFFSET = W * 0.28;
+  // Rollers: aim at flat elevated terrain so the roller rolls across flat then
+  // down the full slope to the defender — longer visible roll (#331)
+  const ROLLER_AIM_OFFSET = W * 0.37;
   const rollerAimX = weapon.roller ? defX - ROLLER_AIM_OFFSET : defX;
 
   // Digger lands just short of enemy to show terrain carving (#297)
@@ -67,14 +68,14 @@ export function start(canvas, weaponId) {
       return (BASE_GROUND_Y - 24) + t * 28;  // slopes 28px lower at right
     }
     if (weapon.roller) {
-      // Elevated flat zone left of slope start; slope downhill into valley where
-      // the defender sits so the roller visibly rolls toward the target (#287)
-      const slopeStart = rollerAimX - W * 0.04;
+      // Elevated flat zone; slope starts PAST the aim point so roller lands on flat,
+      // then rolls across flat and down the full slope to the defender (#331)
+      const slopeStart = rollerAimX + W * 0.04; // slope 4% past landing
       const slopeEnd   = defX - W * 0.02;
-      if (px <= slopeStart) return BASE_GROUND_Y - 22;
+      if (px <= slopeStart) return BASE_GROUND_Y - 26;
       if (px >= slopeEnd)   return BASE_GROUND_Y + 10;
       const t = (px - slopeStart) / (slopeEnd - slopeStart);
-      return (BASE_GROUND_Y - 22) + t * 32;  // 32px drop over the slope
+      return (BASE_GROUND_Y - 26) + t * 40;  // 40px drop — more visible roll (#331)
     }
     return BASE_GROUND_Y;
   }
@@ -177,6 +178,10 @@ export function start(canvas, weaponId) {
   // Mine Field bomblet state (#296) — plays like MIRV but lands mines
   let mineFieldSplitDone = false;
   let mineBomblets = [];     // { pts, idx, landed, x, y }
+
+  // Dirty Dan bomblet state (#328) — splits at apex, bomblets land as dirt domes
+  let dirtyDanSplitDone = false;
+  let dirtyBomblets = [];    // { pts, idx, landed, x, y }
 
   // Debris/mine sweeper sweep animation
   let sweepRadius = 0;
@@ -492,6 +497,8 @@ export function start(canvas, weaponId) {
     mirvSplitIdx   = -1;
     mineFieldSplitDone = false;
     mineBomblets   = [];
+    dirtyDanSplitDone = false;
+    dirtyBomblets  = [];
     sweepRadius    = 0;
     mineSweepRadius = 0;
     rollerBall     = null;
@@ -669,8 +676,34 @@ export function start(canvas, weaponId) {
           }
         }
 
+        // Dirty Dan: split at apex into dirt bomb bomblets (#328)
+        if (weapon.dirtyDan && !weapon.warheads && trailIdx > 3) {
+          const prev = trailPts[trailIdx - 1];
+          const curr = trailPts[trailIdx];
+          const pastApex = prev && curr && prev.y < curr.y;
+          if (pastApex && dirtyBomblets.length === 0) {
+            dirtyDanSplitDone = true;
+            mirvSplitIdx = trailIdx;
+            const nBombs = Math.min(weapon.dirtBombCount || 5, 7);
+            const spread = W * 0.22;
+            const sx = curr.x, sy = curr.y;
+            for (let b = 0; b < nBombs; b++) {
+              const targetX = (defX - spread / 2) + b * (spread / Math.max(nBombs - 1, 1)) + (Math.random() * 20 - 10);
+              const groundY = terrainStrip[Math.round(Math.max(0, Math.min(W-1, targetX)))] || BASE_GROUND_Y;
+              const dx = targetX - sx, dy = groundY - sy;
+              const steps = Math.max(30, Math.abs(dx) + Math.abs(dy));
+              const pts = [];
+              for (let s = 0; s <= steps; s++) {
+                const t = s / steps;
+                pts.push({ x: sx + dx * t, y: sy + dy * t - Math.sin(t * Math.PI) * 32 });
+              }
+              dirtyBomblets.push({ pts, idx: 0, landed: false, x: 0, y: 0 });
+            }
+          }
+        }
+
         // Normal weapon: explode when trail ends
-        if (trailIdx >= trailPts.length - 1 && !weapon.warheads && !weapon.mineField) {
+        if (trailIdx >= trailPts.length - 1 && !weapon.warheads && !weapon.mineField && !weapon.dirtyDan) {
           explosionX   = pt ? pt.x : defX;
           explosionY   = pt ? pt.y : (terrainStrip[defX] || BASE_GROUND_Y);
           explosionAge = 0;
@@ -761,6 +794,45 @@ export function start(canvas, weaponId) {
           _timer = setTimeout(() => { _timer = null; resetShot(); tick(); }, 2500);
           return;
         }
+
+      // ── Dirty Dan bomblets (#328) ─────────────────────────────────────
+      } else if (dirtyDanSplitDone) {
+        drawTrailSoFar(mirvSplitIdx);
+
+        let allDirtyLanded = true;
+        dirtyBomblets.forEach(db => {
+          if (!db.landed) {
+            db.idx = Math.min(db.idx + TRAIL_SPEED, db.pts.length - 1);
+            const p = db.pts[db.idx];
+            ctx.fillStyle = '#c8a060';
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+            ctx.fill();
+            if (db.idx >= db.pts.length - 1) {
+              db.landed = true;
+              db.x = p.x;
+              db.y = p.y;
+              // Spawn a small fill dome at landing position
+              fillDomes.push({
+                x: db.x,
+                maxR: Math.min((weapon.dirtBombRadius || 20) * (W / 1400) * 0.7, 18),
+                r: 0, age: 0, delay: 0,
+              });
+            } else {
+              allDirtyLanded = false;
+            }
+          }
+        });
+
+        if (allDirtyLanded && fillDomes.length > 0) {
+          // Transition to filling phase to show the domes growing
+          shotPhase = 'filling';
+        } else if (allDirtyLanded) {
+          shotPhase = 'pausing';
+          _raf = null;
+          _timer = setTimeout(() => { _timer = null; resetShot(); tick(); }, 2500);
+          return;
+        }
       }
 
     // ── Exploding ─────────────────────────────────────────────────────────
@@ -774,7 +846,7 @@ export function start(canvas, weaponId) {
         if (weapon.napalm || weapon.mudFlow) {
           spawnFlow(explosionX);
           shotPhase = 'flowing';
-        } else if (weapon.fill || weapon.dirtyDan) {
+        } else if (weapon.fill) {
           spawnFillDomes(explosionX);
           shotPhase = 'filling';
         } else if (weapon.roller) {
@@ -839,8 +911,8 @@ export function start(canvas, weaponId) {
         const ix = Math.round(Math.max(0, Math.min(W - 2, rollerBall.x)));
         const nextIx = Math.round(Math.max(0, Math.min(W - 1, ix + 1)));
         const slope  = terrainStrip[nextIx] - terrainStrip[ix];
-        rollerBall.vx += slope * 0.08;
-        rollerBall.vx = Math.max(0.3, rollerBall.vx * (1 - (weapon.rollerFriction || 0.02) * 15));
+        rollerBall.vx += slope * 0.10;
+        rollerBall.vx = Math.max(0.3, rollerBall.vx * (1 - (weapon.rollerFriction || 0.02) * 7)); // #331: reduced friction for longer visible roll
         rollerBall.x  += rollerBall.vx;
         rollerBall.x   = Math.min(rollerBall.x, W - 1);
 
@@ -957,9 +1029,14 @@ export function start(canvas, weaponId) {
         }
       }
 
-    // ── Mine sweeper sweep at impact (#303) ──────────────────────────────
+    // ── Mine sweeper sweep at impact (#303, #329) ────────────────────────
     } else if (shotPhase === 'sweeping-mine') {
       mineSweepRadius += mineSweepMaxR / 30;
+      // Remove mines that the sweep radius has reached (#329)
+      demoMines = demoMines.filter(m => {
+        const mx = m.x, my = terrainStrip[Math.round(Math.max(0, Math.min(W-1, m.x)))] - 4;
+        return Math.hypot(mx - mineSweepX, my - mineSweepY) > mineSweepRadius;
+      });
       const prog = mineSweepRadius / mineSweepMaxR;
       if (prog <= 1) {
         ctx.save();
