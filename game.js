@@ -2122,6 +2122,15 @@ import {
       return;
     }
 
+    // Guard: if the active tank is buried, snap it to the surface before firing (#228)
+    if (activeTank) {
+      const surfaceY = Terrain.groundAt(activeTank.x) - 8;
+      if (activeTank.y > surfaceY + 2) {
+        activeTank.y = surfaceY;
+        player.y = activeTank.y;
+      }
+    }
+
     animateShot(player, angleDeg, power, weapon);
   }
 
