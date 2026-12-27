@@ -3345,11 +3345,12 @@ import {
     }
   }
 
-  // Desired subcategory order in the weapon dropdown
+  // Desired subcategory order in the weapon dropdown — must match actual subcategory names in weapons.js (#345)
   const WEAPON_SUBCATEGORY_ORDER = [
     'Direct Fire', 'Area Blast', 'MIRV',
     'Rollers', 'Bouncers', 'Incendiary',
-    'Mine Fields', 'Mine Sweepers', 'Terrain Shapers',
+    'Mine Fields', 'Mine Sweepers',
+    'Terrain Shapers', 'Terrain Builders', 'Terrain Destroyers',
     'Other',
   ];
 
@@ -3401,7 +3402,7 @@ import {
     if (!btn || !sel) return;
     const id = sel.value || 'baby-missile';
     const w  = Weapons.get(id);
-    btn.textContent = w ? w.name : id;
+    btn.textContent = (w ? w.name : id) + ' (W)'; // #323: (W) suffix shows keyboard shortcut
   }
 
   function openWeaponPicker() {
@@ -3410,33 +3411,55 @@ import {
     const overlay = document.getElementById('weapon-picker-overlay');
     if (!overlay) return;
 
+    playSound('ui-click'); // #321
+
     // Set header labels
     const bnEl = document.getElementById('wp-battle-name');
     if (bnEl) bnEl.textContent = G.battleName || '';
     const pnEl = document.getElementById('wp-player-name');
     if (pnEl) { pnEl.textContent = player.name; pnEl.style.color = player.colour; }
 
-    // Clear search
+    // Sort state: null col = default (Armoury order), dir 1=asc -1=desc (#321)
+    let wpSortCol = null, wpSortDir = 1;
+
+    const WP_COLS = [
+      { label: 'Weapon', col: 'name' },
+      { label: 'Dmg',    col: 'damage' },
+      { label: 'Blast',  col: 'blast' },
+      { label: 'Qty',    col: 'qty' },
+      { label: '',       col: null },
+    ];
+
+    function rebuildThead() {
+      const thead = document.querySelector('#weapon-picker-table thead tr');
+      if (!thead) return;
+      thead.innerHTML = WP_COLS.map(c => {
+        if (!c.col) return '<th></th>';
+        const arrow = wpSortCol === c.col ? (wpSortDir > 0 ? ' ▲' : ' ▼') : '';
+        return `<th class="wp-sort-th" data-col="${c.col}" style="cursor:pointer;user-select:none">${c.label}${arrow}</th>`;
+      }).join('');
+      thead.querySelectorAll('.wp-sort-th').forEach(th => {
+        th.addEventListener('click', () => {
+          const c = th.dataset.col;
+          if (wpSortCol === c) { wpSortDir *= -1; }
+          else { wpSortCol = c; wpSortDir = 1; }
+          rebuildThead();
+          buildWeaponPickerRows(player, searchEl?.value || '', wpSortCol, wpSortDir);
+        });
+      });
+    }
+
+    // Clear search and open
     const searchEl = document.getElementById('wp-search');
     if (searchEl) searchEl.value = '';
 
-    buildWeaponPickerRows(player, '', 'default');
+    rebuildThead();
+    buildWeaponPickerRows(player, '', wpSortCol, wpSortDir);
     overlay.classList.remove('hidden');
 
-    // Wire up search + sort
     if (searchEl) {
-      searchEl.oninput = () => {
-        const sort = document.getElementById('wp-sort')?.value || 'default';
-        buildWeaponPickerRows(player, searchEl.value, sort);
-      };
+      searchEl.oninput = () => buildWeaponPickerRows(player, searchEl.value, wpSortCol, wpSortDir);
       setTimeout(() => searchEl.focus(), 50);
-    }
-    const sortEl = document.getElementById('wp-sort');
-    if (sortEl) {
-      sortEl.onchange = () => {
-        const search = document.getElementById('wp-search')?.value || '';
-        buildWeaponPickerRows(player, search, sortEl.value);
-      };
     }
   }
 
@@ -3478,7 +3501,7 @@ import {
     return { text: 'Small', cls: 'wp-blast-small' };
   }
 
-  function buildWeaponPickerRows(player, searchText, sortMode) {
+  function buildWeaponPickerRows(player, searchText, sortCol, sortDir) {
     const tbody = document.getElementById('weapon-picker-rows');
     if (!tbody) return;
     tbody.innerHTML = '';
@@ -3501,12 +3524,19 @@ import {
     // Filter by search
     const filtered = q ? owned.filter(o => o.w.name.toLowerCase().includes(q)) : owned;
 
-    if (sortMode === 'name') {
-      filtered.sort((a, b) => a.w.name.localeCompare(b.w.name));
-    } else if (sortMode === 'damage') {
-      filtered.sort((a, b) => (b.w.damage || 0) - (a.w.damage || 0));
+    // Sort by column (#321: click-to-sort column headers)
+    if (sortCol) {
+      const dir = sortDir || 1;
+      filtered.sort((a, b) => {
+        let av, bv;
+        if (sortCol === 'name')   { av = a.w.name.toLowerCase(); bv = b.w.name.toLowerCase(); return av < bv ? -dir : av > bv ? dir : 0; }
+        if (sortCol === 'damage') { av = a.w.damage || a.w.mineDamage || 0; bv = b.w.damage || b.w.mineDamage || 0; }
+        else if (sortCol === 'blast') { av = a.w.radius || a.w.mineRadius || a.w.sweepRadius || 0; bv = b.w.radius || b.w.mineRadius || b.w.sweepRadius || 0; }
+        else if (sortCol === 'qty')   { av = a.qty === Infinity ? 1e9 : a.qty; bv = b.qty === Infinity ? 1e9 : b.qty; }
+        else { av = 0; bv = 0; }
+        return (bv - av) * dir;
+      });
     }
-    // 'default' keeps subcategory order
 
     if (filtered.length === 0) {
       const tr = document.createElement('tr');
@@ -3521,8 +3551,8 @@ import {
       return;
     }
 
-    if (sortMode === 'default') {
-      // Group by subcategory in WEAPON_SUBCATEGORY_ORDER
+    if (!sortCol) {
+      // Default: group by subcategory in Armoury order (#345)
       const groups = {};
       WEAPON_SUBCATEGORY_ORDER.forEach(sc => { groups[sc] = []; });
       filtered.forEach(o => {
@@ -3534,7 +3564,6 @@ import {
       allScs.forEach(sc => {
         const items = groups[sc];
         if (!items || items.length === 0) return;
-        // Subcat header
         const htr = document.createElement('tr');
         htr.className = 'wp-subcat-header';
         const htd = document.createElement('td');
