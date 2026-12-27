@@ -71,7 +71,8 @@ export function initialInventory() {
   }
 
   // ── Shop UI state (module-level so listeners are wired once) ────────────
-  const WEAPONS_SUBCAT_ORDER = ['Direct Fire', 'Area Blast', 'MIRV', 'Incendiary', 'Rollers', 'Bouncing Betty', 'Mine Fields', 'Mine Sweepers', 'Terrain Shapers'];
+  // Subcategory names must match actual w.subcategory values in weapons.js (#345)
+  const WEAPONS_SUBCAT_ORDER = ['Direct Fire', 'Area Blast', 'MIRV', 'Incendiary', 'Rollers', 'Bouncers', 'Mine Fields', 'Mine Sweepers', 'Terrain Shapers', 'Terrain Builders', 'Terrain Destroyers'];
   const EQUIP_SUBCAT_ORDER   = ['Parachutes', 'Shields & Armour', 'Repair & Recovery', 'Mobility', 'Fire Control Systems', 'Other'];
 
   let _shopPlayer      = null;

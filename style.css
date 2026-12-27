@@ -384,7 +384,7 @@ body {
 
 /* Weapon name button — replaces the select dropdown in the HUD (#294) */
 #weapon-name-btn {
-  font-size: 2em;
+  font-size: 1.3em; /* #323: medium font — smaller than before (was 2em) */
   font-weight: bold;
   color: var(--accent);
   background: transparent;
