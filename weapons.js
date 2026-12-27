@@ -216,7 +216,7 @@ const REGISTRY = {
       mudFlow: true, mudVolume: 2800, damage: 0
     },
     'digger-1': {
-      name: 'Digger Mark 1', subcategory: 'Terrain Destroyers', desc: 'Destroys terrain leaving a crater',
+      name: 'Digger', subcategory: 'Terrain Destroyers', desc: 'Destroys terrain leaving a crater',
       cost: 60, category: 'weapons',
       radius: 35, damage: 0, digger: true,
     },
@@ -231,7 +231,7 @@ const REGISTRY = {
       radius: 80, damage: 0, digger: true,
     },
     'gopher-1': {
-      name: 'Gopher Hole Mark 1', subcategory: 'Terrain Destroyers', desc: 'Burrows underground and detonates from below',
+      name: 'Gopher Hole', subcategory: 'Terrain Destroyers', desc: 'Burrows underground and detonates from below',
       cost: 90, category: 'weapons',
       radius: 40, damage: 0, gopher: true, gopherTravel: 60,
     },
@@ -275,7 +275,7 @@ const REGISTRY = {
     },
     // ── Shields & Armour ──
     'shield': {
-      name: 'Shield Mark 1', subcategory: 'Shields & Armour', desc: 'Absorbs direct hits; reduces splash damage proportionally',
+      name: 'Shield', subcategory: 'Shields & Armour', desc: 'Absorbs direct hits; reduces splash damage proportionally',
       cost: 100, utility: true, category: 'defence', shieldStrength: 100,
     },
     'shield-2': {
