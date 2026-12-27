@@ -1493,8 +1493,47 @@ import {
 
     // Randomise terrain dropdown and generate initial battle name on page load
     randomizeTerrain();
+
+    // ── Developer mode (#295) ─────────────────────────────────────────────
+    if (G.devMode) initDevMode();
   }
 
+
+  // ── Developer mode (#295) ────────────────────────────────────────────────
+  // Activated by loading the page with ?dev in the URL.
+  // Adds a blue DEV button to the top bar and a toggleable dev menu panel.
+  function initDevMode() {
+    // Insert DEV button into top-bar-right
+    const devBtn = document.createElement('button');
+    devBtn.id = 'dev-btn';
+    devBtn.className = 'top-bar-btn top-bar-dev';
+    devBtn.textContent = 'DEV';
+    document.getElementById('top-bar-right').prepend(devBtn);
+
+    // Create the dev menu panel
+    const devMenu = document.createElement('div');
+    devMenu.id = 'dev-menu';
+    devMenu.className = 'hidden';
+    devMenu.innerHTML = `
+      <div class="dev-menu-title">DEV MENU</div>
+      <button class="dev-menu-btn" id="dev-review-tanks-btn">Review Tanks</button>
+    `;
+    document.body.appendChild(devMenu);
+
+    // Toggle panel on button click
+    devBtn.addEventListener('click', () => {
+      devMenu.classList.toggle('hidden');
+    });
+
+    // Review Tanks — placeholder; wired up fully in #290
+    document.getElementById('dev-review-tanks-btn').addEventListener('click', () => {
+      if (typeof openTankReview === 'function') {
+        openTankReview();
+      } else {
+        alert('Tank review not yet implemented (#290).');
+      }
+    });
+  }
 
   // ── Wind simulation ───────────────────────────────────────────────────────
   const KMH_TO_PHYS = 70 / 100;  // 100 km/h → 70 physics units (max gale)
