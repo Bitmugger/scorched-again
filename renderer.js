@@ -114,6 +114,43 @@ function drawSky() {
     G.ctx.globalAlpha = 1;
   }
 
+  // Sun (sunny sky) — 200 px diameter, upper-right quadrant
+  if (G.bgType === 'sunny') {
+    const sx = G.canvas.width * 0.80;
+    const sy = G.canvas.height * 0.14;
+    const sr = 100;
+    const sunGrad = G.ctx.createRadialGradient(sx, sy, sr * 0.3, sx, sy, sr);
+    sunGrad.addColorStop(0,   'rgba(255,255,180,1)');
+    sunGrad.addColorStop(0.5, 'rgba(255,220,80,0.9)');
+    sunGrad.addColorStop(1,   'rgba(255,180,0,0)');
+    G.ctx.beginPath();
+    G.ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    G.ctx.fillStyle = sunGrad;
+    G.ctx.fill();
+  }
+
+  // Crescent moon (starry night) — 120 px diameter, upper-right
+  // Tilted 24° to reflect Earth's axial tilt (#269)
+  if (G.bgType === 'stars') {
+    const mx = G.canvas.width * 0.78;
+    const my = G.canvas.height * 0.13;
+    const mr = 60;
+    G.ctx.save();
+    G.ctx.translate(mx, my);
+    G.ctx.rotate(-24 * Math.PI / 180);   // 24° counter-clockwise tilt
+    G.ctx.fillStyle = '#e8e0c0';
+    G.ctx.beginPath();
+    G.ctx.arc(0, 0, mr, 0, Math.PI * 2);
+    G.ctx.fill();
+    // Cut-out circle to form crescent (offset determines crescent direction)
+    G.ctx.globalCompositeOperation = 'destination-out';
+    G.ctx.beginPath();
+    G.ctx.arc(mr * 0.55, -mr * 0.1, mr * 0.82, 0, Math.PI * 2);
+    G.ctx.fill();
+    G.ctx.globalCompositeOperation = 'source-over';
+    G.ctx.restore();
+  }
+
   // Draw clouds for all backgrounds
   if (G.bgClouds.length) {
     G.bgClouds.forEach(c => {
@@ -143,12 +180,12 @@ function drawSky() {
 }
 
 function updateClouds() {
-  if (!G.bgClouds.length || Math.abs(G.wind) < 0.5) return;
-  const dx = G.wind * 0.25;  // visibly perceptible drift at moderate wind speeds
+  if (G.paused || !G.bgClouds.length) return;
+  const dx = G.wind * 0.25;
   G.bgClouds.forEach(c => {
     c.x += dx;
-    if (dx > 0 && c.x - c.maxR > G.canvas.width) c.x = -c.maxR;
-    if (dx < 0 && c.x + c.maxR < 0)            c.x = G.canvas.width + c.maxR;
+    if (c.x - c.maxR > G.canvas.width) c.x = -c.maxR;
+    if (c.x + c.maxR < 0)             c.x = G.canvas.width + c.maxR;
   });
 }
 
@@ -346,51 +383,103 @@ function drawPlane(b) {
   const px = Math.round(b.x);
   const py = Math.round(b.y);
   const flip = b.dir < 0 ? -1 : 1;
+  const pal = b.palette || { body: '#d8e4f0', accent: '#1a4a8a' };
 
   G.ctx.save();
   G.ctx.translate(px, py);
   if (flip < 0) G.ctx.scale(-1, 1);
 
-  // Fuselage
-  G.ctx.fillStyle = '#ccc';
+  // Pitch tilt for dive/climb manoeuvres (#260)
+  if (b.pitchAngle) G.ctx.rotate(b.pitchAngle);
+
+  // ── Fuselage (drawn first — everything else layers on top) ───────────────
   G.ctx.beginPath();
-  G.ctx.ellipse(0, 0, 24, 6, 0, 0, Math.PI * 2);
+  G.ctx.moveTo(32, 1);                                       // nose tip
+  G.ctx.bezierCurveTo(26, -2, 18, -5, 10, -5);              // upper nose to cabin front
+  G.ctx.lineTo(0, -5);                                       // cabin lower front
+  G.ctx.bezierCurveTo(-12, -5, -22, -4, -30, -2);           // upper rear
+  G.ctx.lineTo(-34, 0);                                      // tail tip
+  G.ctx.bezierCurveTo(-28, 4, -10, 5, 8, 4);                // lower fuselage
+  G.ctx.bezierCurveTo(20, 3, 28, 2, 32, 1);                 // lower nose
+  G.ctx.closePath();
+  G.ctx.fillStyle = pal.body;
+  G.ctx.fill();
+  G.ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+  G.ctx.lineWidth = 1;
+  G.ctx.stroke();
+
+  // ── Horizontal stabiliser (at tail, behind fin) ───────────────────────────
+  G.ctx.beginPath();
+  G.ctx.moveTo(-24, 0);
+  G.ctx.lineTo(-22, -6);
+  G.ctx.lineTo(-38, -5);
+  G.ctx.lineTo(-36, 1);
+  G.ctx.closePath();
+  G.ctx.fillStyle = pal.accent;
+  G.ctx.fill();
+  G.ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  G.ctx.lineWidth = 1;
+  G.ctx.stroke();
+
+  // ── Vertical tail fin ────────────────────────────────────────────────────
+  G.ctx.beginPath();
+  G.ctx.moveTo(-22, -2);
+  G.ctx.lineTo(-26, -18);
+  G.ctx.lineTo(-34, -13);
+  G.ctx.lineTo(-34, 0);
+  G.ctx.closePath();
+  G.ctx.fillStyle = pal.accent;
+  G.ctx.fill();
+  G.ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  G.ctx.lineWidth = 1;
+  G.ctx.stroke();
+
+  // ── High wing (drawn AFTER fuselage so it renders on top) ────────────────
+  G.ctx.beginPath();
+  G.ctx.moveTo(18, -5);    // leading edge root (at fuselage top)
+  G.ctx.lineTo(22, -14);   // leading edge tip
+  G.ctx.lineTo(-10, -13);  // trailing edge tip
+  G.ctx.lineTo(-14, -5);   // trailing edge root
+  G.ctx.closePath();
+  G.ctx.fillStyle = pal.accent;
+  G.ctx.fill();
+  G.ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  G.ctx.lineWidth = 1;
+  G.ctx.stroke();
+
+  // ── Cabin / cockpit area (on top of wing root) ───────────────────────────
+  G.ctx.beginPath();
+  G.ctx.moveTo(16, -5);
+  G.ctx.lineTo(14, -14);
+  G.ctx.bezierCurveTo(10, -16, 2, -16, -2, -14);
+  G.ctx.lineTo(-6, -5);
+  G.ctx.closePath();
+  G.ctx.fillStyle = pal.body;
   G.ctx.fill();
   G.ctx.strokeStyle = 'rgba(0,0,0,0.3)';
   G.ctx.lineWidth = 1;
   G.ctx.stroke();
 
-  // Wings
-  G.ctx.fillStyle = '#aaa';
-  G.ctx.beginPath();
-  G.ctx.moveTo(-4, -3);
-  G.ctx.lineTo(-10, -16);
-  G.ctx.lineTo(8, -16);
-  G.ctx.lineTo(6, -3);
-  G.ctx.closePath();
-  G.ctx.fill();
-  G.ctx.beginPath();
-  G.ctx.moveTo(-4, 3);
-  G.ctx.lineTo(-10, 16);
-  G.ctx.lineTo(8, 16);
-  G.ctx.lineTo(6, 3);
-  G.ctx.closePath();
-  G.ctx.fill();
+  // Windows
+  G.ctx.fillStyle = 'rgba(140,210,255,0.78)';
+  G.ctx.beginPath(); G.ctx.rect(5, -14, 7, 7); G.ctx.fill();
+  G.ctx.beginPath(); G.ctx.rect(-3, -14, 7, 7); G.ctx.fill();
+  G.ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+  G.ctx.lineWidth = 0.8;
+  G.ctx.strokeRect(5, -14, 7, 7);
+  G.ctx.strokeRect(-3, -14, 7, 7);
 
-  // Tail
-  G.ctx.fillStyle = '#999';
+  // ── Propeller (animated 2-blade) ─────────────────────────────────────────
+  G.ctx.save();
+  G.ctx.translate(32, 1);
+  G.ctx.rotate(b.propAngle || 0);
+  G.ctx.strokeStyle = pal.accent;
+  G.ctx.lineWidth = 2.5;
+  G.ctx.lineCap = 'round';
   G.ctx.beginPath();
-  G.ctx.moveTo(-22, 0);
-  G.ctx.lineTo(-28, -10);
-  G.ctx.lineTo(-18, -10);
-  G.ctx.closePath();
-  G.ctx.fill();
-
-  // Cockpit
-  G.ctx.fillStyle = '#5090d0';
-  G.ctx.beginPath();
-  G.ctx.ellipse(14, -1, 6, 3, 0, 0, Math.PI * 2);
-  G.ctx.fill();
+  G.ctx.moveTo(0, -11); G.ctx.lineTo(0, 11);
+  G.ctx.stroke();
+  G.ctx.restore();
 
   G.ctx.restore();
 
@@ -419,6 +508,50 @@ function drawPlane(b) {
     G.ctx.font = 'bold 16px Courier New';
     G.ctx.textAlign = 'center';
     G.ctx.fillText(b.bannerText, bx + tw / 2, bannerY + 6);
+  }
+}
+
+// Supply crate with parachute, dropped by planes (#260)
+function drawDropCrates() {
+  if (!G.dropCrates || !G.dropCrates.length) return;
+  for (const c of G.dropCrates) {
+    const cx = Math.round(c.x);
+    const cy = Math.round(c.y);
+
+    G.ctx.save();
+
+    // Parachute canopy
+    G.ctx.fillStyle = 'rgba(255,255,220,0.72)';
+    G.ctx.strokeStyle = 'rgba(180,160,80,0.9)';
+    G.ctx.lineWidth = 1.2;
+    G.ctx.beginPath();
+    G.ctx.arc(cx, cy - 24, 14, Math.PI, 0);
+    G.ctx.fill();
+    G.ctx.stroke();
+    // Risers
+    G.ctx.strokeStyle = 'rgba(180,160,80,0.75)';
+    G.ctx.lineWidth = 0.8;
+    G.ctx.beginPath();
+    G.ctx.moveTo(cx - 14, cy - 24); G.ctx.lineTo(cx - 5, cy - 8);
+    G.ctx.moveTo(cx,      cy - 38); G.ctx.lineTo(cx,     cy - 8);
+    G.ctx.moveTo(cx + 14, cy - 24); G.ctx.lineTo(cx + 5, cy - 8);
+    G.ctx.stroke();
+
+    // Crate body
+    G.ctx.fillStyle = '#8b6914';
+    G.ctx.fillRect(cx - 7, cy - 8, 14, 10);
+    G.ctx.strokeStyle = '#5a4000';
+    G.ctx.lineWidth = 1.2;
+    G.ctx.strokeRect(cx - 7, cy - 8, 14, 10);
+    // Cross banding
+    G.ctx.strokeStyle = '#5a4000';
+    G.ctx.lineWidth = 0.8;
+    G.ctx.beginPath();
+    G.ctx.moveTo(cx, cy - 8); G.ctx.lineTo(cx, cy + 2);
+    G.ctx.moveTo(cx - 7, cy - 3); G.ctx.lineTo(cx + 7, cy - 3);
+    G.ctx.stroke();
+
+    G.ctx.restore();
   }
 }
 
@@ -592,17 +725,29 @@ function drawWindsock() {
   const closedR = H * 0.035;
 
   const ax   = px, ay = topY;
-  const tipX = ax + Math.cos(angle) * sockLen;
-  const tipY = ay + Math.sin(angle) * sockLen;
 
-  // Unit vector perpendicular to sock axis
-  const perpX = -Math.sin(angle);
-  const perpY =  Math.cos(angle);
+  // Animated wobble: tail oscillates perpendicular to sock axis
+  // Amplitude scales with wind speed; frequency ~1.5 Hz
+  const wobbleAmp   = H * 0.07 * t;  // zero when calm, up to 7% canvas height at gale
+  const wobblePhase = Date.now() / 650;  // ~1.5 Hz
+  const wobble      = Math.sin(wobblePhase) * wobbleAmp;
 
-  const o1x = ax + perpX * openR,     o1y = ay + perpY * openR;
-  const o2x = ax - perpX * openR,     o2y = ay - perpY * openR;
-  const c1x = tipX + perpX * closedR, c1y = tipY + perpY * closedR;
-  const c2x = tipX - perpX * closedR, c2y = tipY - perpY * closedR;
+  // Tip displaced by wobble perpendicular to main axis
+  const perpBaseX = -Math.sin(angle);
+  const perpBaseY =  Math.cos(angle);
+  const tipX = ax + Math.cos(angle) * sockLen + perpBaseX * wobble;
+  const tipY = ay + Math.sin(angle) * sockLen + perpBaseY * wobble;
+
+  // Recompute perpendicular using actual tip direction for a natural drape
+  const dxS = tipX - ax, dyS = tipY - ay;
+  const dLen = Math.sqrt(dxS * dxS + dyS * dyS) || 1;
+  const perpX = -dyS / dLen;
+  const perpY =  dxS / dLen;
+
+  const o1x = ax + perpBaseX * openR,  o1y = ay + perpBaseY * openR;
+  const o2x = ax - perpBaseX * openR,  o2y = ay - perpBaseY * openR;
+  const c1x = tipX + perpX * closedR,  c1y = tipY + perpY * closedR;
+  const c2x = tipX - perpX * closedR,  c2y = tipY - perpY * closedR;
 
   // Orange gradient along sock length
   const grad = wc.createLinearGradient(ax, ay, tipX, tipY);
@@ -613,9 +758,17 @@ function drawWindsock() {
 
   wc.beginPath();
   wc.moveTo(o1x, o1y);
-  wc.lineTo(c1x, c1y);
+  wc.quadraticCurveTo(
+    ax + Math.cos(angle) * sockLen * 0.5 + perpBaseX * wobble * 0.5,
+    ay + Math.sin(angle) * sockLen * 0.5 + perpBaseY * wobble * 0.5,
+    c1x, c1y
+  );
   wc.lineTo(c2x, c2y);
-  wc.lineTo(o2x, o2y);
+  wc.quadraticCurveTo(
+    ax + Math.cos(angle) * sockLen * 0.5 - perpBaseX * wobble * 0.5,
+    ay + Math.sin(angle) * sockLen * 0.5 - perpBaseY * wobble * 0.5,
+    o2x, o2y
+  );
   wc.closePath();
   wc.fillStyle = grad;
   wc.fill();
@@ -625,13 +778,14 @@ function drawWindsock() {
 
   // Three white stripe marks perpendicular to sock axis
   for (let i = 1; i <= 3; i++) {
-    const f  = i / 4;
-    const sx = ax + Math.cos(angle) * sockLen * f;
-    const sy = ay + Math.sin(angle) * sockLen * f;
+    const f   = i / 4;
+    const wf  = Math.sin(wobblePhase + f * Math.PI) * wobbleAmp * f; // stripe follows wobble
+    const sx  = ax + Math.cos(angle) * sockLen * f + perpBaseX * wf;
+    const sy  = ay + Math.sin(angle) * sockLen * f + perpBaseY * wf;
     const sr = openR * (1 - f) + closedR * f;
     wc.beginPath();
-    wc.moveTo(sx + perpX * sr, sy + perpY * sr);
-    wc.lineTo(sx - perpX * sr, sy - perpY * sr);
+    wc.moveTo(sx + perpBaseX * sr, sy + perpBaseY * sr);
+    wc.lineTo(sx - perpBaseX * sr, sy - perpBaseY * sr);
     wc.strokeStyle = 'rgba(255,255,255,0.45)';
     wc.lineWidth = 1.5;
     wc.stroke();
@@ -664,9 +818,21 @@ function drawShieldBubble(x, y, shieldStrength, activeShieldId) {
   G.ctx.save();
 
   if (activeShieldId === 'alien-shield' || activeShieldId === 'alien-shield-2') {
-    // Purple pulsing ring with faint fill
-    const pulse = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(Date.now() / (500 - str * 3)));
-    const hue = activeShieldId === 'alien-shield-2' ? '200, 100, 255' : '160, 80, 255';
+    // Pulse speed scales with deterioration: slow when full, fast when nearly depleted (#271)
+    // period ranges 2000ms (full) → 300ms (empty)
+    const period = 300 + str * 17;
+    const pulse = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(Date.now() / period));
+    // Colour shifts toward red/orange below 15% (#271)
+    let baseR = activeShieldId === 'alien-shield-2' ? 200 : 160;
+    let baseG = activeShieldId === 'alien-shield-2' ? 100 : 80;
+    let baseB = 255;
+    if (str < 15) {
+      const t = 1 - str / 15;
+      baseR = Math.round(baseR + t * (240 - baseR));
+      baseG = Math.round(baseG + t * (40  - baseG));
+      baseB = Math.round(baseB + t * (180 - baseB));
+    }
+    const hue = `${baseR}, ${baseG}, ${baseB}`;
     // Faint fill
     G.ctx.beginPath();
     G.ctx.arc(x, cy, r, 0, Math.PI * 2);
@@ -694,16 +860,6 @@ function drawShieldBubble(x, y, shieldStrength, activeShieldId) {
     G.ctx.lineWidth = 2;
     G.ctx.stroke();
   }
-
-  // Strength text (small, above ring)
-  G.ctx.font = '8px Courier New';
-  G.ctx.textAlign = 'center';
-  G.ctx.globalAlpha = Math.max(0.4, opacity);
-  G.ctx.fillStyle = activeShieldId === 'one-hit-wonder' ? '#ff6060'
-    : (activeShieldId === 'alien-shield' || activeShieldId === 'alien-shield-2') ? '#c080ff'
-    : '#ffe040';
-  G.ctx.fillText(Math.round(str) + '%', x, cy - r - 3);
-  G.ctx.globalAlpha = 1;
 
   G.ctx.restore();
 }
@@ -1088,16 +1244,40 @@ function drawDamageNumbers() {
   ctx.restore();
 }
 
+function drawTracerTrails() {
+  if (!G.tracerTrails || !G.tracerTrails.length) return;
+  G.tracerTrails = G.tracerTrails.filter(t => {
+    t.age++;
+    if (t.age > t.maxAge) return false;
+    const alpha = Math.max(0, 1 - t.age / t.maxAge);
+    G.ctx.save();
+    G.ctx.globalAlpha = alpha * 0.65;
+    G.ctx.strokeStyle = t.colour;
+    G.ctx.lineWidth = 1.5;
+    G.ctx.setLineDash([6, 4]);
+    G.ctx.beginPath();
+    t.pts.forEach((p, i) => {
+      if (i === 0) G.ctx.moveTo(p.x, p.y); else G.ctx.lineTo(p.x, p.y);
+    });
+    G.ctx.stroke();
+    G.ctx.setLineDash([]);
+    G.ctx.restore();
+    return true;
+  });
+}
+
 function redraw() {
   G.ctx.clearRect(0, 0, G.canvas.width, G.canvas.height);
   drawSky();               // sky gradient + stars/clouds
   drawParticles();         // wind debris in the sky
   drawBalloons();          // balloons behind terrain (high altitude)
   Terrain.drawGround(G.ctx); // ground shape + grass
+  drawDropCrates();        // supply crates falling with parachutes (#260)
   drawMud();               // mud flow layer (before tanks)
   drawNapalmLayer();       // napalm fire layer (before tanks)
   drawCharredTerrain();    // charred ground from tank deaths
   drawMines();             // mines between terrain and tanks
+  drawTracerTrails();      // persistent tracer round paths
   drawTanks();             // tanks on the ground (hidden during BOMBING)
   drawBombs();             // Post Apocalypse in-flight bombs (above terrain, below UI)
   drawFuelIndicator();     // fuel movement indicator
@@ -1162,8 +1342,25 @@ function drawActiveTankMarker() {
   if (!tank || !tank.alive) return;
 
   const tx = tank.x;
+  const ty = tank.y;
   const bobOffset = Math.sin(Date.now() * 0.006) * 3; // +-3px at ~1Hz
   const colour = p.colour;
+
+  // #233: cosmetic shockwave pulse when SHIFT is held
+  if (G.shiftHeld) {
+    const phase = (Date.now() % 1000) / 1000;  // 0→1 cycle every 1 s
+    const maxR  = 60;
+    const r     = phase * maxR;
+    const alpha = 1 - phase;
+    G.ctx.save();
+    G.ctx.globalAlpha = alpha * 0.65;
+    G.ctx.strokeStyle = colour;
+    G.ctx.lineWidth   = 2.5;
+    G.ctx.beginPath();
+    G.ctx.arc(tx, ty, r, 0, Math.PI * 2);
+    G.ctx.stroke();
+    G.ctx.restore();
+  }
 
   G.ctx.save();
   // Top arrow: downward-pointing triangle
@@ -1190,6 +1387,20 @@ function drawActiveTankMarker() {
   G.ctx.closePath();
   G.ctx.fill();
   G.ctx.stroke();
+
+  // #265: 1px vertical line from arrow tip up to 5px below tank tread
+  const lineBottom = botTipY;
+  const lineTop    = ty + 8 + 5;   // tank y is centre-ish; +8 brings to tread; +5 gap
+  if (lineTop < lineBottom) {
+    G.ctx.beginPath();
+    G.ctx.strokeStyle = colour;
+    G.ctx.lineWidth   = 1;
+    G.ctx.globalAlpha = 0.55;
+    G.ctx.moveTo(tx, lineBottom);
+    G.ctx.lineTo(tx, lineTop);
+    G.ctx.stroke();
+  }
+
   G.ctx.restore();
 }
 
@@ -1197,51 +1408,63 @@ function drawTankBody(x, y, colour, angle) {
   const rad = angle * Math.PI / 180;
   x = Math.round(x); y = Math.round(y);
 
+  // Determine facing direction from angle:
+  // aimInternal ≤ 90 → firing right; > 90 → firing left.
+  // When firing left we mirror the hull so the turret stays at the rear.
+  const facingLeft = angle > 90;
+  const mirror = facingLeft ? -1 : 1;  // scale factor for horizontal flip
+
+  G.ctx.save();
+  // Mirror around tank centre
+  G.ctx.translate(x, 0);
+  G.ctx.scale(mirror, 1);
+  G.ctx.translate(-x, 0);
+
   // ── Tracks ──────────────────────────────────────────────────────────────
-  // Rounded dark band; wheel nubs along the bottom edge.
   G.ctx.fillStyle = '#28281e';
   G.ctx.beginPath();
-  G.ctx.roundRect(x - 15, y, 30, 7, 3);
+  G.ctx.roundRect(x - 16, y, 32, 7, 3);
   G.ctx.fill();
 
-  // Individual road-wheel nubs (5 small discs peaking below the track)
+  // Road-wheel nubs
   G.ctx.fillStyle = '#1c1c14';
   for (let i = 0; i < 5; i++) {
-    const wx = x - 11 + i * 5.5;
+    const wx = x - 12 + i * 6;
     G.ctx.beginPath();
-    G.ctx.arc(wx, y + 6, 2.2, 0, Math.PI * 2);
+    G.ctx.arc(wx, y + 6, 2.4, 0, Math.PI * 2);
     G.ctx.fill();
   }
 
-  // Thin highlight strip along the top of the track
+  // Track highlight
   G.ctx.fillStyle = 'rgba(255,255,255,0.09)';
   G.ctx.beginPath();
-  G.ctx.roundRect(x - 14, y + 1, 28, 2, 1);
+  G.ctx.roundRect(x - 15, y + 1, 30, 2, 1);
   G.ctx.fill();
 
-  // ── Hull body (slight trapezoid — wider at base) ───────────────────────
-  const hBot = y;          // hull bottom flush with track top
-  const hTop = y - 10;    // hull top
+  // ── Hull body — trapezoidal, chamfered front glacis ────────────────────
+  const hBot = y;
+  const hTop = y - 11;
+  // Hull shape: front (right in unmirrored space) has a raked glacis plate
   G.ctx.fillStyle = colour;
   G.ctx.beginPath();
-  G.ctx.moveTo(x - 14, hBot);
-  G.ctx.lineTo(x + 14, hBot);
-  G.ctx.lineTo(x + 11, hTop);
-  G.ctx.lineTo(x - 11, hTop);
+  G.ctx.moveTo(x - 14, hBot);       // rear-bottom
+  G.ctx.lineTo(x + 14, hBot);       // front-bottom
+  G.ctx.lineTo(x + 10, hTop);       // front-top (chamfered)
+  G.ctx.lineTo(x - 12, hTop);       // rear-top
   G.ctx.closePath();
   G.ctx.fill();
 
-  // Hull top-face highlight (lit from above)
+  // Hull top highlight
   G.ctx.fillStyle = 'rgba(255,255,255,0.22)';
   G.ctx.beginPath();
-  G.ctx.moveTo(x - 11, hTop);
-  G.ctx.lineTo(x + 11, hTop);
-  G.ctx.lineTo(x + 9,  hTop + 3);
-  G.ctx.lineTo(x - 9,  hTop + 3);
+  G.ctx.moveTo(x - 12, hTop);
+  G.ctx.lineTo(x + 10, hTop);
+  G.ctx.lineTo(x + 8,  hTop + 3);
+  G.ctx.lineTo(x - 10, hTop + 3);
   G.ctx.closePath();
   G.ctx.fill();
 
-  // Hull lower shadow band
+  // Hull lower shadow
   G.ctx.fillStyle = 'rgba(0,0,0,0.22)';
   G.ctx.beginPath();
   G.ctx.moveTo(x - 14, hBot);
@@ -1251,55 +1474,72 @@ function drawTankBody(x, y, colour, angle) {
   G.ctx.closePath();
   G.ctx.fill();
 
-  // ── Barrel (drawn before the turret dome so dome sits over its base) ───
-  const pivotY = hTop - 1;
+  // Glacis plate shadow (angled front face)
+  G.ctx.fillStyle = 'rgba(0,0,0,0.18)';
+  G.ctx.beginPath();
+  G.ctx.moveTo(x + 14, hBot);
+  G.ctx.lineTo(x + 10, hTop);
+  G.ctx.lineTo(x + 8,  hTop);
+  G.ctx.lineTo(x + 12, hBot);
+  G.ctx.closePath();
+  G.ctx.fill();
+
+  // ── Turret — offset toward rear (~40% from rear = x - 3 in unmirrored space) ──
+  const turretX = x - 3;   // rear-biased; will be mirrored for left-facing shots
+  const pivotY  = hTop - 1;
+
+  // Barrel (drawn before dome so dome caps the root)
   G.ctx.save();
-  G.ctx.translate(x, pivotY);
-  G.ctx.rotate(Math.PI / 2 - rad);  // 90° aimInternal → straight up
+  G.ctx.translate(turretX, pivotY);
+  // angle is aimInternal (1-179); for mirrored tank we must also mirror the barrel angle.
+  // When mirrored (facingLeft), the displayed angle is 180-angle from straight-up.
+  const barrelAngle = facingLeft ? -(Math.PI / 2 - rad) : (Math.PI / 2 - rad);
+  G.ctx.rotate(barrelAngle);
 
-  // Main shaft
+  // Main barrel shaft — longer than before, extends beyond hull
   G.ctx.fillStyle = colour;
-  G.ctx.fillRect(-1.5, -17, 3, 17);
+  G.ctx.fillRect(-1.5, -24, 3, 24);
 
-  // Muzzle brake (wider cap at the tip)
-  G.ctx.fillRect(-2.5, -17, 5, 3.5);
+  // Muzzle brake
+  G.ctx.fillRect(-2.8, -24, 5.6, 3.5);
 
-  // Shadow along one side of the barrel for depth
+  // Barrel shadow
   G.ctx.fillStyle = 'rgba(0,0,0,0.30)';
-  G.ctx.fillRect(0.5, -13, 1.2, 11);
+  G.ctx.fillRect(0.5, -20, 1.2, 15);
 
   G.ctx.restore();
 
-  // ── Turret dome ──────────────────────────────────────────────────────────
-  // Flat ring base first so the barrel root is hidden
+  // Turret dome base ring
   G.ctx.fillStyle = colour;
   G.ctx.beginPath();
-  G.ctx.ellipse(x, pivotY, 10, 3.5, 0, 0, Math.PI * 2);
+  G.ctx.ellipse(turretX, pivotY, 10, 3.5, 0, 0, Math.PI * 2);
   G.ctx.fill();
 
-  // Upper dome (half-ellipse)
+  // Upper dome
   G.ctx.beginPath();
-  G.ctx.ellipse(x, pivotY, 10, 8, 0, Math.PI, 0);
+  G.ctx.ellipse(turretX, pivotY, 10, 8, 0, Math.PI, 0);
   G.ctx.fill();
 
-  // Top-left gleam
+  // Gleam
   G.ctx.fillStyle = 'rgba(255,255,255,0.28)';
   G.ctx.beginPath();
-  G.ctx.ellipse(x - 3, pivotY - 3, 5, 3.5, -0.3, Math.PI, 0);
+  G.ctx.ellipse(turretX - 3, pivotY - 3, 5, 3.5, -0.3, Math.PI, 0);
   G.ctx.fill();
 
-  // Lower rim shadow
+  // Rim shadow
   G.ctx.fillStyle = 'rgba(0,0,0,0.20)';
   G.ctx.beginPath();
-  G.ctx.ellipse(x, pivotY, 10, 3.5, 0, Math.PI, 0);
+  G.ctx.ellipse(turretX, pivotY, 10, 3.5, 0, Math.PI, 0);
   G.ctx.fill();
 
-  // Crisp outline
+  // Outline
   G.ctx.strokeStyle = 'rgba(0,0,0,0.30)';
   G.ctx.lineWidth = 0.8;
   G.ctx.beginPath();
-  G.ctx.ellipse(x, pivotY, 10, 8, 0, Math.PI, 0);
+  G.ctx.ellipse(turretX, pivotY, 10, 8, 0, Math.PI, 0);
   G.ctx.stroke();
+
+  G.ctx.restore(); // undo mirror transform
 }
 
 function drawParachute(x, y, colour, canopyRx, canopyRy, sway) {
@@ -1410,9 +1650,9 @@ function drawTanks() {
         drawBurningFlames(x, y);
       }
 
-      // Draw shield visual on all living tanks for the player
-      if (p.activeShieldId && p.shieldStrength > 0 && tank.alive) {
-        drawShieldBubble(x, y, p.shieldStrength, p.activeShieldId);
+      // Draw per-tank shield bubble (#271)
+      if (tank.activeShieldId && tank.shieldStrength > 0 && tank.alive) {
+        drawShieldBubble(x, y, tank.shieldStrength, tank.activeShieldId);
       }
 
       if (teleAlpha < 1) G.ctx.restore();
@@ -1433,6 +1673,18 @@ function drawTanks() {
         G.ctx.fillRect(x - barW / 2, barY, barW, barH);
         G.ctx.fillStyle = tank.hp > 50 ? '#60e060' : tank.hp > 25 ? '#e0c060' : '#e06060';
         G.ctx.fillRect(x - barW / 2, barY, barW * (tank.hp / 100), barH);
+
+        // Per-tank shield HP bar — below shield bubble, SHIFT-triggered (#272)
+        if (tank.activeShieldId && tank.shieldStrength > 0) {
+          const PX_PER_M_S = G.canvas.width / 1000;
+          const shieldR = PX_PER_M_S * 22;
+          const sbY = y - 5 + shieldR + Math.round(5 * sc);  // just below shield bubble
+          const str = tank.shieldStrength;
+          G.ctx.fillStyle = '#222';
+          G.ctx.fillRect(x - barW / 2, sbY, barW, barH);
+          G.ctx.fillStyle = str > 50 ? '#a060ff' : str > 20 ? '#e0a040' : '#e05050';
+          G.ctx.fillRect(x - barW / 2, sbY, barW * (str / 100), barH);
+        }
 
         // Name labels — tank name + team name shown on every tank
         G.ctx.textAlign = 'center';
@@ -1459,6 +1711,7 @@ export {
   drawPlane,
   drawAlienShip,
   drawBalloons,
+  drawDropCrates,
   drawMessages,
   drawParticles,
   drawWindsock,

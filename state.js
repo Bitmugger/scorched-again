@@ -68,6 +68,7 @@ export const G = {
   balloons: [],
   floatingMessages: [],
   flyingCraftEnabled: true,
+  nextCraftSpawnAt: 0,  // ms timestamp; craft won't spawn until after this time
 
   // ── FSC (Firing Solution Computer) state ──
   fscUsedThisTurn: false,
@@ -83,6 +84,9 @@ export const G = {
 
   // ── Active sweep animations ──
   activeSweeps: [],
+
+  // ── Tracer trails — persistent shot paths from tracer rounds ──
+  tracerTrails: [],
 
   // ── Tank death sequence state ──
   diedThisTurn: [],
@@ -118,4 +122,10 @@ export const G = {
 
   // ── Floating damage numbers ──
   floatingDamageNumbers: [],   // { x, y, amount, isSelf, age, maxAge }
+
+  // ── Pause flag (set while any in-game overlay/dialog is open) ──
+  paused: false,
+
+  // ── Supply drop crates (from plane weapon drops) ──
+  dropCrates: [],
 };

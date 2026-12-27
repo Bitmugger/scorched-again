@@ -18,7 +18,8 @@ import {
   snapTanksToTerrain, findTankAt,
   endRound, nextTurn, evolveWind, advanceToLivingPlayer, showHUD,
   startRound, startGameLoop, randomInitialWind, updateWindDisplay,
-  checkMineProximity, updateAimDisplay, updatePowerCap,
+  checkMineProximity, updateAimDisplay, updatePowerCap, playSound,
+  pauseGame, resumeGame, applyFallDamage,
 } from './game.js';
 
 // ── Surrender logic ───────────────────────────────────────────────────────
@@ -69,10 +70,11 @@ function onSurrender() {
 
   document.getElementById('surrender-remark').textContent = full;
   document.getElementById('surrender-dialog').classList.remove('hidden');
+  pauseGame();
 }
 
 // ── In-game settings panel ────────────────────────────────────────────────
-const WIND_PRESETS_S = { none: [0,0], mild: [0,30], strong: [10,60], gale: [30,100] };
+const WIND_PRESETS_S = { none: [0,0], mild: [0,25], strong: [25,60], gale: [50,100] };
 
 function openSettingsPanel() {
   if (G.state !== 'AIM') return;
@@ -127,6 +129,7 @@ function openSettingsPanel() {
     .classList.toggle('hidden', gravSel.value !== 'custom');
 
   document.getElementById('settings-overlay').classList.remove('hidden');
+  pauseGame();
 }
 
 function applySettings() {
@@ -157,10 +160,13 @@ function applySettings() {
     : parseFloat(gravSel);
 
   document.getElementById('settings-overlay').classList.add('hidden');
+  resumeGame();
   redraw();
 }
 
-function executeSurrender() {
+// fullTeam=true  → Surrender Team: kill all remaining tanks, eliminate player
+// fullTeam=false → Self Destruct: kill only the active tank, fight on with others
+function executeSurrender(fullTeam) {
   if (G.state !== 'AIM') return;
   G.state = 'FIRE';
   document.getElementById('hud').classList.add('inactive');
@@ -170,10 +176,17 @@ function executeSurrender() {
   const tankX      = activeTank ? activeTank.x : player.x;
   const tankY      = activeTank ? activeTank.y : player.y;
 
-  // Kill only the active tank
-  if (activeTank) { activeTank.hp = 0; activeTank.alive = false; }
   player.killHistory = player.killHistory || [];
-  player.killHistory.push({ killedBy: 'Surrender', inRound: G.round, inCycle: G.turnCycle });
+
+  if (fullTeam) {
+    // Kill ALL living tanks for this player
+    player.tankRoster.forEach(t => { if (t.alive && t.hp > 0) { t.hp = 0; t.alive = false; } });
+    player.killHistory.push({ killedBy: 'Surrender', inRound: G.round, inCycle: G.turnCycle });
+  } else {
+    // Kill only the active tank
+    if (activeTank) { activeTank.hp = 0; activeTank.alive = false; }
+    player.killHistory.push({ killedBy: 'Self Destruct', inRound: G.round, inCycle: G.turnCycle });
+  }
 
   const remaining = player.tankRoster.filter(t => t.alive && t.hp > 0).length;
 
@@ -389,6 +402,7 @@ function openHelp(tab) {
   requestAnimationFrame(() => {
     requestAnimationFrame(() => overlay.classList.add('slide-in'));
   });
+  pauseGame();
   renderHelpTab(tab || 'overview');
 
   document.querySelectorAll('.help-tab').forEach(btn => {
@@ -417,15 +431,17 @@ function renderHelpTab(tab) {
           <tr><td><kbd>Shift-Tab</kbd></td><td>Cycle tank backward</td></tr>
           <tr><td><kbd>A</kbd></td><td>Open Armoury (shop)</td></tr>
           <tr><td><kbd>E</kbd></td><td>Open Equipment</td></tr>
-          <tr><td><kbd>S</kbd></td><td>Open Scoreboard / Battle Log</td></tr>
+          <tr><td><kbd>S</kbd> / <kbd>O</kbd></td><td>Options (skip turn, surrender, quit)</td></tr>
+          <tr><td><kbd>B</kbd></td><td>Scoreboard / Battle Log</td></tr>
+          <tr><td><kbd>T</kbd></td><td>Settings</td></tr>
           <tr><td><kbd>H</kbd> / <kbd>?</kbd></td><td>Open this Help overlay</td></tr>
           <tr><td><kbd>]</kbd> / <kbd>W</kbd></td><td>Next weapon in list</td></tr>
-          <tr><td><kbd>[</kbd> / <kbd>Q</kbd></td><td>Previous weapon in list</td></tr>
+          <tr><td><kbd>[</kbd></td><td>Previous weapon in list</td></tr>
           <tr><td><kbd>F</kbd></td><td>Open Equipment (fuel shortcut)</td></tr>
           <tr><td><kbd>Shift</kbd> (hold)</td><td>Reveal all tank names and health</td></tr>
         </tbody>
       </table>
-      <p style="margin-top:12px;opacity:0.65;font-size:0.9em">Letter shortcuts are suppressed when any dialog or input is focused. Surrender has no shortcut by design.</p>`;
+      <p style="margin-top:12px;opacity:0.65;font-size:0.9em">Letter shortcuts are suppressed when any dialog or input is focused.</p>`;
   } else if (tab === 'overview') {
     el.innerHTML = `
       <p>Scorched Again is a turn-based artillery game. Players take turns aiming and firing at each other. The last tank standing wins the battle.</p>
@@ -691,6 +707,7 @@ function openEquipmentOverlay(player) {
   const overlay = document.getElementById('equipment-overlay');
   const itemsEl = document.getElementById('equipment-items');
   overlay.classList.remove('hidden');
+  pauseGame();
 
   const bnEl = document.getElementById('equipment-battle-name');
   if (bnEl) bnEl.textContent = G.battleName || '';
@@ -774,47 +791,55 @@ function openEquipmentOverlay(player) {
           updatePowerCap(player);
           refresh();
         });
-      } else if (w.moves) {
+      } else if (w.movesM) {
         useBtn.disabled = qty <= 0;
         useBtn.addEventListener('click', () => {
           document.getElementById('equipment-overlay').classList.add('hidden');
+          resumeGame();  // equipment overlay is closing
           startFuelMove(player, w);
         });
       } else if (w.shieldStrength) {
-        // New shield system: apply/swap logic
-        const hasShield = !!(player.activeShieldId && player.shieldStrength > 0);
-        const isFullStrength = hasShield && player.shieldStrength >= 100;
-        const isDamagedShield = hasShield && player.shieldStrength < 100;
+        // Per-tank shield system (#271): apply to the active tank
+        const activeTank = player.tankRoster[player.activeTankIdx];
+        const hasShield = !!(activeTank?.activeShieldId && activeTank.shieldStrength > 0);
+        const isFullStrength = hasShield && activeTank.shieldStrength >= 100;
+        const isDamagedShield = hasShield && activeTank.shieldStrength < 100;
         useBtn.disabled = qty <= 0;
         useBtn.addEventListener('click', () => {
+          const tank = player.tankRoster[player.activeTankIdx];
+          if (!tank) return;
           if (!hasShield || isFullStrength) {
             // No shield or shield at 100%: apply immediately (return old one if swapping at 100%)
-            if (isFullStrength && player.activeShieldId !== id) {
+            if (isFullStrength && tank.activeShieldId !== id) {
               // Return old shield to inventory
-              player.inventory[player.activeShieldId] = (player.inventory[player.activeShieldId] || 0) + 1;
+              player.inventory[tank.activeShieldId] = (player.inventory[tank.activeShieldId] || 0) + 1;
             }
-            player.activeShieldId = id;
-            player.shieldStrength = 100;
-            player.shield = 100;
+            tank.activeShieldId = id;
+            tank.shieldStrength = 100;
+            tank.shield = 100;
+            playSound('shield-up', id);
             Shop.consume(player, id);
             refresh();
           } else if (isDamagedShield) {
             // Damaged shield: prompt before discarding
             if (confirm('Replacing a damaged shield will discard it. Continue?')) {
-              player.activeShieldId = id;
-              player.shieldStrength = 100;
-              player.shield = 100;
+              tank.activeShieldId = id;
+              tank.shieldStrength = 100;
+              tank.shield = 100;
+              playSound('shield-up', id);
               Shop.consume(player, id);
               refresh();
             }
           }
         });
       } else if (w.recharge) {
-        useBtn.disabled = qty <= 0 || !(player.activeShieldId && player.shieldStrength < 100);
+        const activeTank = player.tankRoster[player.activeTankIdx];
+        useBtn.disabled = qty <= 0 || !(activeTank?.activeShieldId && activeTank.shieldStrength < 100);
         useBtn.addEventListener('click', () => {
-          if (!player.activeShieldId) return;
-          player.shieldStrength = Math.min(100, player.shieldStrength + w.recharge);
-          player.shield = player.shieldStrength;
+          const tank = player.tankRoster[player.activeTankIdx];
+          if (!tank?.activeShieldId) return;
+          tank.shieldStrength = Math.min(100, tank.shieldStrength + w.recharge);
+          tank.shield = tank.shieldStrength;
           Shop.consume(player, id);
           refresh();
         });
@@ -890,56 +915,124 @@ function openEquipmentOverlay(player) {
 
 // ── Fuel can movement state (now in G) ──────────────────────────────────
 
+const FUEL_STEP_M   = 10;    // metres per key press
+const FUEL_SLOPE_MAX = 40;   // maximum slope angle (degrees) the tank can climb
+
 function startFuelMove(player, fuelItem) {
-  var PX_PER_M = G.canvas.width / 1000;
   G.fuelMoving = true;
   G.fuelUsed = 0;
-  G.fuelMax = fuelItem.moves * PX_PER_M;
+  G.fuelMax = fuelItem.movesM || 50;   // metres available from this can
 
   // Consume the fuel can
   Shop.consume(player, 'fuel');
 
-  // Show movement hint
-  G.floatingMessages.push({
-    text: 'Use arrow keys to move. ' + fuelItem.moves + 'm available.',
-    x: player.x,
-    y: player.y - 60,
-    age: 0,
-    maxAge: 180,
-    colour: '#44ccff',
-  });
+  _updateFuelHUD(player);
   redraw();
+}
+
+function _updateFuelHUD(player) {
+  const remaining = G.fuelMax - G.fuelUsed;
+  G.floatingMessages = G.floatingMessages.filter(m => !m._fuelLabel);
+  G.floatingMessages.push({
+    text: `← → to drive  |  ${remaining} m remaining  |  Esc to stop`,
+    x: player.x,
+    y: player.y - 55,
+    age: 0,
+    maxAge: 999999,  // stays until replaced or fuel ends
+    colour: '#44ccff',
+    _fuelLabel: true,
+  });
 }
 
 function handleFuelMove(player, direction) {
   if (!G.fuelMoving) return;
-  var PX_PER_M = G.canvas.width / 1000;
-  var stepPx = 5 * PX_PER_M;
-  var remaining = G.fuelMax - G.fuelUsed;
-  if (remaining <= 0) return;
+  const PX_PER_M   = G.canvas.width / 1000;
+  const stepPx     = FUEL_STEP_M * PX_PER_M;
+  const remaining  = G.fuelMax - G.fuelUsed;
+  if (remaining <= 0) { endFuelMove(player); return; }
 
-  var movePx = Math.min(stepPx, remaining);
-  player.x += direction * movePx;
-  // Clamp to canvas
-  player.x = Math.max(20, Math.min(G.canvas.width - 20, player.x));
-  player.y = Terrain.groundAt(player.x) - 8;
-  G.fuelUsed += movePx;
+  const destX = player.x + direction * stepPx;
+  const clampedX = Math.max(20, Math.min(G.canvas.width - 20, destX));
 
-  // Check mine proximity at new position
-  checkMineProximity();
+  // ── Slope check (40° limit) ───────────────────────────────────────────────
+  // Sample terrain height a half-step ahead to compute the slope angle.
+  const lookAheadPx = stepPx * 0.5;
+  const slopeCheckX = player.x + direction * lookAheadPx;
+  const groundHere  = Terrain.groundAt(player.x);
+  const groundThere = Terrain.groundAt(Math.max(20, Math.min(G.canvas.width - 20, slopeCheckX)));
+  const dY          = groundHere - groundThere; // positive = climbing (canvas Y is inverted)
+  const angleDeg    = Math.atan2(Math.abs(dY), lookAheadPx) * (180 / Math.PI);
 
+  if (direction * dY < 0 && angleDeg > FUEL_SLOPE_MAX) {
+    // Slope is too steep in the direction of travel — block the move
+    G.floatingMessages.push({
+      text: `Too steep! (${Math.round(angleDeg)}°)`,
+      x: player.x,
+      y: player.y - 80,
+      age: 0,
+      maxAge: 90,
+      colour: '#ff7755',
+    });
+    redraw();
+    return;
+  }
+
+  // ── Animate the slide (8 sub-frames) ─────────────────────────────────────
+  const startX    = player.x;
+  const totalPx   = clampedX - startX;
+  const FRAMES    = 8;
+  let   frame     = 0;
+
+  (function animate() {
+    frame++;
+    player.x  = startX + (frame / FRAMES) * totalPx;
+    player.y  = Terrain.groundAt(player.x) - 8;
+    updateAimDisplay();
+    redraw();
+    if (frame < FRAMES) {
+      requestAnimationFrame(animate);
+    } else {
+      player.x = clampedX;
+      player.y = Terrain.groundAt(player.x) - 8;
+      G.fuelUsed += FUEL_STEP_M;
+      checkMineProximity();
+
+      // ── Cliff / fall damage ───────────────────────────────────────────────
+      // groundHere is canvas-Y (larger = lower on screen), so a drop means
+      // groundAtDest > groundHere (canvas Y increased).
+      const groundAtDest = Terrain.groundAt(player.x);
+      const dropPx = groundAtDest - groundHere;   // positive = dropped down
+      if (dropPx > 20 * PX_PER_M) {
+        const dropM = dropPx / PX_PER_M;
+        const damage = Math.floor(dropM * (G.gravity / 9.8) * 1.5);
+        if (damage > 0 && player.hp > 0) applyFallDamage(player, damage);
+      }
+
+      _fuelMoveFinished(player);
+    }
+  })();
+}
+
+function _fuelMoveFinished(player) {
   updateAimDisplay();
   redraw();
-
   if (G.fuelUsed >= G.fuelMax) {
-    endFuelMove();
+    endFuelMove(player);
+  } else {
+    _updateFuelHUD(player);
   }
 }
 
-function endFuelMove() {
+function endFuelMove(player) {
   G.fuelMoving = false;
-  G.fuelUsed = 0;
-  G.fuelMax = 0;
+  G.fuelUsed   = 0;
+  G.fuelMax    = 0;
+  // Clear the persistent fuel HUD label
+  if (player) {
+    G.floatingMessages = G.floatingMessages.filter(m => !m._fuelLabel);
+  }
+  if (player) updateAimDisplay();
+  redraw();
 }
 
 // ── FSC target-pick and solution-finding ─────────────────────────────────

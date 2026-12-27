@@ -46,10 +46,11 @@ import {
 import {
   BALLOON_PALETTES, BANNER_TAUNTS,
   generateBannerText, maybeSpawnCraft, maybeSpawnBalloon,
-  updateBalloons, makeParticle, initParticles, updateParticles,
+  updateBalloons, updateDropCrates,
+  makeParticle, initParticles, updateParticles,
 } from './entities.js';
 import {
-  onSurrender, openSettingsPanel, applySettings, executeSurrender,
+  openSettingsPanel, applySettings, executeSurrender,
   saveGame, getSaves, renderSaveList, doLoadGame,
   openHelp, openEquipmentOverlay, startFuelMove, handleFuelMove, endFuelMove,
   enterFscTargetPick, runFscSolver, openPassiveEquipOverlay,
@@ -91,47 +92,47 @@ import {
       if (dmg <= 0) return;
       let actualDmg = dmg;
 
-      // ── New percentage-based shield system ──────────────────────────────
-      if (p.activeShieldId && p.shieldStrength > 0) {
-        const shieldWeapon = Weapons.get(p.activeShieldId);
+      // ── Per-tank shield system (#271) ───────────────────────────────────
+      if (tank.activeShieldId && tank.shieldStrength > 0) {
+        const shieldWeapon = Weapons.get(tank.activeShieldId);
         if (shieldWeapon) {
           const isDirectHit = dist < 8;  // projectile landed on/near tank
 
           if (shieldWeapon.oneHitWonder) {
             // One Hit Wonder: absorb 100%, then gone regardless of hit type
             actualDmg = 0;
-            p.shieldStrength = 0;
-            p.activeShieldId = null;
-            p.shield = 0;
+            tank.shieldStrength = 0;
+            tank.activeShieldId = null;
+            tank.shield = 0;
             G.floatingMessages.push({ text: 'SHIELD GONE!', x: tank.x, y: tank.y - 50, age: 0, maxAge: 90, colour: '#ff4444' });
           } else if (isDirectHit) {
             // Direct hit: shield absorbs all damage, loses fixed strength
-            const cost = p.activeShieldId === 'shield-2' ? 15 : 20;
+            const cost = tank.activeShieldId === 'shield-2' ? 15 : 20;
             actualDmg = 0;
-            p.shieldStrength -= cost;
-            if (p.shieldStrength <= 0) {
-              p.shieldStrength = 0;
-              p.activeShieldId = null;
-              p.shield = 0;
+            tank.shieldStrength -= cost;
+            if (tank.shieldStrength <= 0) {
+              tank.shieldStrength = 0;
+              tank.activeShieldId = null;
+              tank.shield = 0;
               G.floatingMessages.push({ text: 'SHIELD GONE!', x: tank.x, y: tank.y - 50, age: 0, maxAge: 90, colour: '#ffaa00' });
             } else {
-              p.shield = p.shieldStrength;
+              tank.shield = tank.shieldStrength;
             }
           } else {
             // Splash damage: proportional reduction
-            const str = p.shieldStrength;
+            const str = tank.shieldStrength;
             const shieldFactor = str / 100;
-            const costFactor = p.activeShieldId === 'shield-2' ? 0.3 : 0.5;
+            const costFactor = tank.activeShieldId === 'shield-2' ? 0.3 : 0.5;
             actualDmg = Math.round(dmg * (1 - shieldFactor));
             const shieldLoss = Math.round(dmg * shieldFactor * costFactor);
-            p.shieldStrength = Math.max(0, p.shieldStrength - shieldLoss);
-            if (p.shieldStrength <= 0) {
-              p.shieldStrength = 0;
-              p.activeShieldId = null;
-              p.shield = 0;
+            tank.shieldStrength = Math.max(0, tank.shieldStrength - shieldLoss);
+            if (tank.shieldStrength <= 0) {
+              tank.shieldStrength = 0;
+              tank.activeShieldId = null;
+              tank.shield = 0;
               G.floatingMessages.push({ text: 'SHIELD GONE!', x: tank.x, y: tank.y - 50, age: 0, maxAge: 90, colour: '#ffaa00' });
             } else {
-              p.shield = p.shieldStrength;
+              tank.shield = tank.shieldStrength;
             }
           }
         }
@@ -223,13 +224,13 @@ import {
 
   // ── Environment presets ──────────────────────────────────────────────────
   const ENV_PRESETS = {
-    'classic':        { terrain: 'hilly',     background: 'sunny',  windPreset: 'mild',   windMin: 0,  windMax: 30,  cloudDensity: 'light', shotWrap: 'off',  postApocalypse: 'off' },
-    'mountain-siege': { terrain: 'mountains', background: 'stormy', windPreset: 'strong', windMin: 10, windMax: 60,  cloudDensity: 'medium', shotWrap: 'off', postApocalypse: 'off' },
-    'canyon-duel':    { terrain: 'canyon',    background: 'sunny',  windPreset: 'mild',   windMin: 0,  windMax: 30,  cloudDensity: 'light', shotWrap: 'off',  postApocalypse: 'off' },
-    'night-raid':     { terrain: 'hilly',     background: 'stars',  windPreset: 'strong', windMin: 10, windMax: 60,  cloudDensity: 'off',   shotWrap: 'off',  postApocalypse: 'off' },
-    'wasteland':      { terrain: 'plains',    background: 'stars',  windPreset: 'mild',   windMin: 0,  windMax: 30,  cloudDensity: 'off',   shotWrap: 'off',  postApocalypse: 'on' },
-    'chaos':          { terrain: 'chaos',     background: 'stormy', windPreset: 'gale',   windMin: 30, windMax: 100, cloudDensity: 'heavy', shotWrap: 'wrap', postApocalypse: 'on' },
-    'alien-front':    { terrain: 'mountains', background: 'stars',  windPreset: 'gale',   windMin: 30, windMax: 100, cloudDensity: 'off',   shotWrap: 'wrap', postApocalypse: 'on' },
+    'classic':        { terrain: 'hilly',     background: 'sunny',  windPreset: 'mild',   windMin: 0,  windMax: 25,  cloudDensity: 'light', shotWrap: 'off',  postApocalypse: 'off' },
+    'mountain-siege': { terrain: 'mountains', background: 'stormy', windPreset: 'strong', windMin: 25, windMax: 60,  cloudDensity: 'medium', shotWrap: 'off', postApocalypse: 'off' },
+    'canyon-duel':    { terrain: 'canyon',    background: 'sunny',  windPreset: 'mild',   windMin: 0,  windMax: 25,  cloudDensity: 'light', shotWrap: 'off',  postApocalypse: 'off' },
+    'night-raid':     { terrain: 'hilly',     background: 'stars',  windPreset: 'strong', windMin: 25, windMax: 60,  cloudDensity: 'off',   shotWrap: 'off',  postApocalypse: 'off' },
+    'wasteland':      { terrain: 'plains',    background: 'stars',  windPreset: 'mild',   windMin: 0,  windMax: 25,  cloudDensity: 'off',   shotWrap: 'off',  postApocalypse: 'on' },
+    'chaos':          { terrain: 'chaos',     background: 'stormy', windPreset: 'gale',   windMin: 50, windMax: 100, cloudDensity: 'heavy', shotWrap: 'wrap', postApocalypse: 'on' },
+    'alien-front':    { terrain: 'mountains', background: 'stars',  windPreset: 'gale',   windMin: 50, windMax: 100, cloudDensity: 'off',   shotWrap: 'wrap', postApocalypse: 'on' },
   };
 
   function applyEnvironmentPreset(presetId) {
@@ -254,10 +255,241 @@ import {
       const keys = Object.keys(ENV_PRESETS);
       env = keys[Math.floor(Math.random() * keys.length)];
     }
+    if (env.startsWith('custom-preset:')) {
+      const name = env.slice('custom-preset:'.length);
+      const preset = loadCustomPresets().find(p => p.name === name);
+      if (preset) applyCustomPreset(preset);
+      return;
+    }
     if (ENV_PRESETS[env]) {
       applyEnvironmentPreset(env);
     }
     // 'custom' — leave all controls as the user set them
+  }
+
+  // ── Custom Environment Presets (#126) ───────────────────────────────────
+  const CUSTOM_PRESETS_KEY = 'scorched-env-presets';
+  // Reserved names — cannot be used for custom presets
+  const FACTORY_ENV_NAMES = new Set([
+    'random','classic','mountain siege','canyon duel',
+    'night raid','wasteland','chaos','alien front','custom',
+  ]);
+
+  function loadCustomPresets() {
+    try { return JSON.parse(localStorage.getItem(CUSTOM_PRESETS_KEY) || '[]'); }
+    catch { return []; }
+  }
+
+  function saveCustomPresets(presets) {
+    localStorage.setItem(CUSTOM_PRESETS_KEY, JSON.stringify(presets));
+  }
+
+  function captureCurrentSettings(name) {
+    return {
+      name,
+      terrain:        document.getElementById('opt-terrain').value,
+      background:     document.getElementById('opt-background').value,
+      windPreset:     document.getElementById('opt-wind-preset').value,
+      windMin:        parseInt(document.getElementById('opt-wind-min').value, 10),
+      windMax:        parseInt(document.getElementById('opt-wind-max').value, 10),
+      cloudDensity:   document.getElementById('opt-cloud-density').value,
+      shotWrap:       document.getElementById('opt-shot-wrap').value,
+      postApocalypse: document.getElementById('opt-post-apocalypse').value,
+      gravity:        document.getElementById('opt-gravity').value,
+      gravityMs2:     parseFloat(document.getElementById('opt-gravity-ms2').value),
+      flyingCraft:    document.getElementById('opt-flying-craft').value,
+      balloonWind:    parseInt(document.getElementById('opt-balloon-wind').value, 10),
+      dropOrder:      document.getElementById('opt-drop-order').value,
+    };
+  }
+
+  function applyCustomPreset(preset) {
+    document.getElementById('opt-terrain').value          = preset.terrain        ?? 'hilly';
+    document.getElementById('opt-background').value       = preset.background     ?? 'random';
+    document.getElementById('opt-wind-preset').value      = preset.windPreset     ?? 'mild';
+    document.getElementById('opt-wind-min').value         = preset.windMin        ?? 0;
+    document.getElementById('opt-wind-max').value         = preset.windMax        ?? 25;
+    document.getElementById('opt-cloud-density').value    = preset.cloudDensity   ?? 'light';
+    document.getElementById('opt-shot-wrap').value        = preset.shotWrap       ?? 'off';
+    document.getElementById('opt-post-apocalypse').value  = preset.postApocalypse ?? 'off';
+    document.getElementById('opt-gravity').value          = preset.gravity        ?? '9.8';
+    document.getElementById('opt-gravity-ms2').value      = preset.gravityMs2     ?? 9.8;
+    document.getElementById('opt-flying-craft').value     = preset.flyingCraft    ?? 'on';
+    document.getElementById('opt-balloon-wind').value     = preset.balloonWind    ?? 20;
+    document.getElementById('opt-drop-order').value       = preset.dropOrder      ?? 'grouped';
+    regenBattleName();
+  }
+
+  function refreshEnvDropdown() {
+    const sel = document.getElementById('opt-environment');
+    if (!sel) return;
+    // Remove previous custom entries and divider
+    Array.from(sel.options).forEach(opt => {
+      if (opt.value.startsWith('custom-preset:') || opt.dataset.role === 'divider') {
+        sel.removeChild(opt);
+      }
+    });
+    const presets = loadCustomPresets();
+    if (!presets.length) return;
+    const customOpt = sel.querySelector('option[value="custom"]');
+    // Divider
+    const divOpt = document.createElement('option');
+    divOpt.disabled = true;
+    divOpt.textContent = '── My Presets ──';
+    divOpt.dataset.role = 'divider';
+    sel.insertBefore(divOpt, customOpt);
+    // Custom preset options
+    presets.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = `custom-preset:${p.name}`;
+      opt.textContent = p.name;
+      sel.insertBefore(opt, customOpt);
+    });
+  }
+
+  // ── Save Preset Modal ────────────────────────────────────────────────────
+  function openSavePresetModal() {
+    document.getElementById('preset-save-name').value = '';
+    const err = document.getElementById('preset-save-error');
+    err.textContent = '';
+    err.classList.add('hidden');
+    document.getElementById('preset-save-modal').classList.remove('hidden');
+    document.getElementById('preset-save-name').focus();
+  }
+
+  function closeSavePresetModal() {
+    document.getElementById('preset-save-modal').classList.add('hidden');
+  }
+
+  function commitSavePreset() {
+    const input = document.getElementById('preset-save-name');
+    const err   = document.getElementById('preset-save-error');
+    const name  = input.value.trim();
+
+    function showErr(msg) { err.textContent = msg; err.classList.remove('hidden'); input.focus(); }
+
+    if (!name) return showErr('Please enter a name for this preset.');
+
+    if (FACTORY_ENV_NAMES.has(name.toLowerCase())) {
+      return showErr('That name is reserved — please choose a different name.');
+    }
+
+    const presets = loadCustomPresets();
+    const existIdx = presets.findIndex(p => p.name.toLowerCase() === name.toLowerCase());
+
+    if (existIdx >= 0) {
+      if (!confirm(`Overwrite the existing preset "${presets[existIdx].name}"?`)) return;
+      presets[existIdx] = captureCurrentSettings(presets[existIdx].name); // keep original casing
+    } else {
+      presets.push(captureCurrentSettings(name));
+    }
+
+    saveCustomPresets(presets);
+    refreshEnvDropdown();
+
+    // Select the saved preset in the dropdown
+    const savedName = existIdx >= 0 ? presets[existIdx].name : name;
+    const sel = document.getElementById('opt-environment');
+    const targetOpt = Array.from(sel.options).find(o => o.value === `custom-preset:${savedName}`);
+    if (targetOpt) sel.value = targetOpt.value;
+
+    closeSavePresetModal();
+  }
+
+  // ── Edit Presets Modal ───────────────────────────────────────────────────
+  function openEditPresetsModal() {
+    _renderEditPresets();
+    document.getElementById('preset-edit-modal').classList.remove('hidden');
+  }
+
+  function closeEditPresetsModal() {
+    document.getElementById('preset-edit-modal').classList.add('hidden');
+  }
+
+  function _renderEditPresets() {
+    // Factory list
+    const factoryList = document.getElementById('preset-factory-list');
+    factoryList.innerHTML = '';
+    const factoryEntries = [
+      { id: 'random', label: 'Random' },
+      ...Object.keys(ENV_PRESETS).map(id => ({
+        id,
+        label: id.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+      })),
+    ];
+    factoryEntries.forEach(({ id, label }) => {
+      const row = document.createElement('div');
+      row.className = 'preset-row preset-row-factory';
+      row.innerHTML = `<span class="preset-lock">🔒</span><span class="preset-row-name">${label}</span><div class="preset-row-actions"><button class="preset-load-btn preset-factory-load-btn" data-id="${id}">Load</button></div>`;
+      factoryList.appendChild(row);
+    });
+    // Note explaining factory presets are read-only
+    const note = document.createElement('div');
+    note.className = 'preset-factory-note';
+    note.textContent = 'Factory presets are read-only. Load one to apply its settings, then use "Save as Preset" in Advanced Settings to save a modified copy.';
+    factoryList.appendChild(note);
+
+    factoryList.querySelectorAll('.preset-factory-load-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.id;
+        if (id === 'random') {
+          document.getElementById('opt-environment').value = 'random';
+        } else {
+          applyEnvironmentPreset(id);
+          document.getElementById('opt-environment').value = id;
+        }
+        closeEditPresetsModal();
+      });
+    });
+
+    // Custom list
+    const customList = document.getElementById('preset-custom-list');
+    customList.innerHTML = '';
+    const presets = loadCustomPresets();
+    if (!presets.length) {
+      customList.innerHTML = '<div class="preset-empty">No saved presets yet — use "Save as Preset" in Advanced Settings.</div>';
+      return;
+    }
+    presets.forEach((p, idx) => {
+      const row = document.createElement('div');
+      row.className = 'preset-row preset-row-custom';
+      row.innerHTML = `
+        <span class="preset-row-name">${p.name}</span>
+        <div class="preset-row-actions">
+          <button class="preset-load-btn" data-idx="${idx}">Load</button>
+          <button class="preset-delete-btn" data-idx="${idx}">Delete</button>
+        </div>`;
+      customList.appendChild(row);
+    });
+
+    customList.querySelectorAll('.preset-load-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.dataset.idx, 10);
+        const p = loadCustomPresets()[idx];
+        if (!p) return;
+        applyCustomPreset(p);
+        const sel = document.getElementById('opt-environment');
+        const targetOpt = Array.from(sel.options).find(o => o.value === `custom-preset:${p.name}`);
+        if (targetOpt) sel.value = targetOpt.value;
+        closeEditPresetsModal();
+      });
+    });
+
+    customList.querySelectorAll('.preset-delete-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.dataset.idx, 10);
+        const presets = loadCustomPresets();
+        if (!presets[idx]) return;
+        if (!confirm(`Delete the preset "${presets[idx].name}"?`)) return;
+        presets.splice(idx, 1);
+        saveCustomPresets(presets);
+        refreshEnvDropdown();
+        // If deleted preset was selected in dropdown, fall back to Custom
+        const sel = document.getElementById('opt-environment');
+        if (sel.value.startsWith('custom-preset:')) sel.value = 'custom';
+        _renderEditPresets();
+      });
+    });
   }
 
   // ── Battle name generator ─────────────────────────────────────────────────
@@ -378,7 +610,7 @@ import {
     return G.audioCtx;
   }
 
-  function playSound(type) {
+  function playSound(type, scale) {
     if (G.masterVolume === 0) return;
     try {
       const ctx2 = ensureAudio();
@@ -388,42 +620,197 @@ import {
 
       switch (type) {
         case 'fire': {
-          const osc = ctx2.createOscillator();
-          osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(220, ctx2.currentTime);
-          osc.frequency.exponentialRampToValueAtTime(80, ctx2.currentTime + 0.15);
-          gain.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + 0.15);
-          osc.connect(gain);
-          osc.start();
-          osc.stop(ctx2.currentTime + 0.15);
+          // Cannon crack: bandpass noise burst + low sub-thump
+          const dur = 0.22;
+          const bufSize = Math.floor(ctx2.sampleRate * dur);
+          const buf = ctx2.createBuffer(1, bufSize, ctx2.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < bufSize; i++)
+            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufSize, 2.5);
+          const src = ctx2.createBufferSource();
+          src.buffer = buf;
+          const bp = ctx2.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(1800, ctx2.currentTime);
+          bp.frequency.exponentialRampToValueAtTime(300, ctx2.currentTime + dur);
+          bp.Q.value = 0.8;
+          src.connect(bp);
+          bp.connect(gain);
+          gain.gain.setValueAtTime(G.masterVolume, ctx2.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + dur);
+          src.start();
+          // Low thump underneath
+          const thump = ctx2.createOscillator();
+          const thumpG = ctx2.createGain();
+          thump.type = 'sine';
+          thump.frequency.setValueAtTime(90, ctx2.currentTime);
+          thump.frequency.exponentialRampToValueAtTime(28, ctx2.currentTime + 0.14);
+          thumpG.gain.setValueAtTime(G.masterVolume * 0.65, ctx2.currentTime);
+          thumpG.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + 0.14);
+          thump.connect(thumpG);
+          thumpG.connect(ctx2.destination);
+          thump.start();
+          thump.stop(ctx2.currentTime + 0.14);
           break;
         }
         case 'explosion': {
-          const bufSize = ctx2.sampleRate * 0.4;
+          // Filtered noise burst + sub-bass thump — scales with explosion radius (px)
+          const radiusPx = scale || 50;
+          const scaleFactor = Math.max(0.5, Math.min(2.5, radiusPx / 60));
+          const dur = Math.min(1.6, 0.5 + scaleFactor * 0.3);
+          const startHz = Math.max(300, 900 - scaleFactor * 100);
+          const endHz   = Math.max(80,  200 - scaleFactor * 30);
+          const subStartHz = Math.max(28, 65 - scaleFactor * 10);
+          const bufSize = Math.floor(ctx2.sampleRate * dur);
           const buf = ctx2.createBuffer(1, bufSize, ctx2.sampleRate);
           const data = buf.getChannelData(0);
-          for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
+          for (let i = 0; i < bufSize; i++)
+            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufSize, 1.4);
           const src = ctx2.createBufferSource();
           src.buffer = buf;
-          const filter = ctx2.createBiquadFilter();
-          filter.type = 'lowpass';
-          filter.frequency.value = 400;
-          src.connect(filter);
-          filter.connect(gain);
-          gain.gain.setValueAtTime(G.masterVolume, ctx2.currentTime);
-          gain.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + 0.4);
+          const lp = ctx2.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.setValueAtTime(startHz, ctx2.currentTime);
+          lp.frequency.exponentialRampToValueAtTime(endHz, ctx2.currentTime + dur);
+          src.connect(lp);
+          lp.connect(gain);
+          gain.gain.setValueAtTime(G.masterVolume * 1.1, ctx2.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + dur);
+          src.start();
+          const sub = ctx2.createOscillator();
+          const subG = ctx2.createGain();
+          sub.type = 'sine';
+          sub.frequency.setValueAtTime(subStartHz, ctx2.currentTime);
+          sub.frequency.exponentialRampToValueAtTime(14, ctx2.currentTime + dur * 0.5);
+          subG.gain.setValueAtTime(G.masterVolume * 0.75, ctx2.currentTime);
+          subG.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + dur * 0.5);
+          sub.connect(subG);
+          subG.connect(ctx2.destination);
+          sub.start();
+          sub.stop(ctx2.currentTime + dur * 0.5);
+          break;
+        }
+        case 'explosion-sm': {
+          // Mine / small warhead pop — shorter and higher-pitched than 'explosion'
+          const dur = 0.35;
+          const bufSize = Math.floor(ctx2.sampleRate * dur);
+          const buf = ctx2.createBuffer(1, bufSize, ctx2.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < bufSize; i++)
+            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufSize, 2.2);
+          const src = ctx2.createBufferSource();
+          src.buffer = buf;
+          const lp = ctx2.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.setValueAtTime(1200, ctx2.currentTime);
+          lp.frequency.exponentialRampToValueAtTime(350, ctx2.currentTime + dur);
+          src.connect(lp);
+          lp.connect(gain);
+          gain.gain.setValueAtTime(G.masterVolume * 0.75, ctx2.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + dur);
           src.start();
           break;
         }
-        case 'balloon': {
+        case 'ricochet': {
+          // Metallic twang — two overlapping tones, rapid decay
+          [640, 970].forEach(freq => {
+            const osc = ctx2.createOscillator();
+            const g2  = ctx2.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, ctx2.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(freq * 0.45, ctx2.currentTime + 0.14);
+            g2.gain.setValueAtTime(G.masterVolume * 0.38, ctx2.currentTime);
+            g2.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + 0.14);
+            osc.connect(g2);
+            g2.connect(ctx2.destination);
+            osc.start();
+            osc.stop(ctx2.currentTime + 0.14);
+          });
+          break;
+        }
+        case 'dirt': {
+          // Muffled earth thud — heavy low-pass, quick decay
+          const dur = 0.3;
+          const bufSize = Math.floor(ctx2.sampleRate * dur);
+          const buf = ctx2.createBuffer(1, bufSize, ctx2.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < bufSize; i++)
+            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufSize, 3);
+          const src = ctx2.createBufferSource();
+          src.buffer = buf;
+          const lp = ctx2.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.value = 220;
+          src.connect(lp);
+          lp.connect(gain);
+          gain.gain.setValueAtTime(G.masterVolume * 0.65, ctx2.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + dur);
+          src.start();
+          break;
+        }
+        case 'sweep': {
+          // Rising whoosh: bandpass noise sweeping up then fading
+          const dur = 0.9;
+          const bufSize = Math.floor(ctx2.sampleRate * dur);
+          const buf = ctx2.createBuffer(1, bufSize, ctx2.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < bufSize; i++)
+            data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufSize) * Math.PI);
+          const src = ctx2.createBufferSource();
+          src.buffer = buf;
+          const bp = ctx2.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(300, ctx2.currentTime);
+          bp.frequency.exponentialRampToValueAtTime(2800, ctx2.currentTime + dur * 0.55);
+          bp.frequency.exponentialRampToValueAtTime(900, ctx2.currentTime + dur);
+          bp.Q.value = 1.2;
+          src.connect(bp);
+          bp.connect(gain);
+          gain.gain.setValueAtTime(G.masterVolume * 0.7, ctx2.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + dur);
+          src.start();
+          break;
+        }
+        case 'ui-click': {
+          // Soft sine tick
           const osc = ctx2.createOscillator();
-          osc.frequency.setValueAtTime(800, ctx2.currentTime);
-          osc.frequency.exponentialRampToValueAtTime(200, ctx2.currentTime + 0.08);
-          gain.gain.setValueAtTime(G.masterVolume * 0.6, ctx2.currentTime);
-          gain.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + 0.08);
+          osc.type = 'sine';
+          osc.frequency.value = 680;
+          gain.gain.setValueAtTime(G.masterVolume * 0.12, ctx2.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + 0.055);
           osc.connect(gain);
           osc.start();
-          osc.stop(ctx2.currentTime + 0.1);
+          osc.stop(ctx2.currentTime + 0.055);
+          break;
+        }
+        case 'balloon': {
+          // Pop + air hiss
+          const osc = ctx2.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(900, ctx2.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(180, ctx2.currentTime + 0.09);
+          gain.gain.setValueAtTime(G.masterVolume * 0.55, ctx2.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + 0.09);
+          osc.connect(gain);
+          osc.start();
+          osc.stop(ctx2.currentTime + 0.09);
+          // Hiss tail
+          const hDur = 0.38;
+          const hBuf = ctx2.createBuffer(1, Math.floor(ctx2.sampleRate * hDur), ctx2.sampleRate);
+          const hData = hBuf.getChannelData(0);
+          for (let i = 0; i < hData.length; i++) hData[i] = (Math.random() * 2 - 1) * (1 - i / hData.length);
+          const hSrc = ctx2.createBufferSource();
+          hSrc.buffer = hBuf;
+          const hHp = ctx2.createBiquadFilter();
+          hHp.type = 'highpass';
+          hHp.frequency.value = 2200;
+          const hGain = ctx2.createGain();
+          hGain.gain.setValueAtTime(G.masterVolume * 0.22, ctx2.currentTime + 0.03);
+          hGain.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + hDur);
+          hSrc.connect(hHp);
+          hHp.connect(hGain);
+          hGain.connect(ctx2.destination);
+          hSrc.start(ctx2.currentTime + 0.03);
           break;
         }
         case 'buy': {
@@ -436,6 +823,228 @@ import {
           osc.connect(gain);
           osc.start();
           osc.stop(ctx2.currentTime + 0.15);
+          break;
+        }
+        case 'tick': {
+          // Minimal click for angle/power slider movement
+          const osc = ctx2.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.value = 520;
+          gain.gain.setValueAtTime(G.masterVolume * 0.07, ctx2.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + 0.030);
+          osc.connect(gain);
+          osc.start();
+          osc.stop(ctx2.currentTime + 0.030);
+          break;
+        }
+        case 'boing': {
+          // Springy wall bounce — fast sine with pitch sweep up then down
+          [340, 510].forEach((freq, i) => {
+            const osc = ctx2.createOscillator();
+            const g2  = ctx2.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, ctx2.currentTime + i * 0.012);
+            osc.frequency.linearRampToValueAtTime(freq * 1.6, ctx2.currentTime + i * 0.012 + 0.07);
+            osc.frequency.exponentialRampToValueAtTime(freq * 0.6, ctx2.currentTime + i * 0.012 + 0.22);
+            g2.gain.setValueAtTime(G.masterVolume * 0.45, ctx2.currentTime + i * 0.012);
+            g2.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + i * 0.012 + 0.22);
+            osc.connect(g2);
+            g2.connect(ctx2.destination);
+            osc.start(ctx2.currentTime + i * 0.012);
+            osc.stop(ctx2.currentTime + i * 0.012 + 0.22);
+          });
+          break;
+        }
+        case 'dud': {
+          // Soft metallic thunk — dud round that didn't explode
+          const dur = 0.18;
+          const bufSize = Math.floor(ctx2.sampleRate * dur);
+          const buf = ctx2.createBuffer(1, bufSize, ctx2.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < bufSize; i++)
+            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufSize, 3.5);
+          const src = ctx2.createBufferSource();
+          src.buffer = buf;
+          const bp = ctx2.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.value = 420;
+          bp.Q.value = 1.5;
+          src.connect(bp);
+          bp.connect(gain);
+          gain.gain.setValueAtTime(G.masterVolume * 0.5, ctx2.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + dur);
+          src.start();
+          // Soft thud sub
+          const th = ctx2.createOscillator();
+          const thG = ctx2.createGain();
+          th.type = 'sine';
+          th.frequency.setValueAtTime(130, ctx2.currentTime);
+          th.frequency.exponentialRampToValueAtTime(60, ctx2.currentTime + 0.12);
+          thG.gain.setValueAtTime(G.masterVolume * 0.3, ctx2.currentTime);
+          thG.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + 0.12);
+          th.connect(thG);
+          thG.connect(ctx2.destination);
+          th.start();
+          th.stop(ctx2.currentTime + 0.12);
+          break;
+        }
+        case 'mirv-split': {
+          // Sharp pop when MIRV breaks into sub-warheads
+          const osc = ctx2.createOscillator();
+          const g2  = ctx2.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(1800, ctx2.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(400, ctx2.currentTime + 0.065);
+          g2.gain.setValueAtTime(G.masterVolume * 0.55, ctx2.currentTime);
+          g2.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + 0.065);
+          osc.connect(g2);
+          g2.connect(ctx2.destination);
+          osc.start();
+          osc.stop(ctx2.currentTime + 0.065);
+          // Little noise burst
+          const nDur = 0.06;
+          const nBuf = ctx2.createBuffer(1, Math.floor(ctx2.sampleRate * nDur), ctx2.sampleRate);
+          const nData = nBuf.getChannelData(0);
+          for (let i = 0; i < nData.length; i++) nData[i] = (Math.random() * 2 - 1) * (1 - i / nData.length);
+          const nSrc = ctx2.createBufferSource();
+          nSrc.buffer = nBuf;
+          const nHp = ctx2.createBiquadFilter();
+          nHp.type = 'highpass';
+          nHp.frequency.value = 1800;
+          const nG = ctx2.createGain();
+          nG.gain.setValueAtTime(G.masterVolume * 0.3, ctx2.currentTime);
+          nG.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + nDur);
+          nSrc.connect(nHp);
+          nHp.connect(nG);
+          nG.connect(ctx2.destination);
+          nSrc.start();
+          break;
+        }
+        case 'pour': {
+          // Liquid pouring — bandpass noise with a slight gurgle
+          const dur = 1.4;
+          const bufSize = Math.floor(ctx2.sampleRate * dur);
+          const buf = ctx2.createBuffer(1, bufSize, ctx2.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < bufSize; i++) {
+            // Modulate amplitude slightly for a "glug" texture
+            const glug = 0.75 + 0.25 * Math.sin(i / ctx2.sampleRate * Math.PI * 14);
+            data[i] = (Math.random() * 2 - 1) * glug * Math.min(1, (1 - i / bufSize) * 4);
+          }
+          const src = ctx2.createBufferSource();
+          src.buffer = buf;
+          const bp = ctx2.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(600, ctx2.currentTime);
+          bp.frequency.exponentialRampToValueAtTime(300, ctx2.currentTime + dur);
+          bp.Q.value = 1.4;
+          src.connect(bp);
+          bp.connect(gain);
+          gain.gain.setValueAtTime(G.masterVolume * 0.55, ctx2.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + dur);
+          src.start();
+          break;
+        }
+        case 'crackle': {
+          // Napalm crackling fire — sparse highpass noise pops over 1.8s
+          const dur = 1.8;
+          const bufSize = Math.floor(ctx2.sampleRate * dur);
+          const buf = ctx2.createBuffer(1, bufSize, ctx2.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < bufSize; i++) {
+            // Sparse crackle: random pops with exponential overall fade
+            data[i] = (Math.random() < 0.04 ? (Math.random() * 2 - 1) * 2 : (Math.random() * 2 - 1) * 0.08)
+                      * Math.pow(1 - i / bufSize, 0.8);
+          }
+          const src = ctx2.createBufferSource();
+          src.buffer = buf;
+          const hp = ctx2.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.value = 1200;
+          src.connect(hp);
+          hp.connect(gain);
+          gain.gain.setValueAtTime(G.masterVolume * 0.5, ctx2.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + dur);
+          src.start();
+          break;
+        }
+        case 'digger': {
+          // Muffled underground explosion — deeper and more thuddy than 'explosion'
+          const dur = 0.9;
+          const bufSize = Math.floor(ctx2.sampleRate * dur);
+          const buf = ctx2.createBuffer(1, bufSize, ctx2.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < bufSize; i++)
+            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufSize, 1.2);
+          const src = ctx2.createBufferSource();
+          src.buffer = buf;
+          const lp = ctx2.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.setValueAtTime(280, ctx2.currentTime);
+          lp.frequency.exponentialRampToValueAtTime(80, ctx2.currentTime + dur);
+          lp.Q.value = 2.5;
+          src.connect(lp);
+          lp.connect(gain);
+          gain.gain.setValueAtTime(G.masterVolume * 1.2, ctx2.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + dur);
+          src.start();
+          // Deep sub-thump with distortion-like second harmonic
+          [32, 64].forEach((freq, i) => {
+            const sub = ctx2.createOscillator();
+            const subG2 = ctx2.createGain();
+            sub.type = 'sine';
+            sub.frequency.setValueAtTime(freq, ctx2.currentTime);
+            sub.frequency.exponentialRampToValueAtTime(freq * 0.4, ctx2.currentTime + 0.4);
+            subG2.gain.setValueAtTime(G.masterVolume * (i === 0 ? 0.9 : 0.4), ctx2.currentTime);
+            subG2.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + 0.4);
+            sub.connect(subG2);
+            subG2.connect(ctx2.destination);
+            sub.start();
+            sub.stop(ctx2.currentTime + 0.4);
+          });
+          break;
+        }
+        case 'plane-motor': {
+          // Handled by continuous _planeMotorStart/_planeMotorStop in entities.js — no-op here.
+          break;
+        }
+        case 'shield-up': {
+          // Powering-up hum — low sine rises in pitch over 0.6s, slight variation per shield id
+          // scale is used as a seed for the pitch variation (hash the shield id string)
+          let pitchMult = 1.0;
+          if (typeof scale === 'string') {
+            let h = 0;
+            for (let i = 0; i < scale.length; i++) h = (h * 31 + scale.charCodeAt(i)) & 0xffff;
+            pitchMult = 0.85 + (h % 100) / 330; // 0.85 – 1.15
+          }
+          const dur = 0.65;
+          const baseFreq = 110 * pitchMult;
+          const topFreq  = 480 * pitchMult;
+          const osc = ctx2.createOscillator();
+          const g2  = ctx2.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(baseFreq, ctx2.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(topFreq, ctx2.currentTime + dur);
+          g2.gain.setValueAtTime(0.001, ctx2.currentTime);
+          g2.gain.linearRampToValueAtTime(G.masterVolume * 0.55, ctx2.currentTime + dur * 0.3);
+          g2.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + dur);
+          osc.connect(g2);
+          g2.connect(ctx2.destination);
+          osc.start();
+          osc.stop(ctx2.currentTime + dur);
+          // Shimmer layer
+          const osc2 = ctx2.createOscillator();
+          const g3   = ctx2.createGain();
+          osc2.type = 'triangle';
+          osc2.frequency.setValueAtTime(baseFreq * 2.01, ctx2.currentTime);
+          osc2.frequency.exponentialRampToValueAtTime(topFreq * 2.01, ctx2.currentTime + dur);
+          g3.gain.setValueAtTime(0.001, ctx2.currentTime);
+          g3.gain.linearRampToValueAtTime(G.masterVolume * 0.2, ctx2.currentTime + dur * 0.3);
+          g3.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + dur);
+          osc2.connect(g3);
+          g3.connect(ctx2.destination);
+          osc2.start();
+          osc2.stop(ctx2.currentTime + dur);
           break;
         }
         case 'nuke':
@@ -495,15 +1104,35 @@ import {
     buildMenu();
     document.getElementById('start-btn').addEventListener('click', startGame);
 
-    // Environment preset selector
+    // Environment preset selector — factory presets, user presets, and Custom
+    refreshEnvDropdown();
     document.getElementById('opt-environment').addEventListener('change', e => {
-      if (e.target.value !== 'custom' && e.target.value !== 'random') {
-        applyEnvironmentPreset(e.target.value);
+      const val = e.target.value;
+      if (val.startsWith('custom-preset:')) {
+        const name = val.slice('custom-preset:'.length);
+        const preset = loadCustomPresets().find(p => p.name === name);
+        if (preset) applyCustomPreset(preset);
+      } else if (val !== 'custom' && val !== 'random') {
+        applyEnvironmentPreset(val);
       }
     });
 
+    // Preset save/edit buttons in Advanced Settings
+    document.getElementById('preset-save-btn').addEventListener('click', openSavePresetModal);
+    document.getElementById('preset-edit-btn').addEventListener('click', openEditPresetsModal);
+    // Save modal controls
+    document.getElementById('preset-save-close-btn').addEventListener('click', closeSavePresetModal);
+    document.getElementById('preset-save-cancel-btn').addEventListener('click', closeSavePresetModal);
+    document.getElementById('preset-save-confirm-btn').addEventListener('click', commitSavePreset);
+    document.getElementById('preset-save-name').addEventListener('keydown', e => {
+      if (e.key === 'Enter') commitSavePreset();
+      if (e.key === 'Escape') closeSavePresetModal();
+    });
+    // Edit modal controls
+    document.getElementById('preset-edit-close-btn').addEventListener('click', closeEditPresetsModal);
+
     // Wind preset → populate min/max; editing min/max → switch to Custom
-    const WIND_PRESETS = { none: [0,0], mild: [0,30], strong: [10,60], gale: [30,100] };
+    const WIND_PRESETS = { none: [0,0], mild: [0,25], strong: [25,60], gale: [50,100] };
     document.getElementById('opt-wind-preset').addEventListener('change', e => {
       const p = WIND_PRESETS[e.target.value];
       if (p) {
@@ -548,27 +1177,58 @@ import {
       if (G.state !== 'AIM') return;
       const player = G.players[G.activeIdx];
       if (!player || player.aiType) return;
+      playSound('ui-click');
       openEquipmentOverlay(player);
     });
     document.getElementById('equipment-close-btn').addEventListener('click', () => {
+      playSound('ui-click');
       document.getElementById('equipment-overlay').classList.add('hidden');
+      resumeGame();
+    });
+    document.getElementById('equipment-help-btn').addEventListener('click', () => {
+      playSound('ui-click');
+      document.getElementById('equipment-overlay').classList.add('hidden');
+      openHelp('controls');
     });
     document.getElementById('passive-equip-close-btn')?.addEventListener('click', () => {
       document.getElementById('passive-equip-overlay').classList.add('hidden');
+      resumeGame();
     });
     document.getElementById('shop-btn').addEventListener('click', () => {
       if (G.state !== 'AIM') return;
       const player = G.players[G.activeIdx];
       if (!player || player.aiType) return;
+      playSound('ui-click');
       openShopForPlayer(player);
     });
-    document.getElementById('surrender-btn').addEventListener('click', onSurrender);
-    document.getElementById('surrender-confirm').addEventListener('click', () => {
-      document.getElementById('surrender-dialog').classList.add('hidden');
-      executeSurrender();
+    // surrender-btn removed from HUD (#268); Options accessible via O/S key and top bar
+    document.getElementById('surrender-btn')?.addEventListener('click', openOptionsModal);
+
+    // ── Options modal ─────────────────────────────────────────────────────────
+    document.getElementById('options-close-btn').addEventListener('click', closeOptionsModal);
+    document.getElementById('opt-skip-turn').addEventListener('click', () => {
+      closeOptionsModal();
+      skipTurn();
     });
-    document.getElementById('surrender-cancel').addEventListener('click', () => {
-      document.getElementById('surrender-dialog').classList.add('hidden');
+    document.getElementById('opt-self-destruct').addEventListener('click', () => {
+      closeOptionsModal();
+      executeSurrender(false);   // partial — just active tank
+    });
+    document.getElementById('opt-surrender-team').addEventListener('click', () => {
+      closeOptionsModal();
+      executeSurrender(true);    // full team surrender
+    });
+    document.getElementById('opt-quit-game').addEventListener('click', () => {
+      closeOptionsModal();
+      // Execute quit (same logic as old quit-confirm)
+      document.getElementById('top-bar').classList.add('invisible');
+      document.getElementById('hud').classList.add('invisible');
+      ['round-end-overlay','shop-overlay','equipment-overlay','passive-equip-overlay',
+       'settings-overlay'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
+      G.state = 'MENU';
+      G.players = [];
+      resumeGame();
+      document.getElementById('menu-overlay').classList.remove('hidden');
     });
 
     // ── Shop item info panel (event delegation on #shop-items) ────────────
@@ -586,11 +1246,16 @@ import {
 
     // ── Battle Log / Scoreboard ────────────────────────────────────────────
     document.getElementById('log-btn').addEventListener('click', () => {
-      if (G.state === 'MENU') return;
+      if (G.state === 'MENU' || G.state === 'FIRE') return;
       openBattleLog('scoreboard');
     });
     document.getElementById('log-close-btn').addEventListener('click', () => {
+      if (G.battleOver) {
+        endGameFromScoreboard();
+        return;
+      }
       document.getElementById('log-overlay').classList.add('hidden');
+      resumeGame();
     });
     document.querySelectorAll('.log-tab').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -615,14 +1280,13 @@ import {
 
     // ── Quit Battle ────────────────────────────────────────────────────────
     document.getElementById('quit-battle-btn').addEventListener('click', () => {
-      if (G.state === 'MENU') return;
-      document.getElementById('quit-dialog').classList.remove('hidden');
+      if (G.state === 'MENU' || G.state === 'FIRE') return;
+      openOptionsModal();
     });
-    document.getElementById('quit-cancel').addEventListener('click', () => {
-      document.getElementById('quit-dialog').classList.add('hidden');
-    });
-    document.getElementById('quit-confirm').addEventListener('click', () => {
-      document.getElementById('quit-dialog').classList.add('hidden');
+    // Legacy quit-dialog buttons (empty divs now — no-op guard)
+    document.getElementById('quit-cancel')?.addEventListener('click', closeOptionsModal);
+    document.getElementById('quit-confirm')?.addEventListener('click', () => {
+      closeOptionsModal();
       // Hide all battle overlays and return to menu without recording a winner
       document.getElementById('top-bar').classList.add('invisible');
       document.getElementById('hud').classList.add('invisible');
@@ -630,7 +1294,6 @@ import {
       document.getElementById('shop-overlay').classList.add('hidden');
       document.getElementById('equipment-overlay').classList.add('hidden');
       document.getElementById('passive-equip-overlay').classList.add('hidden');
-      document.getElementById('surrender-dialog').classList.add('hidden');
       document.getElementById('settings-overlay').classList.add('hidden');
       G.state = 'MENU';
       G.players = [];
@@ -671,12 +1334,23 @@ import {
       }
       document.getElementById('power-value').textContent = e.target.value;
     });
+    // Tick sound on integer-value slider changes
+    let _lastAngleTick = -1, _lastPowerTick = -1;
+    document.getElementById('angle').addEventListener('input', e => {
+      const v = parseInt(e.target.value, 10);
+      if (v !== _lastAngleTick) { _lastAngleTick = v; playSound('tick'); }
+    });
+    document.getElementById('power').addEventListener('input', e => {
+      const v = parseInt(e.target.value, 10);
+      if (v !== _lastPowerTick) { _lastPowerTick = v; playSound('tick'); }
+    });
     document.getElementById('angle-indicator').addEventListener('click', flipAimDir);
     document.addEventListener('keydown', onKeyDown);
     document.addEventListener('keyup', e => {
       if (e.key === 'Shift') {
         G.shiftHeld        = false;
         G.shiftReleaseTime = Date.now();
+        document.getElementById('hud').classList.remove('shift-active');
       }
     });
 
@@ -710,6 +1384,7 @@ import {
       ov.classList.remove('slide-in');
       setTimeout(() => ov.classList.add('hidden'), 450);
       closeWeaponInfo();
+      resumeGame();
     });
     document.getElementById('weapon-info-close').addEventListener('click', closeWeaponInfo);
 
@@ -795,12 +1470,22 @@ import {
       updateParticles();
       updateClouds();
       updateBalloons();
+      updateDropCrates();
+      // Check if alien laser killed the last remaining enemy — #239
+      if (G.needsVictoryCheck) {
+        G.needsVictoryCheck = false;
+        const living = G.players.filter(p => p.alive);
+        if (living.length <= 1 && G.state === 'AIM') {
+          endRound(living[0] || null);
+        }
+      }
       if (G.state === 'DROPPING') {
         updateDroppers();
         redraw();
       } else if (G.state === 'AIM' || G.state === 'BOMBING') {
         redraw();
       }
+      drawWindsock();
       G.gameLoopId = requestAnimationFrame(loop);
     })();
   }
@@ -808,6 +1493,33 @@ import {
   function stopGameLoop() {
     if (G.gameLoopId) { cancelAnimationFrame(G.gameLoopId); G.gameLoopId = null; }
   }
+
+  // ── Options modal ────────────────────────────────────────────────────────
+  function openOptionsModal() {
+    if (G.state === 'MENU' || G.state === 'FIRE') return;
+    document.getElementById('options-modal').classList.remove('hidden');
+    pauseGame();
+  }
+
+  function closeOptionsModal() {
+    document.getElementById('options-modal').classList.add('hidden');
+    resumeGame();
+  }
+
+  // ── Pause / resume (called by dialog open/close hooks) ───────────────────
+  // Clouds, balloons, and particles short-circuit when G.paused is true.
+  // The render loop keeps running so the frozen world stays visible behind overlays.
+  function pauseGame() {
+    G.paused = true;
+    // Stop continuous plane motor sounds while paused
+    if (G.balloons) G.balloons.forEach(b => {
+      if (b.type === 'plane' && b._motorNodes) {
+        try { b._motorNodes.engine.stop(); b._motorNodes.noise.stop(); b._motorNodes.lfo.stop(); } catch (_) {}
+        b._motorNodes = null;   // null so _planeMotorStart restarts on resume
+      }
+    });
+  }
+  function resumeGame() { G.paused = false; }  // plane motor auto-restarts next update frame
 
   // ── Aim helpers ───────────────────────────────────────────────────────────
   // Bidirectional slider: value 1 (hard left) = firing left, value 90 = straight up,
@@ -820,7 +1532,62 @@ import {
     document.getElementById('angle').value = 180 - G.aimInternal;  // map to slider position
     document.getElementById('angle-dir-l').classList.toggle('active', G.aimDir === 'L');
     document.getElementById('angle-dir-r').classList.toggle('active', G.aimDir === 'R');
+    drawAngleArc();
     redraw();
+  }
+
+  function drawAngleArc() {
+    const arcCanvas = document.getElementById('angle-arc');
+    if (!arcCanvas) return;
+    const ac = arcCanvas.getContext('2d');
+    const W = arcCanvas.width, H = arcCanvas.height;
+    ac.clearRect(0, 0, W, H);
+
+    const cx = W / 2;
+    const cy = H - 2;        // origin at bottom centre
+    const R  = H - 4;        // radius fills the height
+
+    const player = G.players[G.activeIdx];
+    const colour = player ? player.colour : '#4a9eff';
+
+    // Background arc (full hemisphere)
+    ac.beginPath();
+    ac.arc(cx, cy, R, Math.PI, 0, false);  // 180°→0° (left→right)
+    ac.strokeStyle = 'rgba(255,255,255,0.15)';
+    ac.lineWidth = 2;
+    ac.stroke();
+
+    // Tick marks every 30°
+    for (let deg = 0; deg <= 180; deg += 30) {
+      const rad  = deg * Math.PI / 180;
+      const tx   = cx + Math.cos(rad) * R;
+      const ty   = cy - Math.sin(rad) * R;
+      const tx2  = cx + Math.cos(rad) * (R - (deg % 90 === 0 ? 7 : 4));
+      const ty2  = cy - Math.sin(rad) * (R - (deg % 90 === 0 ? 7 : 4));
+      ac.beginPath();
+      ac.moveTo(tx, ty);
+      ac.lineTo(tx2, ty2);
+      ac.strokeStyle = deg % 90 === 0 ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.25)';
+      ac.lineWidth = deg % 90 === 0 ? 1.5 : 1;
+      ac.stroke();
+    }
+
+    // Current angle pointer
+    const aimRad = G.aimInternal * Math.PI / 180;
+    const px = cx + Math.cos(aimRad) * R;
+    const py = cy - Math.sin(aimRad) * R;
+    // Line from origin
+    ac.beginPath();
+    ac.moveTo(cx, cy);
+    ac.lineTo(px, py);
+    ac.strokeStyle = colour;
+    ac.lineWidth = 2;
+    ac.stroke();
+    // Dot at tip
+    ac.beginPath();
+    ac.arc(px, py, 3, 0, Math.PI * 2);
+    ac.fillStyle = colour;
+    ac.fill();
   }
 
   function flipAimDir() {
@@ -840,6 +1607,7 @@ import {
     if (e.key === 'Shift') {
       G.shiftHeld        = true;
       G.shiftReleaseTime = null;
+      document.getElementById('hud').classList.add('shift-active');
       return;
     }
     if (G.state !== 'AIM') return;
@@ -860,7 +1628,7 @@ import {
         return;
       } else if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        endFuelMove();
+        endFuelMove(G.players[G.activeIdx]);
         return;
       }
       return; // block other keys during fuel move
@@ -869,34 +1637,39 @@ import {
     // Block letter shortcuts when typing in an input or when a modal overlay is open
     const isTyping = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
     const isOverlayOpen = ['settings-overlay', 'surrender-dialog', 'shop-overlay',
-      'equipment-overlay', 'help-overlay', 'passive-equip-overlay', 'weapon-info-panel']
+      'equipment-overlay', 'help-overlay', 'passive-equip-overlay', 'weapon-info-panel',
+      'options-modal']
       .some(id => !document.getElementById(id)?.classList.contains('hidden'));
 
     if (e.key === 'ArrowLeft') {
       e.preventDefault();
       G.aimInternal = Math.min(179, G.aimInternal + 1);
       updateAimDisplay();
+      playSound('tick');
     } else if (e.key === 'ArrowRight') {
       e.preventDefault();
       G.aimInternal = Math.max(1, G.aimInternal - 1);
       updateAimDisplay();
+      playSound('tick');
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       const el = document.getElementById('power');
       const maxPower = Math.max(20, G.players[G.activeIdx].hp);
       el.value = Math.min(maxPower, parseInt(el.value, 10) + 1);
       document.getElementById('power-value').textContent = el.value;
+      playSound('tick');
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
       const el = document.getElementById('power');
       el.value = Math.max(1, parseInt(el.value, 10) - 1);
       document.getElementById('power-value').textContent = el.value;
+      playSound('tick');
     } else if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
       onFire();
     } else if (e.key === 'Tab') {
       e.preventDefault();
-      cycleTank(e.shiftKey ? -1 : 1);
+      cycleTank(e.shiftKey ? 1 : -1);
     } else if (!isTyping && !isOverlayOpen) {
       const player = G.players[G.activeIdx];
       if (!player || player.aiType) return;
@@ -910,14 +1683,23 @@ import {
         openEquipmentOverlay(player);
       } else if (k === 's' || k === 'S') {
         e.preventDefault();
-        openBattleLog();
+        openOptionsModal();
+      } else if (k === 'b' || k === 'B') {
+        e.preventDefault();
+        openBattleLog('scoreboard');
+      } else if (k === 't' || k === 'T') {
+        e.preventDefault();
+        openSettingsPanel();
+      } else if (k === 'o' || k === 'O') {
+        e.preventDefault();
+        openOptionsModal();
       } else if (k === 'h' || k === 'H' || k === '?') {
         e.preventDefault();
         openHelp();
       } else if (k === ']' || k === 'w' || k === 'W') {
         e.preventDefault();
         cycleWeapon(1);
-      } else if (k === '[' || k === 'q' || k === 'Q') {
+      } else if (k === '[') {
         e.preventDefault();
         cycleWeapon(-1);
       } else if (k === 'f' || k === 'F') {
@@ -972,6 +1754,9 @@ import {
     powerEl.value = newTank.power || 50;
     document.getElementById('power-value').textContent = powerEl.value;
 
+    // Reset power cap to the new tank's HP (#263: cap must be per-tank, not per-player)
+    updatePowerCap(p);
+
     // Restore weapon selection
     const weaponSel = document.getElementById('weapon-select');
     if (newTank.weaponId && weaponSel.querySelector(`option[value="${newTank.weaponId}"]`)) {
@@ -979,6 +1764,20 @@ import {
     } else {
       weaponSel.value = 'baby-missile';
     }
+
+    // Update bottom stripe: tank name and HP for the newly selected tank
+    const nameEl = document.getElementById('player-name');
+    if (nameEl) {
+      nameEl.textContent = newTank.name || p.name;
+      nameEl.style.color = p.colour;
+    }
+    const hp = newTank.hp;
+    const hpEl = document.getElementById('player-health');
+    if (hpEl) hpEl.textContent = `HP ${hp}`;
+    const hpPct = Math.max(0, Math.min(100, hp));
+    const hpColour = hpPct >= 60 ? '#44cc44' : hpPct >= 30 ? '#ccaa00' : '#cc3333';
+    const hpBarEl = document.getElementById('player-healthbar');
+    if (hpBarEl) { hpBarEl.style.width = hpPct + '%'; hpBarEl.style.background = hpColour; }
 
     redraw();
   }
@@ -1200,7 +1999,7 @@ import {
         activeShieldId: null,
         burning:       false,
         // ── Multi-tank roster ──
-        tankRoster:    [{ x: 0, y: 0, hp: 100, alive: true, angle: 90, power: 50, weaponId: 'baby-missile' }],
+        tankRoster:    [{ x: 0, y: 0, hp: 100, alive: true, angle: 90, power: 50, weaponId: 'baby-missile', shieldStrength: 0, activeShieldId: null, shield: 0 }],
         activeTankIdx: 0,
       };
       // Convenience getters/setters that delegate to the active tank in the roster
@@ -1303,6 +2102,7 @@ import {
   function openBattleLog(tab) {
     const overlay = document.getElementById('log-overlay');
     overlay.classList.remove('hidden');
+    pauseGame();
     document.getElementById('log-battle-title').textContent = G.battleName || 'Battle Log';
     const sub = document.getElementById('log-subtitle');
     if (sub) sub.textContent = tab === 'scoreboard' ? 'Scoreboard' : 'Battle Log';
@@ -1321,13 +2121,15 @@ import {
       const sorted = G.players.slice().sort((a, b) => b.score - a.score);
       let html = `<table class="scoreboard-table">
         <thead><tr>
-          <th>Team</th><th>Score</th><th>Rewards</th><th>Cash</th><th>Tanks</th><th>Alive</th>
+          <th>#</th><th>Team</th><th>Score</th><th>Rewards</th><th>Cash</th><th>Tanks</th><th>Alive</th>
         </tr></thead><tbody>`;
-      sorted.forEach(p => {
+      sorted.forEach((p, rank) => {
         const alive = p.tankRoster.filter(t => t.alive && t.hp > 0).length;
         const total = p.tankRoster.length;
         const rewards = p.totalRewards || 0;
+        const rankLabel = rank === 0 ? '🥇' : rank === 1 ? '🥈' : rank === 2 ? '🥉' : (rank + 1);
         html += `<tr>
+          <td style="text-align:center">${rankLabel}</td>
           <td style="color:${p.colour};font-weight:bold">${p.name}</td>
           <td>${p.score}</td>
           <td>$${rewards.toLocaleString()}</td>
@@ -1369,12 +2171,13 @@ import {
     const date = new Date().toLocaleString();
     let md = `# ${G.battleName || 'Battle'}\n\n*${date}*\n\n`;
 
-    // Final scoreboard
+    // Final scoreboard — sorted by score, with rank column
     md += '## Final Scoreboard\n\n';
-    md += '| Player | Score | Kills | Cash |\n|---|---|---|---|\n';
-    G.players.forEach(p => {
+    md += '| Rank | Player | Score | Kills | Cash |\n|---|---|---|---|---|\n';
+    const sbSorted = G.players.slice().sort((a, b) => b.score - a.score);
+    sbSorted.forEach((p, rank) => {
       const kills = G.battleLog.filter(e => e.type === 'kill' && e.killerLabel && e.killerLabel.startsWith(p.name)).length;
-      md += `| ${p.name} | ${p.score} | ${kills} | $${p.cash} |\n`;
+      md += `| ${rank + 1} | ${p.name} | ${p.score} | ${kills} | $${p.cash} |\n`;
     });
 
     // Battle log
@@ -1419,6 +2222,8 @@ import {
     }
     initParticles();
     G.balloons        = [];
+    G.nextCraftSpawnAt = 0;         // first craft of each round appears promptly (#273)
+    G.dropCrates      = [];
     G.floatingMessages = [];
 
     // Build tank rosters for each living player
@@ -1433,10 +2238,12 @@ import {
           power:    prevRoster[si]?.power    ?? 50,
           weaponId: prevRoster[si]?.weaponId || 'baby-missile',
           name: (p.tankNames && p.tankNames[si]) || `Tank ${si + 1}`,
+          // Per-tank shield — persists across rounds (#271)
+          shieldStrength: prevRoster[si]?.shieldStrength ?? 0,
+          activeShieldId: prevRoster[si]?.activeShieldId ?? null,
+          shield:         prevRoster[si]?.shieldStrength ?? 0,
         }));
         p.activeTankIdx = 0;
-        // Do NOT reset shieldStrength/activeShieldId — shields persist across rounds.
-        p.shield = p.shieldStrength || 0;   // keep renderer compat
         p.deflector = false; p.burning = false; p._deathProcessed = false;
       } else {
         p.tankRoster = [{ x: 0, y: 0, hp: 0, alive: false, angle: 90, power: 50, weaponId: 'baby-missile', name: '—' }];
@@ -1575,8 +2382,10 @@ import {
     }
     const bnEl = document.getElementById('shop-battle-name');
     if (bnEl) bnEl.textContent = G.battleName || '';
+    pauseGame();
     Shop.open(player, () => {
       // After shop closes, re-show HUD
+      resumeGame();
       showHUD();
     }, (weaponId, qty) => {
       // Track purchases for price inflation
@@ -1779,48 +2588,40 @@ import {
     G.fscWeaponId     = null;
     document.getElementById('hud').classList.remove('invisible', 'inactive');
     const activeTankForName = player.tankRoster[player.activeTankIdx];
-    const tankNameSuffix = activeTankForName && activeTankForName.name ? ` · ${activeTankForName.name}` : '';
-    document.getElementById('player-name').textContent   = player.name + tankNameSuffix;
-    document.getElementById('player-health').textContent = `HP: ${player.hp}`;
-    document.getElementById('player-cash').textContent   = `$${player.cash}`;
-    document.getElementById('player-score').textContent  = `Score: ${player.score}`;
+    // #241: show tank name in team colour + HP only
+    const tankLabel = activeTankForName && activeTankForName.name
+      ? activeTankForName.name
+      : player.name;
+    const nameEl = document.getElementById('player-name');
+    nameEl.textContent = tankLabel;
+    nameEl.style.color = player.colour;
+    const hp = player.hp;
+    document.getElementById('player-health').textContent = `HP ${hp}`;
+    // Health bar: green > 60, yellow 30-60, red < 30
+    const hpPct = Math.max(0, Math.min(100, hp));
+    const hpColour = hpPct >= 60 ? '#44cc44' : hpPct >= 30 ? '#ccaa00' : '#cc3333';
+    const hpBarEl = document.getElementById('player-healthbar');
+    if (hpBarEl) { hpBarEl.style.width = hpPct + '%'; hpBarEl.style.background = hpColour; }
+    document.getElementById('player-cash').textContent   = '';
+    document.getElementById('player-score').textContent  = '';
     document.getElementById('turn-cycle-display').textContent = '';
-
-    // Life icons with kill history tooltips
-    const totalTanks = player.totalTanks || G.tanksPerPlayer;
-    if (totalTanks > 10) {
-      document.getElementById('player-lives').innerHTML =
-        `<span class="lives-count">${player.lives}/${totalTanks}</span>`;
-    } else {
-      const history = player.killHistory || [];
-      let livesHTML = '';
-      for (let i = 0; i < player.lives; i++) {
-        livesHTML += `<span class="life-icon alive" title="Alive">■</span>`;
-      }
-      const deadCount = totalTanks - player.lives;
-      for (let i = 0; i < deadCount; i++) {
-        const h = history[i];
-        let tip = 'Destroyed';
-        if (h) {
-          tip = h.tankName
-            ? `${h.tankName} — killed by ${h.killedBy} (Round ${h.inCycle})`
-            : `Killed by ${h.killedBy} in Round ${h.inCycle}`;
-        }
-        livesHTML += `<span class="life-icon dead" title="${tip}">✕</span>`;
-      }
-      document.getElementById('player-lives').innerHTML = livesHTML;
-    }
+    document.getElementById('player-lives').innerHTML = '';
 
     // Show/hide shop and equipment buttons based on AI status
     const shopBtn = document.getElementById('shop-btn');
     if (shopBtn) shopBtn.classList.toggle('hidden', !!player.aiType);
     const equipBtn = document.getElementById('use-equipment-btn');
     if (equipBtn) equipBtn.classList.toggle('hidden', !!player.aiType);
+    // Hide the Options button for all AI types (including practice-target)
+    const optBtn = document.getElementById('surrender-btn');
+    if (optBtn) optBtn.classList.toggle('hidden', !!player.aiType);
 
     updateWindDisplay();
     drawWindsock();
     G.labelShowTime    = Date.now();
+    G.shiftHeld        = false;
     G.shiftReleaseTime = null;
+    document.getElementById('hud').classList.remove('shift-active');
     populateWeaponSelect(player);
 
     // Restore aim from the active tank's per-tank memory
@@ -1842,14 +2643,33 @@ import {
       if (opt) sel.value = lastWeaponId;
     }
 
-    // Update top bar
+    // Update top bar and angle arc
     setTopBarVisible(true);
     updateTopBar();
+    drawAngleArc();
 
-    // AI takes its turn automatically after a short delay
-    if (player.aiType) {
+    // AI takes its turn automatically after a short delay;
+    // Practice Target always skips immediately.
+    if (player.aiType === 'practice-target') {
+      setTimeout(() => skipTurn(), 600);
+    } else if (player.aiType) {
       setTimeout(() => aiTakeTurn(player), 800);
     }
+  }
+
+  // ── Skip Turn ──────────────────────────────────────────────────────────────
+  function skipTurn() {
+    if (G.state !== 'AIM') return;
+    G.state = 'FIRE';
+    document.getElementById('hud').classList.add('inactive');
+    // Log the skip then advance to the next turn
+    logBattle('shot', {
+      playerName: G.players[G.activeIdx].name,
+      playerColour: G.players[G.activeIdx].colour,
+      weaponName: 'Skip',
+      angleDeg: 0, power: 0,
+    });
+    setTimeout(() => nextTurn(), 400);
   }
 
   // ── Top status bar ─────────────────────────────────────────────────────────
@@ -1857,42 +2677,56 @@ import {
     var topBar = document.getElementById('top-bar');
     if (!topBar) return;
 
-    document.getElementById('top-battle-name').textContent = G.battleName ? 'Battle: ' + G.battleName : '';
+    // #240: no "Battle:" prefix; round info only on the left
+    document.getElementById('top-battle-name').textContent = G.battleName || '';
     document.getElementById('top-round').textContent = 'Round ' + G.turnCycle;
-    document.getElementById('top-turn-cycle').textContent = G.turnCycle > 1 ? 'Cycle ' + G.turnCycle : '';
-    document.getElementById('top-kill-reward').textContent = 'Kills are worth: $' + (G.killReward || 1000).toLocaleString();
+    document.getElementById('top-turn-cycle').textContent = '';
+    document.getElementById('top-kill-reward').textContent = '';
 
+    // #240: centre shows only the active team — large name + tank icons + cash + score
     var centre = document.getElementById('top-bar-centre');
     centre.innerHTML = '';
-    G.players.forEach(function(p, i) {
-      var tile = document.createElement('div');
-      tile.className = 'top-player-tile' + (i === G.activeIdx ? ' active-player' : '');
+    var p = G.players[G.activeIdx];
+    if (!p) return;
 
-      var alive = p.tankRoster ? p.tankRoster.filter(t => t.alive && t.hp > 0).length : p.lives;
+    var alive = p.tankRoster ? p.tankRoster.filter(t => t.alive && t.hp > 0).length : p.lives;
+    var total = p.tankRoster ? p.tankRoster.length : (p.totalTanks || G.tanksPerPlayer);
 
-      var nameEl = document.createElement('span');
-      nameEl.className = 'tp-name';
-      nameEl.textContent = p.name.length > 12 ? p.name.slice(0, 12) + '\u2026' : p.name;
-      nameEl.style.color = p.colour;
+    // Tank icon string: filled square for alive, × for dead
+    var tankIcons = '';
+    if (total <= 12) {
+      for (var i = 0; i < alive; i++)       tankIcons += '\u25A0';
+      for (var i = alive; i < total; i++)   tankIcons += '\u00D7';
+    } else {
+      tankIcons = alive + '/' + total;
+    }
 
-      var tanksEl = document.createElement('span');
-      tanksEl.className = 'tp-stat';
-      tanksEl.textContent = '\uD83D\uDEE1 ' + alive;
+    var tile = document.createElement('div');
+    tile.className = 'top-player-tile active-player tp-active-team';
 
-      var cashEl = document.createElement('span');
-      cashEl.className = 'tp-stat';
-      cashEl.textContent = '$' + p.cash.toLocaleString();
+    var nameEl = document.createElement('span');
+    nameEl.className = 'tp-name tp-name-lg';
+    nameEl.textContent = p.name;
+    nameEl.style.color = p.colour;
 
-      var ptsEl = document.createElement('span');
-      ptsEl.className = 'tp-stat';
-      ptsEl.textContent = 'pts ' + p.score;
+    var iconsEl = document.createElement('span');
+    iconsEl.className = 'tp-tanks-icons';
+    iconsEl.textContent = tankIcons;
+    iconsEl.style.color = p.colour;
 
-      tile.appendChild(nameEl);
-      tile.appendChild(tanksEl);
-      tile.appendChild(cashEl);
-      tile.appendChild(ptsEl);
-      centre.appendChild(tile);
-    });
+    var cashEl = document.createElement('span');
+    cashEl.className = 'tp-stat tp-stat-lg';
+    cashEl.textContent = '$' + p.cash.toLocaleString();
+
+    var ptsEl = document.createElement('span');
+    ptsEl.className = 'tp-stat tp-stat-lg';
+    ptsEl.textContent = p.score + ' pts';
+
+    tile.appendChild(nameEl);
+    tile.appendChild(iconsEl);
+    tile.appendChild(cashEl);
+    tile.appendChild(ptsEl);
+    centre.appendChild(tile);
   }
 
   function setTopBarVisible(visible) {
@@ -2098,13 +2932,36 @@ import {
       const tipX   = tankX  + 17 * Math.cos(rad);
       const tipY   = pivotY - 17 * Math.sin(rad);
       if (tipY >= Terrain.groundAt(tipX)) {
-        onImpact(tipX, tipY, weapon, player);
+        onImpact(weapon, { x: tipX, y: tipY }, player, power);
         return;
       }
     }
 
     if (weapon.bounce) {
       animateBounceShot(player, angleDeg, power, weapon);
+      return;
+    }
+
+    // Tracer round: fire a harmless shot that leaves a persistent trail (#219)
+    if (weapon.tracer) {
+      const colour = player.colour || '#88ffcc';
+      const tracerPts = [];
+      Physics.simulate({
+        x: player.x, y: player.y - 11,
+        angleDeg, power,
+        wind: G.wind, gravity: G.gravity,
+        canvasWidth: G.canvas.width, canvasHeight: G.canvas.height,
+        onStep(px, py) {
+          tracerPts.push({ x: px, y: py });
+          if (py > G.canvas.height + 50) return false;
+          if (tracerPts.length > 8 && py >= Terrain.groundAt(px)) return false;
+        },
+      });
+      if (tracerPts.length) {
+        G.tracerTrails.push({ pts: tracerPts, colour, age: 0, maxAge: 900 });
+      }
+      // Animate the shot visually (no explosion — tracer has radius=0, damage=0)
+      animateShot(player, angleDeg, power, weapon);
       return;
     }
 
@@ -2115,10 +2972,16 @@ import {
       const hemR   = weapon.radius * (G.canvas.width / 1000);
       Terrain.carveHemisphere(px, baseY, hemR);
       G.activeMines = (G.activeMines || []).filter(mine => Math.hypot(mine.x - px, mine.y - baseY) >= hemR);
-      G.activeSweeps = G.activeSweeps || [];
       G.activeSweeps.push({ x: px, y: baseY, radiusPx: hemR, startTime: Date.now(), duration: 1200 });
+      playSound('sweep');
       snapTanksToTerrain();
-      setTimeout(nextTurn, 1300);
+      // Drive redraws for the sweep animation — game loop skips drawing during FIRE state
+      const sweepEnd = Date.now() + 1300;
+      (function sweepFrame() {
+        redraw();
+        if (Date.now() < sweepEnd) requestAnimationFrame(sweepFrame);
+        else nextTurn();
+      })();
       return;
     }
 
@@ -2349,9 +3212,9 @@ import {
 
     const nextBtn = document.getElementById('next-round-btn');
     if (matchOver) {
-      nextBtn.textContent = 'Back to Menu';
-      nextBtn.onclick = endGame;
-      // Record battle-end in log and auto-open log panel
+      // ── End-of-battle: modal scoreboard flow (#216) ──────────────────────
+      // Record the result in the log, then show the centred scoreboard modal.
+      // The round-end-overlay is NOT shown for the final battle.
       G.battleOver = true;
       const matchWinner = inMatch[0] || null;
       logEvent('battle-end', {
@@ -2359,13 +3222,17 @@ import {
           ? `${matchWinner.name} wins ${G.battleName}!`
           : `${G.battleName} ends with no survivors.`,
       });
-      setTimeout(() => openBattleLog('scoreboard'), 800);
+
+      // After a short pause, open the scoreboard modal in end-of-battle mode.
+      setTimeout(() => {
+        pauseGame();
+        openBattleLog('scoreboard');
+      }, 800);
     } else {
       nextBtn.textContent = 'Next Battle';
       nextBtn.onclick = () => { G.round++; startRound(); };
+      overlay.classList.remove('hidden');
     }
-
-    overlay.classList.remove('hidden');
   }
 
   const HISTORY_KEY = 'scorched-history';
@@ -2414,6 +3281,48 @@ import {
     G.state = 'MENU';
     stopGameLoop();
     randomizeTerrain(); // fresh name for next game
+  }
+
+  // Called when the scoreboard modal close button is clicked at end-of-battle.
+  // Fades to black (2 s), then fades the menu in (1 s).
+  function endGameFromScoreboard() {
+    saveMatchHistory();
+
+    // Close scoreboard modal
+    document.getElementById('log-overlay').classList.add('hidden');
+
+    // Fade to black
+    const fadeEl = document.getElementById('fade-overlay');
+    fadeEl.classList.add('fading-out');
+
+    setTimeout(() => {
+      // Hide all in-game UI
+      document.getElementById('hud').classList.add('invisible');
+      setTopBarVisible(false);
+      G.state = 'MENU';
+      stopGameLoop();
+      resumeGame();
+      randomizeTerrain();
+
+      // Show menu behind the black overlay, then fade the overlay away
+      const menuEl = document.getElementById('menu-overlay');
+      menuEl.style.opacity = '0';
+      menuEl.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        // Fade overlay out and menu in simultaneously
+        fadeEl.classList.remove('fading-out');   // triggers 2s fade-out (uses same transition)
+        fadeEl.style.transition = 'opacity 1s ease';
+        menuEl.style.transition = 'opacity 1s ease';
+        menuEl.style.opacity = '1';
+      });
+
+      setTimeout(() => {
+        // Clean up inline styles
+        fadeEl.style.transition = '';
+        menuEl.style.transition = '';
+        menuEl.style.opacity   = '';
+      }, 1200);
+    }, 2000);
   }
 
   // ── Mine burial check ───────────────────────────────────────────────────
@@ -2477,4 +3386,7 @@ export {
   checkMineProximity,
   updateAimDisplay,
   updatePowerCap,
+  pauseGame,
+  resumeGame,
+  skipTurn,
 };

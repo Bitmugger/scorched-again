@@ -336,7 +336,8 @@ export const ARCHETYPES = {
     berserker:  { label: 'Berserker',       fn: berserker },
     wrecker:    { label: 'Wrecker',         fn: wrecker },
     marksman:   { label: 'Marksman',        fn: marksman },
-    'random-cpu': { label: 'Random Computer', fn: null },
+    'random-cpu':       { label: 'Random Computer', fn: null },
+    'practice-target':  { label: 'Practice Target', fn: null },
   };
 
   const NEW_TYPES = ['grunt', 'ricochet', 'recruit', 'wildcard', 'berserker', 'wrecker', 'marksman'];

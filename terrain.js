@@ -12,6 +12,9 @@ let canvasHeight = 0;
 // Top 20% of canvas is always sky — terrain never intrudes above this line (#204).
 const TERRAIN_CEILING_FRAC = 0.20;
 
+// Bottom 20px of canvas are indestructible — explosions cannot carve below this floor (#266).
+const TERRAIN_FLOOR_PX = 20;
+
   // ── Shared helpers ────────────────────────────────────────────────────────
 
   // Smooth cosine bump centred at cx.
@@ -269,7 +272,7 @@ export function carve(cx, cy, radius) {
       if (dy2 < 0) continue;
       const arcBottom = cy + Math.sqrt(dy2);
       if (arcBottom > heights[x]) {
-        heights[x] = Math.min(arcBottom, canvasHeight * 0.95);
+        heights[x] = Math.min(arcBottom, canvasHeight - TERRAIN_FLOOR_PX);
       }
     }
   }
@@ -285,7 +288,7 @@ export function carveHemisphere(cx, baseY, radius) {
       if (dx * dx > r2) continue;
       // Only affect columns where terrain is above baseY (there is debris to clear)
       if (heights[x] < baseY) {
-        heights[x] = Math.min(baseY, canvasHeight * 0.95);
+        heights[x] = Math.min(baseY, canvasHeight - TERRAIN_FLOOR_PX);
       }
     }
   }
@@ -311,6 +314,15 @@ export function groundAt(x) {
     const xi = Math.round(x);
     if (xi < 0 || xi >= width) return canvasHeight;
     return heights[xi];
+  }
+
+// Terrain slope at x — rise per run in pixel units (positive = ground rises to the right).
+// Used by Betty relaunch angle computation.
+export function slopeAt(x) {
+    const xi = Math.round(x);
+    const h0 = heights[Math.max(0, xi - 1)] ?? canvasHeight;
+    const h1 = heights[Math.min(width - 1, xi + 1)] ?? canvasHeight;
+    return (h0 - h1) / 2;  // h decreases as ground rises (canvas Y)
   }
 
   // Raise terrain at column x by heightPx (simulate debris deposit).

@@ -120,6 +120,14 @@ export function start(canvas, weaponId) {
   // Mine state
   let demoMines = [];
 
+  // MIRV sub-warhead trails
+  let mirvTrails = [];    // [{ pts, idx, exploded }]
+  let mirvSplitDone = false;
+
+  // Sweep animation state (Debris Sweeper)
+  let sweepRadius = 0;
+  let sweepMaxR   = Math.min((weapon.radius || 32) * (W / 1000) * 1.6, 80);
+
   // Napalm / mud flow state
   let flowCells = [];      // { x, y, alpha, age }
   const FLOW_LIFE = 55;   // frames a cell shows
@@ -144,7 +152,40 @@ export function start(canvas, weaponId) {
     return pts;
   }
 
-  trailPts = computeTrail(currentAngle, currentPower);
+  // ── Bounce trail (for Bank Shot) ──────────────────────────────────────────
+  function computeBounceTrail(angleDeg, power) {
+    const DT = 0.1;
+    const MAX_SPEED_MS = 90;
+    const PX_PER_M = W / Physics.FIELD_WIDTH_M;
+    let xm = atkX / PX_PER_M;
+    let ym = (H - tankY_atk) / PX_PER_M;
+    const SPEED = MAX_SPEED_MS * power / 100;
+    const rad = angleDeg * Math.PI / 180;
+    let vx = Math.cos(rad) * SPEED;
+    let vy = Math.sin(rad) * SPEED;
+    const pts = [];
+    let bounces = 0;
+    for (let i = 0; i < 2000 && bounces <= 5; i++) {
+      vy -= GRAVITY * DT;
+      xm += vx * DT;
+      ym += vy * DT;
+      const cpx = xm * PX_PER_M;
+      const cpy = H - ym * PX_PER_M;
+      let bounced = false;
+      if (cpx < 0)  { xm = 0; vx =  Math.abs(vx); bounces++; bounced = true; }
+      else if (cpx > W) { xm = W / PX_PER_M; vx = -Math.abs(vx); bounces++; bounced = true; }
+      if (cpy < 0)  { ym = H / PX_PER_M; vy = -Math.abs(vy); bounces++; bounced = true; }
+      const fpx = xm * PX_PER_M;
+      const fpy = H - ym * PX_PER_M;
+      pts.push({ x: fpx, y: fpy, bounce: bounced });
+      if (fpy > H + 10) break;
+      if (i >= 8 && fpy >= groundAt(fpx)) break;
+    }
+    return pts;
+  }
+
+  trailPts = weapon.bounce ? computeBounceTrail(currentAngle, currentPower)
+                           : computeTrail(currentAngle, currentPower);
 
   // ── Rendering helpers ─────────────────────────────────────────────────────
 
@@ -337,7 +378,7 @@ export function start(canvas, weaponId) {
       const alpha = Math.min(1, d.r / d.maxR) * 0.75;
       ctx.fillStyle = `rgba(100, 80, 55, ${alpha})`;
       ctx.beginPath();
-      ctx.ellipse(d.x, groundY, d.r, d.r * 0.5, 0, Math.PI, 0); // upper half dome
+      ctx.ellipse(d.x, groundY, d.r, d.r * 0.55, 0, 0, Math.PI, true); // upper half dome
       ctx.fill();
       ctx.strokeStyle = `rgba(140, 110, 75, ${alpha})`;
       ctx.lineWidth = 1;
@@ -359,12 +400,16 @@ export function start(canvas, weaponId) {
       currentPower = findPower(baseAngle) || 50;
     }
 
-    trailPts = computeTrail(currentAngle, currentPower);
+    trailPts = weapon.bounce ? computeBounceTrail(currentAngle, currentPower)
+                             : computeTrail(currentAngle, currentPower);
     trailIdx  = 0;
     explosionAge = 0;
     flowCells = [];
     fillDomes = [];
-    shotPhase = 'flying';
+    mirvTrails = [];
+    mirvSplitDone = false;
+    sweepRadius = 0;
+    shotPhase = weapon.sweepHemi ? 'sweeping' : 'flying';
 
     if (weapon.mineField) {
       demoMines = [];
@@ -388,7 +433,7 @@ export function start(canvas, weaponId) {
 
   _timer = setTimeout(() => {
     _timer = null;
-    shotPhase = 'flying';
+    shotPhase = weapon.sweepHemi ? 'sweeping' : 'flying';
     tick();
   }, 400);
 
@@ -414,18 +459,63 @@ export function start(canvas, weaponId) {
     drawTank(atkX, tankY_atk, atkHp, true);
     drawTank(defX, tankY_def, defHp, false);
 
-    if (shotPhase === 'flying') {
+    if (shotPhase === 'sweeping') {
+      // Debris sweeper: in-place sweep at attacker position
+      sweepRadius += sweepMaxR / 30;
+      const prog = sweepRadius / sweepMaxR;
+      if (prog <= 1) {
+        ctx.save();
+        ctx.globalAlpha = 1 - prog;
+        ctx.strokeStyle = '#44ccff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(atkX, tankY_atk + TANK_H, sweepRadius, Math.PI, 0);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (sweepRadius >= sweepMaxR) {
+        shotPhase = 'pausing';
+        _raf = null;
+        _timer = setTimeout(() => { _timer = null; resetShot(); tick(); }, 1800);
+        return;
+      }
+    } else if (shotPhase === 'flying') {
       trailIdx = Math.min(trailIdx + TRAIL_SPEED, trailPts.length - 1);
       drawTrailSoFar(trailIdx);
       const pt = trailPts[trailIdx];
       drawShot(pt);
 
-      if (trailIdx >= trailPts.length - 1) {
+      // MIRV: split at apex
+      if (weapon.warheads && !mirvSplitDone && trailIdx > 3) {
+        const prev = trailPts[trailIdx - 1];
+        const curr = trailPts[trailIdx];
+        const atApex = prev && curr && prev.y > curr.y; // y decreasing = still rising
+        const pastApex = prev && curr && prev.y < curr.y; // y increasing = descending
+        if (pastApex && mirvTrails.length === 0) {
+          mirvSplitDone = true;
+          const nWarheads = Math.min(weapon.warheads || 3, 5);
+          const baseSpread = W * 0.08;
+          for (let w = 0; w < nWarheads; w++) {
+            const targetX = defX - baseSpread * (nWarheads - 1) / 2 + w * baseSpread + (Math.random() * 20 - 10);
+            const splitPts = [];
+            const sx = curr.x, sy = curr.y;
+            const dx = targetX - sx, dy = (terrainStrip[Math.round(Math.max(0, Math.min(W-1, targetX)))] || BASE_GROUND_Y) - sy;
+            const steps = Math.max(30, Math.abs(dx) + Math.abs(dy));
+            for (let s = 0; s <= steps; s++) {
+              const t = s / steps;
+              const arcY = sy + dy * t - Math.sin(t * Math.PI) * 40;
+              splitPts.push({ x: sx + dx * t, y: arcY });
+            }
+            mirvTrails.push({ pts: splitPts, idx: 0, exploded: false, x: 0, y: 0, age: 0 });
+          }
+          trailIdx = trailPts.length - 1; // skip rest of main trail
+        }
+      }
+
+      if (trailIdx >= trailPts.length - 1 && !weapon.warheads) {
         explosionX = pt ? pt.x : defX;
         explosionY = pt ? pt.y : (terrainStrip[defX] || BASE_GROUND_Y);
         explosionAge = 0;
-
-        // Deal direct damage
         if (weapon.damage) {
           const hitDist = Math.abs(explosionX - defX);
           if (hitDist < explosionRadius) {
@@ -433,6 +523,50 @@ export function start(canvas, weaponId) {
           }
         }
         shotPhase = 'exploding';
+      } else if (mirvSplitDone) {
+        // Draw MIRV sub-warheads
+        let allExploded = true;
+        mirvTrails.forEach(mt => {
+          if (!mt.exploded) {
+            mt.idx = Math.min(mt.idx + TRAIL_SPEED, mt.pts.length - 1);
+            const p = mt.pts[mt.idx];
+            ctx.fillStyle = '#ff8844';
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
+            ctx.fill();
+            if (mt.idx >= mt.pts.length - 1) {
+              mt.exploded = true;
+              mt.x = p.x; mt.y = p.y; mt.age = 0;
+              const dist = Math.abs(p.x - defX);
+              if (dist < explosionRadius * 1.5) {
+                defHp = Math.max(0, defHp - Math.round((weapon.damage || 40) * 0.7 * (1 - dist / (explosionRadius * 1.5))));
+              }
+            } else {
+              allExploded = false;
+            }
+          }
+        });
+        // Draw warhead explosions
+        mirvTrails.forEach(mt => {
+          if (mt.exploded && mt.age !== undefined) {
+            mt.age++;
+            if (mt.age < 20) {
+              const r = explosionRadius * 0.6 * (mt.age / 20);
+              const a = 1 - mt.age / 20;
+              ctx.strokeStyle = `rgba(255,160,50,${a})`;
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.arc(mt.x, mt.y, r, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+          }
+        });
+        if (allExploded && mirvTrails.every(mt => mt.age > 20)) {
+          shotPhase = 'pausing';
+          _raf = null;
+          _timer = setTimeout(() => { _timer = null; resetShot(); tick(); }, 2000);
+          return;
+        }
       }
     } else if (shotPhase === 'exploding') {
       drawTrailSoFar(trailPts.length);

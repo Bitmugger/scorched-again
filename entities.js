@@ -6,6 +6,173 @@
 import * as Physics from './physics.js';
 import * as Terrain from './terrain.js';
 import { G } from './state.js';
+import * as Weapons from './weapons.js';
+
+// ── Alien audio helpers (use G.audioCtx directly — can't import playSound from
+//    game.js without creating a circular dependency) ────────────────────────────
+
+function _alienThrum() {
+  if (!G.audioCtx || !G.masterVolume) return;
+  try {
+    const ctx = G.audioCtx;
+    const now = ctx.currentTime;
+    const vol = G.masterVolume * 0.15;
+    // Two pulses ("thrum … thrum") 290 ms apart, each a soft sine pair
+    [0, 0.29].forEach(offset => {
+      [78, 118].forEach(freq => {
+        const osc = ctx.createOscillator();
+        const g   = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + offset);
+        osc.frequency.setValueAtTime(freq * 1.07, now + offset + 0.11);
+        osc.frequency.setValueAtTime(freq,         now + offset + 0.24);
+        g.gain.setValueAtTime(0, now + offset);
+        g.gain.linearRampToValueAtTime(vol, now + offset + 0.05);
+        g.gain.setValueAtTime(vol,   now + offset + 0.14);
+        g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.28);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.28);
+      });
+    });
+  } catch (_) {}
+}
+
+function _alienLaser() {
+  if (!G.audioCtx || !G.masterVolume) return;
+  try {
+    const ctx = G.audioCtx;
+    const now = ctx.currentTime;
+    const vol = G.masterVolume * 0.07;
+    const dur = 0.42;
+    // Electric sweep: sawtooth through bandpass, pitched down
+    const osc    = ctx.createOscillator();
+    const filt   = ctx.createBiquadFilter();
+    const oscGain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(1900, now);
+    osc.frequency.exponentialRampToValueAtTime(260, now + dur);
+    filt.type = 'bandpass';
+    filt.frequency.setValueAtTime(1400, now);
+    filt.frequency.exponentialRampToValueAtTime(380, now + dur);
+    filt.Q.value = 2.2;
+    oscGain.gain.setValueAtTime(vol, now);
+    oscGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(filt);
+    filt.connect(oscGain);
+    oscGain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + dur);
+    // Noise crackle on top
+    const bufSize = Math.floor(ctx.sampleRate * dur * 0.4);
+    const buf     = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data    = buf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
+    const nSrc  = ctx.createBufferSource();
+    nSrc.buffer = buf;
+    const nHp   = ctx.createBiquadFilter();
+    nHp.type = 'highpass';
+    nHp.frequency.value = 2200;
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(vol * 0.35, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + dur * 0.4);
+    nSrc.connect(nHp);
+    nHp.connect(nGain);
+    nGain.connect(ctx.destination);
+    nSrc.start(now);
+  } catch (_) {}
+}
+
+// Return a safe craft Y: at least 30px above the highest terrain point, clamped to [minY, maxY] (#259).
+function _safeCraftY(minY, maxY) {
+  let maxTerrainY = G.canvas.height;
+  if (G.canvas.width > 0) {
+    for (let sx = 0; sx <= G.canvas.width; sx += 8) {
+      const gy = Terrain.groundAt(sx);
+      if (gy < maxTerrainY) maxTerrainY = gy;
+    }
+  }
+  const safeMin = Math.min(maxTerrainY - 30, maxY);
+  return Math.max(minY, Math.min(maxY, safeMin - Math.random() * (maxY - minY) * 0.3));
+}
+
+// Continuous plane motor: start once when plane enters float, stop when it leaves.
+// Using persistent oscillator + looping noise so there are no gaps or buzzer artefacts.
+function _planeMotorStart(b) {
+  if (!G.audioCtx || !G.masterVolume) return;
+  if (b._motorNodes) return; // already running
+  try {
+    const ctx = G.audioCtx;
+
+    // Sawtooth engine drone at 40 Hz — warm, distant prop sound
+    const engine = ctx.createOscillator();
+    engine.type = 'sawtooth';
+    engine.frequency.value = 40;
+
+    // Looping white-noise prop wash (2 s buffer)
+    const bufSize = ctx.sampleRate * 2;
+    const noiseBuf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const nd = noiseBuf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) nd[i] = Math.random() * 2 - 1;
+    const noise = ctx.createBufferSource();
+    noise.buffer = noiseBuf;
+    noise.loop = true;
+
+    // 150 Hz lowpass — muffles the harsh synth content, makes it sound distant
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 150;
+
+    // Very slow LFO (0.15 Hz) wobbles engine pitch by ±0.75 Hz — slight air-pocket feel
+    const lfo = ctx.createOscillator();
+    const lfoDepth = ctx.createGain();
+    lfo.frequency.value = 0.15;
+    lfoDepth.gain.value = 0.75;
+    lfo.connect(lfoDepth);
+    lfoDepth.connect(engine.frequency);
+
+    // Balance noise against engine
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.value = 0.35;
+
+    // Master — very quiet background ambience
+    const master = ctx.createGain();
+    master.gain.value = G.masterVolume * 0.022;
+
+    engine.connect(filter);
+    noise.connect(noiseGain);
+    noiseGain.connect(filter);
+    filter.connect(master);
+    master.connect(ctx.destination);
+
+    engine.start();
+    noise.start();
+    lfo.start();
+
+    b._motorNodes = { engine, noise, lfo };
+  } catch (_) {}
+}
+
+function _planeMotorStop(b) {
+  if (!b._motorNodes) return;
+  try {
+    b._motorNodes.engine.stop();
+    b._motorNodes.noise.stop();
+    b._motorNodes.lfo.stop();
+  } catch (_) {}
+  b._motorNodes = null;
+}
+
+// Colour schemes for plane passes — each entry: { body, accent }
+const PLANE_PALETTES = [
+  { body: '#d8e4f0', accent: '#1a4a8a' },  // white/blue
+  { body: '#f0d4d4', accent: '#c02020' },  // red/white
+  { body: '#f0e830', accent: '#505050' },  // yellow/grey
+  { body: '#ccdcb4', accent: '#304820' },  // green/cream
+  { body: '#f0d090', accent: '#c06010' },  // orange/cream
+  { body: '#8a9e70', accent: '#2a3820' },  // olive (original)
+];
 
 const BALLOON_PALETTES = [
   ['#e03020', '#f8f8f0'],           // red & white
@@ -41,7 +208,10 @@ function generateBannerText() {
 
 function maybeSpawnCraft() {
   if (!G.flyingCraftEnabled) return;
-  if (G.balloons.filter(b => b.state === 'float').length >= 1) return;
+  // Never overlap: no plane or alien already on screen or waiting to return (#254)
+  if (G.balloons.some(b => b.type === 'plane' || b.type === 'alien')) return;
+  // 1–3 minute spawn interval (#254)
+  if (Date.now() < G.nextCraftSpawnAt) return;
 
   // Determine eligible craft types based on background
   const eligible = [];
@@ -89,22 +259,32 @@ function maybeSpawnCraft() {
     const spawnX = dir > 0 ? -80 : G.canvas.width + 80;
     const banner = generateBannerText();
     const hasBanner = Math.random() >= 0.10;
+    const safeY = _safeCraftY(G.canvas.height * 0.08, G.canvas.height * 0.26);
+    const palette = PLANE_PALETTES[Math.floor(Math.random() * PLANE_PALETTES.length)];
+    const DROP_WEAPONS = ['baby-missile', 'roller-s', 'dirt-ball-s', 'mud-bomb-s', 'dirty-dan-1'];
+    const dropWeapon = DROP_WEAPONS[Math.floor(Math.random() * DROP_WEAPONS.length)];
+    const dropX = G.canvas.width * (0.2 + Math.random() * 0.6);
     G.balloons.push({
-      type: 'plane', x: spawnX, y: G.canvas.height * (0.08 + Math.random() * 0.18),
+      type: 'plane', x: spawnX, y: safeY,
       vy: 0, state: 'float', dir, speed: 1.8 + Math.random() * 0.6,
       hasBanner, bannerText: hasBanner ? banner.text : '',
       bannerTargetId: hasBanner ? banner.targetId : null,
-      looping: false, loopPhase: 0, loopTimer: 0,
-      nextLoopAt: Date.now() + 10000 + Math.random() * 20000,
+      palette, propAngle: 0,
+      pitchAngle: 0, pitchTarget: 0,
+      targetY: safeY, nextAltChangeAt: Date.now() + 6000 + Math.random() * 8000,
+      dropWeapon: hasBanner ? null : dropWeapon,
+      dropX: hasBanner ? null : dropX,
+      dropped: false,
     });
   } else if (type === 'alien') {
     const dir = Math.random() < 0.5 ? 1 : -1;
     const spawnX = dir > 0 ? -50 : G.canvas.width + 50;
+    const safeY = _safeCraftY(G.canvas.height * 0.06, G.canvas.height * 0.22);
     G.balloons.push({
-      type: 'alien', x: spawnX, y: G.canvas.height * (0.06 + Math.random() * 0.16),
+      type: 'alien', x: spawnX, y: safeY,
       vy: 0, state: 'float', dir, speed: 2.4 + Math.random() * 0.8,
-      sinePhase: Math.random() * Math.PI * 2, baseY: G.canvas.height * (0.06 + Math.random() * 0.16),
-      laserTimer: 0, laserActive: false, laserY: 0,
+      sinePhase: Math.random() * Math.PI * 2, baseY: safeY,
+      laserTimer: 0, laserActive: false, laserY: 0, thrumTimer: 0,
     });
   }
 }
@@ -113,14 +293,17 @@ function maybeSpawnCraft() {
 function maybeSpawnBalloon() { maybeSpawnCraft(); }
 
 function updateBalloons() {
-  // Age and cull floating messages each frame
+  // Age and cull floating messages each frame (runs even while paused)
   G.floatingMessages.forEach(m => m.age++);
   G.floatingMessages = G.floatingMessages.filter(m => m.age < m.maxAge);
 
-  if (!G.balloons.length) return;
+  if (G.paused || !G.balloons.length) return;
   const driftX = G.wind * 0.07;
 
   G.balloons.forEach(b => {
+    // Stop plane motor if the plane is no longer floating (shot down, waiting, etc.)
+    if (b.type === 'plane' && b._motorNodes && b.state !== 'float') _planeMotorStop(b);
+
     // Process waiting state first — must come before the 'float' guard below.
     if (b.state === 'waiting') {
       if (Date.now() > b.waitUntil) {
@@ -130,13 +313,24 @@ function updateBalloons() {
           const reverseChance = b.type === 'alien' ? 0.4 : 0.2;
           if (Math.random() < reverseChance) b.dir = -b.dir;
           b.x = b.dir > 0 ? -80 : G.canvas.width + 80;
+          // Re-enter at safe altitude (#259)
           if (b.type === 'plane') {
+            b.y = _safeCraftY(G.canvas.height * 0.08, G.canvas.height * 0.26);
             const banner = generateBannerText();
             b.hasBanner = Math.random() >= 0.10;
             b.bannerText = b.hasBanner ? banner.text : '';
             b.bannerTargetId = b.hasBanner ? banner.targetId : null;
-            b.looping = false;
-            b.nextLoopAt = Date.now() + 10000 + Math.random() * 20000;
+            b.palette = PLANE_PALETTES[Math.floor(Math.random() * PLANE_PALETTES.length)];
+            b.propAngle = 0;
+            b.pitchAngle = 0; b.pitchTarget = 0;
+            b.targetY = b.y; b.nextAltChangeAt = Date.now() + 6000 + Math.random() * 8000;
+            const DROP_WEAPONS = ['baby-missile', 'roller-s', 'dirt-ball-s', 'mud-bomb-s', 'dirty-dan-1'];
+            b.dropWeapon = b.hasBanner ? null : DROP_WEAPONS[Math.floor(Math.random() * DROP_WEAPONS.length)];
+            b.dropX = b.hasBanner ? null : G.canvas.width * (0.2 + Math.random() * 0.6);
+            b.dropped = false;
+          } else {
+            b.y = _safeCraftY(G.canvas.height * 0.06, G.canvas.height * 0.22);
+            b.baseY = b.y;
           }
         } else {
           // Balloon re-enters from the stored dir edge (calm-safe — no reliance on G.wind sign)
@@ -178,34 +372,66 @@ function updateBalloons() {
         b.waitUntil = Date.now() + 2000 + Math.random() * 3000;
       }
     } else if (b.type === 'plane') {
-      // Loop-de-loop for bannerless planes
-      if (!b.hasBanner && !b.looping && Date.now() > b.nextLoopAt) {
-        b.looping = true;
-        b.loopPhase = 0;
-      }
-      if (b.looping) {
-        b.loopPhase += 0.04;
-        b.x += b.dir * b.speed * Math.cos(b.loopPhase);
-        b.y += -b.speed * 1.5 * Math.sin(b.loopPhase);
-        if (b.loopPhase >= Math.PI * 2) {
-          b.looping = false;
-          b.nextLoopAt = Date.now() + 10000 + Math.random() * 20000;
+      // Start continuous motor sound as soon as audio context is available (no-op if already running)
+      _planeMotorStart(b);
+
+      // Propeller spin
+      b.propAngle = (b.propAngle || 0) + 0.35;
+
+      if (!b.hasBanner) {
+        // Occasional dive/climb (#260)
+        if (Date.now() > (b.nextAltChangeAt || 0)) {
+          const change = (Math.random() < 0.5 ? -1 : 1) * (40 + Math.random() * 80);
+          b.targetY = Math.max(G.canvas.height * 0.05, Math.min(G.canvas.height * 0.35, b.y + change));
+          b.nextAltChangeAt = Date.now() + 8000 + Math.random() * 12000;
+        }
+        // Ease toward targetY; tilt nose to match climb/dive direction
+        const dy = (b.targetY || b.y) - b.y;
+        if (Math.abs(dy) > 1) {
+          const spd = Math.min(Math.abs(dy), 1.2) * Math.sign(dy);
+          b.y += spd;
+          b.pitchTarget = -spd * 0.07;   // positive dy → nose down (pitch +); negative → nose up
+        } else {
+          b.targetY = b.y;
+          b.pitchTarget = 0;
+        }
+
+        // Weapon drop (#260): trigger once when plane passes dropX
+        if (!b.dropped && b.dropX !== null) {
+          const passed = (b.dir > 0 && b.x >= b.dropX) || (b.dir < 0 && b.x <= b.dropX);
+          if (passed) {
+            b.dropped = true;
+            if (!G.dropCrates) G.dropCrates = [];
+            G.dropCrates.push({ x: b.x, y: b.y + 10, vy: 0.4, weapon: b.dropWeapon });
+            G.floatingMessages.push({ text: 'SUPPLY DROP', x: b.x, y: b.y - 20, age: 0, maxAge: 50, colour: '#ffd700' });
+          }
         }
       } else {
-        b.x += b.dir * b.speed;
+        // Banner plane stays level
+        b.pitchTarget = 0;
       }
+      // Smooth pitch easing
+      b.pitchAngle = (b.pitchAngle || 0) + ((b.pitchTarget || 0) - (b.pitchAngle || 0)) * 0.08;
+
+      b.x += b.dir * b.speed;
+
       // Terrain avoidance
       const groundY = Terrain.groundAt(b.x);
       if (b.y > groundY - 60) b.y = groundY - 60;
       b.y = Math.max(G.canvas.height * 0.04, Math.min(G.canvas.height * 0.42, b.y));
 
-      // Off-screen pause
+      // Off-screen pause — at least 10 s before returning (#248)
       if ((b.dir > 0 && b.x > G.canvas.width + 80) || (b.dir < 0 && b.x < -80)) {
+        _planeMotorStop(b);
         b.state = 'waiting';
-        b.waitUntil = Date.now() + 2000 + Math.random() * 3000;
+        b.waitUntil = Date.now() + 10000 + Math.random() * 8000;
+        G.nextCraftSpawnAt = Date.now() + 60000 + Math.random() * 120000; // 1–3 min from exit (#273)
       }
     } else if (b.type === 'alien') {
       b.sinePhase += 0.03;
+      // Thrum sound every ~65 frames (~1.1 s at 60 fps)
+      b.thrumTimer = (b.thrumTimer || 0) + 1;
+      if (b.thrumTimer >= 65) { b.thrumTimer = 0; _alienThrum(); }
       b.x += b.dir * b.speed;
       b.y = b.baseY + Math.sin(b.sinePhase) * 30;
       // Terrain avoidance — look 100 px ahead to find the highest obstacle
@@ -232,6 +458,7 @@ function updateBalloons() {
       if (!b.laserActive && b.laserTimer > 120 + Math.random() * 180) {
         b.laserActive = true;
         b.laserTimer = 0;
+        _alienLaser();
         // Random angle -15..+15 degrees from vertical (downward)
         const angleDeg = Math.random() * 30 - 15;
         b.laserAngleDeg = angleDeg;
@@ -262,6 +489,11 @@ function updateBalloons() {
             const perp = Math.abs(dx * cosA - dy * sinA);
             if (perp > proj * Math.tan(CONE_HALF_RAD)) return;
             tank.hp = Math.max(0, tank.hp - LASER_DAMAGE);
+            if (tank.hp <= 0) {
+              tank.hp = 0;
+              tank.alive = false;
+              G.needsVictoryCheck = true;
+            }
             if (!G.floatingMessages) G.floatingMessages = [];
             G.floatingMessages.push({ text: `-${LASER_DAMAGE}`, x: tank.x, y: tank.y - 30, age: 0, maxAge: 90, colour: '#80ffcc' });
           });
@@ -272,10 +504,11 @@ function updateBalloons() {
         b.laserTimer = 0;
       }
 
-      // Off-screen pause
+      // Off-screen pause — at least 10 s before returning (#248)
       if ((b.dir > 0 && b.x > G.canvas.width + 50) || (b.dir < 0 && b.x < -50)) {
         b.state = 'waiting';
-        b.waitUntil = Date.now() + 2000 + Math.random() * 3000;
+        b.waitUntil = Date.now() + 10000 + Math.random() * 8000;
+        G.nextCraftSpawnAt = Date.now() + 60000 + Math.random() * 120000; // 1–3 min from exit (#273)
       }
     }
   });
@@ -297,12 +530,46 @@ function makeParticle(randomX) {
   };
 }
 
+// Supply crates dropped by planes (#260)
+function updateDropCrates() {
+  if (!G.dropCrates || !G.dropCrates.length) return;
+  for (const c of G.dropCrates) {
+    c.vy += 0.18;                    // gentle gravity — parachute brakes fall
+    c.vy = Math.min(c.vy, 2.8);     // terminal velocity with chute
+    c.y += c.vy;
+    const gy = Terrain.groundAt(c.x);
+    if (c.y >= gy - 4) {
+      c.landed = true;
+      if (c.weapon && G.players) {
+        const living = G.players.filter(p => p.alive);
+        if (living.length) {
+          // Award to nearest living tank
+          let nearest = living[0];
+          let minDist = Math.abs(nearest.x - c.x);
+          for (const p of living) {
+            const d = Math.abs(p.x - c.x);
+            if (d < minDist) { minDist = d; nearest = p; }
+          }
+          nearest.equip = nearest.equip || {};
+          nearest.equip[c.weapon] = (nearest.equip[c.weapon] || 0) + 1;
+          const wName = (Weapons.get(c.weapon) || {}).name || c.weapon;
+          G.floatingMessages.push({
+            text: `${nearest.name} gets ${wName}!`,
+            x: c.x, y: gy - 20, age: 0, maxAge: 150, colour: '#ffd700',
+          });
+        }
+      }
+    }
+  }
+  G.dropCrates = G.dropCrates.filter(c => !c.landed);
+}
+
 function initParticles() {
   G.particles = Array.from({ length: 13 }, () => makeParticle(true));
 }
 
 function updateParticles() {
-  if (!G.canvas || Math.abs(G.wind) < 0.5) return;
+  if (G.paused || !G.canvas || Math.abs(G.wind) < 0.5) return;
   const dx        = G.wind * 0.1;                       // horizontal px/frame
   const amplitude = Math.min(Math.abs(G.wind) / 70, 1) * 8; // vertical bob height (0–8 px)
   G.particles.forEach(p => {
@@ -318,11 +585,13 @@ function updateParticles() {
 
 export {
   BALLOON_PALETTES,
+  PLANE_PALETTES,
   BANNER_TAUNTS,
   generateBannerText,
   maybeSpawnCraft,
   maybeSpawnBalloon,
   updateBalloons,
+  updateDropCrates,
   makeParticle,
   initParticles,
   updateParticles,

@@ -4,24 +4,24 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scorched Again</title>
-  <link rel="stylesheet" href="style.css?v=20">
+  <link rel="stylesheet" href="style.css?v=24">
   <!-- importmap: versioning all ES modules so cache is busted with the game version -->
   <script type="importmap">
   {
     "imports": {
-      "./ai.js":          "./ai.js?v=35",
-      "./animations.js":  "./animations.js?v=35",
-      "./demo.js":        "./demo.js?v=35",
-      "./entities.js":    "./entities.js?v=35",
-      "./game.js":        "./game.js?v=35",
-      "./physics.js":     "./physics.js?v=35",
-      "./renderer.js":    "./renderer.js?v=35",
-      "./shop.js":        "./shop.js?v=35",
-      "./state.js":       "./state.js?v=35",
-      "./terrain.js":     "./terrain.js?v=35",
-      "./ui.js":          "./ui.js?v=35",
-      "./weapon-info.js": "./weapon-info.js?v=35",
-      "./weapons.js":     "./weapons.js?v=35"
+      "./ai.js":          "./ai.js?v=65",
+      "./animations.js":  "./animations.js?v=65",
+      "./demo.js":        "./demo.js?v=65",
+      "./entities.js":    "./entities.js?v=65",
+      "./game.js":        "./game.js?v=65",
+      "./physics.js":     "./physics.js?v=65",
+      "./renderer.js":    "./renderer.js?v=65",
+      "./shop.js":        "./shop.js?v=65",
+      "./state.js":       "./state.js?v=65",
+      "./terrain.js":     "./terrain.js?v=65",
+      "./ui.js":          "./ui.js?v=65",
+      "./weapon-info.js": "./weapon-info.js?v=65",
+      "./weapons.js":     "./weapons.js?v=65"
     }
   }
   </script>
@@ -43,7 +43,7 @@
     <div id="top-bar-right">
       <button id="log-btn" class="top-bar-btn">Scoreboard</button>
       <button id="settings-btn" class="top-bar-btn">Settings</button>
-      <button id="quit-battle-btn" class="top-bar-btn top-bar-quit">Quit</button>
+      <button id="quit-battle-btn" class="top-bar-btn top-bar-quit">Options</button>
     </div>
   </div>
 
@@ -53,14 +53,21 @@
   <!-- HUD (visible during AIM state) -->
   <div id="hud" class="invisible">
     <div id="player-banner">
-      <span id="player-name"></span>
-      <span id="player-health"></span>
+      <span class="hud-shift-label">Tank &amp; Health</span>
+      <div id="player-info">
+        <span id="player-name"></span>
+        <div id="player-hp-col">
+          <span id="player-health"></span>
+          <div id="player-healthbar-wrap"><div id="player-healthbar"></div></div>
+        </div>
+      </div>
       <span id="player-cash"></span>
       <span id="player-lives"></span>
       <span id="player-score"></span>
       <span id="turn-cycle-display"></span>
     </div>
     <div id="wind-display">
+      <span class="hud-shift-label">Wind Speed</span>
       <canvas id="windsock-canvas" width="70" height="50"></canvas>
       <div id="wind-readout">
         <span id="wind-arrow"></span>
@@ -69,14 +76,21 @@
     </div>
     <div id="aim-controls">
       <div id="angle-group">
-        <div id="angle-indicator" title="Click to flip direction">
-          <span id="angle-dir-l" class="dir-arrow">◀</span>
-          <span id="angle-readout">45°</span>
-          <span id="angle-dir-r" class="dir-arrow active">▶</span>
+        <span class="hud-shift-label">Angle</span>
+        <div id="angle-row">
+          <canvas id="angle-arc" width="88" height="46" title="Aim angle guide"></canvas>
+          <div id="angle-slider-col">
+            <div id="angle-indicator" title="Click to flip direction">
+              <span id="angle-dir-l" class="dir-arrow">◀</span>
+              <span id="angle-readout">45°</span>
+              <span id="angle-dir-r" class="dir-arrow active">▶</span>
+            </div>
+            <input type="range" id="angle" min="1" max="179" value="90">
+          </div>
         </div>
-        <input type="range" id="angle" min="1" max="179" value="90">
       </div>
       <div id="power-group">
+        <span class="hud-shift-label">Power</span>
         <div id="power-indicator">
           <span class="ctrl-label">PWR</span>
           <span id="power-value">50</span>
@@ -87,7 +101,6 @@
       <button id="use-equipment-btn">Equipment [E]</button>
       <button id="shop-btn">Armoury [A]</button>
       <button id="fire-btn">Fire [Space]</button>
-      <button id="surrender-btn">Surrender</button>
     </div>
   </div>
 
@@ -125,28 +138,45 @@
   </div>
 
   <!-- Quit battle confirmation dialog -->
-  <div id="quit-dialog" class="hidden">
-    <div id="quit-panel">
-      <h2>Quit Battle?</h2>
-      <p>The battle will end with no winner. You'll return to the main menu.</p>
-      <div class="surrender-actions">
-        <button id="quit-confirm">Yes, quit</button>
-        <button id="quit-cancel">Keep playing</button>
+  <!-- Options modal (replaces quit-dialog and surrender-dialog) -->
+  <div id="options-modal" class="hidden">
+    <div id="options-panel">
+      <div id="options-header">
+        <h2>Options</h2>
+        <button id="options-close-btn">✕</button>
+      </div>
+      <div id="options-actions">
+        <button id="opt-skip-turn" class="options-action-btn">
+          <span class="opt-icon">⏭</span>
+          <span class="opt-label">Skip Turn</span>
+          <span class="opt-desc">End your turn without firing</span>
+        </button>
+        <button id="opt-self-destruct" class="options-action-btn options-danger">
+          <span class="opt-icon">💥</span>
+          <span class="opt-label">Self Destruct Tank</span>
+          <span class="opt-desc">Destroy your active tank and forfeit this turn</span>
+        </button>
+        <button id="opt-surrender-team" class="options-action-btn options-danger">
+          <span class="opt-icon">🏳</span>
+          <span class="opt-label">Surrender Team</span>
+          <span class="opt-desc">Eliminate your entire team from the battle</span>
+        </button>
+        <button id="opt-quit-game" class="options-action-btn options-quit">
+          <span class="opt-icon">🚪</span>
+          <span class="opt-label">Quit Game</span>
+          <span class="opt-desc">Return to main menu — battle ends with no winner</span>
+        </button>
       </div>
     </div>
   </div>
 
-  <!-- Surrender confirmation dialog -->
-  <div id="surrender-dialog" class="hidden">
-    <div id="surrender-panel">
-      <h2>Surrender?</h2>
-      <p id="surrender-remark"></p>
-      <div class="surrender-actions">
-        <button id="surrender-confirm">Yes, I give up</button>
-        <button id="surrender-cancel">Fight on!</button>
-      </div>
-    </div>
-  </div>
+  <!-- Full-screen fade overlay for end-of-battle transition -->
+  <div id="fade-overlay"></div>
+
+  <!-- Legacy surrender-dialog (kept for compatibility — hidden via JS) -->
+  <div id="surrender-dialog" class="hidden"></div>
+  <!-- Legacy quit-dialog (kept for compatibility — hidden via JS) -->
+  <div id="quit-dialog" class="hidden"></div>
 
   <!-- Passive equipment overlay (retired — merged into equipment overlay) -->
   <div id="passive-equip-overlay" class="hidden"></div>
@@ -156,7 +186,7 @@
     <div id="equipment-panel">
       <div class="dialog-chrome">
         <div class="dialog-battle-name" id="equipment-battle-name"></div>
-        <div class="dialog-title-line">Use Equipment</div>
+        <div class="dialog-title-line">Equipment</div>
       </div>
       <div id="equipment-columns">
         <div class="equipment-col">
@@ -164,11 +194,14 @@
           <div id="equipment-items"></div>
         </div>
         <div class="equipment-col">
-          <div class="equip-col-header">Parachutes &amp; Passive</div>
+          <div class="equip-col-header">Parachutes</div>
           <div id="passive-equip-items"></div>
         </div>
       </div>
-      <button id="equipment-close-btn">Close</button>
+      <div id="equipment-footer">
+        <button id="equipment-close-btn">Close</button>
+        <button id="equipment-help-btn">Help</button>
+      </div>
     </div>
   </div>
 
@@ -293,7 +326,7 @@
               <option value="wasteland">Wasteland</option>
               <option value="chaos">Chaos</option>
               <option value="alien-front">Alien Front</option>
-              <option value="custom">Custom...</option>
+              <option value="custom">Custom</option>
             </select>
           </label>
           <label>Scoring
@@ -453,7 +486,47 @@
               <option value="on" selected>On</option>
             </select>
           </label>
+          <div class="preset-btn-row">
+            <button id="preset-save-btn" class="preset-btn">Save as Preset</button>
+            <button id="preset-edit-btn" class="preset-btn">Edit Presets</button>
+          </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Save Environment Preset modal (#126) -->
+  <div id="preset-save-modal" class="hidden">
+    <div id="preset-save-panel">
+      <div class="preset-modal-header">
+        <h2>Save Environment Preset</h2>
+        <button id="preset-save-close-btn" class="preset-modal-close">✕</button>
+      </div>
+      <div class="preset-modal-body">
+        <label class="preset-name-label">Preset name
+          <input type="text" id="preset-save-name" placeholder="e.g. Moonscape Siege" maxlength="40" autocomplete="off">
+        </label>
+        <div id="preset-save-error" class="preset-error hidden"></div>
+      </div>
+      <div class="preset-modal-footer">
+        <button id="preset-save-cancel-btn" class="preset-cancel-btn">Cancel</button>
+        <button id="preset-save-confirm-btn" class="preset-confirm-btn">Save Preset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Saved Presets modal (#126) -->
+  <div id="preset-edit-modal" class="hidden">
+    <div id="preset-edit-panel">
+      <div class="preset-modal-header">
+        <h2>Edit Saved Presets</h2>
+        <button id="preset-edit-close-btn" class="preset-modal-close">✕</button>
+      </div>
+      <div class="preset-modal-body" id="preset-edit-body">
+        <div class="preset-section-label">Factory Presets</div>
+        <div id="preset-factory-list"></div>
+        <div class="preset-section-label">My Presets</div>
+        <div id="preset-custom-list"></div>
       </div>
     </div>
   </div>
@@ -495,6 +568,6 @@
 
 </div>
 
-<script type="module" src="game.js?v=35"></script>
+<script type="module" src="game.js?v=65"></script>
 </body>
 </html>

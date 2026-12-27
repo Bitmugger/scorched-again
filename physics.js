@@ -9,12 +9,12 @@
 //
 // Shot speed: power=100 → 90 m/s  (45° range ≈ 826 m on Earth gravity)
 // Wind force: (wind_ms × WIND_DRAG) m/s²
-//   100 km/h → 27.78 m/s → ×0.040 → 1.11 m/s² → ~100 m drift on max shot (10 % width)
+//   100 km/h → 27.78 m/s → ×0.120 → 3.33 m/s² → ~300 m drift on max shot (30 % width)
 
 export const FIELD_WIDTH_M  = 1000;   // metres
 export const FIELD_HEIGHT_M = 600;
   const MAX_SPEED_MS   = 90;     // m/s at power = 100
-  const WIND_DRAG      = 0.040;  // s⁻¹  (lateral drag coefficient; doubled for perceptible effect)
+  const WIND_DRAG      = 0.120;  // s⁻¹  (lateral drag coefficient)
 
   // Simulate a projectile step-by-step.
   //
@@ -86,13 +86,14 @@ export function windKmh(wind) {
   // onLand(px, py, idx) called when each sub-projectile hits terrain.
   // onStep(px, py, idx) called each tick for rendering (optional).
   // Returns array of trails for rendering.
-export function splitAtApex({ apexX, apexY, numProjectiles, parentVx,
+export function splitAtApex({ apexX, apexY, numProjectiles, parentVx, parentVy,
                          spreadDeg, kickSpeed,
                          wind, gravity, canvasWidth, canvasHeight,
                          terrainGroundAt, onLand, onStep }) {
     const PX_PER_M = canvasWidth / FIELD_WIDTH_M;
     const spread = spreadDeg || (numProjectiles >= 5 ? 55 : 40);
     const kick   = kickSpeed || 18; // m/s
+    const centreIdx = Math.floor(numProjectiles / 2); // centre warhead for odd N
 
     const trails = [];
 
@@ -101,19 +102,24 @@ export function splitAtApex({ apexX, apexY, numProjectiles, parentVx,
       const t = numProjectiles === 1 ? 0 : (i / (numProjectiles - 1)) * 2 - 1; // -1 to 1
       const offsetDeg = t * spread;
 
-      // Convert offset angle to velocity components.
-      // Spread is relative to straight-down; parent's horizontal velocity is added to all
-      // warheads so the cluster drifts downrange at the same speed as the original shot.
-      const vx_ms = Math.sin(offsetDeg * Math.PI / 180) * kick;
-      const vy_ms = -kick * Math.cos(offsetDeg * Math.PI / 180); // downward in metres
+      // Centre warhead continues on the parent's exact trajectory (#227).
+      // All others spread symmetrically but keep parent horizontal velocity (#182).
+      let vx, vy;
+      if (i === centreIdx) {
+        vx = parentVx || 0;
+        vy = parentVy || 0;
+      } else {
+        const vx_ms = Math.sin(offsetDeg * Math.PI / 180) * kick;
+        const vy_ms = -kick * Math.cos(offsetDeg * Math.PI / 180); // downward in metres
+        vx = vx_ms + (parentVx || 0); // inherit parent horizontal velocity (#182)
+        vy = vy_ms;
+      }
 
       // Simulate from apex using raw physics
       const DT = 0.1;
       const MAX_TICKS = 1500;
       let xm = apexX / PX_PER_M;
       let ym = (canvasHeight - apexY) / PX_PER_M;
-      let vx = vx_ms + (parentVx || 0); // inherit parent horizontal velocity (#182)
-      let vy = vy_ms; // already negative = downward in metre-space (upward in canvas)
 
       const windMs  = wind / 70 * 27.78;
       const windAcc = windMs * WIND_DRAG;

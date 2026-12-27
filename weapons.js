@@ -56,12 +56,14 @@ const REGISTRY = {
     'nuke-sm': {
       name: 'Lite Nuke', subcategory: 'Area Blast', desc: 'Small Nuclear warhead',
       cost: 60, category: 'weapons',
-      radius: 55, damage: 90, mushroom: true
+      radius: 55, damage: 90, mushroom: true,
+      ejecta: { count: 18, maxHeightM: 350, dustFraction: 0.30, bigRocks: true }
     },
     'nuke': {
       name: 'Nuke', subcategory: 'Area Blast', desc: 'Large nuclear warhead',
       cost: 200, category: 'weapons',
-      radius: 110, damage: 180, mushroom: true
+      radius: 110, damage: 180, mushroom: true,
+      ejecta: { count: 32, maxHeightM: 500, dustFraction: 0.25, bigRocks: true }
     },
     'mirv-3-light': {
       name: 'MIRV-3', subcategory: 'MIRV', desc: 'Splits at apex into 3 warheads',
@@ -106,7 +108,8 @@ const REGISTRY = {
     'nuke-xl': {
       name: 'Armageddon', subcategory: 'Area Blast', desc: 'Largest single-warhead in the battle. Bring your brown pants.',
       cost: 400, category: 'weapons',
-      radius: 220, damage: 400, mushroom: true
+      radius: 220, damage: 400, mushroom: true,
+      ejecta: { count: 55, maxHeightM: 600, dustFraction: 0.20, bigRocks: true }
     },
     'roller-s': {
       name: 'Basic Roller', subcategory: 'Rollers', desc: 'A basic tank round that rolls downhill until it hits something or stops',
@@ -149,6 +152,14 @@ const REGISTRY = {
       cost: 340, category: 'weapons',
       radius: 55, damage: 90, betty: true, bettyP: 0.75
     },
+    // ── Tank Tosser ──
+    'tank-tosser': {
+      name: 'Tank Tosser', subcategory: 'Special Shots', desc: 'Dud on terrain. Direct tank hit: one-shots the tank and launches it skyward — fall damage on landing.',
+      cost: 160, category: 'weapons',
+      radius: 30, damage: 150,
+      tankTosser: true,
+      ejecta: { count: 10, maxHeightM: 200, dustFraction: 0.4 }
+    },
     // ── Mine Sweeper variants ──
     'sweeper-s': {
       name: 'Mine Sweeper', subcategory: 'Mine Sweepers', desc: 'Detonates nearby mines without terrain damage',
@@ -185,80 +196,80 @@ const REGISTRY = {
     },
     // ── Terrain Shapers ──
     'dirt-ball-s': {
-      name: 'Dirt Ball', subcategory: 'Terrain Shapers', desc: 'An air launched dirt ball',
+      name: 'Dirt Ball', subcategory: 'Terrain Builders', desc: 'An air launched dirt ball',
       cost: 35, category: 'terrain',
       fill: true, radius: 30, damage: 0
     },
     'dirt-ball-l': {
-      name: 'Heavy Dirt Ball', subcategory: 'Terrain Shapers', desc: 'An even bigger air launched dirt ball',
+      name: 'Heavy Dirt Ball', subcategory: 'Terrain Builders', desc: 'An even bigger air launched dirt ball',
       cost: 75, category: 'terrain',
       fill: true, radius: 55, damage: 0
     },
     'mud-bomb-s': {
-      name: 'Muddy Mirtle', subcategory: 'Terrain Shapers', desc: 'Liquid mud flows across and buries terrain',
+      name: 'Muddy Mirtle', subcategory: 'Terrain Builders', desc: 'Liquid mud flows across and buries terrain',
       cost: 70, category: 'terrain',
       mudFlow: true, mudVolume: 1200, damage: 0
     },
     'mud-bomb-l': {
-      name: 'Muddy Mirtle Mark 2', subcategory: 'Terrain Shapers', desc: 'Mirtle steps it up with double the mud',
+      name: 'Muddy Mirtle Mark 2', subcategory: 'Terrain Builders', desc: 'Mirtle steps it up with double the mud',
       cost: 140, category: 'terrain',
       mudFlow: true, mudVolume: 2800, damage: 0
     },
     'digger-1': {
-      name: 'Digger Mark 1', subcategory: 'Terrain Shapers', desc: 'Destroys terrain leaving a crater',
+      name: 'Digger Mark 1', subcategory: 'Terrain Destroyers', desc: 'Destroys terrain leaving a crater',
       cost: 60, category: 'weapons',
       radius: 35, damage: 0, digger: true,
     },
     'digger-2': {
-      name: 'Digger Mark 2', subcategory: 'Terrain Shapers', desc: 'Destroys more terrain leaving a crater',
+      name: 'Digger Mark 2', subcategory: 'Terrain Destroyers', desc: 'Destroys more terrain leaving a crater',
       cost: 140, category: 'weapons',
       radius: 55, damage: 0, digger: true,
     },
     'digger-3': {
-      name: 'Digger Mark 3', subcategory: 'Terrain Shapers', desc: 'Destroys even more terrain leaving a crater',
+      name: 'Digger Mark 3', subcategory: 'Terrain Destroyers', desc: 'Destroys even more terrain leaving a crater',
       cost: 300, category: 'weapons',
       radius: 80, damage: 0, digger: true,
     },
     'gopher-1': {
-      name: 'Gopher Hole Mark 1', subcategory: 'Terrain Shapers', desc: 'Burrows underground and detonates from below',
+      name: 'Gopher Hole Mark 1', subcategory: 'Terrain Destroyers', desc: 'Burrows underground and detonates from below',
       cost: 90, category: 'weapons',
       radius: 40, damage: 0, gopher: true, gopherTravel: 60,
     },
     'gopher-2': {
-      name: 'Gopher Hole Mark 2', subcategory: 'Terrain Shapers', desc: 'Burrows deeper for a larger underground blast',
+      name: 'Gopher Hole Mark 2', subcategory: 'Terrain Destroyers', desc: 'Burrows deeper for a larger underground blast',
       cost: 200, category: 'weapons',
       radius: 65, damage: 0, gopher: true, gopherTravel: 100,
     },
     'gopher-3': {
-      name: 'Gopher Hole Mark 3', subcategory: 'Terrain Shapers', desc: 'Maximum burrow depth and underground explosion',
+      name: 'Gopher Hole Mark 3', subcategory: 'Terrain Destroyers', desc: 'Maximum burrow depth and underground explosion',
       cost: 400, category: 'weapons',
       radius: 90, damage: 0, gopher: true, gopherTravel: 150,
     },
     'dirty-dan-1': {
-      name: 'Dirty Dan', subcategory: 'Terrain Shapers', desc: 'Explosion scatters 10 terrain-raising dirt bombs',
+      name: 'Dirty Dan', subcategory: 'Terrain Builders', desc: 'Explosion scatters 10 terrain-raising dirt bombs',
       cost: 80, category: 'weapons',
       radius: 18, damage: 25, dirtyDan: true, dirtBombCount: 10, dirtBombRadius: 40,
       ejecta: { count: 0, maxHeightM: 0, dustFraction: 0 },
     },
     'dirty-dan-2': {
-      name: 'Dirty Dan Mark 2', subcategory: 'Terrain Shapers', desc: 'Explosion scatters 15 terrain-raising dirt bombs',
+      name: 'Dirty Dan Mark 2', subcategory: 'Terrain Builders', desc: 'Explosion scatters 15 terrain-raising dirt bombs',
       cost: 160, category: 'weapons',
       radius: 20, damage: 30, dirtyDan: true, dirtBombCount: 15, dirtBombRadius: 55,
       ejecta: { count: 0, maxHeightM: 0, dustFraction: 0 },
     },
     'dirty-dan-3': {
-      name: 'Dirty Dan Mark 3', subcategory: 'Terrain Shapers', desc: 'Explosion scatters 20 terrain-raising dirt bombs',
+      name: 'Dirty Dan Mark 3', subcategory: 'Terrain Builders', desc: 'Explosion scatters 20 terrain-raising dirt bombs',
       cost: 300, category: 'weapons',
       radius: 24, damage: 40, dirtyDan: true, dirtBombCount: 20, dirtBombRadius: 75,
       ejecta: { count: 0, maxHeightM: 0, dustFraction: 0 },
     },
     'dirty-dan-carpet-1': {
-      name: 'Dirty Dan\'s Carpet Bomb', subcategory: 'Terrain Shapers', desc: '3-warhead split, each scatters dirt bombs',
+      name: 'Dirty Dan\'s Carpet Bomb', subcategory: 'Terrain Builders', desc: '3-warhead split, each scatters dirt bombs',
       cost: 250, category: 'weapons',
       warheads: 3, radius: 18, damage: 25, dirtyDan: true, dirtBombCount: 10, dirtBombRadius: 40,
     },
     'dirty-dan-carpet-2': {
-      name: 'Dirty Dan\'s Carpet Bomb Mark 2', subcategory: 'Terrain Shapers', desc: '5-warhead split, each scatters dirt bombs',
+      name: 'Dirty Dan\'s Carpet Bomb Mark 2', subcategory: 'Terrain Builders', desc: '5-warhead split, each scatters dirt bombs',
       cost: 450, category: 'weapons',
       warheads: 5, radius: 18, damage: 25, dirtyDan: true, dirtBombCount: 10, dirtBombRadius: 40,
     },
@@ -314,8 +325,8 @@ const REGISTRY = {
     },
     // ── Utilities (not fired, applied to self) ──
     'fuel': {
-      name: 'Fuel Can', subcategory: 'Mobility', desc: 'Allows tank repositioning before firing',
-      cost: 30, utility: true, category: 'movement', moves: 60
+      name: 'Fuel Can', subcategory: 'Mobility', desc: 'Move up to 50 m before firing — 10 m per key press, 5 steps. Slope > 40° blocks the move.',
+      cost: 30, utility: true, category: 'movement', movesM: 50
     },
     'repair-kit': {
       name: 'Repair Kit', subcategory: 'Repair & Recovery', desc: 'Repairs a little damage on your tank. Use liberally',
@@ -325,6 +336,14 @@ const REGISTRY = {
       name: 'Super Repair Kit', subcategory: 'Repair & Recovery', desc: 'Restores tank to brand new',
       cost: 540, utility: true, category: 'defence', repairHp: 100
     },
+    // ── Tracer ──
+    'tracer': {
+      name: 'Tracer Round', subcategory: 'Fire Control Systems', desc: 'Harmless ranging shot — leaves a persistent glowing trail on screen for the rest of the turn',
+      cost: 15, utility: true, category: 'fire-control', tracer: true,
+      radius: 0, damage: 0,
+      ejecta: { count: 0, maxHeightM: 0, dustFraction: 0 }
+    },
+
     // ── Fire Control Systems ──
     'fsc-spotter': {
       name: 'Ballistic Computer', subcategory: 'Fire Control Systems', desc: 'Calculates anapproximate firing solution, best in Calm or Breezy winds',
