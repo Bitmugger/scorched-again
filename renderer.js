@@ -1335,7 +1335,7 @@ export function hideTargetingBanner() {
 }
 
 function drawActiveTankMarker() {
-  if (G.state !== 'AIM' && G.state !== 'FIRE' && G.state !== 'DROPPING') return;
+  if (G.state !== 'AIM' && G.state !== 'FIRE') return;
   const p = G.players[G.activeIdx];
   if (!p || !p.alive) return;
   const tank = p.tankRoster[p.activeTankIdx];

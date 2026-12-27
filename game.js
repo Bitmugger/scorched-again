@@ -33,6 +33,7 @@ import {
   drawActiveTankMarker, drawTankBody, drawParachute, drawTanks,
   spawnDamageNumber,
   MUSHROOM_SCALES,
+  showTargetingBanner, hideTargetingBanner,
 } from './renderer.js';
 import {
   animateBalloonFall,
@@ -2480,10 +2481,21 @@ import {
   }
 
   // ── Parachute drop-in phase ───────────────────────────────────────────────
+  const DROP_FLAVOUR = [
+    'TANKS INCOMING!',
+    'AIRBORNE ASSAULT!',
+    'BRACE FOR IMPACT!',
+    'INCOMING TROOPS!',
+    'THE BATTLE BEGINS!',
+  ];
+
   function beginDropPhase() {
     G.state = 'DROPPING';
     setTopBarVisible(true);
     updateTopBar();
+
+    const msg = DROP_FLAVOUR[Math.floor(Math.random() * DROP_FLAVOUR.length)];
+    showTargetingBanner(msg);
 
     // Position all tanks just above the top of the screen; each will fall to its
     // terrain-computed y position.  placeRanks() already set tank.x and tank.y, so
@@ -2540,9 +2552,10 @@ import {
       const groundY = Terrain.groundAt(tank.x) - 8;
 
       if (d.dropY >= groundY) {
-        // Landed — snap to terrain
+        // Landed — snap to terrain and flatten a small pad
         d.dropY = groundY;
         tank.y  = groundY;
+        Terrain.carveHemisphere(tank.x, groundY + 8, 22);
         d.done  = true;
       } else {
         tank.y = d.dropY;
@@ -2552,6 +2565,7 @@ import {
     // All down? Transition to aim phase.
     if (G.droppers.every(d => d.done)) {
       G.droppers = [];
+      hideTargetingBanner();
       beginAimPhase();
     }
   }
