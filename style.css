@@ -247,7 +247,20 @@ button:active { opacity: 0.7; }
   background: rgba(0,0,0,0.6);
 }
 
-#shop-panel,
+/* Shop panel gets its own layout (sticky header/footer, scrollable body) */
+#shop-panel {
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-border);
+  width: 90vw;
+  max-width: 860px;
+  min-width: 320px;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-size: 1.05rem;
+}
+
 #round-end-panel,
 #menu-panel {
   background: var(--ui-bg);
@@ -257,6 +270,7 @@ button:active { opacity: 0.7; }
   max-width: 600px;
   max-height: 80vh;
   overflow-y: auto;
+  font-size: 1.05rem;
 }
 
 h1 { color: var(--accent); font-size: 2.2em; margin-bottom: 4px; }
@@ -266,29 +280,33 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 .subtitle { opacity: 0.6; margin-bottom: 24px; font-style: italic; }
 
 /* ── Shop ── */
-#shop-header { margin-bottom: 8px; }
-#shop-header h2 { margin: 0 0 2px; }
-#shop-header p  { margin: 0; opacity: 0.8; font-size: 0.9em; }
+/* Sticky header stripe */
+#shop-header {
+  flex-shrink: 0;
+  padding: 16px 24px 12px;
+  border-bottom: 1px solid var(--ui-border);
+}
 
+/* Controls row: tabs | mode | search | cash — all in one line */
 #shop-controls {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-bottom: 8px;
-  gap: 8px;
+  gap: 10px;
+  flex-wrap: nowrap;
 }
 
 #shop-tabs, #shop-mode-toggle {
   display: flex;
   gap: 0;
+  flex-shrink: 0;
 }
 
 .shop-tab, .shop-mode-btn {
   background: transparent;
   border: 1px solid var(--ui-border);
   color: var(--fg);
-  padding: 4px 14px;
-  font-size: 0.85em;
+  padding: 5px 16px;
+  font-size: 1em;
   cursor: pointer;
   opacity: 0.6;
   transition: opacity 0.15s, background 0.15s;
@@ -303,25 +321,37 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 }
 
 #shop-search {
-  display: block;
-  width: 100%;
-  box-sizing: border-box;
+  flex: 1;
+  min-width: 80px;
   background: rgba(255,255,255,0.08);
   border: 1px solid var(--ui-border);
   color: var(--fg);
   padding: 5px 10px;
-  font-size: 0.85em;
+  font-size: 1em;
   border-radius: 4px;
-  margin-bottom: 8px;
   font-family: inherit;
 }
 #shop-search::placeholder { opacity: 0.45; }
+
+.shop-cash-badge {
+  flex-shrink: 0;
+  font-size: 1em;
+  font-weight: bold;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+/* Scrollable item list */
+#shop-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 24px;
+}
 
 #shop-items {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  margin: 0 0 16px;
 }
 
 .shop-empty {
@@ -329,7 +359,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   opacity: 0.5;
   text-align: center;
   padding: 16px 0;
-  font-size: 0.9em;
+  font-size: 0.95em;
 }
 
 .shop-item {
@@ -337,12 +367,12 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   justify-content: space-between;
   align-items: center;
   border: 1px solid var(--ui-border);
-  padding: 6px 10px;
+  padding: 7px 12px;
   gap: 8px;
 }
 
 .shop-category-header {
-  font-size: 0.9em;
+  font-size: 0.95em;
   font-weight: bold;
   color: var(--accent);
   padding: 8px 4px 4px;
@@ -350,9 +380,60 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
-.shop-item .item-name { flex: 1; font-size: 0.85em; }
-.shop-item .item-cost { opacity: 0.7; font-size: 0.8em; }
-.shop-item button { padding: 2px 8px; font-size: 0.8em; }
+.shop-item .item-name { flex: 1; font-size: 1em; }
+.shop-item .item-cost { opacity: 0.7; font-size: 0.9em; }
+.shop-item button { padding: 4px 10px; font-size: 0.9em; }
+
+/* Sticky footer stripe */
+#shop-footer {
+  flex-shrink: 0;
+  border-top: 1px solid var(--ui-border);
+  padding: 12px 24px;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+#shop-done-btn {
+  padding: 10px 36px;
+  font-size: 1.1em;
+  font-weight: bold;
+}
+
+/* ── Dialog chrome: consistent 2-line battle-name + dialog-title header (#196) ── */
+.dialog-chrome {
+  text-align: center;
+  padding: 4px 0 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--ui-border);
+}
+
+.dialog-battle-name {
+  font-size: 1.15em;
+  font-weight: bold;
+  color: var(--accent);
+  letter-spacing: 0.06em;
+  line-height: 1.3;
+}
+
+.dialog-title-line {
+  font-size: 0.88em;
+  opacity: 0.65;
+  margin-top: 3px;
+  letter-spacing: 0.04em;
+}
+
+/* Log panel subtitle (Scoreboard / Battle Log) */
+.dialog-subtitle {
+  font-size: 0.8em;
+  opacity: 0.6;
+  margin-top: 1px;
+}
+
+/* HUD battle name — bolder (#196) */
+#top-battle-name {
+  font-weight: bold;
+}
 
 /* ── Player setup in menu ── */
 #player-rows { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
@@ -412,7 +493,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 0.85em;
+  font-size: 0.95em;
 }
 
 #game-options input,
@@ -656,9 +737,9 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 .score-row {
   display: flex;
   justify-content: space-between;
-  padding: 4px 0;
+  padding: 5px 0;
   border-bottom: 1px solid var(--ui-border);
-  font-size: 0.9em;
+  font-size: 1em;
 }
 
 /* ── In-game settings overlay ── */
@@ -680,6 +761,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   max-width: 540px;
   max-height: 80vh;
   overflow-y: auto;
+  font-size: 1.05rem;
 }
 
 #settings-player-rows {
@@ -705,7 +787,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 0.85em;
+  font-size: 0.95em;
 }
 
 #settings-wind-row select,
@@ -784,7 +866,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 0.85em;
+  font-size: 0.95em;
 }
 
 #advanced-opts-fields input,
@@ -847,7 +929,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 .log-tab {
   flex: 1;
   padding: 6px;
-  font-size: 0.82em;
+  font-size: 0.9em;
   border: none;
   border-radius: 0;
   background: transparent;
@@ -860,7 +942,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   flex: 1;
   overflow-y: auto;
   padding: 10px 14px;
-  font-size: 0.82em;
+  font-size: 0.95em;
   line-height: 1.6;
 }
 #log-export {
@@ -891,9 +973,9 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 .log-entry-event { opacity: 0.65; font-style: italic; }
 
 /* Scoreboard table */
-.scoreboard-table { width: 100%; border-collapse: collapse; font-size: 0.95em; }
-.scoreboard-table th { text-align: left; padding: 6px 10px; border-bottom: 2px solid var(--ui-border); color: var(--accent); font-size: 0.88em; letter-spacing: 0.05em; white-space: nowrap; }
-.scoreboard-table td { padding: 6px 10px; border-bottom: 1px solid rgba(255,255,255,0.06); vertical-align: middle; white-space: nowrap; }
+.scoreboard-table { width: 100%; border-collapse: collapse; font-size: 1em; }
+.scoreboard-table th { text-align: left; padding: 7px 10px; border-bottom: 2px solid var(--ui-border); color: var(--accent); font-size: 0.92em; letter-spacing: 0.05em; white-space: nowrap; }
+.scoreboard-table td { padding: 7px 10px; border-bottom: 1px solid rgba(255,255,255,0.06); vertical-align: middle; white-space: nowrap; }
 .scoreboard-table tr:hover td { background: rgba(255,255,255,0.03); }
 
 /* ── Help overlay ── */
@@ -924,6 +1006,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   overflow-y: auto;
   transform: translateY(20px);
   transition: transform 0.45s ease;
+  font-size: 1.05rem;
 }
 #help-overlay.slide-in #help-panel {
   transform: translateY(0);
@@ -941,15 +1024,15 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 .help-tab.active { opacity: 1; background: var(--btn-hover); }
 
 #help-content {
-  font-size: 0.88em;
+  font-size: 1em;
   line-height: 1.65;
   margin-bottom: 16px;
 }
 
 #help-content table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-#help-content th, #help-content td { padding: 4px 8px; border-bottom: 1px solid rgba(232,192,96,0.2); font-size: 0.85em; text-align: left; }
+#help-content th, #help-content td { padding: 5px 8px; border-bottom: 1px solid rgba(232,192,96,0.2); font-size: 0.92em; text-align: left; }
 #help-content th { color: var(--accent); }
-.help-subcat { background: rgba(255,255,255,0.05); font-weight: 600; font-size: 0.8em; color: var(--accent); letter-spacing: 0.05em; padding: 5px 8px 3px; }
+.help-subcat { background: rgba(255,255,255,0.05); font-weight: 600; font-size: 0.85em; color: var(--accent); letter-spacing: 0.05em; padding: 5px 8px 3px; }
 
 #help-close-btn { margin-top: 8px; }
 
@@ -987,7 +1070,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 .ai-difficulty.unpredictable{ background: rgba(192,96,224,0.18); color: #cc88e8; border: 1px solid #c060e040; }
 
 /* ── Shop sell button ── */
-.shop-sell-btn { color: var(--danger); border-color: var(--danger); padding: 2px 6px; font-size: 0.75em; }
+.shop-sell-btn { color: var(--danger); border-color: var(--danger); padding: 4px 8px; font-size: 0.9em; }
 
 /* ── Settings volume row ── */
 #settings-volume-row {
@@ -1025,6 +1108,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   max-width: 480px;
   max-height: 80vh;
   overflow-y: auto;
+  font-size: 1.05rem;
 }
 
 #equipment-items {
@@ -1043,9 +1127,9 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   gap: 8px;
 }
 
-.equip-item .item-name { flex: 1; font-size: 0.85em; }
-.equip-item .item-qty { opacity: 0.7; font-size: 0.8em; }
-.equip-item button { padding: 2px 8px; font-size: 0.8em; }
+.equip-item .item-name { flex: 1; font-size: 1em; }
+.equip-item .item-qty { opacity: 0.7; font-size: 0.9em; }
+.equip-item button { padding: 4px 10px; font-size: 0.9em; }
 
 /* ── Passive equipment overlay ── */
 #passive-equip-overlay {
@@ -1066,6 +1150,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   max-width: 480px;
   max-height: 80vh;
   overflow-y: auto;
+  font-size: 1.05rem;
 }
 
 #passive-equip-items {
@@ -1079,9 +1164,9 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 8px;
+  padding: 6px 10px;
   border: 1px solid var(--ui-border);
-  font-size: 0.85em;
+  font-size: 1em;
 }
 
 .passive-equip-row label {

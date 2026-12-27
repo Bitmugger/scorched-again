@@ -541,6 +541,8 @@ import {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.log-tab').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
+        const sub = document.getElementById('log-subtitle');
+        if (sub) sub.textContent = btn.dataset.tab === 'scoreboard' ? 'Scoreboard' : 'Battle Log';
         renderLogTab(btn.dataset.tab);
       });
     });
@@ -1180,6 +1182,8 @@ import {
     const overlay = document.getElementById('log-overlay');
     overlay.classList.remove('hidden');
     document.getElementById('log-battle-title').textContent = G.battleName || 'Battle Log';
+    const sub = document.getElementById('log-subtitle');
+    if (sub) sub.textContent = tab === 'scoreboard' ? 'Scoreboard' : 'Battle Log';
     // Show export buttons only when battle is over
     document.getElementById('log-export').classList.toggle('hidden', !G.battleOver);
     // Activate requested tab
@@ -1299,9 +1303,12 @@ import {
     G.players.forEach(p => {
       if (p.lives > 0) {
         const slots = Math.max(1, Math.min(p.lives, Math.floor(G.maxTanksOnScreen / (numLivingPlayers || 1))));
+        const prevRoster = p.tankRoster || [];
         p.tankRoster = Array.from({ length: slots }, (_, si) => ({
           x: 0, y: 0, hp: 100, alive: true,
-          angle: 90, power: 50, weaponId: 'baby-missile',
+          angle:    prevRoster[si]?.angle    ?? 90,
+          power:    prevRoster[si]?.power    ?? 50,
+          weaponId: prevRoster[si]?.weaponId || 'baby-missile',
           name: (p.tankNames && p.tankNames[si]) || `Tank ${si + 1}`,
         }));
         p.activeTankIdx = 0;
@@ -1436,6 +1443,8 @@ import {
   }
 
   function openShopForPlayer(player) {
+    const bnEl = document.getElementById('shop-battle-name');
+    if (bnEl) bnEl.textContent = G.battleName || '';
     Shop.open(player, () => {
       // After shop closes, re-show HUD
       showHUD();

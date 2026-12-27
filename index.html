@@ -4,24 +4,24 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scorched Again</title>
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="style.css?v=17">
   <!-- importmap: versioning all ES modules so cache is busted with the game version -->
   <script type="importmap">
   {
     "imports": {
-      "./ai.js":          "./ai.js?v=26",
-      "./animations.js":  "./animations.js?v=26",
-      "./demo.js":        "./demo.js?v=26",
-      "./entities.js":    "./entities.js?v=26",
-      "./game.js":        "./game.js?v=26",
-      "./physics.js":     "./physics.js?v=26",
-      "./renderer.js":    "./renderer.js?v=26",
-      "./shop.js":        "./shop.js?v=26",
-      "./state.js":       "./state.js?v=26",
-      "./terrain.js":     "./terrain.js?v=26",
-      "./ui.js":          "./ui.js?v=26",
-      "./weapon-info.js": "./weapon-info.js?v=26",
-      "./weapons.js":     "./weapons.js?v=26"
+      "./ai.js":          "./ai.js?v=27",
+      "./animations.js":  "./animations.js?v=27",
+      "./demo.js":        "./demo.js?v=27",
+      "./entities.js":    "./entities.js?v=27",
+      "./game.js":        "./game.js?v=27",
+      "./physics.js":     "./physics.js?v=27",
+      "./renderer.js":    "./renderer.js?v=27",
+      "./shop.js":        "./shop.js?v=27",
+      "./state.js":       "./state.js?v=27",
+      "./terrain.js":     "./terrain.js?v=27",
+      "./ui.js":          "./ui.js?v=27",
+      "./weapon-info.js": "./weapon-info.js?v=27",
+      "./weapons.js":     "./weapons.js?v=27"
     }
   }
   </script>
@@ -95,23 +95,33 @@
   <!-- Shop overlay (visible during BUY state) -->
   <div id="shop-overlay" class="hidden">
     <div id="shop-panel">
+      <!-- Sticky header: battle name, tabs, search, cash -->
       <div id="shop-header">
-        <h2>Armoury — <span id="shop-player-name"></span></h2>
-        <p>Cash: $<span id="shop-cash"></span></p>
-      </div>
-      <div id="shop-controls">
-        <div id="shop-tabs">
-          <button class="shop-tab active" data-tab="weapons">Weapons</button>
-          <button class="shop-tab" data-tab="equipment">Equipment</button>
+        <div class="dialog-chrome">
+          <div class="dialog-battle-name" id="shop-battle-name"></div>
+          <div class="dialog-title-line">Armoury — <span id="shop-player-name"></span></div>
         </div>
-        <div id="shop-mode-toggle">
-          <button class="shop-mode-btn active" data-mode="buy">Buy</button>
-          <button class="shop-mode-btn" data-mode="sell">Sell</button>
+        <div id="shop-controls">
+          <div id="shop-tabs">
+            <button class="shop-tab active" data-tab="weapons">Weapons</button>
+            <button class="shop-tab" data-tab="equipment">Equipment</button>
+          </div>
+          <div id="shop-mode-toggle">
+            <button class="shop-mode-btn active" data-mode="buy">Buy</button>
+            <button class="shop-mode-btn" data-mode="sell">Sell</button>
+          </div>
+          <input type="text" id="shop-search" placeholder="Search…" autocomplete="off">
+          <span class="shop-cash-badge">$<span id="shop-cash"></span></span>
         </div>
       </div>
-      <input type="text" id="shop-search" placeholder="Search…" autocomplete="off">
-      <div id="shop-items"></div>
-      <button id="shop-done-btn">Done</button>
+      <!-- Scrollable item list -->
+      <div id="shop-body">
+        <div id="shop-items"></div>
+      </div>
+      <!-- Sticky footer: Done button -->
+      <div id="shop-footer">
+        <button id="shop-done-btn">Done</button>
+      </div>
     </div>
   </div>
 
@@ -142,7 +152,10 @@
   <!-- Passive equipment overlay -->
   <div id="passive-equip-overlay" class="hidden">
     <div id="passive-equip-panel">
-      <h2>Passive Equipment</h2>
+      <div class="dialog-chrome">
+        <div class="dialog-battle-name" id="passive-battle-name"></div>
+        <div class="dialog-title-line">Passive Equipment</div>
+      </div>
       <div id="passive-equip-items"></div>
       <button id="passive-equip-close-btn">Close</button>
     </div>
@@ -151,7 +164,10 @@
   <!-- Equipment overlay -->
   <div id="equipment-overlay" class="hidden">
     <div id="equipment-panel">
-      <h2>Use Equipment</h2>
+      <div class="dialog-chrome">
+        <div class="dialog-battle-name" id="equipment-battle-name"></div>
+        <div class="dialog-title-line">Use Equipment</div>
+      </div>
       <div id="equipment-items"></div>
       <button id="equipment-close-btn">Close</button>
     </div>
@@ -160,7 +176,10 @@
   <!-- In-game settings overlay -->
   <div id="settings-overlay" class="hidden">
     <div id="settings-panel">
-      <h2>Settings</h2>
+      <div class="dialog-chrome">
+        <div class="dialog-battle-name" id="settings-battle-name"></div>
+        <div class="dialog-title-line">Settings</div>
+      </div>
 
       <h3>Teams</h3>
       <div id="settings-player-rows"></div>
@@ -222,7 +241,10 @@
   <div id="log-overlay" class="hidden">
     <div id="log-panel">
       <div id="log-header">
-        <h2 id="log-battle-title"></h2>
+        <div>
+          <h2 id="log-battle-title"></h2>
+          <div id="log-subtitle" class="dialog-subtitle">Scoreboard</div>
+        </div>
         <button id="log-close-btn">✕</button>
       </div>
       <div id="log-tabs">
@@ -459,7 +481,10 @@
   <!-- Help overlay -->
   <div id="help-overlay" class="hidden">
     <div id="help-panel">
-      <h2>Help</h2>
+      <div class="dialog-chrome">
+        <div class="dialog-battle-name" id="help-battle-name"></div>
+        <div class="dialog-title-line">Help &amp; Weapons</div>
+      </div>
       <div id="help-tabs">
         <button class="help-tab active" data-tab="overview">Overview</button>
         <button class="help-tab" data-tab="environments">Environments</button>
@@ -475,6 +500,6 @@
 
 </div>
 
-<script type="module" src="game.js?v=26"></script>
+<script type="module" src="game.js?v=27"></script>
 </body>
 </html>

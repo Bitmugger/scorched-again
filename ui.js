@@ -68,6 +68,9 @@ const WIND_PRESETS_S = { none: [0,0], mild: [0,30], strong: [10,60], gale: [30,1
 function openSettingsPanel() {
   if (G.state !== 'AIM') return;
 
+  const bnEl = document.getElementById('settings-battle-name');
+  if (bnEl) bnEl.textContent = G.battleName || '';
+
   // Populate player rows
   const rows = document.getElementById('settings-player-rows');
   rows.innerHTML = '';
@@ -351,6 +354,9 @@ export function closeWeaponInfo() {
 function openHelp(tab) {
   const overlay = document.getElementById('help-overlay');
   overlay.classList.remove('hidden');
+
+  const bnEl = document.getElementById('help-battle-name');
+  if (bnEl) bnEl.textContent = G.battleName || '';
   // Trigger slide-in transition after display:none is cleared
   requestAnimationFrame(() => {
     requestAnimationFrame(() => overlay.classList.add('slide-in'));
@@ -642,6 +648,9 @@ function openEquipmentOverlay(player) {
   const overlay = document.getElementById('equipment-overlay');
   const itemsEl = document.getElementById('equipment-items');
   overlay.classList.remove('hidden');
+
+  const bnEl = document.getElementById('equipment-battle-name');
+  if (bnEl) bnEl.textContent = G.battleName || '';
 
   function refresh() {
     itemsEl.innerHTML = '';
@@ -1068,6 +1077,9 @@ function openPassiveEquipOverlay(player) {
   const overlay = document.getElementById('passive-equip-overlay');
   const itemsEl = document.getElementById('passive-equip-items');
   overlay.classList.remove('hidden');
+
+  const bnEl = document.getElementById('passive-battle-name');
+  if (bnEl) bnEl.textContent = G.battleName || '';
 
   itemsEl.innerHTML = '';
 
