@@ -890,6 +890,60 @@ function drawMushrooms() {
   G.mushrooms = G.mushrooms.filter(mc => drawMushroomCloud(mc));
 }
 
+// ── Shockwave rings ───────────────────────────────────────────────────────
+const SHOCKWAVE_MAX_RADIUS = {
+  'nuke-sm': 140,
+  'nuke':    230,
+  'nuke-xl': 370,
+};
+
+export function spawnShockwave(cx, cy, weaponId) {
+  G.shockwaves.push({
+    cx, cy,
+    maxR: SHOCKWAVE_MAX_RADIUS[weaponId] || 230,
+    frame: 0,
+    totalFrames: 55,
+  });
+}
+
+function drawShockwaves() {
+  G.shockwaves = G.shockwaves.filter(sw => {
+    sw.frame++;
+    const t = sw.frame / sw.totalFrames;   // 0 → 1
+    if (t >= 1) return false;
+
+    const r     = sw.maxR * t;
+    const alpha = (1 - t) * 0.75;
+    const lw    = Math.max(1, 6 * (1 - t));
+
+    G.ctx.save();
+    G.ctx.globalAlpha = alpha;
+    G.ctx.lineWidth   = lw;
+
+    // Outer ring: white → faint orange gradient stroke
+    const grad = G.ctx.createRadialGradient(sw.cx, sw.cy, Math.max(0, r - lw), sw.cx, sw.cy, r + lw);
+    grad.addColorStop(0, 'rgba(255,255,255,0.9)');
+    grad.addColorStop(1, 'rgba(255,160,40,0.0)');
+    G.ctx.strokeStyle = grad;
+    G.ctx.beginPath();
+    G.ctx.arc(sw.cx, sw.cy, r, 0, Math.PI * 2);
+    G.ctx.stroke();
+
+    // Inner bright core ring (thinner, slightly smaller radius)
+    if (t < 0.6) {
+      G.ctx.globalAlpha = alpha * 0.5;
+      G.ctx.lineWidth   = Math.max(1, lw * 0.4);
+      G.ctx.strokeStyle = 'rgba(255,255,220,0.95)';
+      G.ctx.beginPath();
+      G.ctx.arc(sw.cx, sw.cy, r * 0.85, 0, Math.PI * 2);
+      G.ctx.stroke();
+    }
+
+    G.ctx.restore();
+    return true;
+  });
+}
+
 // ── Floating damage numbers ───────────────────────────────────────────────
 // 60 fps × 2 s = 120 frames
 const DAMAGE_NUMBER_LIFE = 120;
@@ -949,6 +1003,7 @@ function redraw() {
   drawFuelIndicator();     // fuel movement indicator
   drawSweeps();            // sweep pulse animations
   drawMushrooms();         // mushroom clouds above everything
+  drawShockwaves();        // shockwave rings (nuke detonations)
   drawMessages();          // prize/event messages on top of everything
   drawActiveTankMarker();  // active-tank chevrons on top of everything
   drawDamageNumbers();     // floating damage numbers — topmost layer

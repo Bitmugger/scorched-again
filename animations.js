@@ -8,7 +8,7 @@ import * as Weapons from './weapons.js';
 import * as Terrain from './terrain.js';
 import * as Physics from './physics.js';
 import { G } from './state.js';
-import { redraw, spawnMushroomCloud, spawnDamageNumber, drawTankBody } from './renderer.js';
+import { redraw, spawnMushroomCloud, spawnShockwave, spawnDamageNumber, drawTankBody } from './renderer.js';
 import {
   applySplashDamage, forEachTank, findTankAt, snapTanksToTerrain,
   checkMineBurial, checkMineSupport, placeRanks, applyFallDamage, playSound,
@@ -470,11 +470,12 @@ function onImpact(weapon, impact, shooter, power) {
   applySplashDamage(ix, iy, weapon, shooter);
   snapTanksToTerrain();
 
-  // Spawn mushroom cloud for nuclear weapons
+  // Spawn mushroom cloud, shockwave ring, and boom for nuclear weapons
   if (weapon.mushroom) {
-    // Determine weapon ID from scale constants
     const wId = weapon.radius >= 200 ? 'nuke-xl' : weapon.radius >= 110 ? 'nuke' : 'nuke-sm';
     spawnMushroomCloud(ix, iy, wId);
+    spawnShockwave(ix, iy, wId);
+    playSound(wId);
   }
 
   drawExplosion(ix, iy, radiusPx, () => {
@@ -1294,10 +1295,12 @@ function runDeathSequence(player, done) {
       checkMineSupport();
       applySplashDamage(player.x, player.y, detonWeapon, player);
 
-      // Mushroom cloud for nuke-tier
+      // Mushroom cloud, shockwave ring, and boom for nuke-tier
       if (detonWeapon.mushroom) {
         var wId = detonR >= 200 ? 'nuke-xl' : detonR >= 110 ? 'nuke' : 'nuke-sm';
         spawnMushroomCloud(player.x, player.y, wId);
+        spawnShockwave(player.x, player.y, wId);
+        playSound(wId);
       }
 
       drawExplosion(player.x, player.y, detonR, function() {

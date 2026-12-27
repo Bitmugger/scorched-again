@@ -414,6 +414,43 @@ import {
           osc.stop(ctx2.currentTime + 0.15);
           break;
         }
+        case 'nuke':
+        case 'nuke-sm':
+        case 'nuke-xl': {
+          // Deep procedural nuclear boom: filtered noise burst + sub-bass thump
+          const duration = type === 'nuke-xl' ? 2.2 : type === 'nuke-sm' ? 1.4 : 1.8;
+          const bufSize = Math.floor(ctx2.sampleRate * duration);
+          const buf = ctx2.createBuffer(1, bufSize, ctx2.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < bufSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufSize, 1.6);
+          }
+          const src = ctx2.createBufferSource();
+          src.buffer = buf;
+          const lp = ctx2.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.value = type === 'nuke-xl' ? 90 : type === 'nuke-sm' ? 160 : 120;
+          lp.Q.value = 2;
+          src.connect(lp);
+          lp.connect(gain);
+          gain.gain.setValueAtTime(G.masterVolume * 1.2, ctx2.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + duration);
+          src.start();
+          // Sub-bass sine thump underneath
+          const sub = ctx2.createOscillator();
+          const subGain = ctx2.createGain();
+          sub.type = 'sine';
+          const subFreq = type === 'nuke-xl' ? 28 : type === 'nuke-sm' ? 50 : 38;
+          sub.frequency.setValueAtTime(subFreq, ctx2.currentTime);
+          sub.frequency.exponentialRampToValueAtTime(12, ctx2.currentTime + duration * 0.6);
+          subGain.gain.setValueAtTime(G.masterVolume * 0.9, ctx2.currentTime);
+          subGain.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + duration * 0.5);
+          sub.connect(subGain);
+          subGain.connect(ctx2.destination);
+          sub.start();
+          sub.stop(ctx2.currentTime + duration * 0.6);
+          break;
+        }
       }
     } catch (e) {}
   }
@@ -1299,6 +1336,7 @@ import {
     // don't continue updating now-stale tank objects during bombardment.
     G.fallers.forEach(f => { f.done = true; });
     G.fallers = [];
+    G.shockwaves = [];
 
     G.wind = randomInitialWind();
     G.killedThisRound = [];

@@ -95,6 +95,9 @@ export const G = {
   // ── Mushroom cloud state ──
   mushrooms: [],
 
+  // ── Shockwave ring state ──
+  shockwaves: [],
+
   // ── Fall damage state ──
   fallers: [],
 
