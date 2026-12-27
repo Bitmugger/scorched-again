@@ -432,6 +432,9 @@ function openHelp(tab) {
 
 function renderHelpTab(tab) {
   const el = document.getElementById('help-content');
+  // allWeapons needed by both 'weapons' and 'equipment' tabs (#330)
+  var allWeapons = [{ id: 'baby-missile', ...Weapons.get('baby-missile'), unlimited: true }]
+    .concat(Weapons.shopList());
   if (tab === 'controls') {
     el.innerHTML = `
       <h3>Keyboard Shortcuts</h3>
@@ -539,9 +542,6 @@ function renderHelpTab(tab) {
       if (r <= 120) return 'Large';
       return 'Massive';
     }
-
-    var allWeapons = [{ id: 'baby-missile', ...Weapons.get('baby-missile'), unlimited: true }]
-      .concat(Weapons.shopList());
 
     // Only fired weapons on the Weapons tab
     var firedWeapons = allWeapons.filter(w => !w.utility);
