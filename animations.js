@@ -383,19 +383,6 @@ function onImpact(weapon, impact, shooter, power) {
     return;
   }
 
-  // Debris Sweeper: carves a flat hemisphere at impact, also clears mines
-  if (weapon.sweepHemi) {
-    var hemRadius = weapon.radius * (G.canvas.width / 1000);
-    var baseY = Terrain.groundAt(ix);
-    Terrain.carveHemisphere(ix, baseY, hemRadius);
-    G.activeMines = G.activeMines.filter(function(mine) {
-      return Math.hypot(mine.x - ix, mine.y - iy) >= hemRadius;
-    });
-    G.activeSweeps.push({ x: ix, y: baseY, radiusPx: hemRadius, startTime: Date.now(), duration: 600 });
-    setTimeout(function() { nextTurn(); }, 700);
-    return;
-  }
-
   // Gopher Hole: burrows through terrain, detonates from inside
   if (weapon.gopher) {
     if (impact.tankHit) {
@@ -647,6 +634,13 @@ function animateRolling(weapon, impact, shooter) {
       const slopeForce = gravAccPx * dy / PX_PER_M;
       vx += slopeForce;
 
+      // Extra uphill drag — climbing should cost momentum aggressively (#214)
+      const isClimbing = (vx > 0 && dy < 0) || (vx < 0 && dy > 0);
+      if (isClimbing) {
+        const extraDrag = Math.min(0.20, Math.abs(dy) * 0.12);
+        vx *= (1 - extraDrag);
+      }
+
       // Friction (reversal-penalty applied)
       const eff = friction * (1 + reversals * 0.4);
       vx *= (1 - eff);
@@ -703,8 +697,18 @@ function animateRolling(weapon, impact, shooter) {
         });
       }
 
-      // Stop condition
-      if (Math.abs(vx) < STOP_SPEED) { shouldExplode = true; break; }
+      // Stop condition — but reverse if stalled on an uphill slope (#217)
+      if (Math.abs(vx) < STOP_SPEED) {
+        const aheadX   = x + (Math.sign(vx) || 1) * 3;
+        const isUphill = Terrain.groundAt(Math.round(aheadX)) < Terrain.groundAt(Math.round(x));
+        if (isUphill && reversals < 5) {
+          vx = -(Math.sign(vx) || 1) * STOP_SPEED * 1.5;  // kick back downhill
+          prevDir = Math.sign(vx);
+          reversals++;
+        } else {
+          shouldExplode = true; break;
+        }
+      }
     }
 
     if (shouldExplode) {

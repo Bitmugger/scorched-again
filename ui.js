@@ -45,17 +45,26 @@ const SURRENDER_REMARKS = [
 function onSurrender() {
   if (G.state !== 'AIM') return;
 
+  const player  = G.players[G.activeIdx];
   const living  = G.players.filter(p => p.alive);
-  const others  = living.filter(p => p.id !== G.players[G.activeIdx].id);
+  const others  = living.filter(p => p.id !== player.id);
   const remark  = SURRENDER_REMARKS[Math.floor(Math.random() * SURRENDER_REMARKS.length)];
+  const aliveCount = player.tankRoster.filter(t => t.alive && t.hp > 0).length;
+  const isLastTank = aliveCount <= 1;
   let full;
 
-  if (others.length === 1) {
-    full = `${remark} This hands the win to ${others[0].name}. Hope it was worth it.`;
-  } else if (others.length === 0) {
-    full = `${remark} Nobody wins. Everyone loses. Impressive achievement.`;
+  if (isLastTank) {
+    // Full surrender — eliminates the player
+    if (others.length === 1) {
+      full = `${remark} This hands the win to ${others[0].name}.`;
+    } else if (others.length === 0) {
+      full = `${remark} Nobody wins. Everyone loses.`;
+    } else {
+      full = `${remark} Your last tank. This ends your battle.`;
+    }
   } else {
-    full = remark;
+    // Partial surrender — only forfeits this tank
+    full = `Surrender this tank? You have ${aliveCount - 1} tank${aliveCount - 1 !== 1 ? 's' : ''} remaining. They fight on.`;
   }
 
   document.getElementById('surrender-remark').textContent = full;
@@ -156,27 +165,46 @@ function executeSurrender() {
   G.state = 'FIRE';
   document.getElementById('hud').classList.add('inactive');
 
-  const player = G.players[G.activeIdx];
-  player.hp = 0;
-  G.killedThisRound.push({ killer: null, victim: player.id });
+  const player     = G.players[G.activeIdx];
+  const activeTank = player.tankRoster[player.activeTankIdx];
+  const tankX      = activeTank ? activeTank.x : player.x;
+  const tankY      = activeTank ? activeTank.y : player.y;
+
+  // Kill only the active tank
+  if (activeTank) { activeTank.hp = 0; activeTank.alive = false; }
   player.killHistory = player.killHistory || [];
   player.killHistory.push({ killedBy: 'Surrender', inRound: G.round, inCycle: G.turnCycle });
 
-  player.tankRoster.forEach(function(t) { t.hp = 0; t.alive = false; });
-  player._deathProcessed = true;
-  drawExplosion(player.x, player.y, 30, () => {
-    snapTanksToTerrain();
-    const living = G.players.filter(p => p.alive);
-    if (living.length <= 1) {
-      endRound(living[0] || null);
-    } else {
+  const remaining = player.tankRoster.filter(t => t.alive && t.hp > 0).length;
+
+  if (remaining === 0) {
+    // Last tank surrendered — full player elimination
+    G.killedThisRound.push({ killer: null, victim: player.id });
+    player._deathProcessed = true;
+    drawExplosion(tankX, tankY, 30, () => {
+      snapTanksToTerrain();
+      const living = G.players.filter(p => p.alive);
+      if (living.length <= 1) {
+        endRound(living[0] || null);
+      } else {
+        evolveWind();
+        G.activeIdx = (G.activeIdx + 1) % G.players.length;
+        advanceToLivingPlayer();
+        G.state = 'AIM';
+        showHUD();
+      }
+    });
+  } else {
+    // Other tanks remain — forfeit this tank's turn only
+    drawExplosion(tankX, tankY, 30, () => {
+      snapTanksToTerrain();
       evolveWind();
       G.activeIdx = (G.activeIdx + 1) % G.players.length;
       advanceToLivingPlayer();
       G.state = 'AIM';
       showHUD();
-    }
-  });
+    });
+  }
 }
 // ── Save / Load ───────────────────────────────────────────────────────────
 function saveGame() {

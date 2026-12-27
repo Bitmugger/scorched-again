@@ -239,19 +239,25 @@ function drawBalloon(b) {
   const waveAmp = 2.5;
   const waveFreq = Math.PI * 2.4 / (ENV_RMAX * 2);
 
+  // Fill entire envelope with the last colour first so any inter-band gap
+  // shows that colour rather than transparent sky.
+  G.ctx.fillStyle = cols[(nBands - 1) % cols.length];
+  G.ctx.fillRect(bx - ENV_RMAX, envTop, ENV_RMAX * 2, ENV_H);
+
   for (let i = 0; i < nBands; i++) {
     const bandTop = envTop + i * bandH;
     G.ctx.fillStyle = cols[i % cols.length];
-    // Wavy filled band: trace the top wave, then straight bottom, then back
+    // Wavy top edge; extend bottom 3 px past nominal boundary to prevent gaps
+    const bandBottom = bandTop + bandH + waveAmp + 3;
     G.ctx.beginPath();
     for (let sx = -ENV_RMAX; sx <= ENV_RMAX; sx += 2) {
       const wy = bandTop + waveAmp * Math.sin(sx * waveFreq + i * 1.1);
       if (sx === -ENV_RMAX) G.ctx.moveTo(bx + sx, wy);
       else G.ctx.lineTo(bx + sx, wy);
     }
-    G.ctx.lineTo(bx + ENV_RMAX, bandTop + bandH);
+    G.ctx.lineTo(bx + ENV_RMAX, bandBottom);
     for (let sx = ENV_RMAX; sx >= -ENV_RMAX; sx -= 2) {
-      G.ctx.lineTo(bx + sx, bandTop + bandH);
+      G.ctx.lineTo(bx + sx, bandBottom);
     }
     G.ctx.closePath();
     G.ctx.fill();

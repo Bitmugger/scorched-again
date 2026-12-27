@@ -279,44 +279,63 @@ import {
     const templates = [
       () => `The Battle of ${adj} ${tn}`,
       () => `The Battle of ${nm}'s ${tn}`,
-      () => `The Siege of ${adj} ${tn}`,
-      () => `The Siege of ${nm}'s ${tn}`,
-      () => `The Fall of ${adj} ${tn}`,
-      () => `The Fall of ${nm}'s ${tn}`,
-      () => `The Assault on ${adj} ${tn}`,
+      () => `The Battle for ${adj} ${tn}`,
+      () => `The Battle for ${nm}'s ${tn}`,
+      () => `The Engagement of ${adj} ${tn}`,
+      () => `The Engagement at ${nm}'s ${tn}`,
+      () => `The Defence of ${adj} ${tn}`,
+      () => `The Liberation of ${adj} ${tn}`,
+      () => `The War of ${adj} ${tn}`,
+      () => `The War for ${adj} ${tn}`,
       () => `Operation ${adj} ${nm}`,
-      () => `Operation ${adj} ${tn}`,
-      () => `Operation ${nm}`,
+      () => `The ${nm} Campaign`,
+      () => `The Siege of ${adj} ${tn}`,
+      () => `The Assault on ${adj} ${tn}`,
+      () => `The Attack on ${adj} ${tn}`,
+      () => `The Counterattack at ${adj} ${tn}`,
+      () => `The Offensive at ${adj} ${tn}`,
+      () => `The Counteroffensive at ${adj} ${tn}`,
+      () => `The Invasion of ${adj} ${tn}`,
+      () => `The Occupation of ${adj} ${tn}`,
+      () => `The Recapture of ${adj} ${tn}`,
+      () => `The Capture of ${adj} ${tn}`,
+      () => `The Fall of ${adj} ${tn}`,
+      () => `The Destruction of ${adj} ${tn}`,
+      () => `The Clash at ${adj} ${tn}`,
+      () => `The Skirmish at ${adj} ${tn}`,
+      () => `The Encounter at ${nm}'s ${tn}`,
+      () => `The Ambush at ${adj} ${tn}`,
+      () => `The Conflict at ${adj} ${tn}`,
+      () => `The Confrontation at ${adj} ${tn}`,
+      () => `The Raid on ${adj} ${tn}`,
+      () => `The Incursion into ${adj} ${tn}`,
+      () => `The Advance on ${adj} ${tn}`,
+      () => `The Retreat from ${adj} ${tn}`,
+      () => `The Withdrawal from ${adj} ${tn}`,
+      () => `The Breakthrough at ${adj} ${tn}`,
+      () => `The Encirclement of ${adj} ${tn}`,
+      () => `The Crossing of ${adj} ${tn}`,
+      () => `The Relief of ${adj} ${tn}`,
+      () => `The Blockade of ${adj} ${tn}`,
+      () => `The Pursuit to ${adj} ${tn}`,
+      () => `The Escape from ${adj} ${tn}`,
+      () => `The Stand at ${adj} ${tn}`,
       () => `The Last Stand at ${adj} ${tn}`,
-      () => `The Last Stand at ${nm}'s ${tn}`,
+      () => `The Showdown at ${adj} ${tn}`,
+      () => `The Struggle for ${adj} ${tn}`,
+      () => `The Standoff at ${adj} ${tn}`,
+      () => `The Resistance at ${adj} ${tn}`,
+      () => `The Massacre at ${adj} ${tn}`,
+      () => `The Rout at ${adj} ${tn}`,
+      () => `The Victory at ${adj} ${tn}`,
+      () => `The Defeat at ${adj} ${tn}`,
+      () => `The Road to ${adj} ${tn}`,
+      () => `The Race for ${adj} ${tn}`,
+      () => `The Incident at ${adj} ${tn}`,
+      () => `The Crisis at ${adj} ${tn}`,
+      () => `The Intervention at ${adj} ${tn}`,
       () => `The ${nm} Conflict`,
-      () => `The ${adj} ${tn} Conflict`,
-      () => `The ${adj} Reckoning`,
-      () => `${nm}'s Folly`,
-      () => `${nm}'s Last Gambit`,
-      () => `No Quarter at ${adj} ${tn}`,
-      () => `No Quarter at ${nm}'s ${tn}`,
-      () => `Death at ${adj} ${tn}`,
-      () => `Carnage at ${adj} ${tn}`,
-      () => `Blood on ${nm}'s ${tn}`,
-      () => `${adj} ${tn}: The Final Hour`,
-      () => `${adj} ${tn}: No Quarter`,
-      () => `${adj} ${tn}: Last Blood`,
-      () => `${nm}'s ${tn}: The Final Hour`,
-      () => `The ${adj} Siege`,
-      () => `The ${adj} Crucible`,
-      () => `The ${adj} Gambit`,
-      () => `The Hour of ${adj} ${tn}`,
-      () => `Into the ${adj} ${tn}`,
-      () => `Beyond the ${adj} ${tn}`,
-      () => `Ash and ${tn}`,
-      () => `${adj} ${tn} Burns`,
-      () => `Twilight at ${adj} ${tn}`,
       () => `The ${nm} Offensive`,
-      () => `The ${adj} ${tn} Campaign`,
-      () => `The Ruin of ${nm}'s ${tn}`,
-      () => `Scorched ${tn}`,
-      () => `${nm}'s ${adj} ${tn}`,
     ];
 
     return r(templates)();
@@ -2004,6 +2023,20 @@ import {
 
     if (weapon.bounce) {
       animateBounceShot(player, angleDeg, power, weapon);
+      return;
+    }
+
+    // Debris Sweeper activates in-place at the tank's base, no projectile (#221)
+    if (weapon.sweepHemi) {
+      const px     = player.x;
+      const baseY  = Terrain.groundAt(px);
+      const hemR   = weapon.radius * (G.canvas.width / 1000);
+      Terrain.carveHemisphere(px, baseY, hemR);
+      G.activeMines = (G.activeMines || []).filter(mine => Math.hypot(mine.x - px, mine.y - baseY) >= hemR);
+      G.activeSweeps = G.activeSweeps || [];
+      G.activeSweeps.push({ x: px, y: baseY, radiusPx: hemR, startTime: Date.now(), duration: 1200 });
+      snapTanksToTerrain();
+      setTimeout(nextTurn, 1300);
       return;
     }
 

@@ -208,9 +208,23 @@ function updateBalloons() {
       b.sinePhase += 0.03;
       b.x += b.dir * b.speed;
       b.y = b.baseY + Math.sin(b.sinePhase) * 30;
-      // Terrain avoidance
-      const groundY = Terrain.groundAt(b.x);
-      if (b.y > groundY - 50) b.y = groundY - 50;
+      // Terrain avoidance — look 100 px ahead to find the highest obstacle
+      const LOOKAHEAD_PX  = 100;
+      const CLEARANCE_PX  = 80;
+      const CLIMB_RATE    = 1.8; // px per frame descent/ascent
+      let minGroundY = G.canvas.height;
+      for (let look = 0; look <= LOOKAHEAD_PX; look += 4) {
+        const gY = Terrain.groundAt(b.x + b.dir * look);
+        if (gY < minGroundY) minGroundY = gY;
+      }
+      const targetY = minGroundY - CLEARANCE_PX;
+      if (b.y > targetY) {
+        b.y = Math.max(b.y - CLIMB_RATE, targetY);
+      } else {
+        // Gradually return to natural sine-wave altitude when clear of obstacles
+        const naturalY = b.baseY + Math.sin(b.sinePhase) * 30;
+        if (b.y < naturalY) b.y = Math.min(b.y + CLIMB_RATE * 0.3, naturalY);
+      }
       b.y = Math.max(G.canvas.height * 0.04, Math.min(G.canvas.height * 0.35, b.y));
 
       // Occasional laser cone (cosmetic)
