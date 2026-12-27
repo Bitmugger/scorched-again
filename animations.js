@@ -236,7 +236,7 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
       G.ctx.fill();
       playSound('mirv-split');
       animateMirvSplit(shooter, weapon, ap.x, ap.y, apexVx, apexVy);
-      return;
+      return; // FIX #346: return here stops trail replay at apex — warheads animate from animateMirvSplit instead
     }
 
     if (trailIdx < trail.length - 1) {
