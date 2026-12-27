@@ -891,7 +891,7 @@ import {
       onFire();
     } else if (e.key === 'Tab') {
       e.preventDefault();
-      cycleTank(e.shiftKey ? 1 : -1);
+      cycleTank(e.shiftKey ? -1 : 1);
     } else if (!isTyping && !isOverlayOpen) {
       const player = G.players[G.activeIdx];
       if (!player || player.aiType) return;
