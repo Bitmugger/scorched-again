@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scorched Again</title>
-  <link rel="stylesheet" href="style.css?v=29">
+  <link rel="stylesheet" href="style.css?v=30">
   <!-- importmap: versioning all ES modules so cache is busted with the game version -->
   <script type="importmap">
   {
@@ -13,7 +13,7 @@
       "./animations.js":  "./animations.js?v=80",
       "./demo.js":        "./demo.js?v=79",
       "./entities.js":    "./entities.js?v=79",
-      "./game.js":        "./game.js?v=81",
+      "./game.js":        "./game.js?v=82",
       "./physics.js":     "./physics.js?v=79",
       "./renderer.js":    "./renderer.js?v=80",
       "./shop.js":        "./shop.js?v=79",
@@ -235,8 +235,8 @@
         </div>
       </div>
       <div id="equipment-footer">
-        <button id="equipment-close-btn">Close</button>
         <button id="equipment-help-btn">Help</button>
+        <button id="equipment-close-btn">Done</button>
       </div>
     </div>
   </div>
@@ -339,6 +339,9 @@
       <div id="log-export" class="hidden">
         <button id="log-export-md">Export .md</button>
         <button id="log-copy-md">Copy to Clipboard</button>
+      </div>
+      <div id="log-footer">
+        <button id="log-footer-close-btn">Close</button>
       </div>
     </div>
   </div>
@@ -624,6 +627,6 @@
 
 </div>
 
-<script type="module" src="game.js?v=81"></script>
+<script type="module" src="game.js?v=82"></script>
 </body>
 </html>
