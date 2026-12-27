@@ -338,10 +338,9 @@ const REGISTRY = {
     },
     // ── Tracer ──
     'tracer': {
-      name: 'Tracer Round', subcategory: 'Fire Control Systems', desc: 'Harmless ranging shot — leaves a persistent glowing trail on screen for the rest of the turn',
-      cost: 15, utility: true, category: 'fire-control', tracer: true,
+      name: 'Tracer Round', subcategory: 'Fire Control', desc: 'Harmless ranging shot — leaves a persistent cyan trail on screen so you can dial in your aim',
+      cost: 15, category: 'weapons', tracer: true,
       radius: 0, damage: 0,
-      ejecta: { count: 0, maxHeightM: 0, dustFraction: 0 }
     },
 
     // ── Fire Control Systems ──

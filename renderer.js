@@ -1244,14 +1244,20 @@ function drawDamageNumbers() {
   ctx.restore();
 }
 
+const TRACER_PERSIST_MS = 5000;  // full opacity for 5 s
+const TRACER_FADE_MS    = 1000;  // then fade over 1 s
+
 function drawTracerTrails() {
   if (!G.tracerTrails || !G.tracerTrails.length) return;
+  const now = Date.now();
   G.tracerTrails = G.tracerTrails.filter(t => {
-    t.age++;
-    if (t.age > t.maxAge) return false;
-    const alpha = Math.max(0, 1 - t.age / t.maxAge);
+    const elapsed = now - t.startTime;
+    if (elapsed > TRACER_PERSIST_MS + TRACER_FADE_MS) return false;
+    const alpha = elapsed < TRACER_PERSIST_MS
+      ? 1
+      : 1 - (elapsed - TRACER_PERSIST_MS) / TRACER_FADE_MS;
     G.ctx.save();
-    G.ctx.globalAlpha = alpha * 0.65;
+    G.ctx.globalAlpha = Math.max(0, alpha) * 0.75;
     G.ctx.strokeStyle = t.colour;
     G.ctx.lineWidth = 1.5;
     G.ctx.setLineDash([6, 4]);
@@ -1277,7 +1283,6 @@ function redraw() {
   drawNapalmLayer();       // napalm fire layer (before tanks)
   drawCharredTerrain();    // charred ground from tank deaths
   drawMines();             // mines between terrain and tanks
-  drawTracerTrails();      // persistent tracer round paths
   drawTanks();             // tanks on the ground (hidden during BOMBING)
   drawBombs();             // Post Apocalypse in-flight bombs (above terrain, below UI)
   drawFuelIndicator();     // fuel movement indicator
@@ -1287,6 +1292,7 @@ function redraw() {
   drawMessages();          // prize/event messages on top of everything
   drawActiveTankMarker();  // active-tank chevrons on top of everything
   drawDamageNumbers();     // floating damage numbers — topmost layer
+  drawTracerTrails();      // persistent tracer paths — in front of all game elements (#219)
   drawTargetingBanner();   // tank-pick mode banner — topmost canvas layer
 }
 

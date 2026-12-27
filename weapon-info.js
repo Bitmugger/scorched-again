@@ -314,6 +314,11 @@ const INFO = {
     tips: ["Five payload sites means the terrain changes are extensive and chaotic.", "Useful for disrupting an entire defensive line in one shot.", "Very expensive but the terrain control it provides can be match-winning."],
     demoAngle: 65,
   },
+  'tracer': {
+    narrative: "Fire a harmless ranging shot to see the actual flight path before committing a real weapon. The cyan trail persists on screen for 5 seconds so you can dial in your angle and power.",
+    tips: ["Fire at the same angle and power as your intended shot — the trail shows exactly where it will land.", "Cheap enough to use multiple times before committing to an expensive weapon.", "If the shot passes through an enemy tank, the Battle Log records it as a direct hit."],
+    demoAngle: 45,
+  },
 };
 
 // Return info object for a weapon ID, or null.
@@ -415,6 +420,8 @@ export function hasDemoAnimation(weapon) {
   if (!weapon) return false;
   // Utility/passive items: no demo
   if (weapon.utility) return false;
+  // Tracer has no visible impact effect to demo
+  if (weapon.tracer) return false;
   // All fired weapons now have a demo (fill/mudFlow show post-impact animation)
   return true;
 }
