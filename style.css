@@ -113,7 +113,8 @@ body {
 .dev-launch-banner { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #ccc; margin-bottom: 8px; cursor: pointer; }
 .dev-launch-banner.hidden { display: none; }
 
-#dev-tank-review, #dev-balloon-review, #dev-plane-review, #dev-alien-review {
+/* Review Images — unified tabbed dialog (#388) */
+#dev-review-images {
   position: fixed;
   inset: 0;
   z-index: 9100;
@@ -123,8 +124,17 @@ body {
   font-family: monospace;
   color: #eee;
 }
-#dev-tank-review.hidden, #dev-balloon-review.hidden, #dev-plane-review.hidden, #dev-alien-review.hidden { display: none; }
-.dev-review-title { font-size: 18px; color: #1a5fd4; margin-bottom: 20px; }
+#dev-review-images.hidden { display: none; }
+.dev-review-header { display: flex; align-items: baseline; gap: 24px; margin-bottom: 20px; flex-wrap: wrap; }
+.dev-review-title { font-size: 18px; color: #1a5fd4; }
+.dev-review-tabs { display: flex; gap: 6px; }
+.dev-review-tab {
+  padding: 4px 14px; font-family: monospace; font-size: 13px;
+  background: #222; border: 1px solid #444; border-radius: 4px;
+  color: #aaa; cursor: pointer;
+}
+.dev-review-tab:hover { border-color: #1a5fd4; color: #eee; }
+.dev-review-tab.active { background: #1a5fd4; border-color: #1a5fd4; color: #fff; }
 .dev-review-sprite-row { display: flex; align-items: flex-end; gap: 32px; margin-bottom: 32px; flex-wrap: wrap; }
 .dev-review-sprite-label { font-size: 11px; color: #888; text-align: center; margin-top: 6px; }
 .dev-review-footer { display: flex; justify-content: flex-end; margin-top: 32px; padding-top: 16px; border-top: 1px solid #333; }
