@@ -2401,27 +2401,25 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   font-size: 12px;
   color: #aaa;
   margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
-.dev-wind-label span {
-  color: #1a5fd4;
-  font-weight: bold;
+.dev-wind-reverse {
+  font-size: 10px;
+  padding: 1px 6px;
+  background: #222;
+  border: 1px solid #555;
+  border-radius: 3px;
+  color: #aaa;
+  cursor: pointer;
+  font-family: monospace;
+  line-height: 1.4;
 }
+.dev-wind-reverse:hover { border-color: #1a5fd4; color: #fff; }
 .dev-wind-slider {
   width: 100%;
   accent-color: #1a5fd4;
-  cursor: pointer;
-  margin-bottom: 4px;
-}
-.dev-wind-dir {
-  display: flex;
-  gap: 14px;
-  font-size: 12px;
-  color: #ccc;
-}
-.dev-wind-dir label {
-  display: flex;
-  align-items: center;
-  gap: 4px;
   cursor: pointer;
 }
 
