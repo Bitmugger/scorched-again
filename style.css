@@ -114,6 +114,22 @@ body {
 }
 #dev-measure-label.hidden { display: none; }
 
+/* ── Magnify tool (#399) ────────────────────────────────────────────────── */
+#dev-magnify-loupe {
+  position: fixed;
+  z-index: 9210;
+  width: 200px;
+  height: 200px;
+  border: 2px solid rgba(255,200,0,0.9);
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px rgba(0,0,0,0.6), 0 4px 16px rgba(0,0,0,0.6);
+  cursor: grab;
+  overflow: hidden;
+}
+#dev-magnify-loupe:active { cursor: grabbing; }
+#dev-magnify-loupe.hidden { display: none; }
+#dev-magnify-loupe canvas { display: block; }
+
 /* ── Shared dev modal pattern (#391) ───────────────────────────────────────
    Backdrop + centered dialog box used by all dev dialogs.
    .dev-dialog:  the dialog box itself (centered over backdrop)
