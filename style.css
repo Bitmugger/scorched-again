@@ -254,6 +254,18 @@ body {
   z-index: 0;
 }
 
+/* #406: lift top-bar and HUD above the fixed canvas layer */
+#app.letterbox-active #top-bar,
+#app.letterbox-active #hud {
+  position: relative;
+  z-index: 1;
+}
+
+/* #406: push HUD to the bottom of #app (height:100vh) using flex auto-margin */
+#app.letterbox-active #hud {
+  margin-top: auto;
+}
+
 #game-canvas {
   display: block;
   width: 100%;
