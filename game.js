@@ -2432,6 +2432,11 @@ import {
                 <span class="sg-font-usage">Weapon name button, in-game secondary labels</span>
               </div>
               <div class="sg-font-row">
+                <span class="sg-font-label">Normal Font<br><span class="sg-font-spec">1.0em · normal</span></span>
+                <span class="sg-font-demo sg-normal">Hello World</span>
+                <span class="sg-font-usage">Body text, dialog content, standard labels</span>
+              </div>
+              <div class="sg-font-row">
                 <span class="sg-font-label">Small Font<br><span class="sg-font-spec">0.75em · normal · muted</span></span>
                 <span class="sg-font-demo sg-small">POWER &nbsp; ANGLE</span>
                 <span class="sg-font-usage">Control labels, secondary/tertiary HUD text</span>
@@ -2490,6 +2495,25 @@ import {
               <dt>Self-Destruct</dt>
               <dd>Destroys your own Tank; awards no kill or score to any enemy.</dd>
             </dl>
+          </section>
+
+          <section class="sg-section">
+            <h4 class="sg-heading">UI Screens &amp; Zones</h4>
+            <table class="sg-vocab-table">
+              <thead>
+                <tr><th>Term</th><th>Refers to</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Lobby</td><td>The pre-battle setup screen</td></tr>
+                <tr><td>Battlefield</td><td>The main game canvas area during battle</td></tr>
+                <tr><td>Top Bar</td><td>The status strip across the top during battle</td></tr>
+                <tr><td>Bottom Bar / HUD</td><td>The aim/fire controls at the bottom during battle</td></tr>
+                <tr><td>Armoury</td><td>The shop/buy screen (never "Shop")</td></tr>
+                <tr><td>Equipment Screen</td><td>The equipment use overlay</td></tr>
+                <tr><td>Scoreboard</td><td>The mid-battle stats/log dialog</td></tr>
+                <tr><td>Demo</td><td>The attract-mode demo that plays when idle</td></tr>
+              </tbody>
+            </table>
           </section>
 
         </div>
