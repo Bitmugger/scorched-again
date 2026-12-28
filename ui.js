@@ -900,13 +900,18 @@ function openEquipmentOverlay(player) {
       useBtn.textContent = 'Use';
 
       if (w.repairHp) {
-        useBtn.disabled = qty <= 0 || player.hp >= 100;
+        useBtn.disabled = qty <= 0;
         useBtn.addEventListener('click', () => {
-          if (player.hp >= 100) return;
+          if (player.hp >= 100) {
+            // Tank at full health — play Whump Whump, do NOT consume kit (#364)
+            playSound('whump-whump');
+            return;
+          }
           player.hp = Math.min(100, player.hp + w.repairHp);
           Shop.consume(player, id);
           document.getElementById('player-health').textContent = `Health: ${player.hp}`;
           updatePowerCap(player);
+          G.tankLockedThisTurn = true; // lock tank switching after repair (#364)
           refresh();
         });
       } else if (w.movesM) {
@@ -1021,7 +1026,11 @@ function openEquipmentOverlay(player) {
         maxBtn.textContent = 'Repair Max';
         maxBtn.disabled = player.hp >= 100;
         maxBtn.addEventListener('click', () => {
-          if (player.hp >= 100) return;
+          if (player.hp >= 100) {
+            // Tank at full health — play Whump Whump, do NOT consume kit (#364)
+            playSound('whump-whump');
+            return;
+          }
           const kitsNeeded = Math.ceil((100 - player.hp) / w.repairHp);
           const available = player.inventory[id] || 0;
           const toUse = Math.min(kitsNeeded, available);
@@ -1031,6 +1040,7 @@ function openEquipmentOverlay(player) {
           }
           document.getElementById('player-health').textContent = `Health: ${player.hp}`;
           updatePowerCap(player);
+          G.tankLockedThisTurn = true; // lock tank switching after repair (#364)
           refresh();
         });
         div.appendChild(maxBtn);
