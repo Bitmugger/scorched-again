@@ -4093,11 +4093,18 @@ import {
       }
 
     } else if (aiType === 'ricochet') {
-      // Heavily favors bounce rounds; shield if HP < 60 (50% chance)
-      tryBuy('bounce-round', 4);
-      tryBuy('bounce-round', 2); // second attempt for more
-      const fallbackWeapons = ['missile', 'nuke-sm', 'roller-s'];
-      buyFromList(fallbackWeapons, 1);
+      // Weapon choice conditional on bounce walls (#357)
+      if (G.shotWrap === 'bounce') {
+        // With bouncy walls: stock up on bounce rounds + HEAT
+        tryBuy('bounce-round', 4);
+        tryBuy('bounce-round', 2); // second attempt for more
+        const wallWeapons = ['missile', 'nuke-sm'];
+        buyFromList(wallWeapons, 1);
+      } else {
+        // No bounce walls: rollers, napalm, small nukes (skip large nukes, MIRVs)
+        const indirectWeapons = ['roller-s', 'roller-m', 'napalm-s', 'napalm', 'nuke-sm'];
+        for (let i = 0; i < 3; i++) buyFromList(indirectWeapons, 2);
+      }
       if (player.hp < 60 && Math.random() < 0.5) {
         tryBuy('shield', 1);
         if (!player.inventory['shield']) tryBuy('one-hit-wonder', 1);
@@ -4114,9 +4121,12 @@ import {
       }
 
     } else if (aiType === 'wildcard') {
-      // 50% chance shops like Ricochet, 50% like Grunt; shield ~40% if HP < 55
+      // Always buy fuel (up to 2) and parachutes (up to 2) for movement options (#361)
+      if ((player.inventory['fuel'] || 0) < 2) tryBuy('fuel', 2);
+      if ((player.inventory['chute-standard'] || 0) < 2) tryBuy('chute-standard', 2);
+      // Weapon choice depends on shot mode and bounce walls
       if (Math.random() < 0.5) {
-        tryBuy('bounce-round', 3);
+        if (G.shotWrap === 'bounce') tryBuy('bounce-round', 3);
         const ricWeapons = ['missile', 'nuke-sm', 'roller-s'];
         buyFromList(ricWeapons, 1);
       } else {
@@ -4129,23 +4139,21 @@ import {
       }
 
     } else if (aiType === 'berserker') {
-      // Spends everything on cheap/plentiful weapons; NEVER buys shields; no bounce
-      const cheapWeapons = [
+      // Chaos weapons: MIRVs, Bettys, Dirty Dans, rollers, napalm (#358)
+      const chaosWeapons = [
         'mirv-3-light', 'mirv-3-heavy', 'mirv-5-light', 'dirty-dan-1', 'dirty-dan-2',
         'dirty-dan-carpet-1', 'betty-s', 'betty-l', 'betty-chain',
         'roller-s', 'roller-m', 'napalm-s', 'napalm', 'napalm-l', 'missile',
       ];
-      // Keep buying until budget is exhausted (capped at 20 iterations for safety)
       for (let i = 0; i < 20 && spent < budget; i++) {
-        buyFromList(cheapWeapons, 3);
+        buyFromList(chaosWeapons, 2);
       }
-      // 40% chance to buy a random equipment item
+      // 40% chance to buy a random equipment item (parachutes, repair kit, fuel — no shields)
       if (Math.random() < 0.40) {
-        const equipPool = ['parachute-s', 'parachute', 'repair-kit', 'fuel-can-s'];
+        const equipPool = ['chute-standard', 'chute-standard', 'repair-kit', 'fuel'];
         const pick = equipPool[Math.floor(Math.random() * equipPool.length)];
         tryBuy(pick, 1);
       }
-      // No shields for Berserker — deliberate
 
     } else if (aiType === 'wrecker') {
       // ~30% of budget on terrain weapons, 70% on direct damage; shield if HP < 45 (50%)
@@ -4950,6 +4958,21 @@ import {
 
     const snapshot = buildStateSnapshot();
     const shot = AI.choose(snapshot, player);
+
+    // Handle fuel-move action: AI drives to new position, then fires next tick (#361)
+    if (shot.action === 'fuel-move') {
+      Shop.consume(player, 'fuel');
+      const activeTank = player.tankRoster[player.activeTankIdx];
+      if (activeTank) {
+        activeTank.x = Math.max(10, Math.min(G.canvas.width - 10, shot.targetX));
+        activeTank.y = Terrain.groundAt(activeTank.x) - 8;
+        player.x = activeTank.x;
+        player.y = activeTank.y;
+      }
+      redraw();
+      setTimeout(() => aiTakeTurn(player), 600);
+      return;
+    }
 
     G.aimInternal = Math.max(0, Math.min(180, Math.round(shot.angleDeg)));
     updateAimDisplay();
