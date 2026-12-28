@@ -309,7 +309,7 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy) {
       }
     });
 
-    subIdx += 3;
+    subIdx += 2; // FIX #346: match primary trail STEP=2 — sub-warheads at step 3 animated 50% faster, causing visual super-acceleration
     if (subIdx < maxLen || pending > 0) {
       if (subIdx >= maxLen && pending > 0) {
         // All trails done but some didn't land — finish
@@ -1676,7 +1676,7 @@ function animateMineFieldSplit(shooter, weapon, apexX, apexY, parentVx) {
       }
     });
 
-    subIdx += 3;
+    subIdx += 2; // FIX #346: match primary trail STEP=2 — prevents visual super-acceleration
     if (subIdx < maxLen || pending > 0) {
       if (subIdx >= maxLen && pending > 0) {
         checkFallDamage(nextTurn);
