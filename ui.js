@@ -1196,6 +1196,11 @@ function handleFuelMove(player, direction) {
       player.x = clampedX;
       player.y = Terrain.groundAt(player.x) - 8;
       G.fuelUsed += FUEL_STEP_M;
+      // Track distance driven (#382)
+      if (G.battleStats && G.battleStats[player.id] !== undefined) {
+        const bs = G.battleStats[player.id];
+        bs.distanceDriven = (bs.distanceDriven || 0) + FUEL_STEP_M;
+      }
       checkMineProximity();
 
       // ── Cliff / fall damage ───────────────────────────────────────────────
