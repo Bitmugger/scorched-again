@@ -2460,3 +2460,224 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   white-space: nowrap;
 }
 .buy-toggle input[type="checkbox"] { cursor: pointer; }
+
+/* ── Team Colour Picker (#415) ───────────────────────── */
+
+/* Swatch button in player rows (Lobby + Settings) */
+.colour-swatch-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.4);
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+  transition: border-color 0.15s, transform 0.1s;
+}
+.colour-swatch-btn:hover {
+  border-color: rgba(255,255,255,0.9);
+  transform: scale(1.15);
+}
+
+/* Overlay */
+.cp-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: rgba(0,0,0,0.70);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Dialog box */
+.cp-dialog {
+  background: #111;
+  border: 1px solid #1a5fd4;
+  border-radius: 10px;
+  font-family: 'Courier New', monospace;
+  color: #eee;
+  display: flex;
+  flex-direction: column;
+  max-height: 90vh;
+  width: min(760px, 96vw);
+  box-shadow: 0 8px 40px rgba(0,0,0,0.8);
+}
+
+/* Header */
+.cp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px 10px;
+  border-bottom: 1px solid #333;
+}
+.cp-title {
+  font-size: 1.1em;
+  font-weight: bold;
+  color: #1a5fd4;
+  letter-spacing: 0.05em;
+}
+.cp-close-btn {
+  background: transparent;
+  border: none;
+  color: #888;
+  font-size: 1.2em;
+  cursor: pointer;
+  padding: 0 4px;
+  line-height: 1;
+}
+.cp-close-btn:hover { color: #fff; }
+
+/* Body: left=preview, right=grid */
+.cp-body {
+  display: flex;
+  gap: 16px;
+  padding: 16px 20px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+/* Left column */
+.cp-left {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cp-preview-wrap {
+  position: relative;
+  border: 1px solid #333;
+  border-radius: 6px;
+  overflow: hidden;
+}
+#cp-preview {
+  display: block;
+  width: 300px;
+  height: 170px;
+}
+.cp-bg-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: rgba(0,0,0,0.5);
+  border-top: 1px solid #333;
+}
+.cp-bg-btn {
+  background: transparent;
+  border: 1px solid #555;
+  color: #aaa;
+  padding: 2px 10px;
+  cursor: pointer;
+  border-radius: 3px;
+  font-size: 0.9em;
+}
+.cp-bg-btn:hover { border-color: #aaa; color: #fff; }
+.cp-bg-label {
+  font-size: 0.85em;
+  color: #ccc;
+  flex: 1;
+  text-align: center;
+  letter-spacing: 0.04em;
+}
+
+/* Currently selected colour info */
+.cp-selected-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid #333;
+  border-radius: 6px;
+}
+.cp-selected-swatch {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.3);
+  flex-shrink: 0;
+  display: inline-block;
+}
+.cp-selected-name {
+  font-size: 1em;
+  color: #eee;
+  font-weight: bold;
+}
+
+/* Right column: colour grid */
+.cp-right { flex: 1; }
+.cp-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.cp-swatch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px 6px;
+  background: rgba(255,255,255,0.04);
+  border: 2px solid #333;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: border-color 0.1s, background 0.1s;
+}
+.cp-swatch:hover:not(:disabled) {
+  background: rgba(255,255,255,0.1);
+  border-color: #888;
+}
+.cp-swatch-selected {
+  border-color: #1a5fd4 !important;
+  background: rgba(26,95,212,0.15) !important;
+}
+.cp-swatch-used {
+  opacity: 0.30;
+  cursor: not-allowed;
+}
+.cp-swatch-color {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.25);
+  display: block;
+  flex-shrink: 0;
+}
+.cp-swatch-name {
+  font-size: 0.72em;
+  color: #ccc;
+  text-align: center;
+  line-height: 1.2;
+  word-break: break-word;
+  max-width: 68px;
+}
+
+/* Footer */
+.cp-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 10px 20px 14px;
+  border-top: 1px solid #333;
+}
+.cp-btn {
+  padding: 7px 22px;
+  font-family: 'Courier New', monospace;
+  font-size: 0.95em;
+  border-radius: 5px;
+  cursor: pointer;
+  border: 1px solid #555;
+  background: #222;
+  color: #ccc;
+}
+.cp-btn:hover { background: #333; color: #fff; }
+.cp-btn-choose {
+  background: #1a5fd4;
+  border-color: #1a5fd4;
+  color: #fff;
+  font-weight: bold;
+}
+.cp-btn-choose:hover { background: #2470f0; border-color: #2470f0; }

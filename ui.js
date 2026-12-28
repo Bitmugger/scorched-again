@@ -19,7 +19,7 @@ import {
   endRound, nextTurn, evolveWind, advanceToLivingPlayer, showHUD,
   startRound, startGameLoop, randomInitialWind, updateWindDisplay,
   checkMineProximity, updateAimDisplay, updatePowerCap, playSound,
-  pauseGame, resumeGame, applyFallDamage,
+  pauseGame, resumeGame, applyFallDamage, openColourPicker,
 } from './game.js';
 
 // ── Surrender logic ───────────────────────────────────────────────────────
@@ -116,6 +116,25 @@ function openSettingsPanel() {
       });
     sel.dataset.playerIdx = i;
 
+    const swatchBtn = document.createElement('button');
+    swatchBtn.className = 'colour-swatch-btn';
+    swatchBtn.title = 'Choose team colour';
+    swatchBtn.style.background = p.colour;
+    swatchBtn.addEventListener('click', () => {
+      const usedHexes = G.players.filter((_, j) => j !== i).map(pl => pl.colour).filter(Boolean);
+      openColourPicker({
+        teamName: p.name,
+        currentHex: p.colour,
+        usedHexes,
+        onChoose: hex => {
+          G.players[i].colour = hex;
+          swatchBtn.style.background = hex;
+          label.style.color = hex;
+        }
+      });
+    });
+
+    row.appendChild(swatchBtn);
     row.appendChild(label);
     row.appendChild(sel);
     rows.appendChild(row);
