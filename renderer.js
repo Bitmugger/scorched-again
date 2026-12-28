@@ -38,6 +38,15 @@ function generateBackground() {
       const n    = 3 + Math.floor(Math.random() * 3); // body puffs
       const puffs = [];
 
+      // Tag clouds for rendering style (determined before puff generation)
+      const isStormy = G.bgType === 'stormy';
+      const isNight  = G.bgType === 'stars';
+
+      // Single lit value per cloud — all puffs within a cloud share this brightness
+      const lit = isStormy ? 0.60 + Math.random() * 0.30
+                : isNight  ? 0.20 + Math.random() * 0.25
+                :            0.85 + Math.random() * 0.15;
+
       // Body row — overlapping circles spread horizontally
       for (let i = 0; i < n; i++) {
         const spread = (i - (n - 1) / 2) * base * 1.1;
@@ -45,7 +54,6 @@ function generateBackground() {
           dx:  spread + (Math.random() - 0.5) * base * 0.3,
           dy:  (Math.random() - 0.5) * base * 0.25,
           r:   base * (0.75 + Math.random() * 0.5),
-          lit: 0.95 + Math.random() * 0.05,  // bright top-body puffs
         });
       }
 
@@ -57,29 +65,24 @@ function generateBackground() {
           dx:  spread + (Math.random() - 0.5) * base * 0.2,
           dy:  -(base * (0.55 + Math.random() * 0.4)),
           r:   base * (0.45 + Math.random() * 0.35),
-          lit: 1.0,  // brightest at the top
         });
       }
 
-      // Underside wisps — slightly grey/darker
+      // Underside wisps
       const wisps = Math.floor(Math.random() * 3);
       for (let i = 0; i < wisps; i++) {
         puffs.push({
           dx:  (Math.random() - 0.5) * base * n * 0.7,
           dy:  base * (0.35 + Math.random() * 0.3),
           r:   base * (0.25 + Math.random() * 0.2),
-          lit: 0.80 + Math.random() * 0.08,  // slightly grey underneath
         });
       }
 
-      // Tag clouds for rendering style
-      const isStormy = G.bgType === 'stormy';
-      const isNight  = G.bgType === 'stars';
       const baseAlpha = isStormy ? 0.70 + Math.random() * 0.20
                       : isNight  ? 0.30 + Math.random() * 0.15
                       :            0.82 + Math.random() * 0.14;
       const maxR = puffs.reduce((m, p) => Math.max(m, Math.abs(p.dx) + p.r), 0);
-      return { x, y, puffs, alpha: baseAlpha, maxR, stormy: isStormy, night: isNight };
+      return { x, y, puffs, alpha: baseAlpha, lit, maxR, stormy: isStormy, night: isNight };
     });
   } else {
     G.bgClouds = [];
@@ -155,21 +158,16 @@ function drawSky() {
   if (G.bgClouds.length) {
     G.bgClouds.forEach(c => {
       G.ctx.globalAlpha = c.alpha;
+      // Uniform colour per cloud — compute once from cloud-level lit value
+      const L = c.stormy ? Math.round(c.lit * 110)
+              : c.night  ? Math.round(c.lit * 55)
+              :             Math.round(c.lit * 245);
+      G.ctx.fillStyle = c.stormy
+        ? `rgb(${L + 10},${L + 10},${L + 20})`
+        : c.night
+        ? `rgb(${L},${L},${Math.min(255, L + 15)})`
+        : `rgb(${L},${L},${Math.min(255, L + 10)})`;
       c.puffs.forEach(puff => {
-        let L;
-        if (c.stormy) {
-          L = Math.round(puff.lit * 110); // grey storm clouds
-        } else if (c.night) {
-          L = Math.round(puff.lit * 55);  // dark grey against night sky
-        } else {
-          L = Math.round(puff.lit * 245);
-        }
-        const col = c.stormy
-          ? `rgb(${L + 10},${L + 10},${L + 20})`
-          : c.night
-          ? `rgb(${L},${L},${Math.min(255, L + 15)})`  // slight blue tint at night
-          : `rgb(${L},${L},${Math.min(255, L + 10)})`;
-        G.ctx.fillStyle = col;
         G.ctx.beginPath();
         G.ctx.arc(c.x + puff.dx, c.y + puff.dy, puff.r, 0, Math.PI * 2);
         G.ctx.fill();
