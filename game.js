@@ -497,7 +497,10 @@ import {
     } catch (_) {}
     // Reset playerDefs and rebuild menu with defaults
     playerDefs.length = 0;
-    playerDefs.push({ name: 'Team 1', type: 'human' }, { name: 'Team 2', type: 'human' });
+    playerDefs.push(
+      { name: 'Team 1', type: 'human', colour: TEAM_COLOURS[0].hex },
+      { name: 'Team 2', type: 'human', colour: TEAM_COLOURS[1].hex }
+    );
     buildMenu();
     // Reset environment to default
     const envEl = document.getElementById('opt-environment');
@@ -3246,9 +3249,216 @@ import {
   }
 
   // ── Menu ──────────────────────────────────────────────────────────────────
+
+  // ── Team Colour Picker (#415) ─────────────────────────────────────────────
+  const TEAM_COLOURS = [
+    { hex: '#dd3300', name: 'Red' },
+    { hex: '#3388ff', name: 'Blue' },
+    { hex: '#ffee00', name: 'Yellow' },
+    { hex: '#551177', name: 'Dark Purple' },
+    { hex: '#227700', name: 'Dark Green' },
+    { hex: '#ff88ff', name: 'Pink' },
+    { hex: '#ffddee', name: 'Pale Pink' },
+    { hex: '#00bb00', name: 'Green' },
+    { hex: '#7711ff', name: 'Violet' },
+    { hex: '#880000', name: 'Dark Red' },
+    { hex: '#00ffff', name: 'Cyan' },
+    { hex: '#0000cc', name: 'Dark Blue' },
+    { hex: '#22ff00', name: 'Lime' },
+    { hex: '#aa8800', name: 'Gold' },
+    { hex: '#dd00ff', name: 'Magenta' },
+    { hex: '#224433', name: 'Dark Slate' },
+    { hex: '#aa77aa', name: 'Mauve' },
+    { hex: '#aa0088', name: 'Plum' },
+    { hex: '#00aaaa', name: 'Teal' },
+    { hex: '#ff8877', name: 'Coral' },
+    { hex: '#ff2299', name: 'Hot Pink' },
+    { hex: '#116699', name: 'Steel Blue' },
+    { hex: '#99bbff', name: 'Light Blue' },
+    { hex: '#aacc88', name: 'Sage' },
+  ];
+
+  function _firstUnusedColour(usedHexes) {
+    return (TEAM_COLOURS.find(c => !usedHexes.includes(c.hex)) ?? TEAM_COLOURS[0]).hex;
+  }
+
+  const CP_BACKGROUNDS = [
+    { id: 'stars',  label: 'Night Sky' },
+    { id: 'sunny',  label: 'Sunny Day' },
+    { id: 'stormy', label: 'Stormy Sky' },
+  ];
+
+  function _drawColourPreview(canvas, bgId, hexColour) {
+    const W = canvas.width, H = canvas.height;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, W, H);
+
+    // Sky gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    if (bgId === 'stars') {
+      sky.addColorStop(0, '#0a0a1a');
+      sky.addColorStop(1, '#1a1a3a');
+    } else if (bgId === 'stormy') {
+      sky.addColorStop(0,   '#2a3540');
+      sky.addColorStop(0.5, '#3a4550');
+      sky.addColorStop(1,   '#4a5560');
+    } else {
+      sky.addColorStop(0,   '#1a4a90');
+      sky.addColorStop(0.5, '#3a7ac0');
+      sky.addColorStop(1,   '#70b0e0');
+    }
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // Stars
+    if (bgId === 'stars') {
+      ctx.fillStyle = '#ffffff';
+      for (let n = 0; n < 60; n++) {
+        const sx = ((n * 137.508) % 1) * W;
+        const sy = ((n * 97.3)   % 1) * (H * 0.75);
+        const sr = n % 5 === 0 ? 1.2 : 0.7;
+        ctx.globalAlpha = 0.4 + (n % 3) * 0.2;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // Ground — flat strip at bottom 18%
+    const groundY = Math.round(H * 0.82);
+    ctx.fillStyle = '#5c3a1e';
+    ctx.fillRect(0, groundY, W, H - groundY);
+    // Ground highlight
+    ctx.fillStyle = '#7a5030';
+    ctx.fillRect(0, groundY, W, 3);
+
+    // Tank — draw at horizontal center, sitting on ground
+    const sprite = TANK_SPRITES.tank1;
+    const s = Math.min(2.5, W / 100);
+    const tx = Math.round(W / 2);
+    const ty = groundY;
+
+    const ox = tx - (sprite.w / 2) * s;
+    const oy = ty - sprite.h * s;
+    for (const [col, row, rw, rh, ck] of sprite.rects) {
+      ctx.fillStyle = ck === 'K' ? '#444444' : hexColour;
+      ctx.fillRect(ox + col * s, oy + row * s, rw * s, rh * s);
+    }
+    // Barrel pointing straight up
+    const pivotX = ox + (sprite.pivotCol + 0.5) * s;
+    const pivotY = oy + (sprite.pivotRow + 0.5) * s;
+    ctx.fillStyle = hexColour;
+    ctx.save();
+    ctx.translate(pivotX, pivotY);
+    ctx.beginPath();
+    ctx.moveTo(-1.5 * s, 0);
+    ctx.lineTo( 1.5 * s, 0);
+    ctx.lineTo( 1.0 * s, -20 * s);
+    ctx.lineTo(-1.0 * s, -20 * s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(-2.5 * s, -20 * s, 5 * s, 3 * s);
+    ctx.restore();
+  }
+
+  function openColourPicker({ teamName, currentHex, usedHexes, onChoose }) {
+    let selectedHex = currentHex;
+    let bgIdx = 0;
+
+    const overlay = document.createElement('div');
+    overlay.className = 'cp-overlay';
+    overlay.id = 'cp-overlay';
+
+    const dialog = document.createElement('div');
+    dialog.className = 'cp-dialog';
+
+    dialog.innerHTML = `
+      <div class="cp-header">
+        <span class="cp-title">Choose Colour \u2014 ${teamName}</span>
+        <button class="cp-close-btn" id="cp-close-btn">\u2715</button>
+      </div>
+      <div class="cp-body">
+        <div class="cp-left">
+          <div class="cp-preview-wrap">
+            <canvas id="cp-preview" width="300" height="170"></canvas>
+            <div class="cp-bg-controls">
+              <button class="cp-bg-btn" id="cp-bg-prev">\u25c4</button>
+              <span class="cp-bg-label" id="cp-bg-label">${CP_BACKGROUNDS[0].label}</span>
+              <button class="cp-bg-btn" id="cp-bg-next">\u25ba</button>
+            </div>
+          </div>
+          <div class="cp-selected-info">
+            <span class="cp-selected-swatch" id="cp-selected-swatch" style="background:${currentHex}"></span>
+            <span class="cp-selected-name" id="cp-selected-name">${TEAM_COLOURS.find(c => c.hex === currentHex)?.name ?? currentHex}</span>
+          </div>
+        </div>
+        <div class="cp-right">
+          <div class="cp-grid" id="cp-grid"></div>
+        </div>
+      </div>
+      <div class="cp-footer">
+        <button class="cp-btn cp-btn-cancel" id="cp-cancel-btn">Cancel</button>
+        <button class="cp-btn cp-btn-choose" id="cp-choose-btn">Choose</button>
+      </div>
+    `;
+
+    overlay.appendChild(dialog);
+    document.body.appendChild(overlay);
+
+    // Build colour grid
+    const grid = dialog.querySelector('#cp-grid');
+    TEAM_COLOURS.forEach(({ hex, name }) => {
+      const isUsed = usedHexes.includes(hex);
+      const item = document.createElement('button');
+      item.className = 'cp-swatch' + (isUsed ? ' cp-swatch-used' : '') + (hex === selectedHex ? ' cp-swatch-selected' : '');
+      item.disabled = isUsed;
+      item.title = name;
+      item.dataset.hex = hex;
+      item.innerHTML = `<span class="cp-swatch-color" style="background:${hex}"></span><span class="cp-swatch-name">${name}</span>`;
+      item.addEventListener('click', () => {
+        if (isUsed) return;
+        selectedHex = hex;
+        grid.querySelectorAll('.cp-swatch').forEach(s => s.classList.remove('cp-swatch-selected'));
+        item.classList.add('cp-swatch-selected');
+        dialog.querySelector('#cp-selected-swatch').style.background = hex;
+        dialog.querySelector('#cp-selected-name').textContent = name;
+        _drawColourPreview(dialog.querySelector('#cp-preview'), CP_BACKGROUNDS[bgIdx].id, hex);
+      });
+      grid.appendChild(item);
+    });
+
+    // Draw initial preview
+    _drawColourPreview(dialog.querySelector('#cp-preview'), CP_BACKGROUNDS[bgIdx].id, selectedHex);
+
+    // Background controls
+    function updateBg(dir) {
+      bgIdx = (bgIdx + dir + CP_BACKGROUNDS.length) % CP_BACKGROUNDS.length;
+      dialog.querySelector('#cp-bg-label').textContent = CP_BACKGROUNDS[bgIdx].label;
+      _drawColourPreview(dialog.querySelector('#cp-preview'), CP_BACKGROUNDS[bgIdx].id, selectedHex);
+    }
+    dialog.querySelector('#cp-bg-prev').addEventListener('click', () => updateBg(-1));
+    dialog.querySelector('#cp-bg-next').addEventListener('click', () => updateBg(1));
+
+    // Close / cancel
+    function close() { overlay.remove(); }
+    dialog.querySelector('#cp-close-btn').addEventListener('click', close);
+    dialog.querySelector('#cp-cancel-btn').addEventListener('click', close);
+    overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+    document.addEventListener('keydown', function escHandler(e) {
+      if (e.key === 'Escape') { close(); document.removeEventListener('keydown', escHandler); }
+    });
+
+    // Choose
+    dialog.querySelector('#cp-choose-btn').addEventListener('click', () => {
+      onChoose(selectedHex);
+      close();
+    });
+  }
+
   const DEFAULT_PLAYERS = [
-    { name: 'Team 1', type: 'human' },
-    { name: 'Team 2', type: 'human' },
+    { name: 'Team 1', type: 'human', colour: TEAM_COLOURS[0].hex },
+    { name: 'Team 2', type: 'human', colour: TEAM_COLOURS[1].hex },
   ];
 
   let playerDefs = DEFAULT_PLAYERS.map(p => ({ ...p }));
@@ -3321,18 +3531,38 @@ import {
         }
       });
 
+      const colourBtn = document.createElement('button');
+      colourBtn.className = 'colour-swatch-btn';
+      colourBtn.title = 'Choose team colour';
+      colourBtn.style.background = p.colour || TEAM_COLOURS[0].hex;
+      colourBtn.addEventListener('click', () => {
+        const usedHexes = playerDefs.filter((_, j) => j !== i).map(pd => pd.colour).filter(Boolean);
+        openColourPicker({
+          teamName: p.name || `Team ${i + 1}`,
+          currentHex: p.colour || TEAM_COLOURS[0].hex,
+          usedHexes,
+          onChoose: hex => {
+            playerDefs[i].colour = hex;
+            colourBtn.style.background = hex;
+          }
+        });
+      });
+
       row.appendChild(nameInput);
       row.appendChild(typeSelect);
       row.appendChild(tanksInput);
       row.appendChild(weaponToggle);
       row.appendChild(equipToggle);
+      row.appendChild(colourBtn);
       row.appendChild(removeBtn);
       rows.appendChild(row);
     });
 
     document.getElementById('add-player-btn').onclick = () => {
       if (playerDefs.length < 10) {
-        playerDefs.push({ name: `Team ${playerDefs.length + 1}`, type: 'human' });
+        const usedHexes = playerDefs.map(p => p.colour).filter(Boolean);
+        const colour = _firstUnusedColour(usedHexes);
+        playerDefs.push({ name: `Team ${playerDefs.length + 1}`, type: 'human', colour });
         buildMenu();
       }
     };
@@ -3385,12 +3615,6 @@ import {
   }
 
   // ── Game start ────────────────────────────────────────────────────────────
-  const PLAYER_COLOURS = [
-    '#e06060', '#1a4a9a', '#60e060', '#e0c060',
-    '#c060e0', '#60e0c0', '#e08060', '#a0a0e0',
-    '#e060a0', '#80e080'
-  ];
-
   function startGame() {
     resolveEnvironment();
     G.tanksPerPlayer = parseInt(document.getElementById('opt-tanks').value, 10) || 3;
@@ -3444,7 +3668,7 @@ import {
         id:          i,
         name:        def.name || `Team ${i + 1}`,
         aiType:      def.type !== 'human' ? def.type : null,
-        colour:      PLAYER_COLOURS[i % PLAYER_COLOURS.length],
+        colour:      def.colour || _firstUnusedColour(G.players.slice(0, i).map(p => p.colour)),
         lives:       def.tanks || G.tanksPerPlayer,
         totalTanks:  def.tanks || G.tanksPerPlayer,
         cash:        startCash,
@@ -5525,4 +5749,5 @@ export {
   pauseGame,
   resumeGame,
   skipTurn,
+  openColourPicker,
 };
