@@ -1927,13 +1927,9 @@ import {
         const w = Math.abs(e.clientX - startX);
         const h = Math.abs(e.clientY - startY);
         const text = `${w} × ${h}`;
-        label.textContent = text;
         navigator.clipboard?.writeText(text);
-        // Hide after a short pause so the user can read the final value
-        setTimeout(() => {
-          overlay.classList.add('hidden');
-          label.classList.add('hidden');
-        }, 1500);
+        // Exit measure mode immediately on release (#398)
+        exitMeasureMode();
       });
     })();
 
