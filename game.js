@@ -2931,11 +2931,15 @@ import {
 
   // ── Parachute drop-in phase ───────────────────────────────────────────────
   const DROP_FLAVOUR = [
-    'TANKS INCOMING!',
+    'LET THE GAMES BEGIN!',
+    'THE BATTLE IS ABOUT TO START!',
+    'PREPARE FOR BATTLE!',
+    'INCOMING!',
+    'LOCK AND LOAD!',
+    'CHOOSE YOUR TARGETS WISELY.',
+    'MAY THE BEST TANK WIN!',
     'AIRBORNE ASSAULT!',
     'BRACE FOR IMPACT!',
-    'INCOMING TROOPS!',
-    'THE BATTLE BEGINS!',
   ];
 
   function beginDropPhase() {

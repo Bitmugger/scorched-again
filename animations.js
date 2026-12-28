@@ -8,7 +8,7 @@ import * as Weapons from './weapons.js';
 import * as Terrain from './terrain.js';
 import * as Physics from './physics.js';
 import { G } from './state.js';
-import { redraw, spawnMushroomCloud, spawnShockwave, spawnDamageNumber, drawTankBody, showTargetingBanner, hideTargetingBanner } from './renderer.js';
+import { redraw, spawnMushroomCloud, spawnShockwave, spawnDamageNumber, drawTankBody, showTargetingBanner, hideTargetingBanner, showDropMessage, hideDropMessage } from './renderer.js';
 import {
   applySplashDamage, forEachTank, findTankAt, snapTanksToTerrain,
   checkMineBurial, checkMineSupport, placeRanks, applyFallDamage, playSound,
@@ -1422,6 +1422,7 @@ function beginBombardment(done) {
   G.state = 'BOMBING';
   G.bombsInFlight = [];
   showTargetingBanner("IT'S AN APOCALYPSE!");
+  showDropMessage("IT'S AN APOCALYPSE!"); // #284: bottom stripe during bombardment
 
   const NUM_BOMBS     = 10;
   const MAX_CONCURRENT = 3;
@@ -1477,6 +1478,7 @@ function beginBombardment(done) {
         if (landed >= NUM_BOMBS) {
           G.bombsInFlight = [];
           hideTargetingBanner();
+          hideDropMessage(); // #284: clear bottom stripe after bombardment
           placeRanks();
           done();
         } else {
