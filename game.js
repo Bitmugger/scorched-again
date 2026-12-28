@@ -1659,7 +1659,7 @@ import {
 
     // Environment preset selector — factory presets, user presets, and Custom
     refreshEnvDropdown();
-    initEnvTooltipDropdown(); // custom dropdown with 1 s hover tooltips (#402)
+    initEnvTooltipDropdown(); // custom dropdown with 1.5 s hover tooltips (#402, unified #427)
     restoreLastConfig(); // pre-fill from last session (#278)
     updateSettingsSummary(); // initial render after restore (#336)
     document.getElementById('opt-environment').addEventListener('change', e => {
