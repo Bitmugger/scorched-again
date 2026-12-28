@@ -1727,7 +1727,7 @@ import {
     devMenu.id = 'dev-menu';
     devMenu.className = 'hidden';
     devMenu.innerHTML = `
-      <div class="dev-menu-title">DEV MENU</div>
+      <div class="dev-menu-title">DEV MENU<button class="dev-menu-close" id="dev-menu-close-btn">✕</button></div>
       <div class="dev-menu-info" id="dev-resolution"></div>
       <button class="dev-menu-btn" id="dev-review-images-btn">Review Images</button>
       <button class="dev-menu-btn" id="dev-launch-craft-btn">Launch Craft</button>
@@ -1760,6 +1760,11 @@ import {
         document.addEventListener('mouseup',  onUp);
       });
     })(devMenu);
+
+    document.getElementById('dev-menu-close-btn').addEventListener('click', e => {
+      e.stopPropagation(); // don't trigger the drag handle
+      devMenu.classList.add('hidden');
+    });
 
     // ── Launch Craft dialog (#384) ───────────────────────────────────────────
     const launchDialog = document.createElement('div');
