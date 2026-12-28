@@ -12,6 +12,9 @@
   --btn-bg:     #3a2a0a;
   --btn-hover:  #5a4a1a;
   --panel-bg:   rgba(10, 10, 20, 0.97);
+  --lobby-dialog-width: 600px;
+  --lobby-dialog-height: 80vh;
+  --lobby-dialog-padding: 28px 36px;
 }
 
 body {
@@ -770,10 +773,10 @@ button:active { opacity: 0.7; }
 #menu-panel {
   background: var(--ui-bg);
   border: 1px solid var(--ui-border);
-  padding: 28px 36px;
+  padding: var(--lobby-dialog-padding);
   min-width: 360px;
-  max-width: 600px;
-  max-height: 80vh;
+  max-width: var(--lobby-dialog-width);
+  max-height: var(--lobby-dialog-height);
   overflow-y: auto;
   font-size: 1.05rem;
 }
@@ -1812,13 +1815,13 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 #advanced-opts.hidden { display: none; }
 
 .advanced-opts-panel {
-  background: var(--panel-bg, #0f0f1a);
-  border: 1px solid rgba(255,255,255,0.15);
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-border);
   border-radius: 8px;
-  padding: 20px 24px;
-  max-width: 540px;
+  padding: var(--lobby-dialog-padding);
+  max-width: var(--lobby-dialog-width);
   width: 100%;
-  max-height: 80vh;
+  max-height: var(--lobby-dialog-height);
   overflow-y: auto;
 }
 
@@ -2561,7 +2564,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   border-color: var(--accent);
   color: var(--accent);
 }
-.adv-tab-panel { width: 100%; }
+.adv-tab-panel { width: 100%; min-height: 0; }
 
 /* Per-player buy toggles (#337) */
 .buy-toggle {
