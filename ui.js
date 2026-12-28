@@ -496,7 +496,13 @@ function renderHelpTab(tab) {
       <p>Jagged chaos terrain with no flat ground. Gale-force winds constantly evolving. Heavy storm clouds. Shots wrap around the screen edges. The terrain is pre-cratered. Bring a plan and abandon it immediately.</p>
       <h3>Alien Front</h3>
       <p><em>Jagged alien mountains, airless sky, and shots that wrap the globe.</em></p>
-      <p>Dramatic mountain terrain under a star-filled alien sky. No atmosphere means no clouds, no debris. Gale-force winds from some alien magnetism. Shots wrap at both edges. The landscape is pre-cratered before battle.</p>`;
+      <p>Dramatic mountain terrain under a star-filled alien sky. No atmosphere means no clouds, no debris. Gale-force winds from some alien magnetism. Shots wrap at both edges. The landscape is pre-cratered before battle.</p>
+      <h3>Rolling Thunder</h3>
+      <p><em>Rolling hills under a relentless storm. Every shot is a gamble with the wind.</em></p>
+      <p>Familiar hilly terrain battered by an endless thunderstorm. Heavy clouds blanket the sky and strong gusts push every shot off-course. Perfect range-finding skills tested in the worst possible weather. Flying craft brave the skies at their own risk.</p>
+      <h3>Dead Zone</h3>
+      <p><em>Shattered alien rock, howling magnetic winds, and shots that never stop.</em></p>
+      <p>Jagged chaos terrain under a cold starfield with no atmosphere and no cover. Low gravity (half-Earth) sends shots arcing far across the battlefield before they land. Fierce gale-force winds wrap shots at both edges. The terrain is pre-cratered. No flying craft — nothing survives up there.</p>`;
   } else if (tab === 'scoring') {
     el.innerHTML = `
       <p>Three scoring modes are available. Points are tallied across the battle.</p>
