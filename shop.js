@@ -244,6 +244,7 @@ export function open(player, onDone, onTransaction) {
 
 // ── Item hover tooltip (#276) ─────────────────────────────────────────────
 let _ttEl = null;
+let _ttTimer = null;  // #322 — delay timer
 
 function _getTooltipEl() {
   if (!_ttEl) _ttEl = document.getElementById('item-tooltip');
@@ -251,45 +252,52 @@ function _getTooltipEl() {
 }
 
 export function showItemTooltip(weaponId, anchorEl) {
-  const tt = _getTooltipEl();
-  if (!tt) return;
-  const w = Weapons.get(weaponId);
-  if (!w) return;
+  // #322 — cancel any in-flight timer then wait 1.5s before showing
+  clearTimeout(_ttTimer);
+  _ttTimer = setTimeout(() => {
+    const tt = _getTooltipEl();
+    if (!tt) return;
+    const w = Weapons.get(weaponId);
+    if (!w) return;
 
-  const stats = getStatSummary(w);
-  const statHtml = stats.length
-    ? `<div class="tt-stats">${stats.map(s =>
-        `<span class="tt-stat"><span class="tt-sl">${s.label}</span>${s.value}</span>`
-      ).join('')}</div>`
-    : '';
+    const stats = getStatSummary(w);
+    const statHtml = stats.length
+      ? `<div class="tt-stats">${stats.map(s =>
+          `<span class="tt-stat"><span class="tt-sl">${s.label}</span>${s.value}</span>`
+        ).join('')}</div>`
+      : '';
 
-  tt.innerHTML =
-    `<div class="tt-name">${w.name}</div>` +
-    (w.subcategory ? `<div class="tt-cat">${w.subcategory}</div>` : '') +
-    (w.desc ? `<div class="tt-desc">${w.desc}</div>` : '') +
-    statHtml;
+    tt.innerHTML =
+      `<div class="tt-name">${w.name}</div>` +
+      (w.subcategory ? `<div class="tt-cat">${w.subcategory}</div>` : '') +
+      (w.desc ? `<div class="tt-desc">${w.desc}</div>` : '') +
+      statHtml;
 
-  // Position: prefer above, flip below if too close to top
-  const rect = anchorEl.getBoundingClientRect();
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
+    // Position: prefer above, flip below if too close to top
+    const rect = anchorEl.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
 
-  tt.classList.add('tt-visible');
-  const th = tt.offsetHeight;
-  const tw = tt.offsetWidth;
+    tt.classList.add('tt-visible');
+    const th = tt.offsetHeight;
+    const tw = tt.offsetWidth;
 
-  let top = rect.top - th - 8;
-  if (top < 8) top = rect.bottom + 8;  // flip below
-  top = Math.max(8, Math.min(vh - th - 8, top));
+    let top = rect.top - th - 8;
+    if (top < 8) top = rect.bottom + 8;  // flip below
+    top = Math.max(8, Math.min(vh - th - 8, top));
 
-  let left = rect.left;
-  left = Math.max(8, Math.min(vw - tw - 8, left));
+    let left = rect.left;
+    left = Math.max(8, Math.min(vw - tw - 8, left));
 
-  tt.style.top  = top  + 'px';
-  tt.style.left = left + 'px';
+    tt.style.top  = top  + 'px';
+    tt.style.left = left + 'px';
+  }, 1500);
 }
 
 export function hideItemTooltip() {
+  // #322 — cancel pending show before hiding
+  clearTimeout(_ttTimer);
+  _ttTimer = null;
   const tt = _getTooltipEl();
   if (tt) tt.classList.remove('tt-visible');
 }
