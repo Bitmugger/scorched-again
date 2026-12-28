@@ -1838,7 +1838,8 @@ import {
         document.querySelectorAll('.log-tab').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         const sub = document.getElementById('log-subtitle');
-        if (sub) sub.textContent = btn.dataset.tab === 'scoreboard' ? 'Scoreboard' : 'Battle Log';
+        if (sub) sub.textContent = btn.dataset.tab === 'scoreboard' ? 'Scoreboard' : btn.dataset.tab === 'statistics' ? 'Statistics' : 'Battle Log';
+        if (btn.dataset.tab === 'statistics') renderStatisticsTab._teamIdx = G.activeIdx ?? 0;
         renderLogTab(btn.dataset.tab);
       });
     });
@@ -3864,6 +3865,7 @@ import {
     document.querySelectorAll('.log-tab').forEach(b => {
       b.classList.toggle('active', b.dataset.tab === tab);
     });
+    if (tab === 'statistics') renderStatisticsTab._teamIdx = G.activeIdx ?? 0;
     renderLogTab(tab);
   }
 
@@ -3894,6 +3896,16 @@ import {
       el.innerHTML = sorted.length ? html : '<p style="opacity:0.5">No players</p>';
     } else if (tab === 'statistics') {
       el.innerHTML = renderStatisticsTab();
+      const prevBtn = document.getElementById('stats-prev-btn');
+      const nextBtn = document.getElementById('stats-next-btn');
+      if (prevBtn) prevBtn.addEventListener('click', () => {
+        renderStatisticsTab._teamIdx = (renderStatisticsTab._teamIdx - 1 + G.players.length) % G.players.length;
+        renderLogTab('statistics');
+      });
+      if (nextBtn) nextBtn.addEventListener('click', () => {
+        renderStatisticsTab._teamIdx = (renderStatisticsTab._teamIdx + 1) % G.players.length;
+        renderLogTab('statistics');
+      });
     } else {
       // Battle log tab
       let html = '';
@@ -3921,164 +3933,104 @@ import {
     }
   }
 
-  // ── Statistics tab renderer (#382) ───────────────────────────────────────
+  // ── Statistics tab renderer (#432) ───────────────────────────────────────
   function renderStatisticsTab() {
     const stats = G.battleStats;
     if (!stats || stats.length === 0) {
       return '<p style="opacity:0.5">No statistics available yet.</p>';
     }
 
-    const players = G.players;
+    // State stored on the function
+    if (renderStatisticsTab._teamIdx === undefined) renderStatisticsTab._teamIdx = 0;
+    const teamCount = G.players.length;
+    const idx = ((renderStatisticsTab._teamIdx % teamCount) + teamCount) % teamCount;
+    renderStatisticsTab._teamIdx = idx;
 
-    // Build derived stats for each player
-    const derived = stats.map((s, i) => {
-      const p = players[i];
-      if (!s) return null;
+    const p = G.players[idx];
+    const s = stats[idx];
+    if (!s) return '<p style="opacity:0.5">No data for this team.</p>';
 
-      // Shot accuracy %
-      const accuracy = s.shotsFired > 0
-        ? Math.round(s.shotsDealtDamage / s.shotsFired * 100)
-        : 0;
+    // Derived stats
+    const accuracy = s.shotsFired > 0 ? Math.round(s.shotsDealtDamage / s.shotsFired * 100) : 0;
+    const avgTurnDmg = s.turnsPlayed > 0 ? Math.round(s.totalDamageDealt / s.turnsPlayed) : 0;
+    const avgShotDmg = s.shotsDealtDamage > 0 ? Math.round(s.totalDamageDealt / s.shotsDealtDamage) : 0;
+    const netProfit = (s.killEarnings || 0) + (s.interestEarned || 0) - (s.moneySpent || 0);
 
-      // Avg turn damage
-      const avgTurnDmg = s.turnsPlayed > 0
-        ? Math.round(s.totalDamageDealt / s.turnsPlayed)
-        : 0;
-
-      // Net profit
-      const netProfit = (s.killEarnings || 0) + (s.interestEarned || 0) - (s.moneySpent || 0);
-
-      // Favourite weapon (most used)
-      let favWeapon = '—';
-      if (s.weaponUseCounts) {
-        const entries = Object.entries(s.weaponUseCounts);
-        if (entries.length > 0) {
-          entries.sort((a, b) => b[1] - a[1]);
-          const w = Weapons.get(entries[0][0]);
-          favWeapon = w ? w.name : entries[0][0];
-        }
-      }
-
-      // Most damaging weapon
-      let mostDmgWeapon = '—';
-      if (s.weaponDamageTotals) {
-        const entries = Object.entries(s.weaponDamageTotals);
-        if (entries.length > 0) {
-          entries.sort((a, b) => b[1] - a[1]);
-          const w = Weapons.get(entries[0][0]);
-          mostDmgWeapon = w ? w.name : entries[0][0];
-        }
-      }
-
-      return { ...s, accuracy, avgTurnDmg, netProfit, favWeapon, mostDmgWeapon };
-    });
-
-    // Helper: find the index(es) of the max value across players for a stat key
-    function leaderIdx(key, higherIsBetter = true) {
-      const vals = derived.map(d => d ? (d[key] || 0) : (higherIsBetter ? -Infinity : Infinity));
-      const best = higherIsBetter ? Math.max(...vals) : Math.min(...vals);
-      if (best === 0 && higherIsBetter) return new Set();
-      return new Set(vals.reduce((acc, v, i) => { if (v === best) acc.push(i); return acc; }, []));
+    let favWeapon = '—', mostDmgWeapon = '—';
+    if (s.weaponUseCounts) {
+      const e = Object.entries(s.weaponUseCounts).sort((a,b) => b[1]-a[1]);
+      if (e.length) { const w = Weapons.get(e[0][0]); favWeapon = w ? w.name : e[0][0]; }
     }
-
-    // Build a row: label, values per player (highlight leaders)
-    function statRow(label, key, fmt = v => v, higherIsBetter = true) {
-      const vals = derived.map(d => d ? (d[key] ?? 0) : 0);
-      // Skip all-zero rows
-      if (vals.every(v => v === 0 || v === '—' || !v)) return '';
-      const leaders = leaderIdx(key, higherIsBetter);
-      let row = `<tr><td class="stat-label">${label}</td>`;
-      vals.forEach((v, i) => {
-        const isLeader = leaders.has(i) && (typeof v === 'number' ? v > 0 : v !== '—');
-        const style = isLeader ? ' style="color:#ffcc44;font-weight:bold"' : '';
-        row += `<td${style}>${fmt(v)}</td>`;
-      });
-      row += '</tr>';
-      return row;
+    if (s.weaponDamageTotals) {
+      const e = Object.entries(s.weaponDamageTotals).sort((a,b) => b[1]-a[1]);
+      if (e.length) { const w = Weapons.get(e[0][0]); mostDmgWeapon = w ? w.name : e[0][0]; }
     }
-
-    // Text-keyed row (no leader highlighting — strings like weapon names)
-    function textRow(label, key) {
-      const vals = derived.map(d => d ? (d[key] || '—') : '—');
-      if (vals.every(v => v === '—')) return '';
-      let row = `<tr><td class="stat-label">${label}</td>`;
-      vals.forEach(v => { row += `<td>${v}</td>`; });
-      row += '</tr>';
-      return row;
-    }
-
-    // Player header cells
-    let headerCells = '<th class="stat-label"></th>';
-    players.forEach(p => {
-      headerCells += `<th style="color:${p.colour}">${p.name}</th>`;
-    });
 
     const dollar = v => `$${Number(v).toLocaleString()}`;
-    const pct    = v => `${v}%`;
-    const metres = v => `${v} m`;
+    const pct = v => `${v}%`;
+    const m = v => `${v} m`;
 
-    // Categories of stats
-    const sections = [
-      {
-        title: 'Combat',
-        rows: [
-          statRow('Shots Fired',          'shotsFired'),
-          statRow('Shots Hit Enemy',       'shotsDealtDamage'),
-          statRow('Shot Accuracy',         'accuracy',       pct),
-          statRow('Total Damage Dealt',    'totalDamageDealt'),
-          statRow('Avg Damage / Turn',     'avgTurnDmg'),
-          statRow('Highest Single Shot',   'highestSingleShot'),
-          statRow('Overkill Damage',       'overkillDamage'),
-          statRow('Self-Damage Shots',     'shotsSelfDamage',  v => v, false),
-          statRow('Total Self-Damage',     'totalSelfDamage',  v => v, false),
-        ],
-      },
-      {
-        title: 'Kills',
-        rows: [
-          statRow('Human Kills',           'humanKills'),
-          statRow('AI Kills',              'aiKills'),
-          statRow('Longest Kill',          'longestKillDistance', metres),
-        ],
-      },
-      {
-        title: 'Economy',
-        rows: [
-          statRow('Kill Earnings',         'killEarnings',    dollar),
-          statRow('Interest Earned',       'interestEarned',  dollar),
-          statRow('Money Spent',           'moneySpent',      dollar, false),
-          statRow('Net Profit',            'netProfit',       dollar),
-        ],
-      },
-      {
-        title: 'Field',
-        rows: [
-          statRow('Turns Played',          'turnsPlayed'),
-          statRow('Distance Driven',       'distanceDriven',  metres),
-          statRow('Parachutes Deployed',   'parachutesDeployed'),
-          statRow('Fall Damage Taken',     'fallDamageReceived', v => v, false),
-        ],
-      },
-      {
-        title: 'Weapons',
-        rows: [
-          textRow('Favourite Weapon',      'favWeapon'),
-          textRow('Most Damaging Weapon',  'mostDmgWeapon'),
-        ],
-      },
-    ];
+    function row(label, value) {
+      if (value === 0 || value === '—' || value === null || value === undefined) return '';
+      return `<tr><td class="stat-label">${label}</td><td class="stat-val">${value}</td></tr>`;
+    }
+    function section(title, rows) {
+      const r = rows.filter(Boolean).join('');
+      if (!r) return '';
+      return `<tr class="stats-section-header"><td colspan="2">${title}</td></tr>${r}`;
+    }
 
-    let html = `<table class="scoreboard-table stats-table">
-      <thead><tr>${headerCells}</tr></thead><tbody>`;
-
-    sections.forEach(sec => {
-      const rowsHtml = sec.rows.filter(r => r !== '').join('');
-      if (!rowsHtml) return;
-      html += `<tr class="stats-section-header"><td colspan="${players.length + 1}">${sec.title}</td></tr>`;
-      html += rowsHtml;
-    });
-
-    html += '</tbody></table>';
+    const html = `
+      <div class="stats-team-nav">
+        <button class="stats-nav-btn" id="stats-prev-btn">◀</button>
+        <div class="stats-team-info">
+          <div class="stats-team-name" style="color:${p.colour}">${p.name}</div>
+          <div class="stats-team-sub">${idx + 1} of ${teamCount}</div>
+        </div>
+        <button class="stats-nav-btn" id="stats-next-btn">▶</button>
+      </div>
+      <table class="stats-single-table">
+        <tbody>
+          ${section('Combat Accuracy', [
+            row('Shot Accuracy', pct(accuracy)),
+            row('Direct Hit Count', s.shotsDealtDamage),
+            row('Friendly Fire %', s.shotsFired > 0 ? pct(Math.round((s.shotsSelfDamage||0)/s.shotsFired*100)) : null),
+            row('Longest Kill Distance', s.longestKillDistance ? m(s.longestKillDistance) : null),
+          ])}
+          ${section('Damage', [
+            row('Total Damage Dealt', s.totalDamageDealt),
+            row('Avg Turn Damage', avgTurnDmg),
+            row('Avg Shot Damage', avgShotDmg),
+            row('Highest Single Shot', s.highestSingleShot),
+            row('Overkill Damage', s.overkillDamage),
+          ])}
+          ${section('Self & Friendly', [
+            row('Total Self-Inflicted Damage', s.totalSelfDamage),
+          ])}
+          ${section('Kills', [
+            row('Human Kills', s.humanKills),
+            row('AI Kills', s.aiKills),
+          ])}
+          ${section('Economy', [
+            row('Kill Earnings', dollar(s.killEarnings||0)),
+            row('Interest Earned', dollar(s.interestEarned||0)),
+            row('Money Spent', dollar(s.moneySpent||0)),
+            row('Net Profit', dollar(netProfit)),
+          ])}
+          ${section('Field', [
+            row('Turns Played', s.turnsPlayed),
+            row('Shots Fired', s.shotsFired),
+            row('Distance Driven', s.distanceDriven ? m(s.distanceDriven) : null),
+            row('Parachutes Deployed', s.parachutesDeployed),
+            row('Fall Damage Taken', s.fallDamageReceived),
+          ])}
+          ${section('Weapons', [
+            row('Favourite Weapon', favWeapon !== '—' ? favWeapon : null),
+            row('Most Damaging Weapon', mostDmgWeapon !== '—' ? mostDmgWeapon : null),
+          ])}
+        </tbody>
+      </table>
+    `;
     return html;
   }
 

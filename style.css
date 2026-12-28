@@ -1915,10 +1915,18 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 .scoreboard-table td { padding: 9px 12px; border-bottom: 1px solid rgba(255,255,255,0.06); vertical-align: middle; white-space: nowrap; }
 .scoreboard-table tr:hover td { background: rgba(255,255,255,0.03); }
 
-/* ── Statistics tab (#382) ── */
-.stats-table td { text-align: right; min-width: 90px; }
-.stats-table td.stat-label { text-align: left; min-width: 180px; opacity: 0.75; font-size: 0.95em; }
+/* ── Statistics tab (#432) ── */
 .stats-section-header td { padding: 10px 12px 4px; font-size: 0.8em; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); opacity: 0.7; border-bottom: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.03); }
+.stats-team-nav { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; gap: 12px; }
+.stats-nav-btn { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); color: #fff; border-radius: 4px; padding: 6px 14px; font-size: 1.1em; cursor: pointer; }
+.stats-nav-btn:hover { background: rgba(255,255,255,0.15); }
+.stats-team-info { text-align: center; flex: 1; }
+.stats-team-name { font-size: 1.5em; font-weight: bold; }
+.stats-team-sub { font-size: 0.8em; opacity: 0.6; }
+.stats-single-table { width: 100%; border-collapse: collapse; }
+.stats-single-table td { padding: 4px 12px; }
+.stats-single-table .stat-label { opacity: 0.75; font-size: 0.95em; }
+.stats-single-table .stat-val { text-align: right; color: #ffcc44; font-weight: bold; }
 
 /* ── Help overlay ── */
 #help-overlay {
