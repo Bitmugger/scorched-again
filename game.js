@@ -1736,6 +1736,33 @@ import {
     `;
     document.body.appendChild(devMenu);
 
+    // ── Drag to reposition (#385) ────────────────────────────────────────────
+    (function makeDraggable(el) {
+      const handle = el.querySelector('.dev-menu-title');
+      handle.style.cursor = 'move';
+      let ox = 0, oy = 0;
+      handle.addEventListener('mousedown', e => {
+        e.preventDefault();
+        const rect = el.getBoundingClientRect();
+        // Switch from right-anchored CSS to explicit left/top so dragging works
+        el.style.right = 'auto';
+        el.style.left  = rect.left + 'px';
+        el.style.top   = rect.top  + 'px';
+        ox = e.clientX - rect.left;
+        oy = e.clientY - rect.top;
+        function onMove(e) {
+          el.style.left = (e.clientX - ox) + 'px';
+          el.style.top  = (e.clientY - oy) + 'px';
+        }
+        function onUp() {
+          document.removeEventListener('mousemove', onMove);
+          document.removeEventListener('mouseup',  onUp);
+        }
+        document.addEventListener('mousemove', onMove);
+        document.addEventListener('mouseup',  onUp);
+      });
+    })(devMenu);
+
     // ── Launch Craft dialog (#384) ───────────────────────────────────────────
     const launchDialog = document.createElement('div');
     launchDialog.id = 'dev-launch-dialog';
