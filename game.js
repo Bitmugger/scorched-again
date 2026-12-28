@@ -2520,6 +2520,8 @@ import {
         const dir   = dirEl ? parseInt(dirEl.value, 10) : 1;
         G.wind = dir * kmh * 0.70;
         readout.textContent = `${kmh} km/h ${dir > 0 ? '▶' : '◀'}`;
+        updateWindDisplay();
+        drawWindsock();
       }
 
       slider.addEventListener('input', applyWind);
