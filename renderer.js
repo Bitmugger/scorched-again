@@ -14,6 +14,9 @@ function generateBackground() {
   // Backward compat: 'cloudy' -> 'stormy'
   if (G.bgType === 'cloudy') G.bgType = 'stormy';
 
+  // Randomise sun X position for sunny backgrounds (Y height stays constant)
+  G.bgSunXFrac = 0.55 + Math.random() * 0.35; // anywhere from 55% to 90% across
+
   if (G.bgType === 'stars') {
     G.bgStars = Array.from({ length: 130 }, () => ({
       x: Math.random() * G.canvas.width,
@@ -117,9 +120,9 @@ function drawSky() {
     G.ctx.globalAlpha = 1;
   }
 
-  // Sun (sunny sky) — 200 px diameter, upper-right quadrant
+  // Sun (sunny sky) — 200 px diameter, upper portion at randomised X position
   if (G.bgType === 'sunny') {
-    const sx = G.canvas.width * 0.80;
+    const sx = G.canvas.width * (G.bgSunXFrac ?? 0.80);
     const sy = G.canvas.height * 0.14;
     const sr = 100;
     const sunGrad = G.ctx.createRadialGradient(sx, sy, sr * 0.3, sx, sy, sr);
