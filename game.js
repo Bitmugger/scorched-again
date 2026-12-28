@@ -3925,8 +3925,8 @@ import {
       }
 
     } else if (aiType === 'marksman') {
-      // Quality over quantity: missiles, nukes; very occasional FSC; shield if HP < 40 (70%)
-      const qualityWeapons = ['missile', 'nuke-sm', 'nuke', 'mirv-3-light', 'mirv-3-heavy'];
+      // Quality over quantity: HEAT + nukes only; no MIRVs/terrain/napalm/rollers (#359)
+      const qualityWeapons = ['missile', 'nuke-sm', 'nuke'];
       for (let i = 0; i < 2; i++) buyFromList(qualityWeapons, 1);
       // Very occasional FSC (~15% chance)
       if (Math.random() < 0.15) tryBuy('fsc-spotter', 1);
