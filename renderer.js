@@ -6084,7 +6084,11 @@ function _drawTankSprite(ctx, sprite, x, y, colour, angle, s) {
 function drawTankBody(x, y, colour, angle, player) {
   const spriteId = player?.tankSpriteId ?? 'tank1';
   const sprite   = TANK_SPRITES[spriteId] ?? TANK_SPRITES.tank1;
-  const s        = Math.min(1.25, Math.max(1.0, G.canvas.width / 1000));
+  // Normalize all sprites to tank1's reference width (32px at canvas=1000) so that
+  // sprites with larger native w values don't render proportionally wider on screen.
+  // Removing the old Math.max(1.0, …) floor lets size scale down correctly on small canvases.
+  const TANK_REF_W = TANK_SPRITES.tank1.w;  // 32
+  const s = Math.min(1.25, G.canvas.width / 1000) * (TANK_REF_W / sprite.w);
   _drawTankSprite(G.ctx, sprite, x, y, colour, angle, s);
 }
 
