@@ -279,21 +279,6 @@ export function nearestObstacleX(state, player, firingAngleDeg) {
     return grunt(state, player);
   }
 
-  // ── Berserker weapon picker ────────────────────────────────────────────────
-  function pickBerserkerWeapon(player) {
-    const chaosOrder = [
-      'mirv-3-light', 'mirv-3-heavy', 'mirv-5-light', 'mirv-5-heavy',
-      'dirty-dan-1', 'dirty-dan-2', 'dirty-dan-3', 'dirty-dan-carpet-1', 'dirty-dan-carpet-2',
-      'betty-s', 'betty-l', 'betty-chain', 'betty-super',
-      'napalm-l', 'napalm', 'napalm-s',
-      'roller-l', 'roller-m', 'roller-s',
-    ];
-    for (const id of chaosOrder) {
-      if (player.inventory[id] && player.inventory[id] > 0) return id;
-    }
-    return pickDirectDamageWeapon(player);
-  }
-
   // ── Berserker ──────────────────────────────────────────────────────────────
   // Pick a chaos weapon for Berserker — preferring MIRV, betty, dirty-dan, rollers, napalm (#358)
   function pickBerserkerWeapon(player) {
