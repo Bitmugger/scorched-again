@@ -1735,6 +1735,7 @@ import {
       <button class="dev-menu-btn" id="dev-review-images-btn">Review Images</button>
       <button class="dev-menu-btn" id="dev-launch-craft-btn">Launch Craft</button>
       <button class="dev-menu-btn" id="dev-measure-btn">Measure</button>
+      <button class="dev-menu-btn" id="dev-magnify-btn">Magnify</button>
     `;
     document.body.appendChild(devMenu);
 
@@ -1931,6 +1932,110 @@ import {
         // Exit measure mode immediately on release (#398)
         exitMeasureMode();
       });
+    })();
+
+    // ── Magnify tool (#399) ──────────────────────────────────────────────────
+    (function initMagnify() {
+      let active = false;
+      let dragging = false;
+      let ox = 0, oy = 0;
+
+      const btn = document.getElementById('dev-magnify-btn');
+
+      // Build the floating loupe: a fixed 200×200 div containing a canvas
+      const loupe = document.createElement('div');
+      loupe.id = 'dev-magnify-loupe';
+      loupe.className = 'hidden';
+      const magCanvas = document.createElement('canvas');
+      magCanvas.width  = 200;
+      magCanvas.height = 200;
+      loupe.appendChild(magCanvas);
+      document.body.appendChild(loupe);
+
+      const magCtx = magCanvas.getContext('2d');
+      magCtx.imageSmoothingEnabled = false; // crisp pixel zoom
+
+      function enterMagnify() {
+        active = true;
+        btn.classList.add('dev-measure-active');
+        // Place loupe centred in the viewport initially
+        loupe.style.left = Math.round((window.innerWidth  - 200) / 2) + 'px';
+        loupe.style.top  = Math.round((window.innerHeight - 200) / 2) + 'px';
+        loupe.classList.remove('hidden');
+        redraw();
+      }
+
+      function exitMagnify() {
+        active = false;
+        dragging = false;
+        btn.classList.remove('dev-measure-active');
+        loupe.classList.add('hidden');
+      }
+
+      function redraw() {
+        if (!active) return;
+        const lRect = loupe.getBoundingClientRect();
+        // Centre of loupe in client coords
+        const cx = lRect.left + 100;
+        const cy = lRect.top  + 100;
+        // Map to game canvas pixel coords
+        const cRect = G.canvas.getBoundingClientRect();
+        const scaleX = G.canvas.width  / cRect.width;
+        const scaleY = G.canvas.height / cRect.height;
+        const srcCX = (cx - cRect.left) * scaleX;
+        const srcCY = (cy - cRect.top)  * scaleY;
+        // Source region: 100×100 canvas pixels centred on (srcCX, srcCY)
+        const srcX = Math.round(srcCX - 50);
+        const srcY = Math.round(srcCY - 50);
+        magCtx.clearRect(0, 0, 200, 200);
+        magCtx.drawImage(G.canvas, srcX, srcY, 100, 100, 0, 0, 200, 200);
+        // Crosshair at centre
+        magCtx.strokeStyle = 'rgba(255,80,80,0.85)';
+        magCtx.lineWidth = 1;
+        magCtx.beginPath();
+        magCtx.moveTo(100, 88); magCtx.lineTo(100, 112);
+        magCtx.moveTo(88, 100); magCtx.lineTo(112, 100);
+        magCtx.stroke();
+      }
+
+      btn.addEventListener('click', () => {
+        active ? exitMagnify() : enterMagnify();
+      });
+
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && active) exitMagnify();
+      });
+
+      // Drag the loupe by clicking anywhere on it
+      loupe.addEventListener('mousedown', e => {
+        if (!active || e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        dragging = true;
+        const rect = loupe.getBoundingClientRect();
+        ox = e.clientX - rect.left;
+        oy = e.clientY - rect.top;
+      });
+
+      document.addEventListener('mousemove', e => {
+        if (!active || !dragging) return;
+        loupe.style.left = (e.clientX - ox) + 'px';
+        loupe.style.top  = (e.clientY - oy) + 'px';
+        redraw();
+      });
+
+      document.addEventListener('mouseup', e => {
+        if (dragging && e.button === 0) {
+          dragging = false;
+          redraw();
+        }
+      });
+
+      // Refresh on every animation frame while active so it tracks live game state
+      (function loop() {
+        if (active) redraw();
+        requestAnimationFrame(loop);
+      })();
     })();
 
     // ── Launch Craft logic (#332) ────────────────────────────────────────────
