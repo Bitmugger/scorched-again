@@ -239,6 +239,21 @@ export function open(player, onDone, onTransaction) {
     document.getElementById('shop-search').value = '';
     document.getElementById('shop-overlay').classList.remove('hidden');
 
+    // Per-player buy restrictions (#337): hide disallowed tabs
+    const canWeapons = player.canBuyWeapons !== false;
+    const canEquip   = player.canBuyEquipment !== false;
+    document.querySelectorAll('.shop-tab').forEach(btn => {
+      const tab = btn.dataset.tab;
+      if (tab === 'weapons') btn.classList.toggle('hidden', !canWeapons);
+      if (tab === 'equipment') btn.classList.toggle('hidden', !canEquip);
+    });
+    // If current active tab is hidden, switch to the other one
+    const activeTab = document.querySelector('.shop-tab.active');
+    if (activeTab && activeTab.classList.contains('hidden')) {
+      const visibleTab = document.querySelector('.shop-tab:not(.hidden)');
+      if (visibleTab) visibleTab.click();
+    }
+
     _shopRefresh();
   }
 

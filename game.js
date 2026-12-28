@@ -3245,6 +3245,27 @@ import {
         else { delete playerDefs[i].tanks; }
       });
 
+      // Per-player buy toggles (#337)
+      const weaponToggle = document.createElement('label');
+      weaponToggle.className = 'buy-toggle';
+      weaponToggle.title = 'Allow this player to buy weapons';
+      const weaponChk = document.createElement('input');
+      weaponChk.type = 'checkbox';
+      weaponChk.checked = p.canBuyWeapons !== false;
+      weaponChk.addEventListener('change', e => { playerDefs[i].canBuyWeapons = e.target.checked; });
+      weaponToggle.appendChild(weaponChk);
+      weaponToggle.appendChild(document.createTextNode(' Weapons'));
+
+      const equipToggle = document.createElement('label');
+      equipToggle.className = 'buy-toggle';
+      equipToggle.title = 'Allow this player to buy equipment';
+      const equipChk = document.createElement('input');
+      equipChk.type = 'checkbox';
+      equipChk.checked = p.canBuyEquipment !== false;
+      equipChk.addEventListener('change', e => { playerDefs[i].canBuyEquipment = e.target.checked; });
+      equipToggle.appendChild(equipChk);
+      equipToggle.appendChild(document.createTextNode(' Equip'));
+
       const removeBtn = document.createElement('button');
       removeBtn.className = 'remove-btn';
       removeBtn.textContent = '✕';
@@ -3258,6 +3279,8 @@ import {
       row.appendChild(nameInput);
       row.appendChild(typeSelect);
       row.appendChild(tanksInput);
+      row.appendChild(weaponToggle);
+      row.appendChild(equipToggle);
       row.appendChild(removeBtn);
       rows.appendChild(row);
     });
@@ -3389,6 +3412,8 @@ import {
         _preferredTarget: null,
         activeChuteId: null,
         chuteUsedThisTurn: false,
+        canBuyWeapons:  def.canBuyWeapons !== false,
+        canBuyEquipment: def.canBuyEquipment !== false,
         shield:        0,       // legacy (keep for renderer compat — mirrors shieldStrength)
         deflector:     false,   // legacy (retired — no longer used)
         shieldStrength: 0,
@@ -3771,7 +3796,10 @@ import {
     // Simple AI buying: spend up to 30% of cash on weapons
     const budget = Math.floor(player.cash * 0.3);
     let spent = 0;
-    const list = Weapons.shopList().filter(w => !w.utility && w.cost <= budget);
+    const list = Weapons.shopList().filter(w => {
+      if (w.utility) return player.canBuyEquipment !== false; // #337: respect equipment toggle
+      return player.canBuyWeapons !== false; // #337: respect weapons toggle
+    }).filter(w => w.cost <= budget);
     list.sort((a, b) => b.cost - a.cost);
     for (const w of list) {
       if (spent + w.cost > budget) continue;
