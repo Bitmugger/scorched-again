@@ -4130,10 +4130,20 @@ import {
 
     } else if (aiType === 'berserker') {
       // Spends everything on cheap/plentiful weapons; NEVER buys shields; no bounce
-      const cheapWeapons = ['missile', 'roller-s', 'napalm-s', 'dirt-ball-s', 'tracer'];
+      const cheapWeapons = [
+        'mirv-3-light', 'mirv-3-heavy', 'mirv-5-light', 'dirty-dan-1', 'dirty-dan-2',
+        'dirty-dan-carpet-1', 'betty-s', 'betty-l', 'betty-chain',
+        'roller-s', 'roller-m', 'napalm-s', 'napalm', 'napalm-l', 'missile',
+      ];
       // Keep buying until budget is exhausted (capped at 20 iterations for safety)
       for (let i = 0; i < 20 && spent < budget; i++) {
         buyFromList(cheapWeapons, 3);
+      }
+      // 40% chance to buy a random equipment item
+      if (Math.random() < 0.40) {
+        const equipPool = ['parachute-s', 'parachute', 'repair-kit', 'fuel-can-s'];
+        const pick = equipPool[Math.floor(Math.random() * equipPool.length)];
+        tryBuy(pick, 1);
       }
       // No shields for Berserker — deliberate
 
