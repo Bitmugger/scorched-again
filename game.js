@@ -103,7 +103,8 @@ import {
       if (tank.activeShieldId && tank.shieldStrength > 0) {
         const shieldWeapon = Weapons.get(tank.activeShieldId);
         if (shieldWeapon) {
-          const isDirectHit = dist < 8;  // projectile landed on/near tank
+          const sp = TANK_SPRITES[p.tankSpriteId] ?? TANK_SPRITES.tank1;
+          const isDirectHit = dist < Math.max(sp.w, sp.h) / 4;  // threshold scales with sprite size (#291)
 
           if (shieldWeapon.oneHitWonder) {
             // One Hit Wonder: absorb 100%, then gone regardless of hit type
