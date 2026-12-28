@@ -1059,12 +1059,22 @@ const FUEL_STEP_M   = 10;    // metres per key press
 const FUEL_SLOPE_MAX = 40;   // maximum slope angle (degrees) the tank can climb
 
 function startFuelMove(player, fuelItem) {
+  // Consume the fuel can first
+  Shop.consume(player, 'fuel');
+
+  // Lock tank switching after first fuel use (#365)
+  G.tankLockedThisTurn = true;
+  G.fuelUsedThisTurn = (G.fuelUsedThisTurn || 0) + 1;
+
+  // Second fuel use in the same turn ends the turn immediately (#365)
+  if (G.fuelUsedThisTurn >= 2) {
+    nextTurn();
+    return;
+  }
+
   G.fuelMoving = true;
   G.fuelUsed = 0;
   G.fuelMax = fuelItem.movesM || 50;   // metres available from this can
-
-  // Consume the fuel can
-  Shop.consume(player, 'fuel');
 
   _updateFuelHUD(player);
   redraw();
