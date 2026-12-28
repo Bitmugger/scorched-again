@@ -1,6 +1,8 @@
 // Scorched Again — weapon descriptions, tips, and demo configuration
 // Used by the Help panel and Shop info drawer.
 
+import { damageLabel, radiusLabel } from './weapons.js';
+
 const INFO = {
   'baby-missile': {
     narrative: "The humble workhorse of tank-to-tank diplomacy. Every commander starts with an unlimited supply of these. Don't be embarrassed to use them — a kill is a kill.",
@@ -347,25 +349,19 @@ export function getStatSummary(weapon) {
   }
 
   if (weapon.damage) {
-    const d = weapon.damage;
-    const tier = d >= 300 ? 'Extreme' : d >= 150 ? 'High' : d >= 70 ? 'Medium' : 'Low';
-    stats.push({ label: 'Damage', value: tier + ' (' + d + ' hp)' });
+    stats.push({ label: 'Damage', value: damageLabel(weapon) });
   } else if (weapon.mineDamage) {
-    const d = weapon.mineDamage;
-    const tier = d >= 80 ? 'High' : d >= 50 ? 'Medium' : 'Low';
-    stats.push({ label: 'Mine Damage', value: tier + ' (' + d + ' hp)' });
+    // Mine damage uses same scale but via a synthetic object
+    stats.push({ label: 'Mine Damage', value: damageLabel({ damage: weapon.mineDamage }) });
   }
 
   if (weapon.radius) {
-    const r = weapon.radius;
-    const tier = r >= 180 ? 'Massive' : r >= 100 ? 'Large' : r >= 50 ? 'Medium' : 'Small';
-    stats.push({ label: 'Blast Radius', value: tier });
+    stats.push({ label: 'Blast Radius', value: radiusLabel(weapon) });
   } else if (weapon.mineRadius) {
-    stats.push({ label: 'Mine Radius', value: weapon.mineRadius + ' m' });
+    // Mine radius: use same qualitative scale (#367)
+    stats.push({ label: 'Mine Radius', value: radiusLabel({ mineRadius: weapon.mineRadius }) });
   } else if (weapon.sweepRadius) {
-    const r = weapon.sweepRadius;
-    const tier = r >= 100 ? 'Large' : 'Small';
-    stats.push({ label: 'Sweep Radius', value: tier });
+    stats.push({ label: 'Sweep Radius', value: radiusLabel({ radius: weapon.sweepRadius }) });
   }
 
   if (weapon.warheads) {
