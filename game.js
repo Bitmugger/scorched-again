@@ -1980,6 +1980,7 @@ import {
       <button class="dev-menu-btn" id="dev-launch-craft-btn">Launch Craft</button>
       <button class="dev-menu-btn" id="dev-measure-btn">Measure</button>
       <button class="dev-menu-btn" id="dev-magnify-btn">Magnify</button>
+      <button class="dev-menu-btn" id="dev-style-guide-btn">Style Guide</button>
     `;
     document.body.appendChild(devMenu);
 
@@ -2295,6 +2296,105 @@ import {
         if (active) redraw();
         requestAnimationFrame(loop);
       })();
+    })();
+
+    // ── Style Guide dialog (#413) ────────────────────────────────────────────
+    (function initStyleGuide() {
+      const btn = document.getElementById('dev-style-guide-btn');
+
+      const dialog = document.createElement('div');
+      dialog.id = 'dev-style-guide';
+      dialog.className = 'dev-dialog hidden';
+      dialog.innerHTML = `
+        <div class="dev-dialog-header">
+          <span class="dev-dialog-title">STYLE GUIDE</span>
+        </div>
+        <div class="dev-dialog-content">
+
+          <section class="sg-section">
+            <h4 class="sg-heading">Battlefield Font Tiers</h4>
+            <p class="sg-note">All sizes are relative to the HUD base: <code>clamp(10px, 0.85vw, 15px)</code></p>
+            <div class="sg-hud-scale">
+              <div class="sg-font-row">
+                <span class="sg-font-label">Big Font<br><span class="sg-font-spec">2em · bold · gold</span></span>
+                <span class="sg-font-demo sg-big">42 km/h</span>
+                <span class="sg-font-usage">Wind speed, health, angle, power readouts; dialog battle-name and subtitle lines</span>
+              </div>
+              <div class="sg-font-row">
+                <span class="sg-font-label">Medium Font<br><span class="sg-font-spec">1.3em · normal</span></span>
+                <span class="sg-font-demo sg-medium">Baby Missile</span>
+                <span class="sg-font-usage">Weapon name button, in-game secondary labels</span>
+              </div>
+              <div class="sg-font-row">
+                <span class="sg-font-label">Small Font<br><span class="sg-font-spec">0.75em · normal · muted</span></span>
+                <span class="sg-font-demo sg-small">POWER &nbsp; ANGLE</span>
+                <span class="sg-font-usage">Control labels, secondary/tertiary HUD text</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="sg-section">
+            <h4 class="sg-heading">Vocabulary</h4>
+            <dl class="sg-vocab">
+              <dt>Lobby</dt>
+              <dd>The start configuration screen. Never "Main Menu" or "Setup Screen".</dd>
+
+              <dt>Battle</dt>
+              <dd>A full game from first drop to last team standing — spans multiple Rounds.</dd>
+
+              <dt>Round</dt>
+              <dd>One full cycle in which every living Team takes one Turn.</dd>
+
+              <dt>Turn</dt>
+              <dd>One Team's opportunity to aim and fire once.</dd>
+
+              <dt>Team</dt>
+              <dd>A human or AI-controlled group. Owns multiple Tanks (Lives).</dd>
+
+              <dt>Tank</dt>
+              <dd>An individual vehicle. Destroying one costs the Team a Life. Never called a "player".</dd>
+
+              <dt>Lives</dt>
+              <dd>The number of Tanks a Team has remaining across battles.</dd>
+
+              <dt>Armoury</dt>
+              <dd>The between-battle shop. Never "Shop" in user-facing text.</dd>
+
+              <dt>Kill Reward</dt>
+              <dd>Cash paid to the shooter for each enemy Tank destroyed.</dd>
+
+              <dt>Survival Bonus</dt>
+              <dd>Cash paid to any Team that survives to the end of a Battle.</dd>
+
+              <dt>Interest</dt>
+              <dd>Percentage added to cash on hand at the end of each Round.</dd>
+
+              <dt>Environment</dt>
+              <dd>The named bundle of terrain, background, wind, and battlefield conditions.</dd>
+
+              <dt>Flying Craft</dt>
+              <dd>Collective term for planes, hot-air balloons, and alien craft.</dd>
+
+              <dt>Post-Apocalypse</dt>
+              <dd>Mode where the terrain is pre-cratered before battle starts.</dd>
+
+              <dt>Shot Wrap</dt>
+              <dd>Setting where projectiles re-enter from the opposite screen edge.</dd>
+
+              <dt>Self-Destruct</dt>
+              <dd>Destroys your own Tank; awards no kill or score to any enemy.</dd>
+            </dl>
+          </section>
+
+        </div>
+        <div class="dev-dialog-footer">
+          <button class="dev-menu-btn" id="dev-style-guide-close-btn">Close</button>
+        </div>
+      `;
+      document.body.appendChild(dialog);
+
+      btn.addEventListener('click', () => _devModalOpen(dialog));
+      dialog.querySelector('#dev-style-guide-close-btn').addEventListener('click', () => _devModalClose(dialog));
     })();
 
     // ── Launch Craft logic (#332) ────────────────────────────────────────────
