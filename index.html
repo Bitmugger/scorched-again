@@ -677,6 +677,29 @@
     </div>
   </div>
 
+  <!-- AI Purchase Restrictions dialog (#417) -->
+  <div id="ai-restrict-dialog" class="hidden">
+    <div id="ai-restrict-panel">
+      <div class="dialog-chrome">
+        <div class="dialog-title-line">AI Restrictions — <span id="ai-restrict-player-name"></span></div>
+      </div>
+      <div id="ai-restrict-body">
+        <label class="ai-restrict-row">
+          <input type="checkbox" id="ai-restrict-weapons" checked>
+          Allow weapon purchases
+        </label>
+        <label class="ai-restrict-row">
+          <input type="checkbox" id="ai-restrict-equip" checked>
+          Allow equipment purchases
+        </label>
+      </div>
+      <div id="ai-restrict-footer">
+        <button id="ai-restrict-cancel-btn">Cancel</button>
+        <button id="ai-restrict-done-btn">Done</button>
+      </div>
+    </div>
+  </div>
+
 </div>
 
 <script type="module" src="./game.js?v=156"></script>

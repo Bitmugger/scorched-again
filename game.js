@@ -1703,6 +1703,10 @@ import {
     // Edit modal controls
     document.getElementById('preset-edit-close-btn').addEventListener('click', closeEditPresetsModal);
 
+    // AI purchase restrictions dialog (#417)
+    document.getElementById('ai-restrict-done-btn').addEventListener('click', () => closeAIRestrictDialog(true));
+    document.getElementById('ai-restrict-cancel-btn').addEventListener('click', () => closeAIRestrictDialog(false));
+
     // Wind preset → populate min/max; editing min/max → switch to Custom
     const WIND_PRESETS = { none: [0,0], mild: [0,25], strong: [25,60], gale: [50,100] };
     document.getElementById('opt-wind-preset').addEventListener('change', e => {
@@ -3527,6 +3531,28 @@ import {
 
   let playerDefs = DEFAULT_PLAYERS.map(p => ({ ...p }));
 
+  function openAIRestrictDialog(playerIdx) {
+    const p = playerDefs[playerIdx];
+    document.getElementById('ai-restrict-player-name').textContent = p.name || `Team ${playerIdx + 1}`;
+
+    const weaponChk = document.getElementById('ai-restrict-weapons');
+    const equipChk  = document.getElementById('ai-restrict-equip');
+    weaponChk.checked = p.canBuyWeapons !== false;
+    equipChk.checked  = p.canBuyEquipment !== false;
+
+    document.getElementById('ai-restrict-dialog').dataset.playerIdx = playerIdx;
+    document.getElementById('ai-restrict-dialog').classList.remove('hidden');
+  }
+
+  function closeAIRestrictDialog(apply) {
+    if (apply) {
+      const idx = parseInt(document.getElementById('ai-restrict-dialog').dataset.playerIdx, 10);
+      playerDefs[idx].canBuyWeapons   = document.getElementById('ai-restrict-weapons').checked;
+      playerDefs[idx].canBuyEquipment = document.getElementById('ai-restrict-equip').checked;
+    }
+    document.getElementById('ai-restrict-dialog').classList.add('hidden');
+  }
+
   function buildMenu() {
     const rows = document.getElementById('player-rows');
     rows.innerHTML = '';
@@ -3548,7 +3574,13 @@ import {
           if (p.type === opt.v) o.selected = true;
           typeSelect.appendChild(o);
         });
-      typeSelect.addEventListener('change', e => { playerDefs[i].type = e.target.value; });
+      typeSelect.addEventListener('change', e => {
+        playerDefs[i].type = e.target.value;
+        aiRestrictBtn.disabled = e.target.value === 'human';
+        aiRestrictBtn.title = e.target.value === 'human'
+          ? 'Human players always have full purchase access'
+          : 'AI purchase restrictions';
+      });
 
       const tanksInput = document.createElement('input');
       tanksInput.type = 'number';
@@ -3564,26 +3596,15 @@ import {
         else { delete playerDefs[i].tanks; }
       });
 
-      // Per-player buy toggles (#337)
-      const weaponToggle = document.createElement('label');
-      weaponToggle.className = 'buy-toggle';
-      weaponToggle.title = 'Allow this player to buy weapons';
-      const weaponChk = document.createElement('input');
-      weaponChk.type = 'checkbox';
-      weaponChk.checked = p.canBuyWeapons !== false;
-      weaponChk.addEventListener('change', e => { playerDefs[i].canBuyWeapons = e.target.checked; });
-      weaponToggle.appendChild(weaponChk);
-      weaponToggle.appendChild(document.createTextNode(' Weapons'));
-
-      const equipToggle = document.createElement('label');
-      equipToggle.className = 'buy-toggle';
-      equipToggle.title = 'Allow this player to buy equipment';
-      const equipChk = document.createElement('input');
-      equipChk.type = 'checkbox';
-      equipChk.checked = p.canBuyEquipment !== false;
-      equipChk.addEventListener('change', e => { playerDefs[i].canBuyEquipment = e.target.checked; });
-      equipToggle.appendChild(equipChk);
-      equipToggle.appendChild(document.createTextNode(' Equip'));
+      // AI purchase restrictions button (#417)
+      const aiRestrictBtn = document.createElement('button');
+      aiRestrictBtn.className = 'ai-restrict-btn';
+      aiRestrictBtn.title = p.type === 'human'
+        ? 'Human players always have full purchase access'
+        : 'AI purchase restrictions';
+      aiRestrictBtn.textContent = '⚙';
+      aiRestrictBtn.disabled = (p.type || 'human') === 'human';
+      aiRestrictBtn.addEventListener('click', () => openAIRestrictDialog(i));
 
       const removeBtn = document.createElement('button');
       removeBtn.className = 'remove-btn';
@@ -3615,8 +3636,7 @@ import {
       row.appendChild(nameInput);
       row.appendChild(typeSelect);
       row.appendChild(tanksInput);
-      row.appendChild(weaponToggle);
-      row.appendChild(equipToggle);
+      row.appendChild(aiRestrictBtn);
       row.appendChild(colourBtn);
       row.appendChild(removeBtn);
       rows.appendChild(row);

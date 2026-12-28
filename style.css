@@ -2577,6 +2577,47 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 }
 .buy-toggle input[type="checkbox"] { cursor: pointer; }
 
+/* ── AI Purchase Restrictions (#417) ────────────────── */
+
+.ai-restrict-btn {
+  background: transparent;
+  border: 1px solid rgba(255,255,255,0.2);
+  color: rgba(255,255,255,0.6);
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 0.9em;
+  cursor: pointer;
+}
+.ai-restrict-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+.ai-restrict-btn:not(:disabled):hover {
+  background: rgba(255,255,255,0.1);
+  color: #fff;
+}
+#ai-restrict-dialog {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+#ai-restrict-dialog.hidden { display: none; }
+#ai-restrict-panel {
+  background: var(--panel-bg, #1a1a2e);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 8px;
+  padding: 20px 24px;
+  min-width: 280px;
+  max-width: 360px;
+}
+#ai-restrict-body { margin: 16px 0; display: flex; flex-direction: column; gap: 10px; }
+.ai-restrict-row { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+#ai-restrict-footer { display: flex; justify-content: flex-end; gap: 8px; }
+
 /* ── Team Colour Picker (#415) ───────────────────────── */
 
 /* Swatch button in player rows (Lobby + Settings) */
