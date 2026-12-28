@@ -497,7 +497,8 @@ export function damageLabel(weapon) {
     // Special weapons that deal damage via non-standard mechanics
     if (weapon.napalm || weapon.roller || weapon.mineField || weapon.tracer ||
         weapon.spike  || weapon.fill   || weapon.mudFlow  || weapon.digger  ||
-        weapon.sweep  || weapon.fsc    || weapon.alienShield || weapon.dirty === true) {
+        weapon.sweep  || weapon.fsc    || weapon.alienShield ||
+        weapon.selfDestruct || weapon.teleporter || weapon.dirty === true) {
       return 'Special';
     }
     const d = weapon.damage || 0;
