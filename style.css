@@ -391,18 +391,20 @@ body {
   font-size: 1.3em; /* #323: medium font — smaller than before (was 2em) */
   font-weight: bold;
   color: var(--accent);
-  background: transparent;
-  border: none;
+  background: rgba(255,255,255,0.08);
+  border: 1px solid var(--ui-border);
+  border-radius: 4px;
   cursor: pointer;
   letter-spacing: 0.03em;
-  padding: 2px 8px;
+  padding: 4px 12px;
   white-space: nowrap;
   max-width: clamp(120px, 20vw, 320px);
   overflow: hidden;
   text-overflow: ellipsis;
 }
 #weapon-name-btn:hover {
-  text-decoration: underline;
+  background: rgba(255,255,255,0.15);
+  border-color: var(--accent);
 }
 
 /* Weapon picker overlay (#294) */
