@@ -45,6 +45,16 @@
     return 'baby-missile';
   }
 
+  // Marksman prefers HEAT (missile) first, then nukes — methodical precision (#359)
+  function pickMarksmanWeapon(player) {
+    const inv = player.inventory || {};
+    const PRIORITY = ['missile', 'nuke-sm', 'nuke', 'nuke-xl'];
+    for (const id of PRIORITY) {
+      if ((inv[id] || 0) > 0) return id;
+    }
+    return pickDirectDamageWeapon(player);
+  }
+
   function pickTerrainWeapon(player) {
     const inv = player.inventory || {};
     const candidates = Object.keys(inv).filter(id => {
@@ -322,13 +332,13 @@ export function nearestObstacleX(state, player, firingAngleDeg) {
       mem.targetId = t ? t.id : null;
       mem.misses = 0;
       mem.perfectMode = false;
-      mem.weaponId = pickDirectDamageWeapon(player);
+      mem.weaponId = pickMarksmanWeapon(player);   // (#359) prefer HEAT/nukes
     }
     const target = state.players.find(p => p.id === mem.targetId && p.hp > 0);
     if (!target) { mem.targetId = null; mem.misses = 0; return marksman(state, player); }
 
     if (mem.weaponId !== 'baby-missile' && (!player.inventory[mem.weaponId] || player.inventory[mem.weaponId] <= 0)) {
-      mem.weaponId = pickDirectDamageWeapon(player);
+      mem.weaponId = pickMarksmanWeapon(player);   // (#359) re-select on ammo depletion
     }
 
     // 25% chance of perfect solve, or if already in perfect mode
