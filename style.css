@@ -1858,6 +1858,19 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   width: auto;
 }
 
+.adv-section-label {
+  font-size: 0.75em;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.55;
+  margin: 4px 0 2px;
+}
+.adv-section-hr {
+  border: none;
+  border-top: 1px solid rgba(255,255,255,0.1);
+  margin: 10px 0 6px;
+}
+
 /* ── Life icons in HUD ── */
 .life-icon { font-size: 0.9em; cursor: default; }
 .life-icon.alive { color: var(--accent); margin: 0 1px; }

@@ -449,7 +449,8 @@
         <!-- Environment tab -->
         <div id="adv-tab-environment" class="adv-tab-panel">
           <div id="advanced-opts-fields">
-            <label>Terrain
+            <!-- Terrain & Background -->
+            <label title="Shape of the battlefield terrain">Terrain
               <select id="opt-terrain">
                 <option value="hilly">Hilly</option>
                 <option value="mountains">Mountains</option>
@@ -458,7 +459,7 @@
                 <option value="chaos">Chaos</option>
               </select>
             </label>
-            <label>Background
+            <label title="Sky/background colour and atmosphere">Background
               <select id="opt-background">
                 <option value="random" selected>Random</option>
                 <option value="stars">Stars</option>
@@ -466,7 +467,10 @@
                 <option value="stormy">Stormy</option>
               </select>
             </label>
-            <label>Wind
+
+            <hr class="adv-section-hr">
+            <div class="adv-section-label">Weather</div>
+            <label title="Wind strength affects projectile trajectory">Wind
               <select id="opt-wind-preset">
                 <option value="none">None</option>
                 <option value="mild" selected>Mild</option>
@@ -475,13 +479,13 @@
                 <option value="custom">Custom</option>
               </select>
             </label>
-            <label>Min wind (km/h)
+            <label title="Minimum possible wind speed each round">Min Windspeed (km/h)
               <input type="number" id="opt-wind-min" min="0" max="100" value="0">
             </label>
-            <label>Max wind (km/h)
+            <label title="Maximum possible wind speed each round">Max Windspeed (km/h)
               <input type="number" id="opt-wind-max" min="0" max="100" value="30">
             </label>
-            <label>Cloud density
+            <label title="Visual cloud cover — no gameplay effect">Cloud density
               <select id="opt-cloud-density">
                 <option value="light" selected>Light</option>
                 <option value="medium">Medium</option>
@@ -489,13 +493,16 @@
                 <option value="off">Off</option>
               </select>
             </label>
-            <label>Post Apocalypse
+            <label title="Adds post-apocalyptic visual effects">Post Apocalypse
               <select id="opt-post-apocalypse">
                 <option value="off" selected>Off</option>
                 <option value="on">On</option>
               </select>
             </label>
-            <label>Gravity
+
+            <hr class="adv-section-hr">
+            <div class="adv-section-label">Gravity</div>
+            <label title="Gravitational pull affects projectile arc">Gravity
               <select id="opt-gravity">
                 <option value="1.62">Moon (1.6 m/s²)</option>
                 <option value="9.8" selected>Earth (9.8 m/s²)</option>
@@ -504,18 +511,28 @@
                 <option value="custom">Custom</option>
               </select>
             </label>
-            <label>Gravity (m/s²)
+            <label title="Custom gravity value in metres per second squared">Gravity (m/s²)
               <input type="number" id="opt-gravity-ms2" min="0.1" max="200" step="0.1" value="9.8">
             </label>
-            <label>Flying Craft
+
+            <hr class="adv-section-hr">
+            <div class="adv-section-label">Flying Craft</div>
+            <label title="Enable/disable planes and alien craft that cross the battlefield">Flying Craft
               <select id="opt-flying-craft">
                 <option value="on" selected>On</option>
                 <option value="off">Off</option>
               </select>
             </label>
-            <label>Balloon max wind (km/h)
+            <label title="Maximum wind speed before balloons are grounded">Balloon max wind (km/h)
               <input type="number" id="opt-balloon-wind" min="0" max="100" value="20">
             </label>
+            <label title="Order in which tanks drop onto the battlefield at round start">Drop Order
+              <select id="opt-drop-order">
+                <option value="grouped" selected>Grouped</option>
+                <option value="random">Random</option>
+              </select>
+            </label>
+
             <div class="preset-btn-row">
               <button id="preset-save-btn" class="preset-btn">Save as Preset</button>
               <button id="preset-edit-btn" class="preset-btn">Edit Presets</button>
@@ -530,12 +547,6 @@
                 <option value="off" selected>Fall off (disappear)</option>
                 <option value="wrap">Wrap around</option>
                 <option value="bounce">Bounce back</option>
-              </select>
-            </label>
-            <label>Drop Order
-              <select id="opt-drop-order">
-                <option value="grouped" selected>Grouped</option>
-                <option value="random">Random</option>
               </select>
             </label>
             <label>Max tanks per team
