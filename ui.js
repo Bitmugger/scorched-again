@@ -1239,6 +1239,8 @@ function enterTeleporterTargetPick(player, equipId) {
     Shop.consume(player, equipId);
 
     animateTeleporterSwap(player, activeTank, targetResult.player, targetTank, () => {
+      resumeGame();           // equipment overlay was paused — unpause after animation (#374)
+      snapTanksToTerrain();   // ensure both tanks are flush after any mine explosions
       redraw();
     });
   }

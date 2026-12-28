@@ -3362,9 +3362,10 @@ import {
   function showHUD() {
     const player = G.players[G.activeIdx];
     player.chuteUsedThisTurn = false;
-    G.fscUsedThisTurn = false;
-    G.fscPicking      = false;
-    G.fscWeaponId     = null;
+    G.fscUsedThisTurn    = false;
+    G.fscPicking         = false;
+    G.fscWeaponId        = null;
+    G.teleporterPicking  = false; // safety reset if turn advances while picking (#374)
     document.getElementById('hud').classList.remove('invisible', 'inactive');
     // Re-enable top-bar buttons on every AIM start (#341 regression fix)
     document.getElementById('log-btn').disabled = false;
@@ -3911,7 +3912,7 @@ import {
   // ── Fire ──────────────────────────────────────────────────────────────────
   function onFire() {
     if (G.state !== 'AIM') return;
-    if (G.fscPicking) return; // block fire during FSC target selection
+    if (G.fscPicking || G.teleporterPicking) return; // block fire during target selection
     G.state = 'FIRE';
     document.getElementById('hud').classList.add('inactive');
 
