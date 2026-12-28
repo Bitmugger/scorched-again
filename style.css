@@ -1035,6 +1035,9 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 #opt-weapon-pack   { width: 190px; }  /* longest: "Loaded for Bear" */
 
 /* ── Environment preset tooltip dropdown (#402) ─────────────────────────── */
+/* Native select is permanently hidden once the custom widget is initialised (#405) */
+.env-select-hidden { display: none !important; }
+
 #env-dropdown {
   position: relative;
   display: inline-block;

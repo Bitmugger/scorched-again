@@ -540,7 +540,7 @@ import {
   // ── Environment preset tooltip dropdown (#402) ──────────────────────────
   function initEnvTooltipDropdown() {
     const sel = document.getElementById('opt-environment');
-    if (!sel) return;
+    if (!sel || document.getElementById('env-dropdown')) return; // idempotent guard
 
     const ENV_TIPS = {
       'random':          'Let fate decide — a fresh environment every battle.',
@@ -678,6 +678,7 @@ import {
 
     wrapper.appendChild(btn);
     wrapper.appendChild(list);
+    sel.classList.add('env-select-hidden'); // CSS hides it; inline style as belt-and-braces
     sel.style.display = 'none';
     sel.parentNode.insertBefore(wrapper, sel.nextSibling);
 
