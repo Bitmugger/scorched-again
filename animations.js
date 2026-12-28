@@ -901,13 +901,15 @@ function _bettyComputeRelaunch(impactX, impactVx, impactVy, power) {
 }
 
 function animateBettyChain(shooter, weapon, fromX, fromY, generation, power, lastHorizDir, done) {
+  // (#377) Two-phase Betty animation:
+  //   Phase 1 — draw the full bounce-chain trail (Tracer style) before any damage
+  //   Phase 2 — detonate each impact point in sequence with a short delay between blasts
   const MAX_GEN = 6;
 
-  // ── Phase 1: Pre-compute full chain silently ──────────────────────────────
+  // ── Pre-compute full chain silently ──────────────────────────────────────
   const hops = [];
   let curX = fromX, curY = fromY, curPower = power;
   let curHorizDir = lastHorizDir;
-  // Seed first launch direction (no incoming velocity for gen 1 → use angle)
   let seedAngle = null;
 
   for (let gen = 1; gen <= MAX_GEN; gen++) {
@@ -921,7 +923,6 @@ function animateBettyChain(shooter, weapon, fromX, fromY, generation, power, las
     const subRadius = Math.round(baseRadiusPx * radScale);
     const subPower  = Math.max(1, Math.round(curPower * pwrScale));
 
-    // Determine launch angle
     let angleDeg;
     if (seedAngle !== null) {
       angleDeg = seedAngle;
@@ -931,7 +932,6 @@ function animateBettyChain(shooter, weapon, fromX, fromY, generation, power, las
       angleDeg = curHorizDir > 0 ? launchArc : (180 - launchArc);
     }
 
-    // Simulate this hop
     const trail = [];
     let impact = null;
     let lastVx = 0, lastVy = 0;
@@ -952,9 +952,8 @@ function animateBettyChain(shooter, weapon, fromX, fromY, generation, power, las
 
     if (!impact || trail.length === 0) break;
 
-    hops.push({ gen, angleDeg, subPower, subRadius, subDamage, trail, impact, fromX: curX, fromY: curY });
+    hops.push({ gen, subPower, subRadius, subDamage, trail, impact, fromX: curX, fromY: curY });
 
-    // Compute relaunch for next hop using terrain-slope reflection
     const { angleDeg: nextAngle } = _bettyComputeRelaunch(impact.x, lastVx, lastVy, subPower);
     seedAngle = nextAngle;
     curHorizDir = trail[trail.length - 1].x > trail[0].x ? 1 : -1;
@@ -965,68 +964,108 @@ function animateBettyChain(shooter, weapon, fromX, fromY, generation, power, las
 
   if (hops.length === 0) { done(); return; }
 
-  // ── Phase 2: Replay hops in rapid sequence ────────────────────────────────
-  const trailColours = ['#ffcc00', '#ff8800', '#ff4400', '#ff4400', '#ff4400', '#ff4400'];
+  // Colour/opacity per generation — matches the original orange→red palette
+  const TRAIL_COLOURS = ['#ffcc00', '#ff8800', '#ff5500', '#ff4400', '#ff4400', '#ff4400'];
 
-  function replayHop(hopIdx) {
-    if (hopIdx >= hops.length) { done(); return; }
-    const hop = hops[hopIdx];
-    const { gen, trail, impact, subRadius, subDamage, fromX: ox, fromY: oy } = hop;
-    const trailColour = trailColours[Math.min(gen, trailColours.length - 1)];
-    const opacity = Math.max(0.3, 1 - gen * 0.15);
+  // ── Phase 1: Draw all hop trails sequentially ─────────────────────────────
+  // Completed trails are re-rendered on every rAF frame so they persist while
+  // subsequent hops are being drawn.
+  const completedTrails = [];
 
+  function _renderCompletedTrails() {
+    for (const ct of completedTrails) {
+      G.ctx.save();
+      G.ctx.strokeStyle = ct.colour;
+      G.ctx.lineWidth = 1.5;
+      G.ctx.globalAlpha = ct.opacity;
+      G.ctx.setLineDash([6, 4]);
+      G.ctx.beginPath();
+      G.ctx.moveTo(ct.pts[0].x, ct.pts[0].y);
+      for (let i = 1; i < ct.pts.length; i++) G.ctx.lineTo(ct.pts[i].x, ct.pts[i].y);
+      G.ctx.stroke();
+      // Small cross at impact point — shows where the detonation will land
+      const ip = ct.impact;
+      G.ctx.setLineDash([]);
+      G.ctx.lineWidth = 1;
+      G.ctx.globalAlpha = 0.65;
+      G.ctx.beginPath();
+      G.ctx.moveTo(ip.x - 5, ip.y); G.ctx.lineTo(ip.x + 5, ip.y);
+      G.ctx.moveTo(ip.x, ip.y - 5); G.ctx.lineTo(ip.x, ip.y + 5);
+      G.ctx.stroke();
+      G.ctx.restore();
+    }
+  }
+
+  function _drawTrailHop(hopIdx) {
+    if (hopIdx >= hops.length) { _detonateChain(0); return; }
+
+    const hop   = hops[hopIdx];
+    const { gen, trail, impact } = hop;
+    const colour  = TRAIL_COLOURS[Math.min(gen - 1, TRAIL_COLOURS.length - 1)];
+    const opacity = Math.max(0.45, 1 - (gen - 1) * 0.12);
+    const STEP    = 3;
     let idx = 0;
-    const STEP = 4; // faster step = snappier replay
 
     function frame() {
       redraw();
+      _renderCompletedTrails();
 
-      // Bounce spark at launch point
-      if (idx < 10) {
+      // Growing trail for this hop (full path from hop origin → current pos)
+      const end = Math.min(idx, trail.length - 1);
+      if (end > 0) {
         G.ctx.save();
-        G.ctx.globalAlpha = 1 - idx / 10;
-        G.ctx.fillStyle = '#fff';
-        for (let r = 0; r < 6; r++) {
-          const ang = (r / 6) * Math.PI * 2 + idx * 0.4;
-          const len = 5 + idx * 2.5;
-          G.ctx.fillRect(ox + Math.cos(ang) * len - 1, oy + Math.sin(ang) * len - 1, 2, 2);
-        }
+        G.ctx.strokeStyle = colour;
+        G.ctx.lineWidth = 1.5;
+        G.ctx.globalAlpha = opacity;
+        G.ctx.setLineDash([6, 4]);
+        G.ctx.beginPath();
+        G.ctx.moveTo(trail[0].x, trail[0].y);
+        for (let i = 1; i <= end; i++) G.ctx.lineTo(trail[i].x, trail[i].y);
+        G.ctx.stroke();
+        G.ctx.setLineDash([]);
+        G.ctx.restore();
+        // Projectile dot at leading edge
+        G.ctx.save();
+        G.ctx.beginPath();
+        G.ctx.arc(trail[end].x, trail[end].y, 3, 0, Math.PI * 2);
+        G.ctx.fillStyle = colour;
+        G.ctx.globalAlpha = opacity;
+        G.ctx.fill();
         G.ctx.restore();
       }
-
-      // Draw trail tail
-      G.ctx.globalAlpha = opacity;
-      G.ctx.strokeStyle = trailColour;
-      G.ctx.lineWidth = 1.5;
-      G.ctx.beginPath();
-      const start = Math.max(0, idx - 25);
-      if (trail.length > start) {
-        G.ctx.moveTo(trail[start].x, trail[start].y);
-        for (let i = start + 1; i <= Math.min(idx, trail.length - 1); i++) {
-          G.ctx.lineTo(trail[i].x, trail[i].y);
-        }
-        G.ctx.stroke();
-      }
-      G.ctx.globalAlpha = 1;
 
       idx = Math.min(idx + STEP, trail.length - 1);
 
       if (idx < trail.length - 1) {
         requestAnimationFrame(frame);
       } else {
-        // Apply damage immediately (no waiting for drawExplosion)
-        Terrain.carve(impact.x, impact.y, subRadius);
-        checkMineSupport();
-        applySplashDamage(impact.x, impact.y, { radius: subRadius, damage: subDamage }, shooter);
-        snapTanksToTerrain();
-        // Quick flash then next hop
-        drawExplosion(impact.x, impact.y, subRadius, () => replayHop(hopIdx + 1));
+        completedTrails.push({ pts: trail.slice(), colour, opacity, impact });
+        setTimeout(() => _drawTrailHop(hopIdx + 1), 60);
       }
     }
     requestAnimationFrame(frame);
   }
 
-  replayHop(0);
+  // ── Phase 2: Chain detonation ─────────────────────────────────────────────
+  // Each impact fires in order. The trail naturally fades as drawExplosion calls
+  // redraw() without _renderCompletedTrails — giving a "chain clearing" effect.
+  const DETONATE_DELAY = 200;   // ms between consecutive blasts
+
+  function _detonateChain(hopIdx) {
+    if (hopIdx >= hops.length) { done(); return; }
+    const { subRadius, subDamage, impact } = hops[hopIdx];
+
+    Terrain.carve(impact.x, impact.y, subRadius);
+    checkMineSupport();
+    applySplashDamage(impact.x, impact.y, { radius: subRadius, damage: subDamage }, shooter);
+    snapTanksToTerrain();
+
+    drawExplosion(impact.x, impact.y, subRadius, () => {
+      setTimeout(() => _detonateChain(hopIdx + 1), DETONATE_DELAY);
+    });
+  }
+
+  _drawTrailHop(0);
 }
 // ── Tank Tosser — ballistic launch of a struck tank ────────────────────────
 // Launches the tank at a random upward angle with random height (10-75m),
