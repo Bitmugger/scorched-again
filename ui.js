@@ -470,9 +470,7 @@ function renderHelpTab(tab) {
         <li><strong>Round</strong> — every living team takes one turn (a full cycle)</li>
         <li><strong>Battle</strong> — all rounds until one team (or none) is left standing</li>
       </ul>
-      <p style="margin-top:8px">Each team has a number of tanks (lives). Lose a tank each time you are eliminated in a battle. The game continues with new battles until only one team has tanks remaining.</p>
-      <h3>Economy</h3>
-      <p>Earn cash by killing enemies (+$500) and surviving a battle (+$200). Spend it at the Shop on weapons and equipment.</p>`;
+      <p style="margin-top:8px">Each team has a number of tanks (lives). Lose a tank each time you are eliminated in a battle. The game continues with new battles until only one team has tanks remaining.</p>`;
   } else if (tab === 'environments') {
     el.innerHTML = `
       <p>Choose an environment preset to set terrain, weather, and battlefield conditions in one click. Select <strong>Custom</strong> to mix and match in Advanced Settings.</p>
