@@ -812,6 +812,7 @@ function renderHelpTab(tab) {
 function openEquipmentOverlay(player) {
   const overlay = document.getElementById('equipment-overlay');
   const itemsEl = document.getElementById('equipment-items');
+  Demo.stop(); // stop any weapon-info demo that may be running from shop/picker (#373)
   overlay.classList.remove('hidden');
   pauseGame();
 

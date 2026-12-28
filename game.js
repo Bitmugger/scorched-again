@@ -1412,6 +1412,7 @@ import {
     document.getElementById('equipment-close-btn').addEventListener('click', () => {
       playSound('ui-click');
       document.getElementById('equipment-overlay').classList.add('hidden');
+      closeWeaponInfo(); // stop any help/demo animation still running (#373)
       resumeGame();
     });
     document.getElementById('equipment-help-btn').addEventListener('click', () => {
@@ -2325,6 +2326,7 @@ import {
       if (vis('equipment-overlay')) {
         e.preventDefault();
         document.getElementById('equipment-overlay').classList.add('hidden');
+        closeWeaponInfo(); // stop any help/demo animation still running (#373)
         resumeGame();
         return;
       }
