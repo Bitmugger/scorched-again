@@ -1490,6 +1490,64 @@ import {
     });
     document.getElementById('angle-indicator').addEventListener('click', flipAimDir);
     document.addEventListener('keydown', onKeyDown);
+
+    // Click own tank during AIM state to select it (#362)
+    G.canvas.addEventListener('click', e => {
+      if (G.state !== 'AIM') return;
+      if (G.fscPicking || G.teleporterPicking) return;
+      const p = G.players[G.activeIdx];
+      if (!p || p.aiType) return;
+
+      const rect = G.canvas.getBoundingClientRect();
+      const mx = (e.clientX - rect.left) * (G.canvas.width / rect.width);
+      const my = (e.clientY - rect.top) * (G.canvas.height / rect.height);
+
+      const result = findTankAt(mx, my, 30);
+      if (!result || result.player !== p) return;            // missed or enemy tank
+      if (result.rosterIdx === p.activeTankIdx) return;      // already selected
+
+      const roster = p.tankRoster;
+      const aliveIndices = roster.map((t, i) => t.alive && t.hp > 0 ? i : -1).filter(i => i >= 0);
+      if (aliveIndices.length <= 1) return;
+
+      // Save current tank's aim state
+      const curTank = roster[p.activeTankIdx];
+      if (curTank) {
+        curTank.angle    = G.aimInternal;
+        curTank.power    = parseInt(document.getElementById('power').value, 10);
+        curTank.weaponId = document.getElementById('weapon-select').value;
+      }
+
+      p.activeTankIdx = result.rosterIdx;
+
+      // Restore clicked tank's aim state
+      const newTank = roster[p.activeTankIdx];
+      G.aimInternal = newTank.angle !== undefined ? newTank.angle : 0;
+      updateAimDisplay();
+      const powerEl = document.getElementById('power');
+      powerEl.value = newTank.power || 50;
+      document.getElementById('power-value').textContent = powerEl.value;
+      updatePowerCap(p);
+      const weaponSel = document.getElementById('weapon-select');
+      if (newTank.weaponId && weaponSel.querySelector(`option[value="${newTank.weaponId}"]`)) {
+        weaponSel.value = newTank.weaponId;
+      } else {
+        weaponSel.value = 'baby-missile';
+      }
+      updateWeaponNameBtn();
+      // Update HUD name and health inline
+      const nameEl = document.getElementById('player-name');
+      if (nameEl) { nameEl.textContent = newTank.name || p.name; nameEl.style.color = p.colour; }
+      const hp = newTank.hp;
+      const hpEl = document.getElementById('player-health');
+      if (hpEl) hpEl.textContent = `Health ${hp}`;
+      const hpPct = Math.max(0, Math.min(100, hp));
+      const hpColour = hpPct >= 60 ? '#44cc44' : hpPct >= 30 ? '#ccaa00' : '#cc3333';
+      const hpBarEl = document.getElementById('player-healthbar');
+      if (hpBarEl) { hpBarEl.style.width = hpPct + '%'; hpBarEl.style.background = hpColour; }
+      redraw();
+    });
+
     document.addEventListener('keyup', e => {
       if (e.key === 'Shift') {
         G.shiftHeld        = false;
