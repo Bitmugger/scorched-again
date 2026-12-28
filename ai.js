@@ -46,15 +46,6 @@
   }
 
   // Marksman prefers HEAT (missile) first, then nukes — methodical precision (#359)
-  function pickMarksmanWeapon(player) {
-    const inv = player.inventory || {};
-    const PRIORITY = ['missile', 'nuke-sm', 'nuke', 'nuke-xl'];
-    for (const id of PRIORITY) {
-      if ((inv[id] || 0) > 0) return id;
-    }
-    return pickDirectDamageWeapon(player);
-  }
-
   function pickTerrainWeapon(player) {
     const inv = player.inventory || {};
     const candidates = Object.keys(inv).filter(id => {
