@@ -700,7 +700,7 @@ import {
         if (tipText) {
           li.addEventListener('mouseenter', () => {
             clearTimeout(hoverTimer);
-            hoverTimer = setTimeout(() => showTip(tipText, li), 1000);
+            hoverTimer = setTimeout(() => showTip(tipText, li), 1500);
           });
           li.addEventListener('mouseleave', hideTip);
         }

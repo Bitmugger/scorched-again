@@ -1171,7 +1171,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   opacity: 0;
   transition: opacity 0.15s;
 }
-#fullscreen-btn:hover::after { opacity: 1; }
+#fullscreen-btn:hover::after { opacity: 1; transition: opacity 0.15s 1.5s; }
 #load-game-btn {
   padding: 10px 20px;
   font-size: 1.05em;
