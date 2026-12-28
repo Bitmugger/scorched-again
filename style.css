@@ -863,6 +863,8 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 }
 #top-round {
   font-size: 1.05em;
+  color: var(--accent);
+  font-weight: bold;
 }
 
 /* ── Player setup in menu ── */
