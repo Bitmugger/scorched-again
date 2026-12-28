@@ -2443,3 +2443,15 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   color: var(--accent);
 }
 .adv-tab-panel { width: 100%; }
+
+/* Per-player buy toggles (#337) */
+.buy-toggle {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.8em;
+  color: #ccc;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.buy-toggle input[type="checkbox"] { cursor: pointer; }
