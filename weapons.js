@@ -471,3 +471,54 @@ export function setPriceOverride(id, price) {
 export function clearPriceOverrides() {
     _priceOverrides = {};
   }
+
+  // ── Qualitative label helpers (#367) ─────────────────────────────────────
+  // Canonical damage label vocabulary: None / Small / Medium / Large / Special
+  // Canonical radius label vocabulary: None / Small / Medium / Large / Huge / Special
+  //
+  // Thresholds are in the same units as REGISTRY (pixels for radius, HP for damage).
+  const DMG_THRESHOLDS = [
+    { max: 0,   label: 'None'   },
+    { max: 30,  label: 'Small'  },
+    { max: 70,  label: 'Medium' },
+    { max: 150, label: 'Large'  },
+  ];
+  const RAD_THRESHOLDS = [
+    { max: 0,   label: 'None'   },
+    { max: 20,  label: 'Small'  },
+    { max: 50,  label: 'Medium' },
+    { max: 100, label: 'Large'  },
+    { max: Infinity, label: 'Huge' },
+  ];
+
+  // Returns one of: None / Small / Medium / Large / Special
+export function damageLabel(weapon) {
+    if (!weapon) return 'None';
+    // Special weapons that deal damage via non-standard mechanics
+    if (weapon.napalm || weapon.roller || weapon.mineField || weapon.tracer ||
+        weapon.spike  || weapon.fill   || weapon.mudFlow  || weapon.digger  ||
+        weapon.sweep  || weapon.fsc    || weapon.alienShield || weapon.dirty === true) {
+      return 'Special';
+    }
+    const d = weapon.damage || 0;
+    for (const t of DMG_THRESHOLDS) {
+      if (d <= t.max) return t.label;
+    }
+    return 'Large';
+  }
+
+  // Returns one of: None / Small / Medium / Large / Huge / Special
+export function radiusLabel(weapon) {
+    if (!weapon) return 'None';
+    // Non-standard radius weapons
+    if (weapon.napalm || weapon.roller || weapon.mineField || weapon.tracer ||
+        weapon.spike  || weapon.fill   || weapon.mudFlow  || weapon.sweep  ||
+        weapon.fsc    || weapon.alienShield) {
+      return 'Special';
+    }
+    const r = weapon.radius || weapon.mineRadius || 0;
+    for (const t of RAD_THRESHOLDS) {
+      if (r <= t.max) return t.label;
+    }
+    return 'Huge';
+  }

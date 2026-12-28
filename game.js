@@ -4150,38 +4150,18 @@ import {
     document.getElementById('weapon-picker-overlay')?.classList.add('hidden');
   }
 
+  // (#367) Use canonical qualitative labels from weapons.js
+  const _DMG_CLS = { None: 'wp-dmg-none', Small: 'wp-dmg-low', Medium: 'wp-dmg-medium', Large: 'wp-dmg-high', Special: 'wp-dmg-special' };
+  const _RAD_CLS = { None: 'wp-blast-none', Small: 'wp-blast-small', Medium: 'wp-blast-medium', Large: 'wp-blast-large', Huge: 'wp-blast-huge', Special: 'wp-blast-special' };
+
   function _wpDmgLabel(weapon) {
-    if (!weapon.damage || weapon.damage === 0) {
-      // No conventional damage — check if it's a special weapon
-      if (weapon.napalm || weapon.roller || weapon.mineField || weapon.tracer ||
-          weapon.spike  || weapon.fill   || weapon.mudFlow  || weapon.digger  ||
-          weapon.sweep  || weapon.fsc    || weapon.alienShield || weapon.dirty === true) {
-        return { text: 'Special', cls: 'wp-dmg-special' };
-      }
-      return { text: 'None', cls: 'wp-dmg-none' };
-    }
-    const d = weapon.damage;
-    if (d > 150) return { text: 'Extreme', cls: 'wp-dmg-extreme' };
-    if (d > 70)  return { text: 'High',    cls: 'wp-dmg-high' };
-    if (d > 30)  return { text: 'Medium',  cls: 'wp-dmg-medium' };
-    return { text: 'Low', cls: 'wp-dmg-low' };
+    const text = Weapons.damageLabel(weapon);
+    return { text, cls: _DMG_CLS[text] || 'wp-dmg-none' };
   }
 
   function _wpBlastLabel(weapon) {
-    // Non-standard blast weapons
-    if (weapon.napalm || weapon.roller || weapon.mineField || weapon.tracer ||
-        weapon.spike  || weapon.fill   || weapon.mudFlow  || weapon.sweep  ||
-        weapon.fsc    || weapon.alienShield) {
-      return { text: 'Special', cls: 'wp-blast-special' };
-    }
-    if (!weapon.radius || weapon.radius === 0) {
-      return { text: 'None', cls: 'wp-blast-none' };
-    }
-    const r = weapon.radius;  // in metres
-    if (r > 100) return { text: 'Huge',   cls: 'wp-blast-huge' };
-    if (r > 50)  return { text: 'Large',  cls: 'wp-blast-large' };
-    if (r > 20)  return { text: 'Medium', cls: 'wp-blast-medium' };
-    return { text: 'Small', cls: 'wp-blast-small' };
+    const text = Weapons.radiusLabel(weapon);
+    return { text, cls: _RAD_CLS[text] || 'wp-blast-none' };
   }
 
   function buildWeaponPickerRows(player, searchText, sortCol, sortDir) {

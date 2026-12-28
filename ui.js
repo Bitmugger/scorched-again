@@ -532,19 +532,14 @@ function renderHelpTab(tab) {
         <li>The current kill reward value is shown in the top status bar during battle.</li>
       </ul>`;
   } else if (tab === 'weapons') {
-    function dmgRating(d) {
-      if (!d || d <= 0) return '-';
-      if (d <= 30) return 'Weak';
-      if (d <= 60) return 'Moderate';
-      if (d <= 150) return 'Strong';
-      return 'Devastating';
+    // (#367) Use canonical qualitative labels from weapons.js
+    function dmgRating(d, weapon) {
+      if (!weapon) return (!d || d <= 0) ? 'None' : Weapons.damageLabel({ damage: d });
+      return Weapons.damageLabel(weapon);
     }
-    function radRating(r) {
-      if (!r || r <= 0) return 'None';
-      if (r <= 20) return 'Small';
-      if (r <= 50) return 'Medium';
-      if (r <= 120) return 'Large';
-      return 'Massive';
+    function radRating(r, weapon) {
+      if (!weapon) return (!r || r <= 0) ? 'None' : Weapons.radiusLabel({ radius: r });
+      return Weapons.radiusLabel(weapon);
     }
 
     // Only fired weapons on the Weapons tab
@@ -580,8 +575,8 @@ function renderHelpTab(tab) {
       function buildRow(w) {
         return '<tr class="help-weapon-row" data-weapon-id="' + w.id + '"><td>' + w.name + '</td><td>' +
           (w.unlimited ? 'Free' : '$' + w.cost) + '</td><td>' +
-          dmgRating(w.damage || w.mineDamage) + '</td><td>' +
-          (w.sweep ? '—' : radRating(w.radius || w.mineRadius || 0)) + '</td><td>' +
+          dmgRating(null, w) + '</td><td>' +
+          (w.sweep ? '—' : radRating(null, w)) + '</td><td>' +
           (w.desc || '') + '</td></tr>';
       }
 
