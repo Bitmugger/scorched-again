@@ -3004,9 +3004,10 @@ import {
       const groundY = Terrain.groundAt(tank.x) - 8;
 
       if (d.dropY >= groundY) {
-        // Landed — carve a true flat pad wider than the tank so it sits flush (#284)
+        // Landed — carve a flat pad; position sprite bottom flush with terrain surface (#284)
+        // tank.y = groundAt (no -8): _drawTankSprite uses y as sprite bottom, so y = terrain surface
         Terrain.flatPad(tank.x, groundY + 8, 24); // halfWidth 24 → 48px pad for 32px tank
-        const snapY = Terrain.groundAt(tank.x) - 8; // re-read after carve
+        const snapY = Terrain.groundAt(tank.x); // sprite bottom = terrain surface (no -8 offset)
         d.dropY = snapY;
         tank.y  = snapY;
         d.done  = true;
