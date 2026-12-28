@@ -134,9 +134,9 @@ function openSettingsPanel() {
       });
     });
 
-    row.appendChild(swatchBtn);
     row.appendChild(label);
     row.appendChild(sel);
+    row.appendChild(swatchBtn);
     rows.appendChild(row);
   });
 

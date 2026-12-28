@@ -1731,6 +1731,27 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 }
 #settings-craft-row { padding-bottom: 4px; }
 
+.settings-separator {
+  border: none;
+  border-top: 1px solid rgba(255,255,255,0.12);
+  margin: 12px 0 0;
+}
+
+.settings-select {
+  background: var(--btn-bg);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-border);
+  padding: 4px 8px;
+  font-family: inherit;
+}
+
+#settings-craft-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.95em;
+}
+
 /* ── Advanced settings animated panel ── */
 #advanced-config {
   margin-top: 16px;
