@@ -146,4 +146,8 @@ export const G = {
   // ── Repair-kit / fuel turn-lock (#364, #365) ──
   tankLockedThisTurn: false,  // true after repair kit used — blocks TAB/SHIFT-TAB
   fuelUsedThisTurn: 0,        // count of fuel cans used this turn (#365)
+
+  // ── Per-player battle statistics (#382) ──
+  // Array indexed by player id; each entry is a stat object initialized in startGame.
+  battleStats: [],
 };

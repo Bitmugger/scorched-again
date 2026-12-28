@@ -92,6 +92,15 @@ import {
     return best;
   }
 
+  // ── Per-player battle statistics helper (#382) ──────────────────────────
+  // Safely increments a numeric stat for a player.  stat objects are indexed
+  // by player id.  Accepts an optional delta (default 1).
+  function trackStat(playerId, key, delta = 1) {
+    if (!G.battleStats[playerId]) return;
+    const s = G.battleStats[playerId];
+    s[key] = (s[key] || 0) + delta;
+  }
+
   // Apply splash damage at (cx, cy) for a weapon. Handles shields, kills, scoring.
   function applySplashDamage(cx, cy, weapon, shooter) {
     const PX_PER_M = G.canvas.width / 1000;
@@ -152,6 +161,29 @@ import {
       if (G.scoreMode === 'damage' && shooter && shooter.id !== p.id && tank.hp > 0) {
         shooter.score += Math.round(Math.min(actualDmg, tank.hp));
       }
+
+      // ── Battle stats tracking (#382) ─────────────────────────────────────
+      if (actualDmg > 0 && shooter) {
+        const effDmg = Math.min(actualDmg, Math.max(0, tank.hp));  // capped at remaining HP
+        const isSelf = shooter.id === p.id;
+        if (isSelf) {
+          trackStat(shooter.id, 'shotsSelfDamage');
+          trackStat(shooter.id, 'totalSelfDamage', effDmg);
+        } else {
+          trackStat(shooter.id, 'shotsDealtDamage');
+          trackStat(shooter.id, 'totalDamageDealt', effDmg);
+          // Highest single-shot damage (track damage per shot via weaponDamageTotals summing is handled at fire time; here track max enemy damage)
+          const bs = G.battleStats[shooter.id];
+          if (bs && effDmg > (bs.highestSingleShot || 0)) bs.highestSingleShot = effDmg;
+          // Weapon damage totals
+          const wid = weapon?.id || 'baby-missile';
+          if (bs) {
+            if (!bs.weaponDamageTotals) bs.weaponDamageTotals = {};
+            bs.weaponDamageTotals[wid] = (bs.weaponDamageTotals[wid] || 0) + effDmg;
+          }
+        }
+      }
+
       tank.hp -= actualDmg;
       p.lastAttacker = shooter ? shooter.id : null;
       // Floating damage number
@@ -216,7 +248,7 @@ import {
         tank.alive = false;
         const isSelfKill = shooter && shooter.id === p.id;
         const isSelfDestruct = G.killedThisRound.length > 0 && G.killedThisRound[G.killedThisRound.length-1]?.selfDestruct;
-        G.killedThisRound.push({ killer: shooter ? shooter.id : -1, victim: p.id });
+        G.killedThisRound.push({ killer: shooter ? shooter.id : -1, victim: p.id, overkill: Math.abs(tank.hp) });
         // Award kill reward immediately
         const isSelfDestructKill = G.killedThisRound[G.killedThisRound.length-1]?.selfDestruct;
         if (shooter && shooter.id !== p.id && !isSelfDestructKill) {
@@ -228,6 +260,19 @@ import {
             text: `+$${reward.toLocaleString()} kill reward!`,
             x: tank.x, y: tank.y - 60, age: 0, maxAge: 120, colour: '#ffe080',
           });
+          // ── Kill stats (#382) ──────────────────────────────────────────────
+          trackStat(shooter.id, 'killEarnings', reward);
+          trackStat(shooter.id, 'overkillDamage', Math.abs(tank.hp));
+          if (p.aiType) trackStat(shooter.id, 'aiKills');
+          else          trackStat(shooter.id, 'humanKills');
+          // Longest kill distance (metres)
+          const PX_PER_M_K = G.canvas.width / 1000;
+          const shooterTank = shooter.tankRoster[shooter.activeTankIdx];
+          if (shooterTank) {
+            const distM = Math.round(Math.hypot(shooterTank.x - tank.x, shooterTank.y - tank.y) / PX_PER_M_K);
+            const bs = G.battleStats[shooter.id];
+            if (bs && distM > (bs.longestKillDistance || 0)) bs.longestKillDistance = distM;
+          }
         }
         // Progressive kills: increment counter and update reward
         G.killCount = (G.killCount || 0) + 1;
@@ -3470,6 +3515,29 @@ import {
     G.round = 1;
     G.battleLog = [];
     G.battleOver = false;
+    // ── Initialize per-player battle stats (#382) ─────────────────────────
+    G.battleStats = G.players.map((p, i) => ({
+      playerId: i,
+      shotsFired: 0,
+      shotsDealtDamage: 0,
+      shotsSelfDamage: 0,
+      totalDamageDealt: 0,
+      totalSelfDamage: 0,
+      highestSingleShot: 0,
+      overkillDamage: 0,
+      humanKills: 0,
+      aiKills: 0,
+      turnsPlayed: 0,
+      moneySpent: 0,
+      interestEarned: 0,
+      killEarnings: 0,
+      weaponUseCounts: {},
+      weaponDamageTotals: {},
+      fallDamageReceived: 0,
+      distanceDriven: 0,
+      parachutesDeployed: 0,
+      longestKillDistance: 0,
+    }));
     saveLastConfig(); // persist settings for next session (#278)
     giveStarterPack(packBudget);
     document.getElementById('menu-overlay').classList.add('hidden');
@@ -3535,7 +3603,7 @@ import {
     pauseGame();
     document.getElementById('log-battle-title').textContent = G.battleName || 'Battle Log';
     const sub = document.getElementById('log-subtitle');
-    if (sub) sub.textContent = tab === 'scoreboard' ? 'Scoreboard' : 'Battle Log';
+    if (sub) sub.textContent = tab === 'scoreboard' ? 'Scoreboard' : tab === 'statistics' ? 'Statistics' : 'Battle Log';
     // Show export buttons only when battle is over
     document.getElementById('log-export').classList.toggle('hidden', !G.battleOver);
     // Activate requested tab
@@ -3570,6 +3638,8 @@ import {
       });
       html += '</tbody></table>';
       el.innerHTML = sorted.length ? html : '<p style="opacity:0.5">No players</p>';
+    } else if (tab === 'statistics') {
+      el.innerHTML = renderStatisticsTab();
     } else {
       // Battle log tab
       let html = '';
@@ -3595,6 +3665,167 @@ import {
       });
       el.innerHTML = html || '<p style="opacity:0.5">No events yet.</p>';
     }
+  }
+
+  // ── Statistics tab renderer (#382) ───────────────────────────────────────
+  function renderStatisticsTab() {
+    const stats = G.battleStats;
+    if (!stats || stats.length === 0) {
+      return '<p style="opacity:0.5">No statistics available yet.</p>';
+    }
+
+    const players = G.players;
+
+    // Build derived stats for each player
+    const derived = stats.map((s, i) => {
+      const p = players[i];
+      if (!s) return null;
+
+      // Shot accuracy %
+      const accuracy = s.shotsFired > 0
+        ? Math.round(s.shotsDealtDamage / s.shotsFired * 100)
+        : 0;
+
+      // Avg turn damage
+      const avgTurnDmg = s.turnsPlayed > 0
+        ? Math.round(s.totalDamageDealt / s.turnsPlayed)
+        : 0;
+
+      // Net profit
+      const netProfit = (s.killEarnings || 0) + (s.interestEarned || 0) - (s.moneySpent || 0);
+
+      // Favourite weapon (most used)
+      let favWeapon = '—';
+      if (s.weaponUseCounts) {
+        const entries = Object.entries(s.weaponUseCounts);
+        if (entries.length > 0) {
+          entries.sort((a, b) => b[1] - a[1]);
+          const w = Weapons.get(entries[0][0]);
+          favWeapon = w ? w.name : entries[0][0];
+        }
+      }
+
+      // Most damaging weapon
+      let mostDmgWeapon = '—';
+      if (s.weaponDamageTotals) {
+        const entries = Object.entries(s.weaponDamageTotals);
+        if (entries.length > 0) {
+          entries.sort((a, b) => b[1] - a[1]);
+          const w = Weapons.get(entries[0][0]);
+          mostDmgWeapon = w ? w.name : entries[0][0];
+        }
+      }
+
+      return { ...s, accuracy, avgTurnDmg, netProfit, favWeapon, mostDmgWeapon };
+    });
+
+    // Helper: find the index(es) of the max value across players for a stat key
+    function leaderIdx(key, higherIsBetter = true) {
+      const vals = derived.map(d => d ? (d[key] || 0) : (higherIsBetter ? -Infinity : Infinity));
+      const best = higherIsBetter ? Math.max(...vals) : Math.min(...vals);
+      if (best === 0 && higherIsBetter) return new Set();
+      return new Set(vals.reduce((acc, v, i) => { if (v === best) acc.push(i); return acc; }, []));
+    }
+
+    // Build a row: label, values per player (highlight leaders)
+    function statRow(label, key, fmt = v => v, higherIsBetter = true) {
+      const vals = derived.map(d => d ? (d[key] ?? 0) : 0);
+      // Skip all-zero rows
+      if (vals.every(v => v === 0 || v === '—' || !v)) return '';
+      const leaders = leaderIdx(key, higherIsBetter);
+      let row = `<tr><td class="stat-label">${label}</td>`;
+      vals.forEach((v, i) => {
+        const isLeader = leaders.has(i) && (typeof v === 'number' ? v > 0 : v !== '—');
+        const style = isLeader ? ' style="color:#ffcc44;font-weight:bold"' : '';
+        row += `<td${style}>${fmt(v)}</td>`;
+      });
+      row += '</tr>';
+      return row;
+    }
+
+    // Text-keyed row (no leader highlighting — strings like weapon names)
+    function textRow(label, key) {
+      const vals = derived.map(d => d ? (d[key] || '—') : '—');
+      if (vals.every(v => v === '—')) return '';
+      let row = `<tr><td class="stat-label">${label}</td>`;
+      vals.forEach(v => { row += `<td>${v}</td>`; });
+      row += '</tr>';
+      return row;
+    }
+
+    // Player header cells
+    let headerCells = '<th class="stat-label"></th>';
+    players.forEach(p => {
+      headerCells += `<th style="color:${p.colour}">${p.name}</th>`;
+    });
+
+    const dollar = v => `$${Number(v).toLocaleString()}`;
+    const pct    = v => `${v}%`;
+    const metres = v => `${v} m`;
+
+    // Categories of stats
+    const sections = [
+      {
+        title: 'Combat',
+        rows: [
+          statRow('Shots Fired',          'shotsFired'),
+          statRow('Shots Hit Enemy',       'shotsDealtDamage'),
+          statRow('Shot Accuracy',         'accuracy',       pct),
+          statRow('Total Damage Dealt',    'totalDamageDealt'),
+          statRow('Avg Damage / Turn',     'avgTurnDmg'),
+          statRow('Highest Single Shot',   'highestSingleShot'),
+          statRow('Overkill Damage',       'overkillDamage'),
+          statRow('Self-Damage Shots',     'shotsSelfDamage',  v => v, false),
+          statRow('Total Self-Damage',     'totalSelfDamage',  v => v, false),
+        ],
+      },
+      {
+        title: 'Kills',
+        rows: [
+          statRow('Human Kills',           'humanKills'),
+          statRow('AI Kills',              'aiKills'),
+          statRow('Longest Kill',          'longestKillDistance', metres),
+        ],
+      },
+      {
+        title: 'Economy',
+        rows: [
+          statRow('Kill Earnings',         'killEarnings',    dollar),
+          statRow('Interest Earned',       'interestEarned',  dollar),
+          statRow('Money Spent',           'moneySpent',      dollar, false),
+          statRow('Net Profit',            'netProfit',       dollar),
+        ],
+      },
+      {
+        title: 'Field',
+        rows: [
+          statRow('Turns Played',          'turnsPlayed'),
+          statRow('Distance Driven',       'distanceDriven',  metres),
+          statRow('Parachutes Deployed',   'parachutesDeployed'),
+          statRow('Fall Damage Taken',     'fallDamageReceived', v => v, false),
+        ],
+      },
+      {
+        title: 'Weapons',
+        rows: [
+          textRow('Favourite Weapon',      'favWeapon'),
+          textRow('Most Damaging Weapon',  'mostDmgWeapon'),
+        ],
+      },
+    ];
+
+    let html = `<table class="scoreboard-table stats-table">
+      <thead><tr>${headerCells}</tr></thead><tbody>`;
+
+    sections.forEach(sec => {
+      const rowsHtml = sec.rows.filter(r => r !== '').join('');
+      if (!rowsHtml) return;
+      html += `<tr class="stats-section-header"><td colspan="${players.length + 1}">${sec.title}</td></tr>`;
+      html += rowsHtml;
+    });
+
+    html += '</tbody></table>';
+    return html;
   }
 
   function buildLogMarkdown() {
@@ -3967,6 +4198,11 @@ import {
     }, (weaponId, qty) => {
       // Track purchases for price inflation
       G.roundPurchases[weaponId] = (G.roundPurchases[weaponId] || 0) + qty;
+      // Track money spent (#382)
+      if (qty > 0) {
+        const price = Weapons.getPrice(weaponId);
+        trackStat(player.id, 'moneySpent', price * qty);
+      }
     });
   }
 
@@ -4191,6 +4427,8 @@ import {
     G.teleporterPicking  = false; // safety reset if turn advances while picking (#374)
     G.tankLockedThisTurn = false; // reset repair-kit / fuel turn-lock (#364, #365)
     G.fuelUsedThisTurn   = 0;     // reset fuel use count (#365)
+    // ── Turn stat (#382) ─────────────────────────────────────────────────────
+    trackStat(player.id, 'turnsPlayed');
     document.getElementById('hud').classList.remove('invisible', 'inactive');
     // Re-enable top-bar buttons on every AIM start (#341 regression fix)
     document.getElementById('log-btn').disabled = false;
@@ -4367,6 +4605,7 @@ import {
     const chuteId = player.activeChuteId;
     const chute = chuteId ? Weapons.get(chuteId) : null;
     if (!chute || !(player.inventory[chuteId] > 0)) {
+      trackStat(player.id, 'fallDamageReceived', rawDamage);
       player.hp -= rawDamage;
       return false; // no chute deployed
     }
@@ -4381,11 +4620,14 @@ import {
         player.inventory[chuteId]--;
         if (player.inventory[chuteId] <= 0) delete player.inventory[chuteId];
         player.chuteUsedThisTurn = true;
+        trackStat(player.id, 'parachutesDeployed');  // (#382)
       }
       var finalDamage = Math.round(rawDamage * (1 - chute.chuteReduction));
+      trackStat(player.id, 'fallDamageReceived', finalDamage);  // (#382)
       player.hp -= finalDamage;
       return true; // chute deployed
     } else {
+      trackStat(player.id, 'fallDamageReceived', rawDamage);
       player.hp -= rawDamage;
       return false;
     }
@@ -4756,6 +4998,16 @@ import {
     Shop.consume(player, weaponId);
     playSound('fire');
 
+    // ── Shot stats (#382) ─────────────────────────────────────────────────
+    trackStat(player.id, 'shotsFired');
+    {
+      const bs = G.battleStats[player.id];
+      if (bs) {
+        if (!bs.weaponUseCounts) bs.weaponUseCounts = {};
+        bs.weaponUseCounts[weaponId] = (bs.weaponUseCounts[weaponId] || 0) + 1;
+      }
+    }
+
     // Log the shot (angle/power hidden during battle; recorded internally for post-battle reveal)
     const tankForLog = player.tankRoster[player.activeTankIdx];
     logEvent('shot', {
@@ -4994,7 +5246,14 @@ import {
     G.state = 'ENDROUND';
 
     const survivors = G.players.filter(p => p.alive);
+    // ── Capture pre-payout cash to compute interest earned (#382) ──────────
+    const preCash = G.players.map(p => p.cash);
     Shop.applyPayouts(G.players, survivors, G.killedThisRound, G.interestRate);
+    // Track interest earned per player (post-payout minus pre-payout, excluding survival bonus)
+    G.players.forEach((p, idx) => {
+      const interestGained = Math.floor(preCash[idx] * G.interestRate);
+      if (interestGained > 0) trackStat(p.id, 'interestEarned', interestGained);
+    });
 
     // Apply weapon price inflation
     if (G.weaponPriceInflation) {

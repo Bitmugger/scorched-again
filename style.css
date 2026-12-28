@@ -1894,6 +1894,11 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 .scoreboard-table td { padding: 9px 12px; border-bottom: 1px solid rgba(255,255,255,0.06); vertical-align: middle; white-space: nowrap; }
 .scoreboard-table tr:hover td { background: rgba(255,255,255,0.03); }
 
+/* ── Statistics tab (#382) ── */
+.stats-table td { text-align: right; min-width: 90px; }
+.stats-table td.stat-label { text-align: left; min-width: 180px; opacity: 0.75; font-size: 0.95em; }
+.stats-section-header td { padding: 10px 12px 4px; font-size: 0.8em; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); opacity: 0.7; border-bottom: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.03); }
+
 /* ── Help overlay ── */
 #help-overlay {
   position: absolute;
