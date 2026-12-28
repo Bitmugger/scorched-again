@@ -1727,6 +1727,7 @@ import {
     devMenu.className = 'hidden';
     devMenu.innerHTML = `
       <div class="dev-menu-title">DEV MENU</div>
+      <div class="dev-menu-info" id="dev-resolution"></div>
       <button class="dev-menu-btn" id="dev-review-tanks-btn">Review Tanks</button>
       <button class="dev-menu-btn" id="dev-review-balloons-btn">Review Balloons</button>
       <button class="dev-menu-btn" id="dev-review-planes-btn">Review Planes</button>
@@ -1747,9 +1748,13 @@ import {
     `;
     document.body.appendChild(devMenu);
 
-    // Toggle panel on button click
+    // Toggle panel on button click; refresh resolution each open
     devBtn.addEventListener('click', () => {
       devMenu.classList.toggle('hidden');
+      if (!devMenu.classList.contains('hidden')) {
+        document.getElementById('dev-resolution').textContent =
+          `${window.innerWidth} × ${window.innerHeight}`;
+      }
     });
 
     // Review Tanks — placeholder; wired up fully in #290
