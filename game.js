@@ -1626,19 +1626,23 @@ import {
       panel.className = 'hidden';
 
       const header = document.createElement('div');
-      header.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;';
+      header.style.cssText = 'margin-bottom:16px;';
       header.innerHTML = '<span class="dev-review-title">Tank Review</span>';
-      const closeBtn = document.createElement('button');
-      closeBtn.className = 'dev-menu-btn';
-      closeBtn.style.cssText = 'width:auto;margin:0;';
-      closeBtn.textContent = '✕ Close';
-      closeBtn.addEventListener('click', () => panel.classList.add('hidden'));
-      header.appendChild(closeBtn);
       panel.appendChild(header);
 
       const content = document.createElement('div');
       content.id = 'dev-review-content';
       panel.appendChild(content);
+
+      const footer = document.createElement('div');
+      footer.className = 'dev-review-footer';
+      const doneBtn = document.createElement('button');
+      doneBtn.className = 'dev-menu-btn';
+      doneBtn.style.cssText = 'width:auto;margin:0;';
+      doneBtn.textContent = 'Done';
+      doneBtn.addEventListener('click', () => panel.classList.add('hidden'));
+      footer.appendChild(doneBtn);
+      panel.appendChild(footer);
       document.body.appendChild(panel);
     }
 
@@ -1699,19 +1703,23 @@ import {
       panel.className = 'hidden';
 
       const header = document.createElement('div');
-      header.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;';
+      header.style.cssText = 'margin-bottom:16px;';
       header.innerHTML = `<span class="dev-review-title">${titleText}</span>`;
-      const closeBtn = document.createElement('button');
-      closeBtn.className = 'dev-menu-btn';
-      closeBtn.style.cssText = 'width:auto;margin:0;';
-      closeBtn.textContent = '✕ Close';
-      closeBtn.addEventListener('click', () => panel.classList.add('hidden'));
-      header.appendChild(closeBtn);
       panel.appendChild(header);
 
       const content = document.createElement('div');
       content.id = `${panelId}-content`;
       panel.appendChild(content);
+
+      const footer = document.createElement('div');
+      footer.className = 'dev-review-footer';
+      const doneBtn = document.createElement('button');
+      doneBtn.className = 'dev-menu-btn';
+      doneBtn.style.cssText = 'width:auto;margin:0;';
+      doneBtn.textContent = 'Done';
+      doneBtn.addEventListener('click', () => panel.classList.add('hidden'));
+      footer.appendChild(doneBtn);
+      panel.appendChild(footer);
       document.body.appendChild(panel);
     }
     return { panel, content: document.getElementById(`${panelId}-content`) };
@@ -2090,6 +2098,9 @@ import {
     // Handled before state guard so it works in any game state.
     if (e.key === 'Escape') {
       const vis = id => !document.getElementById(id)?.classList.contains('hidden');
+      const reviewIds = ['dev-tank-review','dev-balloon-review','dev-plane-review','dev-alien-review'];
+      const openReview = reviewIds.find(id => vis(id));
+      if (openReview) { e.preventDefault(); document.getElementById(openReview).classList.add('hidden'); return; }
       if (vis('advanced-opts')) {
         e.preventDefault();
         document.getElementById('advanced-back-btn').click();
