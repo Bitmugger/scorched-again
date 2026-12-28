@@ -2795,10 +2795,6 @@ import {
     G.diedThisTurn = [];
     placeRanks();
 
-    // Spawn 0 or 1 balloon at round start (40% chance)
-    const startBalloons = Math.random() < 0.4 ? 1 : 0;
-    for (let i = 0; i < startBalloons; i++) maybeSpawnBalloon();
-
     redraw();
 
     // Round 1: randomise starting player and tank so the first shot is never predictably player 0.
@@ -3008,9 +3004,9 @@ import {
       const groundY = Terrain.groundAt(tank.x) - 8;
 
       if (d.dropY >= groundY) {
-        // Landed — flatten a small pad, then snap Y to the (possibly updated) terrain
-        Terrain.carveHemisphere(tank.x, groundY + 8, 18); // #319: radius=(tankW+4)/2=18
-        const snapY = Terrain.groundAt(tank.x) - 8;      // #352: re-read after carve
+        // Landed — carve a true flat pad wider than the tank so it sits flush (#284)
+        Terrain.flatPad(tank.x, groundY + 8, 24); // halfWidth 24 → 48px pad for 32px tank
+        const snapY = Terrain.groundAt(tank.x) - 8; // re-read after carve
         d.dropY = snapY;
         tank.y  = snapY;
         d.done  = true;
