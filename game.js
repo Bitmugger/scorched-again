@@ -24,7 +24,7 @@ import * as AI from './ai.js';
 import * as Shop from './shop.js';
 import { G } from './state.js';
 import {
-  generateBackground, drawSky, updateClouds,
+  generateBackground, generateStaticBgClouds, drawSky, updateClouds,
   drawBalloon, drawPlane, drawAlienShip, drawBalloons,
   drawMessages, drawParticles, drawWindsock,
   getLabelOpacity, drawShieldBubble, drawFuelIndicator, drawCharredTerrain,
@@ -2971,6 +2971,7 @@ import {
       // Rescale existing terrain to the new canvas dimensions — preserves craters/damage
       Terrain.rescale(G.canvas.width, G.canvas.height);
       generateBackground();
+      G.staticBgClouds = generateStaticBgClouds(G.canvas);  // #407 — regenerate on resize
       initParticles();
       placeRanks();
       snapTanksToTerrain();
@@ -3117,6 +3118,7 @@ import {
     const packValue  = document.getElementById('opt-weapon-pack').value;
     const packBudget = packValue === 'all' ? 'all' : (parseInt(packValue, 10) || 0);
     generateBackground();
+    G.staticBgClouds = generateStaticBgClouds(G.canvas);  // #407 — large fixed clouds for stormy sky
     G.windMinKmh  = Math.max(0, parseInt(document.getElementById('opt-wind-min').value, 10) || 0);
     G.windMaxKmh  = Math.max(G.windMinKmh, parseInt(document.getElementById('opt-wind-max').value, 10) || 30);
     const gravSel = document.getElementById('opt-gravity').value;

@@ -92,6 +92,66 @@ function generateBackground() {
   }
 }
 
+// ── Static background clouds (#407) ─────────────────────────────────────────
+// 6 large, fixed clouds for stormy (cloudy) sky — generated once per battle,
+// positioned partially off the top edge, drawn behind wind-driven clouds.
+function generateStaticBgClouds(canvas) {
+  const count    = 6;
+  const slotW    = canvas.width / count;
+  const jitter   = slotW * 0.06;
+  const clouds   = [];
+
+  for (let i = 0; i < count; i++) {
+    const r  = (canvas.width * 0.12 / 2) + Math.random() * (canvas.width * 0.20 / 2 - canvas.width * 0.12 / 2);
+    const cx = slotW * (i + 0.5) + (Math.random() * 2 - 1) * jitter;
+    const cy = -(r * 0.3 + Math.random() * (r * 0.5 - r * 0.3));
+    const numPuffs = 5 + Math.floor(Math.random() * 5); // 5–9 puffs
+    const puffs = [];
+
+    // Body row
+    const bodyCount = 3 + Math.floor(Math.random() * 3);
+    for (let j = 0; j < bodyCount; j++) {
+      const spread = (j - (bodyCount - 1) / 2) * r * 1.1;
+      puffs.push({
+        dx: spread + (Math.random() - 0.5) * r * 0.3,
+        dy: (Math.random() - 0.5) * r * 0.25,
+        r:  r * (0.75 + Math.random() * 0.5),
+      });
+    }
+
+    // Fill up to numPuffs with cap puffs
+    const remaining = numPuffs - bodyCount;
+    for (let j = 0; j < remaining; j++) {
+      const spread = (j - (remaining - 1) / 2) * r * 0.75;
+      puffs.push({
+        dx: spread + (Math.random() - 0.5) * r * 0.2,
+        dy: -(r * (0.55 + Math.random() * 0.4)),
+        r:  r * (0.45 + Math.random() * 0.35),
+      });
+    }
+
+    const alpha = 0.60 + Math.random() * 0.10;
+    clouds.push({ cx, cy, puffs, r, alpha });
+  }
+  return clouds;
+}
+
+function drawStaticBgClouds(ctx, canvas, G) {
+  if (G.bgType !== 'stormy') return;
+  if (!G.staticBgClouds || !G.staticBgClouds.length) return;
+
+  G.staticBgClouds.forEach(c => {
+    ctx.globalAlpha = c.alpha;
+    ctx.fillStyle   = 'rgba(190,200,210,1)';  // cool grey-blue to match stormy palette
+    c.puffs.forEach(puff => {
+      ctx.beginPath();
+      ctx.arc(c.cx + puff.dx, c.cy + puff.dy, puff.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  });
+  ctx.globalAlpha = 1;
+}
+
 function drawSky() {
   const sky = G.ctx.createLinearGradient(0, 0, 0, G.canvas.height);
   if (G.bgType === 'stars') {
@@ -156,6 +216,9 @@ function drawSky() {
     G.ctx.globalCompositeOperation = 'source-over';
     G.ctx.restore();
   }
+
+  // Draw large static background clouds (stormy sky only, #407) — behind drifting clouds
+  drawStaticBgClouds(G.ctx, G.canvas, G);
 
   // Draw clouds for all backgrounds
   if (G.bgClouds.length) {
@@ -6459,6 +6522,7 @@ function drawLootBoxes() {
 
 export {
   generateBackground,
+  generateStaticBgClouds,
   drawSky,
   updateClouds,
   drawBalloon,

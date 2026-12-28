@@ -60,6 +60,7 @@ export const G = {
   bgType: 'stars',
   bgStars: [],
   bgClouds: [],
+  staticBgClouds: [],  // large fixed clouds behind wind-driven clouds (cloudy sky only, #407)
 
   // ── Shield system ──
   // Per-player shield state lives on the player object (shieldStrength, activeShieldId).
