@@ -2036,6 +2036,21 @@ import {
       updateClouds();
       updateBalloons();
       updateDropCrates();
+      // Process ordnance hits queued by entities.js (#343)
+      if (G.pendingOrdnanceHits && G.pendingOrdnanceHits.length) {
+        const hits = G.pendingOrdnanceHits.splice(0);
+        const ordnanceWeapon = Weapons.get('baby-missile');
+        if (ordnanceWeapon) {
+          const PX_PER_M = G.canvas.width / 1000;
+          const radiusPx = ordnanceWeapon.radius * PX_PER_M;
+          for (const { x, y } of hits) {
+            applySplashDamage(x, y, ordnanceWeapon, null);
+            Terrain.carve(x, y, radiusPx);
+            snapTanksToTerrain();
+            playSound('explosion');
+          }
+        }
+      }
       // Check if alien laser killed the last remaining enemy — #239
       if (G.needsVictoryCheck) {
         G.needsVictoryCheck = false;
