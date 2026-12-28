@@ -1732,23 +1732,33 @@ import {
       <button class="dev-menu-btn" id="dev-review-balloons-btn">Review Balloons</button>
       <button class="dev-menu-btn" id="dev-review-planes-btn">Review Planes</button>
       <button class="dev-menu-btn" id="dev-review-aliens-btn">Review Aliens</button>
-      <div class="dev-launch-section">
-        <div class="dev-launch-title">Launch Craft</div>
-        <div class="dev-launch-row" id="dev-launch-type-row">
-          <label><input type="radio" name="dev-craft-type" value="balloon" checked> Balloon</label>
-          <label><input type="radio" name="dev-craft-type" value="plane"> Plane</label>
-          <label><input type="radio" name="dev-craft-type" value="alien"> Space Ship</label>
-        </div>
-        <select class="dev-launch-select" id="dev-launch-style"></select>
-        <label class="dev-launch-banner hidden" id="dev-launch-banner-row">
-          <input type="checkbox" id="dev-launch-banner-chk"> With banner
-        </label>
-        <button class="dev-menu-btn" id="dev-launch-btn">Launch</button>
-      </div>
+      <button class="dev-menu-btn" id="dev-launch-craft-btn">Launch Craft</button>
     `;
     document.body.appendChild(devMenu);
 
-    // Toggle panel on button click; refresh resolution each open
+    // ── Launch Craft dialog (#384) ───────────────────────────────────────────
+    const launchDialog = document.createElement('div');
+    launchDialog.id = 'dev-launch-dialog';
+    launchDialog.className = 'hidden';
+    launchDialog.innerHTML = `
+      <div class="dev-launch-dialog-title">Launch Craft</div>
+      <div class="dev-launch-row" id="dev-launch-type-row">
+        <label><input type="radio" name="dev-craft-type" value="balloon" checked> Balloon</label>
+        <label><input type="radio" name="dev-craft-type" value="plane"> Plane</label>
+        <label><input type="radio" name="dev-craft-type" value="alien"> Space Ship</label>
+      </div>
+      <select class="dev-launch-select" id="dev-launch-style"></select>
+      <label class="dev-launch-banner hidden" id="dev-launch-banner-row">
+        <input type="checkbox" id="dev-launch-banner-chk"> With banner
+      </label>
+      <div class="dev-launch-dialog-footer">
+        <button class="dev-menu-btn" id="dev-launch-btn">Launch</button>
+        <button class="dev-menu-btn" id="dev-launch-cancel-btn">Cancel</button>
+      </div>
+    `;
+    document.body.appendChild(launchDialog);
+
+    // Toggle menu on DEV button click; refresh resolution each open
     devBtn.addEventListener('click', () => {
       devMenu.classList.toggle('hidden');
       if (!devMenu.classList.contains('hidden')) {
@@ -1757,11 +1767,19 @@ import {
       }
     });
 
+    // Open / close launch dialog
+    document.getElementById('dev-launch-craft-btn').addEventListener('click', () => {
+      devMenu.classList.add('hidden');
+      launchDialog.classList.remove('hidden');
+    });
+    document.getElementById('dev-launch-cancel-btn').addEventListener('click', () => {
+      launchDialog.classList.add('hidden');
+    });
+
     // Review Tanks — placeholder; wired up fully in #290
     document.getElementById('dev-review-tanks-btn').addEventListener('click', () => {
       if (typeof openTankReview === 'function') {
         openTankReview();
-      } else {
       }
     });
 
@@ -1769,10 +1787,10 @@ import {
     document.getElementById('dev-review-planes-btn').addEventListener('click',   () => openPlaneReview());
     document.getElementById('dev-review-aliens-btn').addEventListener('click',   () => openAlienReview());
 
-    // ── Launch Craft (#332) ──────────────────────────────────────────────────
-    const _styleSelect   = document.getElementById('dev-launch-style');
-    const _bannerRow     = document.getElementById('dev-launch-banner-row');
-    const _bannerChk     = document.getElementById('dev-launch-banner-chk');
+    // ── Launch Craft logic (#332) ────────────────────────────────────────────
+    const _styleSelect = document.getElementById('dev-launch-style');
+    const _bannerRow   = document.getElementById('dev-launch-banner-row');
+    const _bannerChk   = document.getElementById('dev-launch-banner-chk');
 
     const SPRITE_MAPS = {
       balloon: BALLOON_SPRITES,
@@ -1783,7 +1801,6 @@ import {
     function _populateStyles(type) {
       _styleSelect.innerHTML = '';
       const sprites = SPRITE_MAPS[type] || {};
-      // First option: Random
       const rndOpt = document.createElement('option');
       rndOpt.value = '';
       rndOpt.textContent = '— Random —';
@@ -1807,6 +1824,7 @@ import {
       const type     = document.querySelector('input[name="dev-craft-type"]:checked').value;
       const spriteId = _styleSelect.value || null;
       const banner   = type === 'plane' && _bannerChk.checked;
+      launchDialog.classList.add('hidden');
       spawnCraftNow(type, spriteId, banner);
     });
   }
