@@ -437,117 +437,125 @@
       </div>
       <div id="advanced-opts" class="advanced-panel hidden">
         <h3>Advanced Settings</h3>
-        <div id="advanced-opts-fields">
-          <h4 style="width:100%;margin:8px 0 4px;color:var(--accent)">Environment</h4>
-          <label>Terrain
-            <select id="opt-terrain">
-              <option value="hilly">Hilly</option>
-              <option value="mountains">Mountains</option>
-              <option value="plains">Plains</option>
-              <option value="canyon">Canyon</option>
-              <option value="chaos">Chaos</option>
-            </select>
-          </label>
-          <label>Background
-            <select id="opt-background">
-              <option value="random" selected>Random</option>
-              <option value="stars">Stars</option>
-              <option value="sunny">Sunny</option>
-              <option value="stormy">Stormy</option>
-            </select>
-          </label>
-          <label>Wind
-            <select id="opt-wind-preset">
-              <option value="none">None</option>
-              <option value="mild" selected>Mild</option>
-              <option value="strong">Strong</option>
-              <option value="gale">Gale</option>
-              <option value="custom">Custom</option>
-            </select>
-          </label>
-          <label>Min wind (km/h)
-            <input type="number" id="opt-wind-min" min="0" max="100" value="0">
-          </label>
-          <label>Max wind (km/h)
-            <input type="number" id="opt-wind-max" min="0" max="100" value="30">
-          </label>
-          <label>Cloud density
-            <select id="opt-cloud-density">
-              <option value="light" selected>Light</option>
-              <option value="medium">Medium</option>
-              <option value="heavy">Heavy</option>
-              <option value="off">Off</option>
-            </select>
-          </label>
-          <label>Shot edge
-            <select id="opt-shot-wrap">
-              <option value="off" selected>Fall off (disappear)</option>
-              <option value="wrap">Wrap around</option>
-              <option value="bounce">Bounce back</option>
-            </select>
-          </label>
-          <label>Post Apocalypse
-            <select id="opt-post-apocalypse">
-              <option value="off" selected>Off</option>
-              <option value="on">On</option>
-            </select>
-          </label>
-          <h4 style="width:100%;margin:12px 0 4px;color:var(--accent)">Physics</h4>
-          <label>Gravity
-            <select id="opt-gravity">
-              <option value="1.62">Moon (1.6 m/s²)</option>
-              <option value="9.8" selected>Earth (9.8 m/s²)</option>
-              <option value="19.6">Heavy (19.6 m/s²)</option>
-              <option value="24.8">Jupiter (24.8 m/s²)</option>
-              <option value="custom">Custom</option>
-            </select>
-          </label>
-          <label>Gravity (m/s²)
-            <input type="number" id="opt-gravity-ms2" min="0.1" max="200" step="0.1" value="9.8">
-          </label>
-          <label>Flying Craft
-            <select id="opt-flying-craft">
-              <option value="on" selected>On</option>
-              <option value="off">Off</option>
-            </select>
-          </label>
-          <label>Balloon max wind (km/h)
-            <input type="number" id="opt-balloon-wind" min="0" max="100" value="20">
-          </label>
-          <label>Drop Order
-            <select id="opt-drop-order">
-              <option value="grouped" selected>Grouped</option>
-              <option value="random">Random</option>
-            </select>
-          </label>
-          <h4 style="width:100%;margin:12px 0 4px;color:var(--accent)">Battle Roster</h4>
-          <label>Max tanks per team
-            <input type="number" id="opt-tanks" min="1" max="12" value="3">
-          </label>
-          <label>Max tanks on screen
-            <input type="number" id="opt-max-tanks" min="2" max="40" value="6">
-          </label>
-          <p style="width:100%;font-size:0.78em;opacity:0.6;margin:2px 0 4px">Battlefield cap: 12 tanks total at once.</p>
-          <h4 style="width:100%;margin:12px 0 4px;color:var(--accent)">Economy</h4>
-          <label>Rewards
-            <select id="opt-reward-mode">
-              <option value="fixed" selected>Fixed ($1,000)</option>
-              <option value="progressive-kills">Progressive (kills)</option>
-              <option value="progressive-rounds">Progressive (rounds)</option>
-            </select>
-          </label>
-          <label>Interest rate (%)
-            <input type="number" id="opt-interest-rate" min="0" max="20" value="5">
-          </label>
-          <label>Equipment Price Inflation
-            <select id="opt-price-inflation">
-              <option value="off">Off</option>
-              <option value="on" selected>On</option>
-            </select>
-          </label>
-          <div class="preset-btn-row">
-            <button id="preset-save-btn" class="preset-btn">Save as Preset</button>
-            <button id="preset-edit-btn" class="preset-btn">Edit Presets</button>
+        <div id="advanced-tabs">
+          <button class="adv-tab active" data-adv-tab="environment">Environment</button>
+          <button class="adv-tab" data-adv-tab="battle-rules">Battle Rules</button>
+        </div>
+        <!-- Environment tab -->
+        <div id="adv-tab-environment" class="adv-tab-panel">
+          <div id="advanced-opts-fields">
+            <label>Terrain
+              <select id="opt-terrain">
+                <option value="hilly">Hilly</option>
+                <option value="mountains">Mountains</option>
+                <option value="plains">Plains</option>
+                <option value="canyon">Canyon</option>
+                <option value="chaos">Chaos</option>
+              </select>
+            </label>
+            <label>Background
+              <select id="opt-background">
+                <option value="random" selected>Random</option>
+                <option value="stars">Stars</option>
+                <option value="sunny">Sunny</option>
+                <option value="stormy">Stormy</option>
+              </select>
+            </label>
+            <label>Wind
+              <select id="opt-wind-preset">
+                <option value="none">None</option>
+                <option value="mild" selected>Mild</option>
+                <option value="strong">Strong</option>
+                <option value="gale">Gale</option>
+                <option value="custom">Custom</option>
+              </select>
+            </label>
+            <label>Min wind (km/h)
+              <input type="number" id="opt-wind-min" min="0" max="100" value="0">
+            </label>
+            <label>Max wind (km/h)
+              <input type="number" id="opt-wind-max" min="0" max="100" value="30">
+            </label>
+            <label>Cloud density
+              <select id="opt-cloud-density">
+                <option value="light" selected>Light</option>
+                <option value="medium">Medium</option>
+                <option value="heavy">Heavy</option>
+                <option value="off">Off</option>
+              </select>
+            </label>
+            <label>Post Apocalypse
+              <select id="opt-post-apocalypse">
+                <option value="off" selected>Off</option>
+                <option value="on">On</option>
+              </select>
+            </label>
+            <label>Gravity
+              <select id="opt-gravity">
+                <option value="1.62">Moon (1.6 m/s²)</option>
+                <option value="9.8" selected>Earth (9.8 m/s²)</option>
+                <option value="19.6">Heavy (19.6 m/s²)</option>
+                <option value="24.8">Jupiter (24.8 m/s²)</option>
+                <option value="custom">Custom</option>
+              </select>
+            </label>
+            <label>Gravity (m/s²)
+              <input type="number" id="opt-gravity-ms2" min="0.1" max="200" step="0.1" value="9.8">
+            </label>
+            <label>Flying Craft
+              <select id="opt-flying-craft">
+                <option value="on" selected>On</option>
+                <option value="off">Off</option>
+              </select>
+            </label>
+            <label>Balloon max wind (km/h)
+              <input type="number" id="opt-balloon-wind" min="0" max="100" value="20">
+            </label>
+            <div class="preset-btn-row">
+              <button id="preset-save-btn" class="preset-btn">Save as Preset</button>
+              <button id="preset-edit-btn" class="preset-btn">Edit Presets</button>
+            </div>
+          </div>
+        </div>
+        <!-- Battle Rules tab -->
+        <div id="adv-tab-battle-rules" class="adv-tab-panel hidden">
+          <div id="advanced-opts-fields-rules">
+            <label>Shot edge
+              <select id="opt-shot-wrap">
+                <option value="off" selected>Fall off (disappear)</option>
+                <option value="wrap">Wrap around</option>
+                <option value="bounce">Bounce back</option>
+              </select>
+            </label>
+            <label>Drop Order
+              <select id="opt-drop-order">
+                <option value="grouped" selected>Grouped</option>
+                <option value="random">Random</option>
+              </select>
+            </label>
+            <label>Max tanks per team
+              <input type="number" id="opt-tanks" min="1" max="12" value="3">
+            </label>
+            <label>Max tanks on screen
+              <input type="number" id="opt-max-tanks" min="2" max="40" value="6">
+            </label>
+            <p style="width:100%;font-size:0.78em;opacity:0.6;margin:2px 0 4px">Battlefield cap: 12 tanks total at once.</p>
+            <label>Rewards
+              <select id="opt-reward-mode">
+                <option value="fixed" selected>Fixed ($1,000)</option>
+                <option value="progressive-kills">Progressive (kills)</option>
+                <option value="progressive-rounds">Progressive (rounds)</option>
+              </select>
+            </label>
+            <label>Interest rate (%)
+              <input type="number" id="opt-interest-rate" min="0" max="20" value="5">
+            </label>
+            <label>Equipment Price Inflation
+              <select id="opt-price-inflation">
+                <option value="off">Off</option>
+                <option value="on" selected>On</option>
+              </select>
+            </label>
           </div>
         </div>
         <div id="advanced-footer">
