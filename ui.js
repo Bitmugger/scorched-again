@@ -734,11 +734,11 @@ function renderHelpTab(tab) {
 
         <div class="ai-card">
           <div class="ai-card-header"><span class="ai-name">Recruit</span><span class="ai-difficulty easy">Easy</span></div>
-          <p class="ai-tagline">Fresh out of training. Shoots first, asks questions never.</p>
+          <p class="ai-tagline">Fresh out of training. Picks targets at random and spends money impulsively. Might end up with an impressive arsenal or complete junk.</p>
           <div class="ai-section"><div class="ai-section-head">Motivation</div><p>Eager to participate but has no real strategy. Fires at whoever seems interesting at the time.</p></div>
           <div class="ai-section"><div class="ai-section-head">Attack</div><p>Picks a random target — not necessarily the closest. Poor aim: up to ±100 m position error and ±20 km/h wind error. Switches to a new random target after 3 consecutive misses.</p></div>
-          <div class="ai-section"><div class="ai-section-head">Defense</div><p>Makes no effort to use shields, parachutes, or other protective equipment.</p></div>
-          <div class="ai-section"><div class="ai-section-head">Spending</div><p>No specialist buying strategy. Spends cash on whatever direct-damage weapons are in the armoury.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Defense</div><p>Deploys a shield roughly 25% of the time regardless of HP — impulsive rather than strategic. Avoids bounce rounds entirely.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Spending</div><p>Semi-random buying weighted toward cheaper items. No bounce rounds. Occasional shield purchase regardless of HP.</p></div>
           <div class="ai-section"><div class="ai-section-head">Tips</div><ul>
             <li>Mostly harmless — treat it as background noise in a larger battle.</li>
             <li>Occasionally lands a lucky shot. Don't be embarrassed if it hits you.</li>
@@ -748,11 +748,11 @@ function renderHelpTab(tab) {
 
         <div class="ai-card">
           <div class="ai-card-header"><span class="ai-name">Grunt</span><span class="ai-difficulty medium">Medium</span></div>
-          <p class="ai-tagline">Steady, methodical, and closer to accurate than you'd like.</p>
+          <p class="ai-tagline">A dependable soldier who locks onto the nearest enemy. Stocks up on reliable explosives and grabs a shield when things get rough.</p>
           <div class="ai-section"><div class="ai-section-head">Motivation</div><p>Lock on. Bracket. Grind down the nearest target. Persistence over finesse.</p></div>
           <div class="ai-section"><div class="ai-section-head">Attack</div><p>Always targets the closest enemy. Fires with moderate noise (±50 m, ±10 km/h wind). Sticks to the same target until 3 consecutive misses, then re-locks on the new closest enemy. Picks a direct-damage weapon from inventory and sticks with it.</p></div>
-          <div class="ai-section"><div class="ai-section-head">Defense</div><p>No defensive behaviour — purely offensive. Does not activate shields or deploy parachutes.</p></div>
-          <div class="ai-section"><div class="ai-section-head">Spending</div><p>Spends available cash on direct-damage weapons. No terrain or utility buying.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Defense</div><p>Deploys a shield when HP drops below 50 (60% chance). Never buys terrain weapons or bounce rounds.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Spending</div><p>Spends available cash on mid-range direct damage weapons: missiles, baby nukes, rollers. No terrain, bounce, or napalm buying.</p></div>
           <div class="ai-section"><div class="ai-section-head">Tips</div><ul>
             <li>Stay mobile. Grunt brackets and corrects — it gets more accurate each shot as it narrows in.</li>
             <li>Grunt always targets the closest tank. Use that predictability: position a low-value tank between you and Grunt to draw its fire.</li>
@@ -762,11 +762,11 @@ function renderHelpTab(tab) {
 
         <div class="ai-card">
           <div class="ai-card-header"><span class="ai-name">Ricochet</span><span class="ai-difficulty medium">Medium</span></div>
-          <p class="ai-tagline">Believes wall bounces are the highest form of gunnery.</p>
+          <p class="ai-tagline">A technical specialist who prefers trick shots off walls and ceilings. Keeps bounce rounds stocked and protects itself to stay in the game longer.</p>
           <div class="ai-section"><div class="ai-section-head">Motivation</div><p>Seeks the indirect shot. If there's a wall to bounce off, it will find it. When no walls are available it falls back to standard tactics.</p></div>
           <div class="ai-section"><div class="ai-section-head">Attack</div><p>With Bounce Rounds in inventory: very high precision (±10 m, ±3 km/h wind). With Bounce Edge mode active: aims toward the nearest wall at a steep angle, using bouncy walls to attack from unexpected directions. Without either: Grunt-level aim (±50 m, ±10 km/h). Switches target after 3 misses.</p></div>
-          <div class="ai-section"><div class="ai-section-head">Defense</div><p>No defensive behaviour.</p></div>
-          <div class="ai-section"><div class="ai-section-head">Spending</div><p>Performs best when stocked with Bounce Rounds (Bank Shot). No special buying logic implemented — equip it in setup for best results.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Defense</div><p>Deploys a shield when HP drops below 60 (50% chance). Never buys terrain weapons.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Spending</div><p>Heavily favors Bank Shot (bounce rounds) — will buy multiple per round. Supplements with direct damage fallbacks. Shield buying when HP is low.</p></div>
           <div class="ai-section"><div class="ai-section-head">Tips</div><ul>
             <li>Most dangerous with Bounce Edge enabled — shots can arrive from any direction.</li>
             <li>Carve away terrain near the walls to limit its bounce paths.</li>
@@ -776,11 +776,11 @@ function renderHelpTab(tab) {
 
         <div class="ai-card">
           <div class="ai-card-header"><span class="ai-name">Wildcard</span><span class="ai-difficulty medium">Medium</span></div>
-          <p class="ai-tagline">You never know which version shows up — and neither does it.</p>
+          <p class="ai-tagline">Unpredictable in both targeting and spending. Could stock bounce rounds or big explosives — you never know what it'll bring.</p>
           <div class="ai-section"><div class="ai-section-head">Motivation</div><p>Keeps opponents guessing by alternating between two different tactical approaches every few turns.</p></div>
           <div class="ai-section"><div class="ai-section-head">Attack</div><p>On each engagement randomly picks either Grunt or Ricochet tactics. The chosen mode is used until 3 consecutive misses, then re-randomised. Targets the closest enemy in both modes.</p></div>
-          <div class="ai-section"><div class="ai-section-head">Defense</div><p>No defensive behaviour.</p></div>
-          <div class="ai-section"><div class="ai-section-head">Spending</div><p>No specialist buying preferences. Performance improves significantly if given Bounce Rounds.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Defense</div><p>Deploys a shield roughly 40% of the time when HP drops below 55.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Spending</div><p>50% chance to shop like Ricochet (bounce rounds), 50% like Grunt (direct damage). Shield buying when HP is moderate or low.</p></div>
           <div class="ai-section"><div class="ai-section-head">Tips</div><ul>
             <li>Watch the first shot or two. Aim scatter and angle give away which mode it's currently in.</li>
             <li>If Bounce Edge is on and it has Bounce Rounds, it may suddenly become very dangerous. Don't underestimate it.</li>
@@ -790,11 +790,11 @@ function renderHelpTab(tab) {
 
         <div class="ai-card">
           <div class="ai-card-header"><span class="ai-name">Berserker</span><span class="ai-difficulty unpredictable">Unpredictable</span></div>
-          <p class="ai-tagline">All rage, no plan. Switches target the moment anything goes wrong.</p>
+          <p class="ai-tagline">Pure chaos. Spends every dollar, fires at random targets, and occasionally aims at itself. Never bothers with shields.</p>
           <div class="ai-section"><div class="ai-section-head">Motivation</div><p>Chaos is the strategy. Berserker doesn't have patience for three misses — one is enough to send it spinning toward a new target.</p></div>
-          <div class="ai-section"><div class="ai-section-head">Attack</div><p>Switches target after every single miss (not 3). Poor aim (±100 m, ±20 km/h wind). Picks targets at random rather than by distance — it may ignore a closer enemy to fire on a distant one. Never sticks with the same target for long.</p></div>
-          <div class="ai-section"><div class="ai-section-head">Defense</div><p>No defensive behaviour — it's too busy shooting to care about incoming fire.</p></div>
-          <div class="ai-section"><div class="ai-section-head">Spending</div><p>No special buying preferences. Spends on whatever direct-damage weapons are available.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Attack</div><p>Switches target after every single miss (not 3). Poor aim (±100 m, ±20 km/h wind). Picks targets at random rather than by distance — it may ignore a closer enemy to fire on a distant one. Has a 25% chance each turn to aim at its own tank. Never sticks with the same target for long.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Defense</div><p>Never deploys shields — too busy causing chaos. Avoids bounce rounds.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Spending</div><p>Spends ALL available cash every round on cheap, plentiful weapons. Higher than average Armageddon chance (8%). Never buys shields or bounce rounds.</p></div>
           <div class="ai-section"><div class="ai-section-head">Tips</div><ul>
             <li>You might not even be in its sights. It rotates targets constantly and may leave you alone for several rounds.</li>
             <li>In multiplayer it's a natural disruptor — stay low and let it cause havoc for everyone else first.</li>
@@ -804,11 +804,11 @@ function renderHelpTab(tab) {
 
         <div class="ai-card">
           <div class="ai-card-header"><span class="ai-name">Wrecker</span><span class="ai-difficulty medium">Medium–Hard</span></div>
-          <p class="ai-tagline">Interested in the landscape as much as in you.</p>
+          <p class="ai-tagline">Loves reshaping the battlefield as much as destroying enemies. Splits its budget between terrain tools and explosives, and shields up when things get serious.</p>
           <div class="ai-section"><div class="ai-section-head">Motivation</div><p>Believes terrain destruction is half the battle. Will bury you, drown you in mud, or carve away your cover before finishing the job with a direct hit.</p></div>
           <div class="ai-section"><div class="ai-section-head">Attack</div><p>Always targets the closest enemy with decent aim (±50 m, ±10 km/h wind). Has a 25% chance per shot to switch to a terrain weapon (Dirt Bomb, Mud Bomb, Digger, etc.) — and once it goes into a terrain phase, it fires up to 3 terrain shots in a row before returning to direct fire. Switches target after 3 direct-fire misses.</p></div>
-          <div class="ai-section"><div class="ai-section-head">Defense</div><p>No defensive behaviour — relies on terrain manipulation as its defence.</p></div>
-          <div class="ai-section"><div class="ai-section-head">Spending</div><p>Performs best when stocked with terrain weapons: Dirt Bombs, Mud Bombs, Diggers. No special buying logic — equip it in setup for full effect.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Defense</div><p>Deploys a shield when HP drops below 45 (50% chance). Never buys bounce rounds.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Spending</div><p>Allocates roughly 30% of its budget to terrain weapons (Dirt Balls, Mud Bombs, Diggers) and 70% to mid-range direct damage. Shield buying when HP is critically low.</p></div>
           <div class="ai-section"><div class="ai-section-head">Tips</div><ul>
             <li>Don't rely on terrain protection — Wrecker will bury you or dig it away.</li>
             <li>Terrain phases come in bursts. If it starts reshaping the land, expect 2–3 more terrain shots before it returns to direct fire.</li>
@@ -818,11 +818,11 @@ function renderHelpTab(tab) {
 
         <div class="ai-card">
           <div class="ai-card-header"><span class="ai-name">Marksman</span><span class="ai-difficulty hard">Hard</span></div>
-          <p class="ai-tagline">Patient. Precise. Occasionally perfect.</p>
+          <p class="ai-tagline">Usually methodical, occasionally brilliant. Spends carefully, buys quality weapons, and shields up early. When it finds its range, get out of the way.</p>
           <div class="ai-section"><div class="ai-section-head">Motivation</div><p>Believes in the perfect shot. Will spend most turns bracketing the target — but it always has a chance to deliver a mathematically flawless hit with no warning.</p></div>
           <div class="ai-section"><div class="ai-section-head">Attack</div><p>Targets the closest enemy. Each shot has a 25% chance of a perfect solve — zero position and wind error. Once it enters perfect mode it stays there until it scores a hit, then resets. Outside of perfect mode it fires with Grunt-level noise (±50 m, ±10 km/h). Switches target after 3 misses.</p></div>
-          <div class="ai-section"><div class="ai-section-head">Defense</div><p>No defensive behaviour.</p></div>
-          <div class="ai-section"><div class="ai-section-head">Spending</div><p>No special buying preferences. Spends on direct-damage weapons — benefits most from high-damage single rounds.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Defense</div><p>Deploys a shield when HP drops below 40 (70% chance, rising sharply as HP falls). The highest shield priority of any personality. Never buys terrain or bounce weapons.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Spending</div><p>Quality over quantity: missiles, nukes, MIRVs. Very occasional Ballistic Computer purchase (~15%). Shield buying starting when HP is below 40.</p></div>
           <div class="ai-section"><div class="ai-section-head">Tips</div><ul>
             <li>Most dangerous at close range — the closer you are, the less the perfect solve can miss even with terrain in the way.</li>
             <li>When it enters perfect mode there is no avoiding the shot. Activate a Shield before it fires, or destroy it first.</li>
