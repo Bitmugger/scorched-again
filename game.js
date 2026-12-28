@@ -3793,17 +3793,159 @@ import {
   }
 
   function autoBuy(player) {
-    // Simple AI buying: spend up to 30% of cash on weapons
-    const budget = Math.floor(player.cash * 0.3);
+    const aiType = player.aiType || 'recruit';
+
+    // ── Budget ──────────────────────────────────────────────────────────────
+    // Berserker spends everything; others spend up to 30%–50% of cash
+    let budget;
+    if (aiType === 'berserker') {
+      budget = player.cash; // spends ALL available funds
+    } else if (aiType === 'marksman') {
+      budget = Math.floor(player.cash * 0.4); // conservative — quality over quantity
+    } else if (aiType === 'grunt' || aiType === 'wrecker') {
+      budget = Math.floor(player.cash * 0.35);
+    } else {
+      budget = Math.floor(player.cash * 0.3);
+    }
+
     let spent = 0;
-    const list = Weapons.shopList().filter(w => {
-      if (w.utility) return player.canBuyEquipment !== false; // #337: respect equipment toggle
-      return player.canBuyWeapons !== false; // #337: respect weapons toggle
-    }).filter(w => w.cost <= budget);
-    list.sort((a, b) => b.cost - a.cost);
-    for (const w of list) {
-      if (spent + w.cost > budget) continue;
-      if (Shop.buy(player, w.id)) spent += w.cost;
+
+    // ── Helper: attempt to buy up to `maxQty` of a weapon id ────────────────
+    // Note: Shop.buy() deducts from player.cash directly; `spent` tracks total
+    // spent by autoBuy so we can enforce the budget ceiling.
+    // Respects #337 canBuyWeapons / canBuyEquipment toggles.
+    function tryBuy(id, maxQty) {
+      maxQty = maxQty || 1;
+      const w = Weapons.get(id);
+      if (!w) return;
+      if (w.utility && player.canBuyEquipment === false) return; // #337
+      if (!w.utility && player.canBuyWeapons === false) return;  // #337
+      const price = Weapons.getPrice(id);
+      if (!price || price <= 0) return;
+      let bought = 0;
+      while (bought < maxQty && spent + price <= budget && player.cash >= price) {
+        if (Shop.buy(player, id)) { spent += price; bought++; }
+        else break;
+      }
+    }
+
+    // ── Helper: pick one weapon from a list and buy it ──────────────────────
+    function buyFromList(ids, maxQty) {
+      // filter to items within remaining budget and player can actually afford
+      const remaining = budget - spent;
+      const affordable = ids.filter(id => {
+        const w = Weapons.get(id);
+        if (!w) return false;
+        if (w.utility && player.canBuyEquipment === false) return false; // #337
+        if (!w.utility && player.canBuyWeapons === false) return false;  // #337
+        return Weapons.getPrice(id) <= remaining && Weapons.getPrice(id) <= player.cash;
+      });
+      if (!affordable.length) return;
+      const id = affordable[Math.floor(Math.random() * affordable.length)];
+      tryBuy(id, maxQty || 1);
+    }
+
+    // ── All-personality Armageddon chance ────────────────────────────────────
+    const armageddonChance = aiType === 'berserker' ? 0.08 : 0.03 + Math.random() * 0.02;
+    if (Math.random() < armageddonChance) {
+      tryBuy('nuke-xl', 1);
+    }
+
+    // ── Per-personality buying ───────────────────────────────────────────────
+    if (aiType === 'grunt') {
+      // Mid-range direct damage; shield if HP < 50 (60% chance)
+      const directWeapons = ['missile', 'nuke-sm', 'roller-m', 'roller-s', 'mirv-3-light'];
+      for (let i = 0; i < 3; i++) buyFromList(directWeapons, 2);
+      if (player.hp < 50 && Math.random() < 0.6) {
+        tryBuy('shield', 1);
+        if (!player.inventory['shield']) tryBuy('one-hit-wonder', 1);
+      }
+
+    } else if (aiType === 'ricochet') {
+      // Heavily favors bounce rounds; shield if HP < 60 (50% chance)
+      tryBuy('bounce-round', 4);
+      tryBuy('bounce-round', 2); // second attempt for more
+      const fallbackWeapons = ['missile', 'nuke-sm', 'roller-s'];
+      buyFromList(fallbackWeapons, 1);
+      if (player.hp < 60 && Math.random() < 0.5) {
+        tryBuy('shield', 1);
+        if (!player.inventory['shield']) tryBuy('one-hit-wonder', 1);
+      }
+
+    } else if (aiType === 'recruit') {
+      // Semi-random, weighted toward cheaper items; shield ~25% regardless of HP
+      const cheapWeapons = ['missile', 'roller-s', 'bounce-round', 'tracer',
+                            'napalm-s', 'dirt-ball-s', 'sweeper-s'];
+      for (let i = 0; i < 4; i++) buyFromList(cheapWeapons, 2);
+      if (Math.random() < 0.25) {
+        tryBuy('one-hit-wonder', 1);
+        if (!player.inventory['one-hit-wonder']) tryBuy('shield', 1);
+      }
+
+    } else if (aiType === 'wildcard') {
+      // 50% chance shops like Ricochet, 50% like Grunt; shield ~40% if HP < 55
+      if (Math.random() < 0.5) {
+        tryBuy('bounce-round', 3);
+        const ricWeapons = ['missile', 'nuke-sm', 'roller-s'];
+        buyFromList(ricWeapons, 1);
+      } else {
+        const directWeapons = ['missile', 'nuke-sm', 'roller-m', 'mirv-3-light', 'napalm-s'];
+        for (let i = 0; i < 3; i++) buyFromList(directWeapons, 2);
+      }
+      if (player.hp < 55 && Math.random() < 0.4) {
+        tryBuy('shield', 1);
+        if (!player.inventory['shield']) tryBuy('one-hit-wonder', 1);
+      }
+
+    } else if (aiType === 'berserker') {
+      // Spends everything on cheap/plentiful weapons; NEVER buys shields; no bounce
+      const cheapWeapons = ['missile', 'roller-s', 'napalm-s', 'dirt-ball-s', 'tracer'];
+      // Keep buying until budget is exhausted (capped at 20 iterations for safety)
+      for (let i = 0; i < 20 && spent < budget; i++) {
+        buyFromList(cheapWeapons, 3);
+      }
+      // No shields for Berserker — deliberate
+
+    } else if (aiType === 'wrecker') {
+      // ~30% of budget on terrain weapons, 70% on direct damage; shield if HP < 45 (50%)
+      const terrainBudget = Math.floor(budget * 0.3);
+
+      const terrainWeapons = ['dirt-ball-s', 'dirt-ball-l', 'mud-bomb-s', 'digger-1', 'digger-2'];
+      const savedBudget = budget;
+      budget = terrainBudget; // temporarily cap budget for terrain phase
+      for (let i = 0; i < 3; i++) buyFromList(terrainWeapons, 2);
+      budget = savedBudget; // restore
+
+      const directWeapons = ['missile', 'nuke-sm', 'roller-m', 'roller-s', 'mirv-3-light'];
+      for (let i = 0; i < 3; i++) buyFromList(directWeapons, 2);
+
+      if (player.hp < 45 && Math.random() < 0.5) {
+        tryBuy('shield', 1);
+        if (!player.inventory['shield']) tryBuy('one-hit-wonder', 1);
+      }
+
+    } else if (aiType === 'marksman') {
+      // Quality over quantity: missiles, nukes; very occasional FSC; shield if HP < 40 (70%)
+      const qualityWeapons = ['missile', 'nuke-sm', 'nuke', 'mirv-3-light', 'mirv-3-heavy'];
+      for (let i = 0; i < 2; i++) buyFromList(qualityWeapons, 1);
+      // Very occasional FSC (~15% chance)
+      if (Math.random() < 0.15) tryBuy('fsc-spotter', 1);
+      if (player.hp < 40 && Math.random() < 0.7) {
+        tryBuy('shield-2', 1);
+        if (!player.inventory['shield-2']) tryBuy('shield', 1);
+      }
+
+    } else {
+      // Fallback: original simple logic (respects #337 toggles)
+      const list = Weapons.shopList().filter(w => {
+        if (w.utility) return player.canBuyEquipment !== false; // #337
+        return player.canBuyWeapons !== false; // #337
+      }).filter(w => w.cost <= budget);
+      list.sort((a, b) => b.cost - a.cost);
+      for (const w of list) {
+        if (spent + w.cost > budget) continue;
+        if (Shop.buy(player, w.id)) spent += w.cost;
+      }
     }
   }
 
@@ -4533,6 +4675,24 @@ import {
         Shop.consume(player, 'repair-kit');
         document.getElementById('player-health').textContent = `Health: ${player.hp}`;
         updatePowerCap(player);
+      }
+    }
+
+    // AI shield deployment (#340): deploy a shield if personality logic says so
+    if (AI.shouldDeployShield(player)) {
+      const shieldPriority = ['shield-2', 'shield', 'one-hit-wonder'];
+      for (const shieldId of shieldPriority) {
+        if (player.inventory[shieldId] > 0) {
+          const tank = player.tankRoster[player.activeTankIdx];
+          if (tank) {
+            tank.activeShieldId = shieldId;
+            tank.shieldStrength = 100;
+            tank.shield = 100;
+            playSound('shield-up', shieldId);
+            Shop.consume(player, shieldId);
+          }
+          break;
+        }
       }
     }
 

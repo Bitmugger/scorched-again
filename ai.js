@@ -343,6 +343,55 @@ export function nearestObstacleX(state, player, firingAngleDeg) {
     return solveWithNoise(state, player, target, noisePos, noiseWind, mem.weaponId);
   }
 
+  // ── Shield deployment logic ────────────────────────────────────────────────
+  // Returns true if the AI should deploy a shield before firing this turn.
+  // The caller is responsible for checking inventory and performing the deployment.
+export function shouldDeployShield(player) {
+    const aiType = player.aiType || 'recruit';
+
+    // Berserker never deploys shields
+    if (aiType === 'berserker') return false;
+
+    // Need a shield item in inventory
+    const shieldIds = ['shield', 'shield-2', 'one-hit-wonder'];
+    const hasShield = shieldIds.some(id => player.inventory && player.inventory[id] > 0);
+    if (!hasShield) return false;
+
+    // Check if a shield is already active on the current tank
+    const activeTank = player.tankRoster && player.tankRoster[player.activeTankIdx];
+    if (activeTank && activeTank.activeShieldId && activeTank.shieldStrength > 0) return false;
+
+    const hp = player.hp;
+
+    // Recruit: flat 30% regardless of HP
+    if (aiType === 'recruit') return Math.random() < 0.30;
+
+    // HP-based probability table
+    let chance;
+    if (hp >= 75)      chance = 0.10;
+    else if (hp >= 50) chance = 0.30;
+    else if (hp >= 25) chance = 0.60;
+    else               chance = 0.85;
+
+    // Per-personality modifiers
+    if (aiType === 'marksman') {
+      // Shields up early — higher chance at all HP levels
+      chance = Math.min(1.0, chance + 0.15);
+    } else if (aiType === 'grunt') {
+      // Shields when things get rough — no modifier beyond table
+    } else if (aiType === 'ricochet') {
+      // Moderate shield tendency — slight boost
+      chance = Math.min(1.0, chance + 0.05);
+    } else if (aiType === 'wildcard') {
+      // Slightly reduced tendency
+      chance = Math.max(0, chance - 0.05);
+    } else if (aiType === 'wrecker') {
+      // Shields up when things are serious — no modifier
+    }
+
+    return Math.random() < chance;
+  }
+
   // ── Public API ─────────────────────────────────────────────────────────────
 export const ARCHETYPES = {
     grunt:      { label: 'Grunt',           fn: grunt },
