@@ -847,7 +847,7 @@ function drawAlienShip(b) {
     G.ctx.moveTo(ox, oy); G.ctx.lineTo(rx, ry);
     G.ctx.stroke();
 
-    // Bright center beam
+    // Bright centre beam
     const cgrad = G.ctx.createLinearGradient(ox, oy, ex, ey);
     cgrad.addColorStop(0,   'rgba(200,255,200,0.9)');
     cgrad.addColorStop(1,   'rgba(80,255,80,0.2)');

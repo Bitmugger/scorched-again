@@ -483,7 +483,7 @@ function updateBalloons() {
         // Random angle -15..+15 degrees from vertical (downward)
         const angleDeg = Math.random() * 30 - 15;
         b.laserAngleDeg = angleDeg;
-        // Trace center beam to terrain contact
+        // Trace centre beam to terrain contact
         const sinA = Math.sin(angleDeg * Math.PI / 180);
         const cosA = Math.cos(angleDeg * Math.PI / 180);
         let tx = b.x, ty = b.y + 6;
