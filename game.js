@@ -3386,7 +3386,7 @@ import {
     ctx.fillStyle = '#7a5030';
     ctx.fillRect(0, groundY, W, 3);
 
-    // Tank — draw at horizontal center, sitting on ground
+    // Tank — draw at horizontal centre, sitting on ground
     const sprite = TANK_SPRITES.tank1;
     const s = Math.min(2.5, W / 100);
     const tx = Math.round(W / 2);
@@ -3468,7 +3468,7 @@ import {
       item.disabled = isUsed;
       item.title = name;
       item.dataset.hex = hex;
-      item.innerHTML = `<span class="cp-swatch-color" style="background:${hex}"></span><span class="cp-swatch-name">${name}</span>`;
+      item.innerHTML = `<span class="cp-swatch-colour" style="background:${hex}"></span><span class="cp-swatch-name">${name}</span>`;
       item.addEventListener('click', () => {
         if (isUsed) return;
         selectedHex = hex;
