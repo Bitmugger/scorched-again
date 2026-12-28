@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scorched Again</title>
-  <link rel="stylesheet" href="style.css?v=60">
+  <link rel="stylesheet" href="style.css?v=61">
   <!-- importmap: versioning all ES modules so cache is busted with the game version -->
   <script type="importmap">
   {
@@ -13,7 +13,7 @@
       "./animations.js":  "./animations.js?v=85",
       "./demo.js":        "./demo.js?v=81",
       "./entities.js":    "./entities.js?v=87",
-      "./game.js":        "./game.js?v=132",
+      "./game.js":        "./game.js?v=133",
       "./physics.js":     "./physics.js?v=81",
       "./renderer.js":    "./renderer.js?v=95",
       "./shop.js":        "./shop.js?v=80",
@@ -430,7 +430,6 @@
           <button id="start-btn">Start Game</button>
           <button id="load-game-btn">Load Game</button>
           <button id="help-btn">Help</button>
-          <button id="fullscreen-btn">Enter Fullscreen</button>
         </div>
         <div id="save-list" class="hidden"></div>
       </div>
@@ -554,6 +553,8 @@
         </div>
       </div>
     </div>
+    <!-- Fullscreen icon button — lower-right of start screen (#408) -->
+    <button id="fullscreen-btn" aria-label="Enter fullscreen" data-tooltip="Enter fullscreen"></button>
   </div>
 
   <!-- Save Environment Preset modal (#126) -->
