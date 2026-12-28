@@ -3965,16 +3965,11 @@ import {
 
     var cashEl = document.createElement('span');
     cashEl.className = 'tp-stat tp-stat-lg';
-    cashEl.textContent = '$' + p.cash.toLocaleString();
-
-    var ptsEl = document.createElement('span');
-    ptsEl.className = 'tp-stat tp-stat-lg';
-    ptsEl.textContent = p.score + ' pts';
+    cashEl.textContent = 'Cash $' + p.cash.toLocaleString();
 
     tile.appendChild(nameEl);
     tile.appendChild(iconsEl);
     tile.appendChild(cashEl);
-    tile.appendChild(ptsEl);
     centre.appendChild(tile);
   }
 
