@@ -167,7 +167,14 @@ function applySettings() {
   // Apply player type changes
   document.getElementById('settings-player-rows').querySelectorAll('select').forEach(sel => {
     const i = parseInt(sel.dataset.playerIdx, 10);
-    G.players[i].aiType = sel.value !== 'human' ? sel.value : null;
+    const newType = sel.value;
+    G.players[i].aiType = newType !== 'human' ? newType : null;
+    // Sync buy permissions on mid-battle type switch (#417)
+    if (newType === 'human') {
+      G.players[i].canBuyWeapons   = true;
+      G.players[i].canBuyEquipment = true;
+    }
+    // AI → keep existing canBuyWeapons/canBuyEquipment values (set from playerDefs at game start)
   });
 
   // Apply wind changes
