@@ -87,49 +87,66 @@ body {
 }
 .dev-menu-btn:hover { background: #333; border-color: #1a5fd4; color: #fff; }
 
-/* Launch Craft popup dialog (#384) */
-#dev-launch-dialog {
-  position: fixed;
-  top: 48px;
-  right: 8px;
-  z-index: 9001;
-  background: rgba(0,0,0,0.92);
-  border: 1px solid #1a5fd4;
-  border-radius: 6px;
-  padding: 12px 14px;
-  min-width: 200px;
-  font-family: monospace;
-  color: #ddd;
-}
-#dev-launch-dialog.hidden { display: none; }
-.dev-launch-dialog-title { font-size: 11px; color: #1a5fd4; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 10px; }
-.dev-launch-dialog-footer { display: flex; gap: 8px; margin-top: 4px; }
-.dev-launch-dialog-footer .dev-menu-btn { flex: 1; margin-bottom: 0; }
-.dev-launch-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; font-size: 13px; color: #ccc; }
-.dev-launch-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
-.dev-launch-select {
-  display: block; width: 100%; margin-bottom: 8px; padding: 5px 8px;
-  background: #222; border: 1px solid #444; border-radius: 4px;
-  color: #eee; font-family: monospace; font-size: 13px; cursor: pointer;
-}
-.dev-launch-banner { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #ccc; margin-bottom: 8px; cursor: pointer; }
-.dev-launch-banner.hidden { display: none; }
-
-/* Review Images — unified tabbed dialog (#388) */
-#dev-review-images {
+/* ── Shared dev modal pattern (#391) ───────────────────────────────────────
+   Backdrop + centered dialog box used by all dev dialogs.
+   .dev-dialog:  the dialog box itself (centered over backdrop)
+   Header: title row; Content: scrollable body; Footer: action buttons right  */
+#dev-modal-backdrop {
   position: fixed;
   inset: 0;
+  z-index: 9050;
+  background: rgba(0,0,0,0.65);
+}
+#dev-modal-backdrop.hidden { display: none; }
+
+.dev-dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
   z-index: 9100;
-  background: rgba(0,0,0,0.92);
-  overflow-y: auto;
-  padding: 24px;
+  background: #111;
+  border: 1px solid #1a5fd4;
+  border-radius: 8px;
   font-family: monospace;
   color: #eee;
+  display: flex;
+  flex-direction: column;
+  max-height: 85vh;
+  min-width: 300px;
+  max-width: 90vw;
 }
-#dev-review-images.hidden { display: none; }
-.dev-review-header { display: flex; align-items: baseline; gap: 24px; margin-bottom: 20px; flex-wrap: wrap; }
-.dev-review-title { font-size: 18px; color: #1a5fd4; }
-.dev-review-tabs { display: flex; gap: 6px; }
+.dev-dialog.hidden { display: none; }
+
+.dev-dialog-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px 18px 10px;
+  border-bottom: 1px solid #333;
+  flex-shrink: 0;
+}
+.dev-dialog-title { font-size: 15px; font-weight: bold; color: #1a5fd4; letter-spacing: 0.05em; }
+
+.dev-dialog-content {
+  overflow-y: auto;
+  padding: 16px 18px;
+  flex: 1 1 auto;
+}
+
+.dev-dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 18px 14px;
+  border-top: 1px solid #333;
+  flex-shrink: 0;
+}
+.dev-dialog-footer .dev-menu-btn { width: auto; margin-bottom: 0; }
+
+/* Review Images tabs (inside dialog header) */
+.dev-review-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .dev-review-tab {
   padding: 4px 14px; font-family: monospace; font-size: 13px;
   background: #222; border: 1px solid #444; border-radius: 4px;
@@ -137,9 +154,23 @@ body {
 }
 .dev-review-tab:hover { border-color: #1a5fd4; color: #eee; }
 .dev-review-tab.active { background: #1a5fd4; border-color: #1a5fd4; color: #fff; }
+
+/* Review Images — wide dialog so sprites have room */
+#dev-review-images { min-width: min(860px, 92vw); }
+
 .dev-review-sprite-row { display: flex; align-items: flex-end; gap: 32px; margin-bottom: 32px; flex-wrap: wrap; }
 .dev-review-sprite-label { font-size: 11px; color: #888; text-align: center; margin-top: 6px; }
-.dev-review-footer { display: flex; justify-content: flex-end; margin-top: 32px; padding-top: 16px; border-top: 1px solid #333; }
+
+/* Launch Craft content */
+.dev-launch-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; font-size: 13px; color: #ccc; }
+.dev-launch-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.dev-launch-select {
+  display: block; width: 100%; margin-bottom: 8px; padding: 5px 8px;
+  background: #222; border: 1px solid #444; border-radius: 4px;
+  color: #eee; font-family: monospace; font-size: 13px; cursor: pointer;
+}
+.dev-launch-banner { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #ccc; cursor: pointer; }
+.dev-launch-banner.hidden { display: none; }
 .top-player-tile { display: flex; align-items: center; gap: 8px; padding: 5px 12px; font-size: 1em; border: 1px solid transparent; border-radius: 4px; }
 .top-player-tile.active-player { border-color: var(--accent); }
 .tp-name { font-weight: bold; font-size: 16px; }
