@@ -1957,6 +1957,17 @@ import {
       }, 450);
     });
 
+    // Advanced Settings tabs (#410)
+    document.querySelectorAll('.adv-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.advTab;
+        document.querySelectorAll('.adv-tab').forEach(b => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('.adv-tab-panel').forEach(p => {
+          p.classList.toggle('hidden', p.id !== `adv-tab-${tab}`);
+        });
+      });
+    });
+
     // Settings summary panel (#336): update on any advanced-settings change
     document.getElementById('advanced-opts')?.addEventListener('change', updateSettingsSummary);
     updateSettingsSummary();
