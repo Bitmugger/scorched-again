@@ -1746,8 +1746,9 @@ import {
       handle.addEventListener('mousedown', e => {
         e.preventDefault();
         const rect = el.getBoundingClientRect();
-        // Switch from right-anchored CSS to explicit left/top so dragging works
-        el.style.right = 'auto';
+        // Switch from any CSS positioning to explicit left/top so dragging works
+        el.style.right     = 'auto';
+        el.style.transform = 'none';
         el.style.left  = rect.left + 'px';
         el.style.top   = rect.top  + 'px';
         ox = e.clientX - rect.left;
@@ -1824,6 +1825,15 @@ import {
       if (!devMenu.classList.contains('hidden')) {
         document.getElementById('dev-resolution').textContent =
           `${window.innerWidth} × ${window.innerHeight}`;
+        // On first open, position centred-X and in the bottom third (#397)
+        if (!devMenu.dataset.positioned) {
+          devMenu.dataset.positioned = '1';
+          devMenu.style.right     = 'auto';
+          devMenu.style.transform = 'none';
+          const mw = devMenu.offsetWidth;
+          devMenu.style.left = Math.round((window.innerWidth - mw) / 2) + 'px';
+          devMenu.style.top  = Math.round(window.innerHeight * 0.68) + 'px';
+        }
       }
     });
 
