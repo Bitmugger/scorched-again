@@ -85,8 +85,24 @@ body {
 }
 .dev-menu-btn:hover { background: #333; border-color: #1a5fd4; color: #fff; }
 
-.dev-launch-section { margin-top: 10px; border-top: 1px solid #333; padding-top: 8px; }
-.dev-launch-title { font-size: 11px; color: #1a5fd4; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 8px; }
+/* Launch Craft popup dialog (#384) */
+#dev-launch-dialog {
+  position: fixed;
+  top: 48px;
+  right: 8px;
+  z-index: 9001;
+  background: rgba(0,0,0,0.92);
+  border: 1px solid #1a5fd4;
+  border-radius: 6px;
+  padding: 12px 14px;
+  min-width: 200px;
+  font-family: monospace;
+  color: #ddd;
+}
+#dev-launch-dialog.hidden { display: none; }
+.dev-launch-dialog-title { font-size: 11px; color: #1a5fd4; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 10px; }
+.dev-launch-dialog-footer { display: flex; gap: 8px; margin-top: 4px; }
+.dev-launch-dialog-footer .dev-menu-btn { flex: 1; margin-bottom: 0; }
 .dev-launch-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; font-size: 13px; color: #ccc; }
 .dev-launch-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .dev-launch-select {
