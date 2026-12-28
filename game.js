@@ -55,6 +55,9 @@ import {
   spawnCraftNow,
   updateBalloons, updateDropCrates,
   makeParticle, initParticles, updateParticles,
+  updateDestroyedHulls, decayDestroyedHulls,
+  updateSupplyCrates, decaySupplyCrates,
+  updateLootBoxes, decayLootBoxes,
 } from './entities.js';
 import {
   openSettingsPanel, applySettings, executeSurrender,
@@ -157,6 +160,58 @@ import {
         spawnDamageNumber(tank.x, tank.y - 20, actualDmg, isSelf);
       }
       if (tank.hp <= 0) {
+        // ── Spawn Destroyed Tank Hull if overkill is small (#369) ──────────
+        // hp is still negative at this point (before clamping to 0)
+        if (Math.abs(tank.hp) < 20) {
+          if (!G.destroyedHulls) G.destroyedHulls = [];
+          G.destroyedHulls.push({
+            x: tank.x,
+            y: tank.y,
+            hp: 10,
+            maxHp: 10,
+            decayPerRound: 2.0,
+            detonateCondition: 'HP',
+            spriteId: p.tankSpriteId,
+            colour: '#444444',
+          });
+        }
+        // ── Loot Box: 5% chance on tank death (#371) ──────────────────────
+        if (Math.random() < 0.05) {
+          const eligible = Object.entries(p.inventory || {}).filter(([id, count]) => {
+            if (count <= 0) return false;
+            const w = Weapons.get(id);
+            return w && !w.infinite && !w.unlimited;
+          });
+          if (eligible.length > 0) {
+            const [chosenId] = eligible[Math.floor(Math.random() * eligible.length)];
+            p.inventory[chosenId]--;
+            if (p.inventory[chosenId] <= 0) delete p.inventory[chosenId];
+            const overkill = tank.hp; // negative value
+            let lootVx, lootVy;
+            if (overkill >= -19) {
+              lootVx = 0;
+              lootVy = -15;
+            } else {
+              lootVx = (Math.random() - 0.5) * 20;
+              lootVy = -(40 + Math.random() * 20);
+            }
+            if (!G.lootBoxes) G.lootBoxes = [];
+            G.lootBoxes.push({
+              x: tank.x,
+              y: tank.y - 10,
+              vx: lootVx,
+              vy: lootVy,
+              hp: 8,
+              maxHp: 8,
+              decayPerRound: 2.0,
+              weapon: chosenId,
+              hasParachute: true,
+              chuteDeploy: false,
+              landed: false,
+              collected: false,
+            });
+          }
+        }
         tank.hp = 0;
         tank.alive = false;
         const isSelfKill = shooter && shooter.id === p.id;
@@ -212,6 +267,21 @@ import {
         });
       }
     });
+
+    // ── Mine splash damage (#369) ──────────────────────────────────────────
+    // Reduce nearby mine hp by their splash damage amount; silently remove if depleted
+    if (G.activeMines && G.activeMines.length > 0) {
+      const PX_PER_M2 = G.canvas.width / 1000;
+      G.activeMines = G.activeMines.filter(function(mine) {
+        const dist = Math.hypot(mine.x - cx, mine.y - cy);
+        const dmg = Weapons.damageAt(weapon, dist / PX_PER_M2);
+        if (dmg > 0) {
+          mine.hp = (mine.hp ?? mine.roundsLeft ?? 1) - dmg;
+          if (mine.hp <= 0) return false; // silent removal
+        }
+        return true;
+      });
+    }
   }
 
   // Snap all living tanks to terrain after explosions
@@ -223,6 +293,26 @@ import {
       // Tanks below the surface (tank.y > groundY) are buried; leave them in place.
       if (tank.y < groundY) tank.y = groundY;
     });
+    // Also snap destroyed tank hulls to terrain (#369)
+    if (G.destroyedHulls) {
+      G.destroyedHulls.forEach(dth => {
+        dth.y = Terrain.groundAt(dth.x);
+      });
+    }
+    // Also snap supply crates to terrain (#369)
+    if (G.supplyCrates) {
+      G.supplyCrates.forEach(sc => {
+        const gy = Terrain.groundAt(sc.x);
+        if (sc.landed && sc.y < gy) sc.y = gy;
+      });
+    }
+    // Also snap loot boxes to terrain (#371)
+    if (G.lootBoxes) {
+      G.lootBoxes.forEach(lb => {
+        const gy = Terrain.groundAt(lb.x);
+        if (lb.landed && lb.y < gy) lb.y = gy;
+      });
+    }
   }
 
   // (state variables removed — now live in G)
@@ -2036,16 +2126,20 @@ import {
       updateClouds();
       updateBalloons();
       updateDropCrates();
-      // Process ordnance hits queued by entities.js (#343)
+      updateDestroyedHulls();
+      updateSupplyCrates();
+      updateLootBoxes();
+      // Process ordnance hits queued by entities.js (#343, extended #369)
       if (G.pendingOrdnanceHits && G.pendingOrdnanceHits.length) {
         const hits = G.pendingOrdnanceHits.splice(0);
-        const ordnanceWeapon = Weapons.get('baby-missile');
-        if (ordnanceWeapon) {
-          const PX_PER_M = G.canvas.width / 1000;
-          const radiusPx = ordnanceWeapon.radius * PX_PER_M;
-          for (const { x, y } of hits) {
-            applySplashDamage(x, y, ordnanceWeapon, null);
-            Terrain.carve(x, y, radiusPx);
+        for (const hit of hits) {
+          const weaponId = hit.weaponId || 'baby-missile';
+          const ordnanceWeapon = Weapons.get(weaponId) || Weapons.get('baby-missile');
+          if (ordnanceWeapon) {
+            const PX_PER_M = G.canvas.width / 1000;
+            const radiusPx = ordnanceWeapon.radius * PX_PER_M;
+            applySplashDamage(hit.x, hit.y, ordnanceWeapon, null);
+            Terrain.carve(hit.x, hit.y, radiusPx);
             snapTanksToTerrain();
             playSound('explosion');
           }
@@ -2876,6 +2970,10 @@ import {
     G.wind = randomInitialWind();
     G.killedThisRound = [];
     G.activeMines     = [];
+    // Decay persistent battlefield entities at round start (#369)
+    decayDestroyedHulls();
+    decaySupplyCrates();
+    decayLootBoxes();
     // Progressive (rounds): update kill reward each round
     if (G.rewardMode === 'progressive-rounds') {
       G.killReward = Math.min(1000 + (G.round - 1) * 100, 5000);
@@ -3993,17 +4091,11 @@ import {
 
   function decrementMineLifespans() {
     if (!G.activeMines || G.activeMines.length === 0) return;
-    var expired = [];
+    // Decrement hp by decayPerRound; remove silently when hp reaches 0 (no explosion)
     G.activeMines = G.activeMines.filter(function(mine) {
-      mine.roundsLeft--;
-      if (mine.roundsLeft <= 0) {
-        expired.push(mine);
-        return false;
-      }
-      return true;
-    });
-    expired.forEach(function(mine) {
-      detonateMine(mine);
+      mine.hp = (mine.hp ?? mine.roundsLeft) - (mine.decayPerRound ?? 1.0);
+      mine.roundsLeft = Math.max(0, (mine.roundsLeft || 0) - 1); // keep legacy field in sync
+      return mine.hp > 0;
     });
   }
 

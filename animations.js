@@ -65,6 +65,7 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
     x: px0, y: py0, angleDeg, power,
     wind: G.wind, gravity: G.gravity,
     canvasWidth: G.canvas.width, canvasHeight: G.canvas.height,
+    options: { density: weapon?.density ?? 1.0 },
     onStep(px, py, vx_ms, vy_ms) {
       stepCount++;
 
@@ -1657,6 +1658,7 @@ function animateMineFieldSplit(shooter, weapon, apexX, apexY, parentVx) {
         } else {
           // Embed mine at terrain surface
           var gY = Terrain.groundAt(landX);
+          const mineMaxHp = weapon.mineType === 'heavy' ? 10 : 5;
           G.activeMines.push({
             x: landX,
             y: gY,
@@ -1664,6 +1666,9 @@ function animateMineFieldSplit(shooter, weapon, apexX, apexY, parentVx) {
             mineDamage: weapon.mineDamage,
             mineRadius: weapon.mineRadius,
             roundsLeft: weapon.mineLifespan,
+            hp: mineMaxHp,
+            maxHp: mineMaxHp,
+            decayPerRound: 1.0,
             owner: G.activeIdx
           });
         }
@@ -1684,14 +1689,39 @@ function animateMineFieldSplit(shooter, weapon, apexX, apexY, parentVx) {
   }
   requestAnimationFrame(subFrame);
 }
+// Return effective ground height at x, raised by nearby solid battlefield objects
+// (DTH, supply crates, loot boxes) so napalm/mud flow around them (#369/#371).
+function _effectiveGroundAt(x) {
+  let gy = Terrain.groundAt(x);
+  // Check destroyed hulls
+  if (G.destroyedHulls) {
+    for (const dth of G.destroyedHulls) {
+      if (Math.abs(dth.x - x) < 18) gy = Math.min(gy, dth.y - 12);
+    }
+  }
+  // Check supply crates
+  if (G.supplyCrates) {
+    for (const sc of G.supplyCrates) {
+      if (sc.landed && !sc.collected && Math.abs(sc.x - x) < 10) gy = Math.min(gy, sc.y - 12);
+    }
+  }
+  // Check loot boxes
+  if (G.lootBoxes) {
+    for (const lb of G.lootBoxes) {
+      if (lb.landed && !lb.collected && Math.abs(lb.x - x) < 10) gy = Math.min(gy, lb.y - 12);
+    }
+  }
+  return gy;
+}
+
 // One pass of the liquid-flow algorithm. Returns the max flow this pass.
 function liquidFlowStep(liquid) {
   let maxFlow = 0;
   for (let x = 0; x < G.canvas.width; x++) {
     if (liquid[x] <= 0) continue;
-    const surfC = Terrain.groundAt(x) - liquid[x];
+    const surfC = _effectiveGroundAt(x) - liquid[x];
     if (x > 0) {
-      const surfL = Terrain.groundAt(x - 1) - liquid[x - 1];
+      const surfL = _effectiveGroundAt(x - 1) - liquid[x - 1];
       if (surfL > surfC) {
         const flow = Math.min(liquid[x], (surfL - surfC) / 2);
         liquid[x] -= flow;
@@ -1700,7 +1730,7 @@ function liquidFlowStep(liquid) {
       }
     }
     if (x < G.canvas.width - 1) {
-      const surfR = Terrain.groundAt(x + 1) - liquid[x + 1];
+      const surfR = _effectiveGroundAt(x + 1) - liquid[x + 1];
       if (surfR > surfC) {
         const flow = Math.min(liquid[x], (surfR - surfC) / 2);
         liquid[x] -= flow;

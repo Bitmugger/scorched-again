@@ -592,30 +592,168 @@ function updateDropCrates() {
       const gy = Terrain.groundAt(c.x);
       if (c.y >= gy - 4) {
         c.landed = true;
-        const weapon = c.weapon;
-        if (weapon && G.players) {
-          const living = G.players.filter(p => p.alive);
-          if (living.length) {
-            // Award to nearest living tank
-            let nearest = living[0];
-            let minDist = Math.abs(nearest.x - c.x);
-            for (const p of living) {
-              const d = Math.abs(p.x - c.x);
-              if (d < minDist) { minDist = d; nearest = p; }
-            }
-            nearest.equip = nearest.equip || {};
-            nearest.equip[weapon] = (nearest.equip[weapon] || 0) + 1;
-            const wName = (Weapons.get(weapon) || {}).name || weapon;
+        // Instead of granting immediately, place a supply crate on the terrain (#369)
+        if (!G.supplyCrates) G.supplyCrates = [];
+        G.supplyCrates.push({
+          x: c.x,
+          y: gy,
+          hp: 10,
+          maxHp: 10,
+          decayPerRound: 3.0,
+          weapon: c.weapon,
+          hasParachute: true,
+          chuteDeploy: true,  // already deployed — it just landed
+          vy: 0,
+          landed: true,
+          collected: false,
+        });
+      }
+    }
+  }
+  G.dropCrates = G.dropCrates.filter(c => !c.landed);
+}
+
+// ── Destroyed Tank Hulls per-frame update (#369) ─────────────────────────────
+// Called each frame from the game loop. Snaps hulls to terrain.
+// Round-start decay is handled separately via decayDestroyedHulls() called from startRound.
+function updateDestroyedHulls() {
+  if (!G.destroyedHulls || !G.destroyedHulls.length) return;
+  G.destroyedHulls.forEach(dth => {
+    dth.y = Terrain.groundAt(dth.x);
+  });
+}
+
+// Called at round start to apply HP decay and queue detonations for spent hulls.
+function decayDestroyedHulls() {
+  if (!G.destroyedHulls || !G.destroyedHulls.length) return;
+  G.destroyedHulls = G.destroyedHulls.filter(dth => {
+    dth.hp -= dth.decayPerRound;
+    if (dth.hp <= 0) {
+      // Queue sabot explosion before removal
+      if (!G.pendingOrdnanceHits) G.pendingOrdnanceHits = [];
+      // 'sabot' is not a registry ID — the weapon is registered as 'baby-missile' (Sabot Tank Round)
+      G.pendingOrdnanceHits.push({ x: dth.x, y: dth.y, weaponId: 'baby-missile' });
+      return false;
+    }
+    return true;
+  });
+}
+
+// ── Supply Crates per-frame update (#369) ─────────────────────────────────────
+// Handles gravity/fall for airborne supply crates and proximity grant to tanks.
+function updateSupplyCrates() {
+  if (!G.supplyCrates || !G.supplyCrates.length) return;
+  for (const crate of G.supplyCrates) {
+    if (crate.collected || crate.landed) continue;
+    // Deploy parachute when falling (vy >= 0)
+    if (!crate.chuteDeploy && crate.vy >= 0) crate.chuteDeploy = true;
+    // Apply gravity
+    crate.vy += crate.chuteDeploy ? 0.18 : 0.45;
+    crate.vy = Math.min(crate.vy, crate.chuteDeploy ? 2.8 : 999);
+    crate.y += crate.vy;
+    // Land check
+    const gy = Terrain.groundAt(crate.x);
+    if (crate.y >= gy) {
+      crate.y = gy;
+      crate.vy = 0;
+      crate.landed = true;
+    }
+  }
+  // Proximity check: grant to any living tank within 18px
+  if (G.players) {
+    supplyLoop: for (const crate of G.supplyCrates) {
+      if (crate.collected || !crate.weapon) continue;
+      for (const p of G.players) {
+        if (!p.alive) continue;
+        const roster = p.tankRoster || [p];
+        for (const tank of roster) {
+          if (!tank || tank.hp <= 0 || !tank.alive) continue;
+          if (Math.hypot(tank.x - crate.x, tank.y - crate.y) < 18) {
+            p.inventory = p.inventory || {};
+            p.inventory[crate.weapon] = (p.inventory[crate.weapon] || 0) + 1;
+            const wName = (Weapons.get(crate.weapon) || {}).name || crate.weapon;
             G.floatingMessages.push({
-              text: `${nearest.name} gets ${wName}!`,
-              x: c.x, y: gy - 20, age: 0, maxAge: 150, colour: '#ffd700',
+              text: `${p.name} picks up ${wName}!`,
+              x: crate.x, y: crate.y - 20, age: 0, maxAge: 120, colour: '#ffd700',
             });
+            crate.collected = true;
+            continue supplyLoop;
           }
         }
       }
     }
   }
-  G.dropCrates = G.dropCrates.filter(c => !c.landed);
+  G.supplyCrates = G.supplyCrates.filter(c => !c.collected);
+}
+
+// Called at round start to decay supply crate hp
+function decaySupplyCrates() {
+  if (!G.supplyCrates || !G.supplyCrates.length) return;
+  G.supplyCrates = G.supplyCrates.filter(crate => {
+    crate.hp -= crate.decayPerRound;
+    return crate.hp > 0;
+  });
+}
+
+// ── Loot Boxes per-frame update (#371) ───────────────────────────────────────
+function updateLootBoxes() {
+  if (!G.lootBoxes || !G.lootBoxes.length) return;
+  const PX_PER_M = G.canvas ? G.canvas.width / 1000 : 1;
+  for (const box of G.lootBoxes) {
+    if (box.collected || box.landed) continue;
+    // Deploy parachute on descent
+    if (!box.chuteDeploy && box.vy >= 0) box.chuteDeploy = true;
+    // Apply gravity
+    box.vy += box.chuteDeploy ? 0.18 : 0.45;
+    box.vy = Math.min(box.vy, box.chuteDeploy ? 2.8 : 999);
+    // Apply wind drift
+    box.vx = (box.vx || 0) + (G.wind || 0) * 0.0003 * PX_PER_M;
+    box.x += box.vx;
+    box.y += box.vy;
+    // Land check
+    const gy = Terrain.groundAt(box.x);
+    if (box.y >= gy) {
+      box.y = gy;
+      box.vy = 0;
+      box.vx = 0;
+      box.chuteDeploy = true;
+      box.landed = true;
+    }
+  }
+  // Proximity check: grant to any living tank within 16px
+  if (G.players) {
+    lootLoop: for (const box of G.lootBoxes) {
+      if (box.collected || !box.weapon) continue;
+      for (const p of G.players) {
+        if (!p.alive) continue;
+        const roster = p.tankRoster || [p];
+        for (const tank of roster) {
+          if (!tank || tank.hp <= 0 || !tank.alive) continue;
+          if (Math.hypot(tank.x - box.x, tank.y - box.y) < 16) {
+            p.inventory = p.inventory || {};
+            p.inventory[box.weapon] = (p.inventory[box.weapon] || 0) + 1;
+            const wName = (Weapons.get(box.weapon) || {}).name || box.weapon;
+            G.floatingMessages.push({
+              text: `${p.name} loots ${wName}!`,
+              x: box.x, y: box.y - 20, age: 0, maxAge: 120, colour: '#c8a800',
+            });
+            box.collected = true;
+            continue lootLoop;
+          }
+        }
+      }
+    }
+  }
+  G.lootBoxes = G.lootBoxes.filter(b => !b.collected);
+}
+
+// Called at round start to decay loot box hp
+function decayLootBoxes() {
+  if (!G.lootBoxes || !G.lootBoxes.length) return;
+  G.lootBoxes = G.lootBoxes.filter(box => {
+    box.hp -= box.decayPerRound;
+    return box.hp > 0;
+  });
 }
 
 function initParticles() {
@@ -710,4 +848,10 @@ export {
   makeParticle,
   initParticles,
   updateParticles,
+  updateDestroyedHulls,
+  decayDestroyedHulls,
+  updateSupplyCrates,
+  decaySupplyCrates,
+  updateLootBoxes,
+  decayLootBoxes,
 };

@@ -132,4 +132,13 @@ export const G = {
 
   // ── Ordnance explosions queued by entities.js for game.js to process (#343) ──
   pendingOrdnanceHits: [],
+
+  // ── Destroyed Tank Hulls (#369) ──
+  destroyedHulls: [],
+
+  // ── Landed supply crates (#369) ──
+  supplyCrates: [],
+
+  // ── Loot boxes dropped from dead tanks (#371) ──
+  lootBoxes: [],
 };
