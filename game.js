@@ -1731,6 +1731,7 @@ import {
       <div class="dev-menu-info" id="dev-resolution"></div>
       <button class="dev-menu-btn" id="dev-review-images-btn">Review Images</button>
       <button class="dev-menu-btn" id="dev-launch-craft-btn">Launch Craft</button>
+      <button class="dev-menu-btn" id="dev-measure-btn">Measure</button>
     `;
     document.body.appendChild(devMenu);
 
@@ -1835,6 +1836,93 @@ import {
     document.getElementById('dev-review-images-btn').addEventListener('click', () => {
       openReviewImages('tanks');
     });
+
+    // ── Measure tool (#393) ──────────────────────────────────────────────────
+    (function initMeasure() {
+      let active = false;
+      let startX = 0, startY = 0;
+      let overlay = null, label = null;
+
+      const btn = document.getElementById('dev-measure-btn');
+
+      function createOverlayElements() {
+        overlay = document.createElement('div');
+        overlay.id = 'dev-measure-overlay';
+        overlay.className = 'hidden';
+        document.body.appendChild(overlay);
+
+        label = document.createElement('div');
+        label.id = 'dev-measure-label';
+        label.className = 'hidden';
+        document.body.appendChild(label);
+      }
+      createOverlayElements();
+
+      function enterMeasureMode() {
+        active = true;
+        btn.classList.add('dev-measure-active');
+        document.body.style.cursor = 'crosshair';
+      }
+
+      function exitMeasureMode() {
+        active = false;
+        btn.classList.remove('dev-measure-active');
+        document.body.style.cursor = '';
+        overlay.classList.add('hidden');
+        label.classList.add('hidden');
+      }
+
+      btn.addEventListener('click', () => {
+        active ? exitMeasureMode() : enterMeasureMode();
+      });
+
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && active) exitMeasureMode();
+      });
+
+      document.addEventListener('mousedown', e => {
+        if (!active || e.button !== 0) return;
+        startX = e.clientX;
+        startY = e.clientY;
+        overlay.style.left   = startX + 'px';
+        overlay.style.top    = startY + 'px';
+        overlay.style.width  = '0px';
+        overlay.style.height = '0px';
+        overlay.classList.remove('hidden');
+        label.classList.remove('hidden');
+        e.preventDefault();
+      });
+
+      document.addEventListener('mousemove', e => {
+        if (!active || overlay.classList.contains('hidden')) return;
+        const x = Math.min(e.clientX, startX);
+        const y = Math.min(e.clientY, startY);
+        const w = Math.abs(e.clientX - startX);
+        const h = Math.abs(e.clientY - startY);
+        overlay.style.left   = x + 'px';
+        overlay.style.top    = y + 'px';
+        overlay.style.width  = w + 'px';
+        overlay.style.height = h + 'px';
+        label.textContent = `${w} × ${h}`;
+        // Centre the label above the box
+        label.style.left = (x + w / 2) + 'px';
+        label.style.top  = (y - 28) + 'px';
+      });
+
+      document.addEventListener('mouseup', e => {
+        if (!active || overlay.classList.contains('hidden') || e.button !== 0) return;
+        const w = Math.abs(e.clientX - startX);
+        const h = Math.abs(e.clientY - startY);
+        const text = `${w} × ${h}`;
+        label.textContent = text;
+        navigator.clipboard?.writeText(text);
+        // Hide after a short pause so the user can read the final value
+        setTimeout(() => {
+          overlay.classList.add('hidden');
+          label.classList.add('hidden');
+        }, 1500);
+      });
+    })();
 
     // ── Launch Craft logic (#332) ────────────────────────────────────────────
     const _styleSelect = document.getElementById('dev-launch-style');
