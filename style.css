@@ -1034,6 +1034,80 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 #opt-starting-cash { width: 160px; }  /* longest: "Megabucks ($50,000)" */
 #opt-weapon-pack   { width: 190px; }  /* longest: "Loaded for Bear" */
 
+/* ── Environment preset tooltip dropdown (#402) ─────────────────────────── */
+#env-dropdown {
+  position: relative;
+  display: inline-block;
+}
+#env-dropdown-btn {
+  /* Match #game-options select exactly */
+  background: var(--btn-bg);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-border);
+  padding: 4px 22px 4px 8px; /* extra right padding for the arrow */
+  font-family: inherit;
+  font-size: inherit;
+  border-radius: 3px;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  /* Chevron arrow */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23d0d0e8'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 7px center;
+  -webkit-appearance: none;
+  appearance: none;
+}
+#env-dropdown-btn:hover { border-color: var(--accent); }
+#env-dropdown.open #env-dropdown-btn { border-color: var(--accent); }
+#env-dropdown-list {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  min-width: 100%;
+  z-index: 600;
+  background: #2a1a04;
+  border: 1px solid var(--ui-border);
+  border-radius: 3px;
+  margin: 0;
+  padding: 2px 0;
+  list-style: none;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.6);
+}
+#env-dropdown-list.hidden { display: none; }
+.env-dropdown-item {
+  padding: 5px 10px;
+  cursor: pointer;
+  color: var(--ui-text);
+  font-size: 0.95em;
+  white-space: nowrap;
+}
+.env-dropdown-item:hover { background: rgba(232,192,96,0.15); color: #fff; }
+.env-dropdown-item.env-selected { color: var(--accent); font-weight: bold; }
+.env-dropdown-divider {
+  padding: 3px 10px;
+  color: #666;
+  font-size: 0.82em;
+  cursor: default;
+  border-top: 1px solid rgba(255,255,255,0.08);
+  margin-top: 2px;
+}
+#env-dropdown-tip {
+  position: fixed;
+  z-index: 9500;
+  max-width: 240px;
+  background: rgba(10,8,4,0.95);
+  color: #d8d0b8;
+  font-size: 13px;
+  line-height: 1.55;
+  padding: 8px 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: 5px;
+  pointer-events: none;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.65);
+}
+#env-dropdown-tip.hidden { display: none; }
+
 /* Advanced settings — see animated panel styles below */
 
 

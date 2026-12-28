@@ -537,6 +537,153 @@ import {
     });
   }
 
+  // ── Environment preset tooltip dropdown (#402) ──────────────────────────
+  function initEnvTooltipDropdown() {
+    const sel = document.getElementById('opt-environment');
+    if (!sel) return;
+
+    const ENV_TIPS = {
+      'random':          'Let fate decide — a fresh environment every battle.',
+      'classic':         'Rolling hills, blue skies, and a gentle breeze. The ideal proving ground.',
+      'mountain-siege':  'Dramatic peaks, howling gales, and storm clouds. Tactical positioning is everything.',
+      'canyon-duel':     'Deep ravines and sunny skies. Find the high ground or die trying.',
+      'night-raid':      'Darkness, stars, and a stiff crosswind. Your enemies are out there somewhere.',
+      'wasteland':       'A scorched, cratered plain under a cold night sky. Someone already had a bad day here.',
+      'chaos':           'Total madness. Violent storms, wrapping shots, and a pre-battle bombardment.',
+      'alien-front':     'Jagged alien mountains, airless sky, and shots that wrap the globe.',
+      'rolling-thunder': 'Rolling hills under a relentless storm. Every shot is a gamble with the wind.',
+      'dead-zone':       'Shattered alien rock, howling magnetic winds, and shots that never stop.',
+      'custom':          'Mix and match terrain, weather, and conditions in Advanced Settings.',
+    };
+
+    // Wrapper replaces the native select visually
+    const wrapper = document.createElement('div');
+    wrapper.id = 'env-dropdown';
+
+    const btn = document.createElement('button');
+    btn.id = 'env-dropdown-btn';
+    btn.type = 'button';
+
+    const list = document.createElement('ul');
+    list.id = 'env-dropdown-list';
+    list.className = 'hidden';
+
+    // Single shared tooltip element, positioned via JS
+    const tip = document.createElement('div');
+    tip.id = 'env-dropdown-tip';
+    tip.className = 'hidden';
+    document.body.appendChild(tip);
+
+    let hoverTimer = null;
+
+    function showTip(text, itemEl) {
+      tip.textContent = text;
+      tip.classList.remove('hidden');
+      const iRect = itemEl.getBoundingClientRect();
+      const tw = tip.offsetWidth;
+      // Appear above the item, left-aligned but clamped to viewport
+      const left = Math.min(window.innerWidth - tw - 8, Math.max(4, iRect.left));
+      const bottom = window.innerHeight - iRect.top + 6;
+      tip.style.left   = left + 'px';
+      tip.style.bottom = bottom + 'px';
+      tip.style.top    = 'auto';
+    }
+
+    function hideTip() {
+      clearTimeout(hoverTimer);
+      tip.classList.add('hidden');
+    }
+
+    function buildList() {
+      list.innerHTML = '';
+      Array.from(sel.options).forEach(opt => {
+        const li = document.createElement('li');
+        if (opt.disabled) {
+          li.className = 'env-dropdown-divider';
+          li.textContent = opt.textContent;
+          list.appendChild(li);
+          return;
+        }
+        li.className = 'env-dropdown-item';
+        if (opt.value === sel.value) li.classList.add('env-selected');
+        li.textContent = opt.textContent;
+        li.dataset.value = opt.value;
+
+        const tipText = ENV_TIPS[opt.value];
+        if (tipText) {
+          li.addEventListener('mouseenter', () => {
+            clearTimeout(hoverTimer);
+            hoverTimer = setTimeout(() => showTip(tipText, li), 1000);
+          });
+          li.addEventListener('mouseleave', hideTip);
+        }
+
+        li.addEventListener('click', () => {
+          sel.value = opt.value;
+          sel.dispatchEvent(new Event('change'));
+          closeList();
+        });
+
+        list.appendChild(li);
+      });
+    }
+
+    function updateBtn() {
+      const opt = sel.options[sel.selectedIndex];
+      btn.textContent = opt ? opt.textContent : '';
+      // Sync selected highlight
+      list.querySelectorAll('.env-dropdown-item').forEach(li => {
+        li.classList.toggle('env-selected', li.dataset.value === sel.value);
+      });
+    }
+
+    function openList() {
+      buildList();
+      list.classList.remove('hidden');
+      wrapper.classList.add('open');
+    }
+
+    function closeList() {
+      hideTip();
+      list.classList.add('hidden');
+      wrapper.classList.remove('open');
+      updateBtn();
+    }
+
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      list.classList.contains('hidden') ? openList() : closeList();
+    });
+
+    document.addEventListener('click', e => {
+      if (!wrapper.contains(e.target)) closeList();
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !list.classList.contains('hidden')) closeList();
+    });
+
+    // Keep display in sync when sel.value is set programmatically
+    const proto = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+    Object.defineProperty(sel, 'value', {
+      get() { return proto.get.call(this); },
+      set(v) { proto.set.call(this, v); updateBtn(); },
+      configurable: true,
+    });
+    sel.addEventListener('change', updateBtn);
+
+    // Rebuild when refreshEnvDropdown() adds/removes custom preset options
+    new MutationObserver(() => { if (!list.classList.contains('hidden')) buildList(); updateBtn(); })
+      .observe(sel, { childList: true });
+
+    wrapper.appendChild(btn);
+    wrapper.appendChild(list);
+    sel.style.display = 'none';
+    sel.parentNode.insertBefore(wrapper, sel.nextSibling);
+
+    updateBtn();
+  }
+
   // ── Save Preset Modal ────────────────────────────────────────────────────
   function openSavePresetModal() {
     document.getElementById('preset-save-name').value = '';
@@ -1400,6 +1547,7 @@ import {
 
     // Environment preset selector — factory presets, user presets, and Custom
     refreshEnvDropdown();
+    initEnvTooltipDropdown(); // custom dropdown with 1 s hover tooltips (#402)
     restoreLastConfig(); // pre-fill from last session (#278)
     document.getElementById('opt-environment').addEventListener('change', e => {
       const val = e.target.value;
