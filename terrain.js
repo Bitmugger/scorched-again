@@ -277,6 +277,33 @@ export function carve(cx, cy, radius) {
     }
   }
 
+// Carve a tunnel-shaped slot through terrain from (sx,sy) to (ex,ey) with the given half-width.
+// Sweeps circles along the path to produce a pill-shaped trench at the angle of travel (#363).
+export function carveTunnel(sx, sy, ex, ey, halfWidth) {
+  const dx   = ex - sx;
+  const dy   = ey - sy;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 1) return;
+  const steps = Math.max(1, Math.ceil(dist * 2));  // 1 circle per 0.5px of travel
+  const r2 = halfWidth * halfWidth;
+  for (let i = 0; i <= steps; i++) {
+    const t  = i / steps;
+    const cx = sx + dx * t;
+    const cy = sy + dy * t;
+    const x0 = Math.max(0, Math.floor(cx - halfWidth));
+    const x1 = Math.min(width - 1, Math.ceil(cx + halfWidth));
+    for (let x = x0; x <= x1; x++) {
+      const dxc = x - cx;
+      const dy2 = r2 - dxc * dxc;
+      if (dy2 < 0) continue;
+      const arcBottom = cy + Math.sqrt(dy2);
+      if (arcBottom > heights[x]) {
+        heights[x] = Math.min(arcBottom, canvasHeight - TERRAIN_FLOOR_PX);
+      }
+    }
+  }
+}
+
 // Flatten a rectangular strip of terrain to exactly baseY — creates a true flat pad.
 // Affects ALL columns within halfWidth regardless of whether terrain is above or below.
 // Used for tank landing pads so the tank sits flush with no hovering (#284).

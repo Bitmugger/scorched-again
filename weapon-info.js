@@ -280,18 +280,18 @@ const INFO = {
     tips: ["Use when you're about to be destroyed anyway — deny the enemy the kill reward and score.", "In Money scoring mode, self-destructing saves you from your opponent gaining cash.", "No explosion radius — only your own tank is affected."],
   },
   'gopher-1': {
-    narrative: "The Gopher Hole buries itself into terrain on impact and detonates from the inside, blasting a crater upward. It's a dud against direct tank hits — a pure terrain weapon.",
-    tips: ["Aim at terrain near a tank to blow up the ground they're standing on.", "Fire at slopes to create unexpected terrain depressions.", "Cannot harm tanks directly — enemy tanks deflect it."],
+    narrative: "The Gopher Hole silently carves a narrow tunnel into terrain at the angle of impact. No explosion, no damage — just a clean passage that collapses the ground above it.",
+    tips: ["Aim at the base of a hill to collapse it and expose tanks on top.", "Steep angles dig vertically; shallow angles cut diagonal passages.", "Safe to fire near your own tanks — it does zero damage."],
     demoAngle: 43,
   },
   'gopher-2': {
-    narrative: "Gopher Hole Mark 2 tunnels deeper before detonating, creating a larger and more destructive underground blast.",
-    tips: ["The larger detonation radius means more terrain removal.", "Excellent for undermining fortified positions.", "Pairs well with follow-up shots once the terrain is changed."],
+    narrative: "Gopher Hole Mark 2 bores a wider, deeper tunnel than the Mark 1, reshaping more terrain in a single pass.",
+    tips: ["Wider tunnel means more surface collapse over the carved area.", "Great for cutting paths through ridgelines.", "Combine with follow-up shots — the tunnel creates new angles of attack."],
     demoAngle: 43,
   },
   'gopher-3': {
-    narrative: "The Mark 3 Gopher Hole tunnels the furthest and detonates with the largest blast, capable of creating a massive underground explosion that reshapes the entire local terrain.",
-    tips: ["One of the most powerful terrain-removal weapons in the game.", "The deep detonation means the blast radius is well below the surface — extremely effective.", "Save it for critical terrain control moments."],
+    narrative: "The Mark 3 Gopher Hole carves the deepest and widest tunnel available. Reshape entire terrain sections without a single explosion.",
+    tips: ["Use on steep terrain to carve a passage tanks can drop through.", "Silent — no explosion means no warning to the enemy.", "Save it for critical terrain control — biggest tunnel in the game."],
     demoAngle: 45,
   },
   'dirty-dan-1': {
