@@ -3078,6 +3078,8 @@ import {
 
   function beginDropPhase() {
     G.state = 'DROPPING';
+    // Hide HUD so it doesn't show simultaneously with the drop-message stripe (#389)
+    document.getElementById('hud').classList.add('invisible');
     setTopBarVisible(true);
     updateTopBar();
     // Disable top-bar buttons during opening sequence (#341)
