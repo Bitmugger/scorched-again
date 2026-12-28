@@ -234,13 +234,12 @@ body {
 }
 .dev-launch-banner { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #ccc; cursor: pointer; }
 .dev-launch-banner.hidden { display: none; }
-.top-player-tile { display: flex; align-items: center; gap: 8px; padding: 5px 12px; font-size: 1em; border: 1px solid transparent; border-radius: 4px; }
-.top-player-tile.active-player { border-color: var(--accent); }
+.top-player-tile { display: flex; align-items: center; gap: 8px; padding: 5px 12px; font-size: 1em; }
 .tp-name { font-weight: bold; font-size: 16px; }
 .tp-stat { opacity: 0.75; font-size: 14px; }
-/* #240: active team tile — larger fonts */
+/* #240: active team tile — medium font throughout (#412: no box, no pts) */
 .tp-active-team { gap: 14px; padding: 4px 16px; }
-.tp-name-lg { font-size: 22px; font-weight: bold; }
+.tp-name-lg { font-size: 17px; font-weight: bold; }
 .tp-tanks-icons { font-size: 16px; letter-spacing: 2px; }
 .tp-stat-lg { font-size: 16px; opacity: 0.85; }
 
