@@ -3426,8 +3426,8 @@ import {
 
     const WP_COLS = [
       { label: 'Weapon', col: 'name' },
-      { label: 'Dmg',    col: 'damage' },
-      { label: 'Blast',  col: 'blast' },
+      { label: 'Damage', col: 'damage' },
+      { label: 'Blast Radius', col: 'blast' },
       { label: 'Qty',    col: 'qty' },
       { label: '',       col: null },
     ];
