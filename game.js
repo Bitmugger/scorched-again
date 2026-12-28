@@ -476,7 +476,8 @@ import {
         if (envEl) { envEl.value = cfg.environment; applyEnvironmentPreset(cfg.environment); }
       }
       setVal('opt-starting-cash',  cfg.startingCash);
-      setVal('opt-weapon-pack',    cfg.weaponPack);
+      // 'all' (Loaded for Bear) is dev-only; fall back to '500' if saved pref was 'all' in non-dev mode
+      setVal('opt-weapon-pack', cfg.weaponPack === 'all' && !G.devMode ? '500' : cfg.weaponPack);
       setVal('opt-score-mode',     cfg.scoreMode);
       setVal('opt-rounds',         cfg.rounds);
       setVal('opt-shot-wrap',      cfg.shotWrap);
@@ -1655,6 +1656,17 @@ import {
     });
 
     buildMenu();
+
+    // Dev mode only: inject 'Loaded for Bear' as first Weapons Pack option (#421)
+    if (G.devMode) {
+      const wpSel = document.getElementById('opt-weapon-pack');
+      const bearOpt = document.createElement('option');
+      bearOpt.value = 'all';
+      bearOpt.textContent = 'Loaded for Bear';
+      wpSel.insertBefore(bearOpt, wpSel.firstChild);
+      wpSel.value = 'all'; // default to Loaded for Bear in dev mode
+    }
+
     document.getElementById('start-btn').addEventListener('click', startGame);
 
     // Environment preset selector — factory presets, user presets, and Custom
