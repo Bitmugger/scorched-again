@@ -1463,6 +1463,23 @@ import {
           sub.stop(ctx2.currentTime + duration * 0.6);
           break;
         }
+        case 'whump-whump': {
+          // Two low thumps — played when repair kit used on a full-health tank (#364)
+          [0, 0.22].forEach(offset => {
+            const th = ctx2.createOscillator();
+            const thG = ctx2.createGain();
+            th.type = 'sine';
+            th.frequency.setValueAtTime(80, ctx2.currentTime + offset);
+            th.frequency.exponentialRampToValueAtTime(28, ctx2.currentTime + offset + 0.18);
+            thG.gain.setValueAtTime(G.masterVolume * 0.75, ctx2.currentTime + offset);
+            thG.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + offset + 0.18);
+            th.connect(thG);
+            thG.connect(ctx2.destination);
+            th.start(ctx2.currentTime + offset);
+            th.stop(ctx2.currentTime + offset + 0.18);
+          });
+          break;
+        }
       }
     } catch (e) {}
   }
@@ -2845,7 +2862,7 @@ import {
       onFire();
     } else if (e.key === 'Tab') {
       e.preventDefault();
-      cycleTank(e.shiftKey ? 1 : -1);
+      if (!G.tankLockedThisTurn) cycleTank(e.shiftKey ? 1 : -1); // #364: locked after repair
     } else if (!isTyping && !isOverlayOpen) {
       const player = G.players[G.activeIdx];
       if (!player || player.aiType) return;
@@ -3804,6 +3821,8 @@ import {
     G.fscPicking         = false;
     G.fscWeaponId        = null;
     G.teleporterPicking  = false; // safety reset if turn advances while picking (#374)
+    G.tankLockedThisTurn = false; // reset repair-kit / fuel turn-lock (#364, #365)
+    G.fuelUsedThisTurn   = 0;     // reset fuel use count (#365)
     document.getElementById('hud').classList.remove('invisible', 'inactive');
     // Re-enable top-bar buttons on every AIM start (#341 regression fix)
     document.getElementById('log-btn').disabled = false;

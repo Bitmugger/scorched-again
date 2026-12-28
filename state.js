@@ -142,4 +142,8 @@ export const G = {
 
   // ── Loot boxes dropped from dead tanks (#371) ──
   lootBoxes: [],
+
+  // ── Repair-kit / fuel turn-lock (#364, #365) ──
+  tankLockedThisTurn: false,  // true after repair kit used — blocks TAB/SHIFT-TAB
+  fuelUsedThisTurn: 0,        // count of fuel cans used this turn (#365)
 };
