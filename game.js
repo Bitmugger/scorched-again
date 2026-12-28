@@ -2409,10 +2409,58 @@ import {
     if (tab === 'tanks') {
       const COLOUR = '#c84040', ANGLE = 70;
       Object.entries(TANK_SPRITES).forEach(([id, sp]) => {
-        _spriteRow(
-          (cvs, s) => renderTankSpriteToCanvas(cvs, id, COLOUR, ANGLE, s),
-          `Sprite: ${id}  (${sp.w}×${sp.h} units, pivot col ${sp.pivotCol} row ${sp.pivotRow})`
-        );
+        // Build a card with canvases on the left and metadata text on the right
+        const section = document.createElement('div');
+        section.style.cssText = 'display:flex;align-items:flex-start;gap:24px;margin-bottom:28px;';
+
+        // Canvases column
+        const canvasCol = document.createElement('div');
+        canvasCol.style.cssText = 'flex-shrink:0;';
+        const row = document.createElement('div');
+        row.className = 'dev-review-sprite-row';
+        PREVIEW_SCALES.forEach(({ label, s }) => {
+          const cell = document.createElement('div');
+          cell.style.textAlign = 'center';
+          const cvs = document.createElement('canvas');
+          cvs.style.cssText = 'display:block;border:1px solid #333;background:#1a1a2a;';
+          renderTankSpriteToCanvas(cvs, id, COLOUR, ANGLE, s);
+          const lbl = document.createElement('div');
+          lbl.className = 'dev-review-sprite-label';
+          lbl.textContent = `${label} · ${cvs.width}×${cvs.height}px`;
+          cell.appendChild(cvs);
+          cell.appendChild(lbl);
+          row.appendChild(cell);
+        });
+        canvasCol.appendChild(row);
+        section.appendChild(canvasCol);
+
+        // Metadata column
+        const metaCol = document.createElement('div');
+        metaCol.style.cssText = 'flex:1;min-width:0;padding-top:4px;';
+
+        const nameEl = document.createElement('div');
+        nameEl.className = 'dev-review-sprite-name';
+        nameEl.textContent = sp.name || id;
+        metaCol.appendChild(nameEl);
+
+        const metaEl = document.createElement('div');
+        metaEl.className = 'dev-review-sprite-meta';
+        const metaParts = [];
+        if (sp.era)      metaParts.push(sp.era);
+        if (sp.category) metaParts.push(sp.category);
+        metaParts.push(`key: ${id}`);
+        metaEl.textContent = metaParts.join(' · ');
+        metaCol.appendChild(metaEl);
+
+        if (sp.description) {
+          const descEl = document.createElement('div');
+          descEl.className = 'dev-review-sprite-desc';
+          descEl.textContent = sp.description;
+          metaCol.appendChild(descEl);
+        }
+
+        section.appendChild(metaCol);
+        content.appendChild(section);
       });
     } else if (tab === 'balloons') {
       Object.entries(BALLOON_SPRITES).forEach(([id, sp]) => {
