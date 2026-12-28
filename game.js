@@ -1766,24 +1766,50 @@ import {
       devMenu.classList.add('hidden');
     });
 
-    // ── Launch Craft dialog (#384) ───────────────────────────────────────────
+    // ── Shared modal helpers (#391) ──────────────────────────────────────────
+    // All dev dialogs use a single backdrop element; only one dialog at a time.
+    const devBackdrop = document.createElement('div');
+    devBackdrop.id = 'dev-modal-backdrop';
+    devBackdrop.className = 'hidden';
+    document.body.appendChild(devBackdrop);
+
+    function _devModalOpen(dialogEl) {
+      devBackdrop.classList.remove('hidden');
+      dialogEl.classList.remove('hidden');
+    }
+    function _devModalClose(dialogEl) {
+      dialogEl.classList.add('hidden');
+      devBackdrop.classList.add('hidden');
+    }
+
+    // ESC closes whichever dev dialog is open
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      document.querySelectorAll('.dev-dialog:not(.hidden)').forEach(d => _devModalClose(d));
+    });
+
+    // ── Launch Craft dialog (#384 / #391) ────────────────────────────────────
     const launchDialog = document.createElement('div');
     launchDialog.id = 'dev-launch-dialog';
-    launchDialog.className = 'hidden';
+    launchDialog.className = 'dev-dialog hidden';
     launchDialog.innerHTML = `
-      <div class="dev-launch-dialog-title">Launch Craft</div>
-      <div class="dev-launch-row" id="dev-launch-type-row">
-        <label><input type="radio" name="dev-craft-type" value="balloon" checked> Balloon</label>
-        <label><input type="radio" name="dev-craft-type" value="plane"> Plane</label>
-        <label><input type="radio" name="dev-craft-type" value="alien"> Space Ship</label>
+      <div class="dev-dialog-header">
+        <span class="dev-dialog-title">Launch Craft</span>
       </div>
-      <select class="dev-launch-select" id="dev-launch-style"></select>
-      <label class="dev-launch-banner hidden" id="dev-launch-banner-row">
-        <input type="checkbox" id="dev-launch-banner-chk"> With banner
-      </label>
-      <div class="dev-launch-dialog-footer">
+      <div class="dev-dialog-content">
+        <div class="dev-launch-row" id="dev-launch-type-row">
+          <label><input type="radio" name="dev-craft-type" value="balloon" checked> Balloon</label>
+          <label><input type="radio" name="dev-craft-type" value="plane"> Plane</label>
+          <label><input type="radio" name="dev-craft-type" value="alien"> Space Ship</label>
+        </div>
+        <select class="dev-launch-select" id="dev-launch-style"></select>
+        <label class="dev-launch-banner hidden" id="dev-launch-banner-row">
+          <input type="checkbox" id="dev-launch-banner-chk"> With banner
+        </label>
+      </div>
+      <div class="dev-dialog-footer">
         <button class="dev-menu-btn" id="dev-launch-btn">Launch</button>
-        <button class="dev-menu-btn" id="dev-launch-cancel-btn">Cancel</button>
+        <button class="dev-menu-btn" id="dev-launch-cancel-btn">Close</button>
       </div>
     `;
     document.body.appendChild(launchDialog);
@@ -1797,18 +1823,16 @@ import {
       }
     });
 
-    // Open / close launch dialog
+    // Open launch dialog — menu stays open (#391)
     document.getElementById('dev-launch-craft-btn').addEventListener('click', () => {
-      devMenu.classList.add('hidden');
-      launchDialog.classList.remove('hidden');
+      _devModalOpen(launchDialog);
     });
     document.getElementById('dev-launch-cancel-btn').addEventListener('click', () => {
-      launchDialog.classList.add('hidden');
+      _devModalClose(launchDialog);
     });
 
-    // Review Images — tabbed dialog (#388)
+    // Review Images — tabbed dialog (#388 / #391)
     document.getElementById('dev-review-images-btn').addEventListener('click', () => {
-      devMenu.classList.add('hidden');
       openReviewImages('tanks');
     });
 
@@ -1849,7 +1873,7 @@ import {
       const type     = document.querySelector('input[name="dev-craft-type"]:checked').value;
       const spriteId = _styleSelect.value || null;
       const banner   = type === 'plane' && _bannerChk.checked;
-      launchDialog.classList.add('hidden');
+      _devModalClose(launchDialog);
       spawnCraftNow(type, spriteId, banner);
     });
   }
@@ -1870,10 +1894,10 @@ import {
     if (!panel) {
       panel = document.createElement('div');
       panel.id = 'dev-review-images';
-      panel.className = 'hidden';
+      panel.className = 'dev-dialog hidden';
       panel.innerHTML = `
-        <div class="dev-review-header">
-          <span class="dev-review-title">Review Images</span>
+        <div class="dev-dialog-header">
+          <span class="dev-dialog-title">Review Images</span>
           <div class="dev-review-tabs">
             <button class="dev-review-tab active" data-tab="tanks">Tanks</button>
             <button class="dev-review-tab" data-tab="balloons">Balloons</button>
@@ -1881,15 +1905,17 @@ import {
             <button class="dev-review-tab" data-tab="aliens">Aliens</button>
           </div>
         </div>
-        <div id="dev-review-images-content"></div>
-        <div class="dev-review-footer">
+        <div class="dev-dialog-content" id="dev-review-images-content"></div>
+        <div class="dev-dialog-footer">
           <button class="dev-menu-btn" id="dev-review-images-close" style="width:auto;margin:0;">Done</button>
         </div>
       `;
       document.body.appendChild(panel);
 
       document.getElementById('dev-review-images-close').addEventListener('click', () => {
+        const backdrop = document.getElementById('dev-modal-backdrop');
         panel.classList.add('hidden');
+        if (backdrop) backdrop.classList.add('hidden');
       });
 
       panel.querySelectorAll('.dev-review-tab').forEach(tab => {
@@ -1898,6 +1924,8 @@ import {
     }
 
     _switchReviewTab(initialTab || 'tanks');
+    const backdrop = document.getElementById('dev-modal-backdrop');
+    if (backdrop) backdrop.classList.remove('hidden');
     panel.classList.remove('hidden');
   }
 
