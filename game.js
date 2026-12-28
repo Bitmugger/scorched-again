@@ -372,46 +372,45 @@ import {
     // 'custom' — leave all controls as the user set them
   }
 
-  // ── Last-used config restore (#278) ─────────────────────────────────────
-  const LAST_CONFIG_KEY = 'scorched-last-config';
+  // ── Lobby & Battle Rules preference persistence (#411) ─────────────────
+  // Versioned key — bump version suffix if schema changes (old key silently discarded)
+  const PREFS_KEY      = 'scorched-again-prefs-v1';
+  const LAST_CONFIG_KEY = 'scorched-last-config'; // legacy key (#278) — still read on first load
 
   function saveLastConfig() {
     try {
       const get = id => document.getElementById(id)?.value;
-      localStorage.setItem(LAST_CONFIG_KEY, JSON.stringify({
-        players:        playerDefs.map(p => ({ ...p })),
-        terrain:        get('opt-terrain'),
-        background:     get('opt-background'),
-        windPreset:     get('opt-wind-preset'),
-        windMin:        get('opt-wind-min'),
-        windMax:        get('opt-wind-max'),
-        cloudDensity:   get('opt-cloud-density'),
-        shotWrap:       get('opt-shot-wrap'),
-        postApocalypse: get('opt-post-apocalypse'),
-        gravity:        get('opt-gravity'),
-        gravityMs2:     get('opt-gravity-ms2'),
-        flyingCraft:    get('opt-flying-craft'),
-        balloonWind:    get('opt-balloon-wind'),
-        tanks:          get('opt-tanks'),
-        maxTanks:       get('opt-max-tanks'),
-        dropOrder:      get('opt-drop-order'),
-        startingCash:   get('opt-starting-cash'),
-        weaponPack:     get('opt-weapon-pack'),
-        scoreMode:      get('opt-score-mode'),
-        rewardMode:     get('opt-reward-mode'),
-        interestRate:   get('opt-interest-rate'),
-        priceInflation: get('opt-price-inflation'),
-        rounds:         get('opt-rounds'),
-        environment:    get('opt-environment'),
-      }));
+      // Save Lobby + Battle Rules settings only; individual env fields omitted (#411)
+      const prefs = {
+        _v:            1,
+        players:       playerDefs.map(p => ({ ...p })),
+        environment:   get('opt-environment'),
+        startingCash:  get('opt-starting-cash'),
+        weaponPack:    get('opt-weapon-pack'),
+        scoreMode:     get('opt-score-mode'),
+        rounds:        get('opt-rounds'),
+        // Battle Rules
+        shotWrap:      get('opt-shot-wrap'),
+        dropOrder:     get('opt-drop-order'),
+        tanks:         get('opt-tanks'),
+        maxTanks:      get('opt-max-tanks'),
+        rewardMode:    get('opt-reward-mode'),
+        interestRate:  get('opt-interest-rate'),
+        priceInflation:get('opt-price-inflation'),
+      };
+      localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
     } catch (_) {}
   }
 
   function restoreLastConfig() {
     try {
-      const raw = localStorage.getItem(LAST_CONFIG_KEY);
+      // Try new versioned key first; fall back to legacy key (#278)
+      let raw = localStorage.getItem(PREFS_KEY);
+      if (!raw) raw = localStorage.getItem(LAST_CONFIG_KEY);
       if (!raw) return;
       const cfg = JSON.parse(raw);
+      // Discard if schema version mismatch (only applies to new key)
+      if (raw === localStorage.getItem(PREFS_KEY) && cfg._v !== 1) return;
 
       // Restore players
       if (Array.isArray(cfg.players) && cfg.players.length >= 2) {
@@ -426,34 +425,38 @@ import {
         const el = document.getElementById(id);
         if (el) el.value = val;
       };
-      setVal('opt-terrain',        cfg.terrain);
-      setVal('opt-background',     cfg.background);
-      setVal('opt-wind-preset',    cfg.windPreset);
-      setVal('opt-wind-min',       cfg.windMin);
-      setVal('opt-wind-max',       cfg.windMax);
-      setVal('opt-cloud-density',  cfg.cloudDensity);
-      setVal('opt-shot-wrap',      cfg.shotWrap);
-      setVal('opt-post-apocalypse',cfg.postApocalypse);
-      setVal('opt-gravity',        cfg.gravity);
-      setVal('opt-gravity-ms2',    cfg.gravityMs2);
-      setVal('opt-flying-craft',   cfg.flyingCraft);
-      setVal('opt-balloon-wind',   cfg.balloonWind);
-      setVal('opt-tanks',          cfg.tanks);
-      setVal('opt-max-tanks',      cfg.maxTanks);
-      setVal('opt-drop-order',     cfg.dropOrder);
+      // Apply environment preset (sets all env controls correctly)
+      if (cfg.environment) {
+        const envEl = document.getElementById('opt-environment');
+        if (envEl) { envEl.value = cfg.environment; applyEnvironmentPreset(cfg.environment); }
+      }
       setVal('opt-starting-cash',  cfg.startingCash);
       setVal('opt-weapon-pack',    cfg.weaponPack);
       setVal('opt-score-mode',     cfg.scoreMode);
+      setVal('opt-rounds',         cfg.rounds);
+      setVal('opt-shot-wrap',      cfg.shotWrap);
+      setVal('opt-drop-order',     cfg.dropOrder);
+      setVal('opt-tanks',          cfg.tanks);
+      setVal('opt-max-tanks',      cfg.maxTanks);
       setVal('opt-reward-mode',    cfg.rewardMode);
       setVal('opt-interest-rate',  cfg.interestRate);
       setVal('opt-price-inflation',cfg.priceInflation);
-      setVal('opt-rounds',         cfg.rounds);
-      // Environment dropdown — just set value, don't re-apply preset (specific fields already set)
-      if (cfg.environment) {
-        const envEl = document.getElementById('opt-environment');
-        if (envEl) envEl.value = cfg.environment;
-      }
     } catch (_) {}
+  }
+
+  function resetPrefsToDefaults() {
+    if (!confirm('Reset all preferences to defaults?')) return;
+    try {
+      localStorage.removeItem(PREFS_KEY);
+      localStorage.removeItem(LAST_CONFIG_KEY);
+    } catch (_) {}
+    // Reset playerDefs and rebuild menu with defaults
+    playerDefs.length = 0;
+    playerDefs.push({ name: 'Team 1', type: 'human' }, { name: 'Team 2', type: 'human' });
+    buildMenu();
+    // Reset environment to default
+    const envEl = document.getElementById('opt-environment');
+    if (envEl) { envEl.value = 'classic'; applyEnvironmentPreset('classic'); }
   }
 
   // ── Custom Environment Presets (#126) ───────────────────────────────────
@@ -1914,6 +1917,9 @@ import {
         mainOpts.classList.remove('slide-out');
       }, 450);
     });
+
+    // Reset preferences (#411)
+    document.getElementById('reset-prefs-btn')?.addEventListener('click', resetPrefsToDefaults);
 
     // Help system
     document.getElementById('help-btn').addEventListener('click', () => openHelp('overview'));
