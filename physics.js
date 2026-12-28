@@ -25,11 +25,12 @@ export const FIELD_HEIGHT_M = 600;
   // gravity       : m/s²  (9.8 = Earth; pass multiplier × 9.8 from caller)
   // canvasWidth,
   // canvasHeight  : current canvas dimensions in pixels
+  // options       : optional { density } — wind force divided by density (default 1.0)
   //
   // onStep(px, py, vx_ms, vy_ms) called each tick in canvas-pixel coords.
   // Return false from onStep to stop early.
 export function simulate({ x, y, angleDeg, power, wind, gravity,
-                      canvasWidth, canvasHeight, onStep }) {
+                      canvasWidth, canvasHeight, onStep, options }) {
     const PX_PER_M  = canvasWidth / FIELD_WIDTH_M;
     const DT        = 0.1;    // seconds per tick
     const MAX_TICKS = 2000;
@@ -44,8 +45,10 @@ export function simulate({ x, y, angleDeg, power, wind, gravity,
     let vy =  Math.sin(rad) * SPEED_MS;  // m/s, positive = upward
 
     // Wind: 70 internal units = 100 km/h = 27.78 m/s
+    // Divide wind acceleration by projectile density (heavier = less wind drift)
+    const density  = (options && options.density != null) ? options.density : 1.0;
     const windMs  = wind / 70 * 27.78;
-    const windAcc = windMs * WIND_DRAG;   // m/s² lateral
+    const windAcc = (windMs * WIND_DRAG) / density;   // m/s² lateral
 
     for (let i = 0; i < MAX_TICKS; i++) {
       vx += windAcc * DT;

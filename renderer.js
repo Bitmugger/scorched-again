@@ -1168,12 +1168,14 @@ function drawMines() {
       G.ctx.stroke();
     }
 
-    // Round counter above mine
+    // HP counter above mine (shows hp if available, falls back to roundsLeft)
+    const mineHp = mine.hp != null ? Math.ceil(mine.hp) : mine.roundsLeft;
+    const mineMaxHp = mine.maxHp != null ? mine.maxHp : (mine.type === 'heavy' ? 10 : 5);
     G.ctx.globalAlpha = 1;
     G.ctx.font = 'bold 9px Courier New';
     G.ctx.textAlign = 'center';
-    G.ctx.fillStyle = mine.roundsLeft === 1 ? '#ffcc00' : '#fff';
-    G.ctx.fillText(String(mine.roundsLeft), mine.x, mine.y - r - 3);
+    G.ctx.fillStyle = mineHp <= Math.ceil(mineMaxHp * 0.3) ? '#ffcc00' : '#fff';
+    G.ctx.fillText(String(mineHp), mine.x, mine.y - r - 3);
 
     G.ctx.restore();
   });
@@ -1450,6 +1452,9 @@ function redraw() {
   drawCharredTerrain();    // charred ground from tank deaths
   drawMines();             // mines between terrain and tanks
   drawTanks();             // tanks on the ground (hidden during BOMBING)
+  drawDestroyedHulls();    // destroyed tank hulls resting on terrain (#369)
+  drawSupplyCrates();      // landed supply crates waiting for pickup (#369)
+  drawLootBoxes();         // loot boxes dropped from dead tanks (#371)
   drawBombs();             // Post Apocalypse in-flight bombs (above terrain, below UI)
   drawFuelIndicator();     // fuel movement indicator
   drawSweeps();            // sweep pulse animations
@@ -6405,6 +6410,118 @@ function drawTanks() {
   });
 }
 
+// ── Destroyed Tank Hulls (#369) ───────────────────────────────────────────────
+// Draw all DTHs: tank sprite rects in #444444, compressed to 60% height, no barrel.
+function drawDestroyedHulls() {
+  if (!G.destroyedHulls || !G.destroyedHulls.length) return;
+  const s = Math.min(1.25, Math.max(1.0, G.canvas.width / 1000));
+  const HEIGHT_CRUSH = 0.6;
+  for (const dth of G.destroyedHulls) {
+    const sprite = TANK_SPRITES[dth.spriteId] ?? TANK_SPRITES.tank1;
+    const { w, h, rects } = sprite;
+    const x = Math.round(dth.x);
+    const y = Math.round(dth.y);
+    const ox = x - (w / 2) * s;
+    const oy = y - h * s * HEIGHT_CRUSH;
+    G.ctx.save();
+    G.ctx.globalAlpha = 0.85;
+    for (const [col, row, rw, rh] of rects) {
+      G.ctx.fillStyle = '#444444';
+      G.ctx.fillRect(ox + col * s, oy + row * s * HEIGHT_CRUSH, rw * s, rh * s * HEIGHT_CRUSH);
+    }
+    G.ctx.restore();
+  }
+}
+
+// ── Supply Crates (landed, terrain-sitting) (#369) ────────────────────────────
+// Draws supply crates that have landed on the terrain waiting for pickup.
+function drawSupplyCrates() {
+  if (!G.supplyCrates || !G.supplyCrates.length) return;
+  for (const crate of G.supplyCrates) {
+    if (crate.collected) continue;
+    const cx = Math.round(crate.x);
+    const cy = Math.round(crate.y);
+    G.ctx.save();
+    if (!crate.landed) {
+      // Parachute canopy (still falling — same as dropCrates supply style)
+      G.ctx.fillStyle = 'rgba(255,255,220,0.72)';
+      G.ctx.strokeStyle = 'rgba(180,160,80,0.9)';
+      G.ctx.lineWidth = 1.2;
+      G.ctx.beginPath();
+      G.ctx.arc(cx, cy - 24, 14, Math.PI, 0);
+      G.ctx.fill();
+      G.ctx.stroke();
+      G.ctx.strokeStyle = 'rgba(180,160,80,0.75)';
+      G.ctx.lineWidth = 0.8;
+      G.ctx.beginPath();
+      G.ctx.moveTo(cx - 14, cy - 24); G.ctx.lineTo(cx - 5, cy - 8);
+      G.ctx.moveTo(cx,      cy - 38); G.ctx.lineTo(cx,     cy - 8);
+      G.ctx.moveTo(cx + 14, cy - 24); G.ctx.lineTo(cx + 5, cy - 8);
+      G.ctx.stroke();
+    }
+    // Crate body (always shown)
+    G.ctx.fillStyle = '#8b6914';
+    G.ctx.fillRect(cx - 7, cy - 10, 14, 10);
+    G.ctx.strokeStyle = '#5a4000';
+    G.ctx.lineWidth = 1.2;
+    G.ctx.strokeRect(cx - 7, cy - 10, 14, 10);
+    G.ctx.strokeStyle = '#5a4000';
+    G.ctx.lineWidth = 0.8;
+    G.ctx.beginPath();
+    G.ctx.moveTo(cx, cy - 10); G.ctx.lineTo(cx, cy);
+    G.ctx.moveTo(cx - 7, cy - 5); G.ctx.lineTo(cx + 7, cy - 5);
+    G.ctx.stroke();
+    G.ctx.restore();
+  }
+}
+
+// ── Loot Boxes (#371) ──────────────────────────────────────────────────────────
+// Same shape as supply crate but with gold/yellow tint.
+function drawLootBoxes() {
+  if (!G.lootBoxes || !G.lootBoxes.length) return;
+  for (const box of G.lootBoxes) {
+    if (box.collected) continue;
+    const cx = Math.round(box.x);
+    const cy = Math.round(box.y);
+    G.ctx.save();
+    // Draw parachute if airborne
+    if (!box.landed) {
+      G.ctx.fillStyle = 'rgba(255,220,0,0.72)';
+      G.ctx.strokeStyle = 'rgba(200,168,0,0.9)';
+      G.ctx.lineWidth = 1.2;
+      G.ctx.beginPath();
+      G.ctx.arc(cx, cy - 24, 14, Math.PI, 0);
+      G.ctx.fill();
+      G.ctx.stroke();
+      G.ctx.strokeStyle = 'rgba(200,168,0,0.75)';
+      G.ctx.lineWidth = 0.8;
+      G.ctx.beginPath();
+      G.ctx.moveTo(cx - 14, cy - 24); G.ctx.lineTo(cx - 5, cy - 8);
+      G.ctx.moveTo(cx,      cy - 38); G.ctx.lineTo(cx,     cy - 8);
+      G.ctx.moveTo(cx + 14, cy - 24); G.ctx.lineTo(cx + 5, cy - 8);
+      G.ctx.stroke();
+    }
+    // Gold box body
+    G.ctx.fillStyle = '#c8a800';
+    G.ctx.fillRect(cx - 7, cy - 10, 14, 10);
+    G.ctx.strokeStyle = '#7a6400';
+    G.ctx.lineWidth = 1.2;
+    G.ctx.strokeRect(cx - 7, cy - 10, 14, 10);
+    G.ctx.strokeStyle = '#7a6400';
+    G.ctx.lineWidth = 0.8;
+    G.ctx.beginPath();
+    G.ctx.moveTo(cx, cy - 10); G.ctx.lineTo(cx, cy);
+    G.ctx.moveTo(cx - 7, cy - 5); G.ctx.lineTo(cx + 7, cy - 5);
+    G.ctx.stroke();
+    // Star marker
+    G.ctx.fillStyle = '#fff8d0';
+    G.ctx.font = 'bold 8px sans-serif';
+    G.ctx.textAlign = 'center';
+    G.ctx.fillText('★', cx, cy - 3);
+    G.ctx.restore();
+  }
+}
+
 export {
   generateBackground,
   drawSky,
@@ -6444,4 +6561,7 @@ export {
   renderBalloonSpriteToCanvas,
   renderPlaneSpriteToCanvas,
   renderAlienSpriteToCanvas,
+  drawDestroyedHulls,
+  drawSupplyCrates,
+  drawLootBoxes,
 };
