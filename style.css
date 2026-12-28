@@ -2268,3 +2268,19 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   padding: 4px 10px;
 }
 .reset-prefs-btn:hover { color: #bbb; border-color: #888; }
+
+/* Settings summary panel (#336) */
+#settings-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  padding: 8px 12px;
+  margin: 6px 0;
+  background: rgba(255,255,255,0.04);
+  border-radius: 6px;
+  font-size: 0.95em;
+  line-height: 1.6;
+}
+.settings-summary-item { white-space: nowrap; }
+.ss-label { color: #aaa; }
+.ss-val   { color: #eee; font-weight: 500; }

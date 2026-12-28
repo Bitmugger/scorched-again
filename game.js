@@ -459,6 +459,42 @@ import {
     if (envEl) { envEl.value = 'classic'; applyEnvironmentPreset('classic'); }
   }
 
+  // ── Settings summary panel (#336) ──────────────────────────────────────
+  function updateSettingsSummary() {
+    const el = document.getElementById('settings-summary');
+    if (!el) return;
+    const get  = id => document.getElementById(id)?.value ?? '';
+    const env  = get('opt-environment') || 'custom';
+    const terrain   = get('opt-terrain');
+    const sky       = get('opt-background');
+    const wind      = get('opt-wind-preset') === 'custom'
+                        ? `${get('opt-wind-min')}–${get('opt-wind-max')} km/h`
+                        : get('opt-wind-preset');
+    const gravity   = get('opt-gravity') === 'custom'
+                        ? `${get('opt-gravity-ms2')} m/s²`
+                        : get('opt-gravity');
+    const clouds    = get('opt-cloud-density');
+    const shotWrap  = get('opt-shot-wrap');
+    const postApoc  = get('opt-post-apocalypse');
+    const flying    = get('opt-flying-craft');
+
+    const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : '—';
+    const items = [
+      ['Environment', cap(env)],
+      ['Terrain',     cap(terrain)],
+      ['Sky',         cap(sky)],
+      ['Wind',        cap(wind)],
+      ['Gravity',     cap(gravity)],
+      ['Clouds',      cap(clouds)],
+      ['Shot wrap',   cap(shotWrap)],
+      ['Bombardment', cap(postApoc)],
+      ['Flying craft',cap(flying)],
+    ];
+    el.innerHTML = items.map(([label, val]) =>
+      `<span class="settings-summary-item"><span class="ss-label">${label}:</span> <span class="ss-val">${val}</span></span>`
+    ).join('');
+  }
+
   // ── Custom Environment Presets (#126) ───────────────────────────────────
   const CUSTOM_PRESETS_KEY = 'scorched-env-presets';
   // Reserved names — cannot be used for custom presets
@@ -1577,6 +1613,7 @@ import {
     refreshEnvDropdown();
     initEnvTooltipDropdown(); // custom dropdown with 1 s hover tooltips (#402)
     restoreLastConfig(); // pre-fill from last session (#278)
+    updateSettingsSummary(); // initial render after restore (#336)
     document.getElementById('opt-environment').addEventListener('change', e => {
       const val = e.target.value;
       if (val.startsWith('custom-preset:')) {
@@ -1586,6 +1623,7 @@ import {
       } else if (val !== 'custom' && val !== 'random') {
         applyEnvironmentPreset(val);
       }
+      updateSettingsSummary(); // keep summary in sync (#336)
     });
 
     // Preset save/edit buttons in Advanced Settings
@@ -1915,8 +1953,13 @@ import {
         advOpts.classList.add('hidden');
         mainOpts.style.display = '';
         mainOpts.classList.remove('slide-out');
+        updateSettingsSummary();
       }, 450);
     });
+
+    // Settings summary panel (#336): update on any advanced-settings change
+    document.getElementById('advanced-opts')?.addEventListener('change', updateSettingsSummary);
+    updateSettingsSummary();
 
     // Reset preferences (#411)
     document.getElementById('reset-prefs-btn')?.addEventListener('click', resetPrefsToDefaults);
