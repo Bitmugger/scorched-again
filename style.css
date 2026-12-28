@@ -219,6 +219,11 @@ body {
 .dev-review-sprite-row { display: flex; align-items: flex-end; gap: 32px; margin-bottom: 32px; flex-wrap: wrap; }
 .dev-review-sprite-label { font-size: 11px; color: #888; text-align: center; margin-top: 6px; }
 
+/* Tank metadata columns in Review Tanks panel (#311) */
+.dev-review-sprite-name { font-weight: bold; font-size: 1.1em; color: #eee; margin-bottom: 4px; }
+.dev-review-sprite-meta { font-size: 0.8em; color: #aaa; margin-bottom: 6px; }
+.dev-review-sprite-desc { font-weight: normal; font-size: 0.85em; color: #ccc; margin-top: 4px; line-height: 1.5; }
+
 /* Launch Craft content */
 .dev-launch-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; font-size: 13px; color: #ccc; }
 .dev-launch-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
