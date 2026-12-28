@@ -214,7 +214,18 @@ export function nearestObstacleX(state, player, firingAngleDeg) {
       return solveWithNoise(state, player, target, noisePos, noiseWind, 'bounce-round');
     }
 
-    // Fallback to grunt-style with wrap awareness
+    // No bounce walls and no bank shot: prefer rollers/napalm/small nukes, near-miss style (#357)
+    const inv = player.inventory || {};
+    const indirectPrefer = ['roller-s', 'roller-m', 'napalm-s', 'napalm', 'nuke-sm', 'betty-s'];
+    const indirectWeapon = indirectPrefer.find(id => inv[id] > 0);
+    if (indirectWeapon) {
+      // Near-miss: aim slightly past the target to let weapon spread/flow do the work
+      const nearMissOffset = (Math.random() < 0.5 ? 1 : -1) * (15 + Math.random() * 20);
+      const noiseWind = (Math.random() - 0.5) * 10;
+      return solveWithNoise(state, player, target, nearMissOffset, noiseWind, indirectWeapon);
+    }
+
+    // Ultimate fallback: grunt-style direct fire
     if (!mem.weaponId || mem.weaponId === 'bounce-round') mem.weaponId = pickDirectDamageWeapon(player);
     const noisePos = (Math.random() - 0.5) * 100;
     const noiseWind = (Math.random() - 0.5) * 20;
@@ -250,7 +261,20 @@ export function nearestObstacleX(state, player, firingAngleDeg) {
       mem.targetId = t ? t.id : null;
       mem.misses = 0;
       mem.mode = Math.random() < 0.5 ? 'ricochet' : 'grunt';
+      mem.hasMoved = false;
     }
+
+    // If fuel available and hasn't moved yet this target session, move before firing (#361)
+    const hasFuel = player.inventory && player.inventory['fuel'] > 0;
+    if (hasFuel && !mem.hasMoved) {
+      mem.hasMoved = true;
+      const PX_PER_M = state.canvasWidth / 1000;
+      const moveM = 20 + Math.random() * 60; // 20–80 m
+      const dir = Math.random() < 0.5 ? -1 : 1;
+      const newX = Math.max(20, Math.min(state.canvasWidth - 20, player.x + dir * moveM * PX_PER_M));
+      return { action: 'fuel-move', targetX: newX, fuelItem: { movesM: 50 } };
+    }
+
     if (mem.mode === 'ricochet') return ricochet(state, player);
     return grunt(state, player);
   }
@@ -271,6 +295,19 @@ export function nearestObstacleX(state, player, firingAngleDeg) {
   }
 
   // ── Berserker ──────────────────────────────────────────────────────────────
+  // Pick a chaos weapon for Berserker — preferring MIRV, betty, dirty-dan, rollers, napalm (#358)
+  function pickBerserkerWeapon(player) {
+    const inv = player.inventory || {};
+    const chaosWeapons = ['mirv-3-light', 'mirv-3-heavy', 'mirv-5-light', 'mirv-5-heavy',
+                          'betty-s', 'betty-l', 'betty-chain', 'betty-super',
+                          'dirty-dan-1', 'dirty-dan-2', 'dirty-dan-3',
+                          'roller-s', 'roller-m', 'roller-l',
+                          'napalm-s', 'napalm', 'napalm-l'];
+    const owned = chaosWeapons.filter(id => inv[id] > 0);
+    if (owned.length) return owned[Math.floor(Math.random() * owned.length)];
+    return pickDirectDamageWeapon(player);
+  }
+
   function berserker(state, player) {
     const mem = ensureMemory(player);
     // Switch target every miss (misses >= 1)
@@ -340,6 +377,16 @@ export function nearestObstacleX(state, player, firingAngleDeg) {
   }
 
   // ── Marksman ───────────────────────────────────────────────────────────────
+  function pickMarksmanWeapon(player) {
+    const inv = player.inventory || {};
+    // Prefer HEAT (missile) and small/med nukes; fall back to baby-missile (#359)
+    const preferred = ['missile', 'nuke-sm', 'nuke'];
+    for (const id of preferred) {
+      if (inv[id] > 0) return id;
+    }
+    return 'baby-missile';
+  }
+
   function marksman(state, player) {
     const mem = ensureMemory(player);
     if (!mem.targetId || mem.misses >= 3) {
