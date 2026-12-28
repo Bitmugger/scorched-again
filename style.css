@@ -2284,3 +2284,81 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 .settings-summary-item { white-space: nowrap; }
 .ss-label { color: #aaa; }
 .ss-val   { color: #eee; font-weight: 500; }
+
+/* ── Style Guide dev dialog (#413) ───────────────────── */
+.sg-section { margin-bottom: 20px; }
+.sg-heading {
+  font-size: 1em;
+  font-weight: bold;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin: 0 0 10px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--ui-border);
+}
+.sg-note {
+  font-size: 0.82em;
+  opacity: 0.6;
+  margin: 0 0 10px;
+}
+.sg-note code {
+  font-family: monospace;
+  background: rgba(255,255,255,0.08);
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+/* Mimic HUD scale so samples render at the same size they would in battle */
+.sg-hud-scale { font-size: clamp(10px, 0.85vw, 15px); }
+.sg-font-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+}
+.sg-font-row:last-child { border-bottom: none; }
+.sg-font-label {
+  flex: 0 0 110px;
+  font-size: 0.85em;
+}
+.sg-font-label strong {
+  display: block;
+  color: var(--fg);
+  margin-bottom: 2px;
+}
+.sg-font-spec {
+  display: block;
+  font-size: 0.75em;
+  opacity: 0.5;
+  font-family: monospace;
+}
+.sg-font-demo {
+  flex: 0 0 160px;
+  text-align: center;
+}
+.sg-big   { font-size: 2em; font-weight: bold; color: var(--accent); }
+.sg-medium{ font-size: 1.3em; }
+.sg-small { font-size: 0.75em; opacity: 0.65; letter-spacing: 0.05em; }
+.sg-font-usage {
+  flex: 1;
+  font-size: 0.8em;
+  opacity: 0.6;
+  line-height: 1.5;
+}
+.sg-vocab {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  font-size: 0.9em;
+}
+.sg-vocab dt {
+  font-weight: bold;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.sg-vocab dd {
+  margin: 0;
+  opacity: 0.75;
+}
