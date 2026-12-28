@@ -1144,6 +1144,47 @@ import {
           osc2.stop(ctx2.currentTime + dur);
           break;
         }
+        case 'gopher': {
+          // Rapid scratching/chewing — gopher burrowing through dirt (#363)
+          // A series of short noise bursts with a mid-frequency scratch character
+          const gopherDur = 0.9;
+          const bufSize = Math.floor(ctx2.sampleRate * gopherDur);
+          const buf = ctx2.createBuffer(1, bufSize, ctx2.sampleRate);
+          const data = buf.getChannelData(0);
+          const sr = ctx2.sampleRate;
+          // Rapid scratching: amplitude modulated noise at ~8 Hz chew rate
+          const chewRate = 8;
+          for (let i = 0; i < bufSize; i++) {
+            const env  = Math.pow(1 - i / bufSize, 0.6);
+            const chew = 0.4 + 0.6 * Math.abs(Math.sin(Math.PI * chewRate * i / sr));
+            data[i]    = (Math.random() * 2 - 1) * env * chew;
+          }
+          const src = ctx2.createBufferSource();
+          src.buffer = buf;
+          const bp = ctx2.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(1200, ctx2.currentTime);
+          bp.frequency.exponentialRampToValueAtTime(600, ctx2.currentTime + gopherDur);
+          bp.Q.value = 1.8;
+          src.connect(bp);
+          bp.connect(gain);
+          gain.gain.setValueAtTime(G.masterVolume * 0.75, ctx2.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + gopherDur);
+          src.start();
+          // Low earthy thud underneath
+          const rumble = ctx2.createOscillator();
+          const rumbleG = ctx2.createGain();
+          rumble.type = 'sawtooth';
+          rumble.frequency.setValueAtTime(80, ctx2.currentTime);
+          rumble.frequency.exponentialRampToValueAtTime(40, ctx2.currentTime + gopherDur);
+          rumbleG.gain.setValueAtTime(G.masterVolume * 0.2, ctx2.currentTime);
+          rumbleG.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + gopherDur * 0.7);
+          rumble.connect(rumbleG);
+          rumbleG.connect(ctx2.destination);
+          rumble.start();
+          rumble.stop(ctx2.currentTime + gopherDur);
+          break;
+        }
         case 'nuke':
         case 'nuke-sm':
         case 'nuke-xl': {

@@ -237,19 +237,19 @@ const REGISTRY = {
       radius: 80, damage: 0, digger: true,
     },
     'gopher-1': {
-      name: 'Gopher Hole', subcategory: 'Terrain Destroyers', desc: 'Burrows underground and detonates from below',
+      name: 'Gopher Hole', subcategory: 'Terrain Destroyers', desc: 'Silently carves a narrow tunnel at the angle of impact — no explosion, no damage',
       cost: 90, category: 'weapons',
-      radius: 40, damage: 0, gopher: true, gopherTravel: 60,
+      damage: 0, gopher: true, gopherWidth: 32, gopherDepth: 64,
     },
     'gopher-2': {
-      name: 'Gopher Hole Mark 2', subcategory: 'Terrain Destroyers', desc: 'Burrows deeper for a larger underground blast',
+      name: 'Gopher Hole Mark 2', subcategory: 'Terrain Destroyers', desc: 'Wider, deeper tunnel carved silently at impact angle',
       cost: 200, category: 'weapons',
-      radius: 65, damage: 0, gopher: true, gopherTravel: 100,
+      damage: 0, gopher: true, gopherWidth: 48, gopherDepth: 72,
     },
     'gopher-3': {
-      name: 'Gopher Hole Mark 3', subcategory: 'Terrain Destroyers', desc: 'Maximum burrow depth and underground explosion',
+      name: 'Gopher Hole Mark 3', subcategory: 'Terrain Destroyers', desc: 'Largest tunnel — carves the deepest, widest passage at impact angle',
       cost: 400, category: 'weapons',
-      radius: 90, damage: 0, gopher: true, gopherTravel: 150,
+      damage: 0, gopher: true, gopherWidth: 52, gopherDepth: 96,
     },
     'dirty-dan-1': {
       name: 'Dirty Dan', subcategory: 'Terrain Builders', desc: 'Explosion scatters 10 terrain-raising dirt bombs',

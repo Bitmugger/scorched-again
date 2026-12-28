@@ -427,30 +427,24 @@ function onImpact(weapon, impact, shooter, power) {
     return;
   }
 
-  // Gopher Hole: burrows through terrain, detonates from inside
+  // Gopher Hole: carves a narrow tunnel at impact angle — no explosion, no mine detonation (#363)
   if (weapon.gopher) {
     if (impact.tankHit) {
       nextTurn();
       return;
     }
-    // Destroy equipment at impact point
-    const gopherRadPx = weapon.radius * (G.canvas.width / 1000);
-    G.activeMines = G.activeMines.filter(mine =>
-      Math.hypot(mine.x - ix, mine.y - iy) >= gopherRadPx
-    );
-    // Burrow underground: continue along impact trajectory for gopherTravel metres
+    // Travel along impact trajectory for gopherDepth pixels
     const PX_PER_M_G = G.canvas.width / 1000;
-    const travelPx = weapon.gopherTravel * PX_PER_M_G;
-    const totalVel = Math.hypot(impact.vx || 1, impact.vy || 1);
-    const normVx = (impact.vx || 0) / totalVel;
-    const normVy = (impact.vy || 1) / totalVel;
+    const depthPx    = weapon.gopherDepth;   // already in px per spec
+    const totalVel   = Math.hypot(impact.vx || 1, impact.vy || 1);
+    const normVx     = (impact.vx || 0) / totalVel;
+    const normVy     = (impact.vy || 1) / totalVel;
 
-    // Final underground detonation point
-    const detX = ix + normVx * travelPx;
-    const detY = Math.min(iy + Math.abs(normVy) * travelPx, Terrain.groundAt(ix + normVx * travelPx) + 20);
+    // Tunnel end point — clamp to terrain floor
+    const endX = ix + normVx * depthPx;
+    const endY = Math.min(iy + normVy * depthPx, Terrain.groundAt(endX) + depthPx * 0.5);
 
-    // Animate burrowing travel then detonate
-    animateGopherBurrow(ix, iy, detX, detY, weapon, shooter);
+    animateGopherBurrow(ix, iy, endX, endY, weapon, shooter);
     return;
   }
 
@@ -629,16 +623,22 @@ function animateDirtyDanEjecta(ix, iy, weapon, shooter, onDone) {
   requestAnimationFrame(tick);
 }
 function animateGopherBurrow(startX, startY, endX, endY, weapon, shooter) {
-  const steps = 20;
-  let step = 0;
+  // Animate the burrowing travel, then carve the tunnel — no explosion (#363).
+  const steps    = 24;
+  const halfW    = weapon.gopherWidth / 2;
+  let step       = 0;
+
+  // Play gopher-chewing sound at the start
+  playSound('gopher');
 
   function tick() {
     step++;
-    const t = step / steps;
+    const t  = step / steps;
     const cx = startX + (endX - startX) * t;
     const cy = startY + (endY - startY) * t;
 
-    G.ctx.fillStyle = 'rgba(100,70,40,0.4)';
+    // Dirt particle along burrow path
+    G.ctx.fillStyle = 'rgba(110,75,40,0.45)';
     G.ctx.beginPath();
     G.ctx.arc(cx, cy, 3, 0, Math.PI * 2);
     G.ctx.fill();
@@ -646,13 +646,11 @@ function animateGopherBurrow(startX, startY, endX, endY, weapon, shooter) {
     if (step < steps) {
       requestAnimationFrame(tick);
     } else {
-      // Underground detonation: carve terrain from inside
-      Terrain.carve(endX, endY, weapon.radius * (G.canvas.width / 1000));
+      // Carve tunnel from impact to end point
+      Terrain.carveTunnel(startX, startY, endX, endY, halfW);
       snapTanksToTerrain();
       checkMineSupport();
-      drawExplosion(endX, endY, weapon.radius * (G.canvas.width / 1000), () => {
-        checkFallDamage(nextTurn);
-      }, 'digger');
+      checkFallDamage(nextTurn);
     }
   }
 
