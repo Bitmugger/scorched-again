@@ -464,6 +464,214 @@ test('shopList includes items from all major categories', () => {
   assert.ok(cats.has('movement'), 'should have movement category');
 });
 
+// ── MIRV / apex detection tests (#346) ────────────────────────────────────
+console.log('\nMIRV apex detection (#346):');
+
+// Helper: runs Physics.simulate for a shot and returns the trail + apexIdx
+// using the same logic as animateShot in animations.js
+function simulateMirvShot({ angleDeg, power, canvasWidth = 1400, canvasHeight = 800 }) {
+  const startX = canvasWidth * 0.2;
+  const startY = canvasHeight * 0.6;
+  const trail = [];
+  let apexIdx = -1;
+  let apexVx = 0;
+  let apexVy = 0;
+  let prevVy = null;
+
+  Physics.simulate({
+    x: startX, y: startY, angleDeg, power,
+    wind: 0, gravity: 9.8,
+    canvasWidth, canvasHeight,
+    onStep(px, py, vx_ms, vy_ms) {
+      trail.push({ x: px, y: py, vx: vx_ms, vy: vy_ms });
+
+      // Apex detection — identical logic to animations.js animateShot
+      if (prevVy !== null && prevVy > 0 && vy_ms <= 0 && apexIdx < 0) {
+        apexIdx = trail.length - 1;
+        apexVx = vx_ms;
+        apexVy = vy_ms;
+      }
+      prevVy = vy_ms;
+
+      if (py > canvasHeight + 50) return false;
+      if (py >= canvasHeight * 0.95) return false; // fake ground
+    }
+  });
+
+  return { trail, apexIdx, apexVx, apexVy, startX, startY };
+}
+
+// Helper: simulate the frame() draw loop — returns every trailIdx that was
+// "drawn" (the dot position per frame) up to and including the split frame.
+// Returns { drawPositions, splitFrame, splitTrailIdx }
+function simulateFrameLoop(trail, apexIdx) {
+  const STEP = 2;
+  const RENDER_START = 4;
+  let trailIdx = 0;
+
+  const drawPositions = []; // trailIdx values that were drawn each frame
+  let splitFrame = -1;
+  let splitTrailIdx = -1;
+
+  for (let frame = 0; frame < 10000; frame++) {
+    // Record what was drawn this frame (before advance)
+    if (trailIdx >= RENDER_START) {
+      drawPositions.push(trailIdx);
+    }
+
+    // Advance — same as animations.js
+    trailIdx = Math.min(trailIdx + STEP, trail.length - 1);
+
+    // Split check — same condition as animations.js
+    if (apexIdx >= 0 && trailIdx >= apexIdx) {
+      splitFrame = frame;
+      splitTrailIdx = trailIdx; // what trailIdx was when split fired
+      break;
+    }
+
+    // End of trail
+    if (trailIdx >= trail.length - 1) break;
+  }
+
+  return { drawPositions, splitFrame, splitTrailIdx };
+}
+
+test('apex detected for 45° MIRV shot', () => {
+  const { trail, apexIdx } = simulateMirvShot({ angleDeg: 45, power: 80 });
+  assert.ok(trail.length > 0, 'trail should have points');
+  assert.ok(apexIdx >= 0, `apexIdx should be set, got ${apexIdx}`);
+  assert.ok(apexIdx < trail.length, `apexIdx ${apexIdx} should be within trail length ${trail.length}`);
+});
+
+test('apex is the highest point (smallest canvas Y) in trail', () => {
+  const { trail, apexIdx } = simulateMirvShot({ angleDeg: 60, power: 70 });
+  assert.ok(apexIdx >= 0, 'apexIdx should be set');
+  const apexY = trail[apexIdx].y;
+  // All points before apex should have y >= apexY (higher canvas Y = lower on screen)
+  // Allow ±2px tolerance for step discretisation
+  for (let i = 0; i < apexIdx; i++) {
+    assert.ok(trail[i].y >= apexY - 2,
+      `point ${i} y=${trail[i].y.toFixed(1)} should be >= apex y=${apexY.toFixed(1)} (apex is highest)`);
+  }
+});
+
+test('apex detected for steep 80° shot', () => {
+  const { trail, apexIdx } = simulateMirvShot({ angleDeg: 80, power: 60 });
+  assert.ok(apexIdx >= 0, `apex should be detected for steep shot, got ${apexIdx}`);
+});
+
+test('apex detected for shallow 20° shot', () => {
+  const { trail, apexIdx } = simulateMirvShot({ angleDeg: 20, power: 90 });
+  assert.ok(apexIdx >= 0, `apex should be detected for shallow shot, got ${apexIdx}`);
+});
+
+test('frame loop: draw positions never exceed apexIdx before split fires', () => {
+  const { trail, apexIdx } = simulateMirvShot({ angleDeg: 55, power: 75 });
+  assert.ok(apexIdx >= 0, 'apexIdx should be set');
+
+  const { drawPositions, splitFrame } = simulateFrameLoop(trail, apexIdx);
+  assert.ok(splitFrame >= 0, 'split should fire');
+
+  // Every draw position BEFORE the split frame must be <= apexIdx
+  // (the dot must never appear past the apex)
+  for (const pos of drawPositions) {
+    assert.ok(pos <= apexIdx,
+      `draw position ${pos} exceeds apexIdx ${apexIdx} — primary trail drawn past apex!`);
+  }
+});
+
+test('frame loop: split fires within STEP frames of reaching apexIdx', () => {
+  const STEP = 2;
+  const { trail, apexIdx } = simulateMirvShot({ angleDeg: 45, power: 100 });
+  assert.ok(apexIdx >= 0, 'apexIdx should be set');
+
+  const { splitFrame, splitTrailIdx } = simulateFrameLoop(trail, apexIdx);
+  assert.ok(splitFrame >= 0, 'split should fire');
+  // After split, trailIdx may be at most apexIdx + STEP - 1 past apex
+  assert.ok(splitTrailIdx <= apexIdx + STEP,
+    `splitTrailIdx ${splitTrailIdx} should be within STEP=${STEP} of apexIdx ${apexIdx}`);
+});
+
+test('splitAtApex: sub-warheads start at apex position', () => {
+  const canvasWidth = 1400, canvasHeight = 800;
+  const { trail, apexIdx, apexVx, apexVy } = simulateMirvShot({ angleDeg: 55, power: 80, canvasWidth, canvasHeight });
+  assert.ok(apexIdx >= 0, 'apexIdx should be set');
+
+  const ap = trail[apexIdx];
+  const subTrails = Physics.splitAtApex({
+    apexX: ap.x, apexY: ap.y,
+    numProjectiles: 3,
+    parentVx: apexVx, parentVy: apexVy,
+    spreadDeg: 40, kickSpeed: 18,
+    wind: 0, gravity: 9.8,
+    canvasWidth, canvasHeight,
+    terrainGroundAt: (x) => canvasHeight * 0.95,
+  });
+
+  assert.strictEqual(subTrails.length, 3, 'should have 3 sub-trails');
+  // Each sub-trail should start near the apex
+  for (let i = 0; i < subTrails.length; i++) {
+    const s = subTrails[i];
+    assert.ok(s.trail.length > 0, `sub-trail ${i} should have points`);
+    const firstPt = s.trail[0];
+    // First point should be within a few pixels of the apex
+    const dx = Math.abs(firstPt.x - ap.x);
+    const dy = Math.abs(firstPt.y - ap.y);
+    assert.ok(dx < 50 && dy < 50,
+      `sub-trail ${i} start (${firstPt.x.toFixed(0)},${firstPt.y.toFixed(0)}) should be near apex (${ap.x.toFixed(0)},${ap.y.toFixed(0)})`);
+  }
+});
+
+test('splitAtApex: sub-warheads all move downward from apex (canvas Y increases)', () => {
+  const canvasWidth = 1400, canvasHeight = 800;
+  const { trail, apexIdx, apexVx, apexVy } = simulateMirvShot({ angleDeg: 60, power: 70, canvasWidth, canvasHeight });
+  assert.ok(apexIdx >= 0, 'apexIdx should be set');
+
+  const ap = trail[apexIdx];
+  const subTrails = Physics.splitAtApex({
+    apexX: ap.x, apexY: ap.y,
+    numProjectiles: 5,
+    parentVx: apexVx, parentVy: apexVy,
+    spreadDeg: 55, kickSpeed: 18,
+    wind: 0, gravity: 9.8,
+    canvasWidth, canvasHeight,
+    terrainGroundAt: (x) => canvasHeight * 0.95,
+  });
+
+  // After 5 steps, all sub-warheads should have moved downward (canvas Y increases)
+  for (let i = 0; i < subTrails.length; i++) {
+    const s = subTrails[i];
+    if (s.trail.length < 6) continue;
+    const startY = s.trail[0].y;
+    const endY = s.trail[5].y;
+    assert.ok(endY > startY,
+      `sub-trail ${i}: after 5 steps y should increase (fall), got start=${startY.toFixed(1)} end=${endY.toFixed(1)}`);
+  }
+});
+
+test('sub-warhead animation step matches primary trail step (no visual acceleration)', () => {
+  // Both primary (STEP=2) and sub-warheads (subIdx += N) should use the same step size.
+  // If sub-warheads use a larger step, they animate faster than the primary trail,
+  // creating the visual appearance of "super-acceleration" (#346).
+  //
+  // This test reads the actual source code to verify subIdx increment == STEP.
+  const fs = require('fs');
+  const src = fs.readFileSync(require('path').join(__dirname, '..', 'animations.js'), 'utf8');
+
+  // Extract primary STEP value
+  const stepMatch = src.match(/const STEP = (\d+);.*\/\/ frames advanced per rAF tick/);
+  assert.ok(stepMatch, 'should find STEP constant in animations.js');
+  const primaryStep = parseInt(stepMatch[1]);
+
+  // Extract subIdx increment
+  const subIdxMatch = src.match(/subIdx \+= (\d+);/);
+  assert.ok(subIdxMatch, 'should find subIdx increment in animations.js');
+  const subStep = parseInt(subIdxMatch[1]);
+
+  assert.strictEqual(subStep, primaryStep,
+    `subIdx step (${subStep}) must equal primary STEP (${primaryStep}) to prevent visual super-acceleration (#346)`);
+});
+
 // ── Results ─────────────────────────────────────────────────────────────────
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
