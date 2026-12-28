@@ -1714,6 +1714,7 @@ import {
   // Activated by loading the page with ?dev in the URL.
   // Adds a blue DEV button to the top bar and a toggleable dev menu panel.
   function initDevMode() {
+    if (document.getElementById('dev-btn')) return; // already initialised (#378)
     // Insert DEV button into top-bar-right
     const devBtn = document.createElement('button');
     devBtn.id = 'dev-btn';
