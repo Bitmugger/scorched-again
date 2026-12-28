@@ -188,7 +188,7 @@ const INFO = {
     tips: ["Essential if you're playing in high-gravity environments.", "Always buy at least one parachute — the fall damage reduction can keep you alive.", "Stacks with other defensive items."],
   },
   'chute-deluxe': {
-    narrative: "The Deluxe Parachute eliminates all fall damage on every drop and fall. Never lose HP to a stumble again.",
+    narrative: "The Deluxe Parachute eliminates all fall damage on every drop and fall. Never lose Health to a stumble again.",
     tips: ["Complete immunity to fall damage — worth the price in mountainous terrain.", "Frees you to take riskier terrain positions without fear of self-damage.", "Best value in heavy-gravity or mountainous settings."],
   },
   'chute-emergency': {
@@ -196,11 +196,11 @@ const INFO = {
     tips: ["The cheapest full-fall protection — a safety net for catastrophic drops only.", "Good value if you're mostly safe but want insurance against accidents.", "Doesn't help with repeated minor fall damage over time."],
   },
   'chute-smart': {
-    narrative: "Deploys when HP drops below 10%. Protects you when you can least afford to lose more HP from a fall.",
+    narrative: "Deploys when Health drops below 10%. Protects you when you can least afford to lose more Health from a fall.",
     tips: ["Excellent when you're already damaged — prevents the final insult of fall damage killing you.", "Pairs well with repair kits for a resilient defensive build.", "Automatically triggers when you're most vulnerable."],
   },
   'chute-smart-deluxe': {
-    narrative: "The Smart Parachute Mark 2 deploys when HP is below 5% and eliminates all fall damage. The last line of defence for a nearly-destroyed tank.",
+    narrative: "The Smart Parachute Mark 2 deploys when Health is below 5% and eliminates all fall damage. The last line of defence for a nearly-destroyed tank.",
     tips: ["Saves you in genuinely desperate situations.", "Combine with a Super Repair Kit for a remarkable comeback strategy.", "Very situation-specific, but can be a game-changer at the right moment."],
   },
   'fuel': {
@@ -256,11 +256,11 @@ const INFO = {
     ],
   },
   'repair-kit': {
-    narrative: "Restores 5 HP directly to your tank. A small but cheap way to stay healthy when you've taken a grazing hit.",
+    narrative: "Restores 5 Health directly to your tank. A small but cheap way to stay healthy when you've taken a grazing hit.",
     tips: ["Cheap enough to buy several per round.", "Best used proactively — repair before you're critically low.", "Combines well with shields to maintain both defences."],
   },
   'repair-kit-super': {
-    narrative: "The Super Repair Kit restores a full 100 HP — a complete emergency rebuild for a heavily damaged tank. Expensive but potentially match-saving.",
+    narrative: "The Super Repair Kit restores full Health — a complete emergency rebuild for a heavily damaged tank. Expensive but potentially match-saving.",
     tips: ["Save this for a truly desperate situation — it's too expensive to use casually.", "If you can survive to the next buy phase, the Super Repair Kit can bring you back from the brink.", "Consider buying this when you have more cash than weapons worth purchasing."],
   },
   'fsc-spotter': {
@@ -390,7 +390,7 @@ export function getStatSummary(weapon) {
   }
 
   if (weapon.repairHp) {
-    stats.push({ label: 'Repairs', value: '+' + weapon.repairHp + ' HP' });
+    stats.push({ label: 'Repairs', value: '+' + weapon.repairHp + ' Health' });
   }
 
   if (weapon.recharge) {
