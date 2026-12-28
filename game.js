@@ -329,6 +329,8 @@ import {
     'wasteland':      { terrain: 'plains',    background: 'stars',  windPreset: 'mild',   windMin: 0,  windMax: 25,  cloudDensity: 'off',    shotWrap: 'off',  postApocalypse: 'on',  gravity: '9.8',  gravityMs2: 9.8,  flyingCraft: 'off', balloonWind: 20, dropOrder: 'grouped' },
     'chaos':          { terrain: 'chaos',     background: 'stormy', windPreset: 'gale',   windMin: 50, windMax: 100, cloudDensity: 'heavy',  shotWrap: 'wrap', postApocalypse: 'on',  gravity: '19.6', gravityMs2: 19.6, flyingCraft: 'on',  balloonWind: 20, dropOrder: 'random' },
     'alien-front':    { terrain: 'mountains', background: 'stars',  windPreset: 'gale',   windMin: 50, windMax: 100, cloudDensity: 'off',    shotWrap: 'wrap', postApocalypse: 'on',  gravity: '1.62', gravityMs2: 1.62, flyingCraft: 'off', balloonWind: 20, dropOrder: 'grouped' },
+    'rolling-thunder': { terrain: 'hilly',   background: 'stormy', windPreset: 'strong', windMin: 20, windMax: 55,  cloudDensity: 'heavy',  shotWrap: 'off',  postApocalypse: 'off', gravity: '9.8',  gravityMs2: 9.8,  flyingCraft: 'on',  balloonWind: 20, dropOrder: 'grouped' },
+    'dead-zone':       { terrain: 'chaos',   background: 'stars',  windPreset: 'gale',   windMin: 55, windMax: 90,  cloudDensity: 'off',    shotWrap: 'wrap', postApocalypse: 'on',  gravity: '4.9',  gravityMs2: 4.9,  flyingCraft: 'off', balloonWind: 20, dropOrder: 'random' },
   };
 
   function applyEnvironmentPreset(presetId) {
@@ -459,7 +461,8 @@ import {
   // Reserved names — cannot be used for custom presets
   const FACTORY_ENV_NAMES = new Set([
     'random','classic','mountain siege','canyon duel',
-    'night raid','wasteland','chaos','alien front','custom',
+    'night raid','wasteland','chaos','alien front',
+    'rolling thunder','dead zone','custom',
   ]);
 
   function loadCustomPresets() {
