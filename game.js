@@ -1729,10 +1729,7 @@ import {
     devMenu.innerHTML = `
       <div class="dev-menu-title">DEV MENU</div>
       <div class="dev-menu-info" id="dev-resolution"></div>
-      <button class="dev-menu-btn" id="dev-review-tanks-btn">Review Tanks</button>
-      <button class="dev-menu-btn" id="dev-review-balloons-btn">Review Balloons</button>
-      <button class="dev-menu-btn" id="dev-review-planes-btn">Review Planes</button>
-      <button class="dev-menu-btn" id="dev-review-aliens-btn">Review Aliens</button>
+      <button class="dev-menu-btn" id="dev-review-images-btn">Review Images</button>
       <button class="dev-menu-btn" id="dev-launch-craft-btn">Launch Craft</button>
     `;
     document.body.appendChild(devMenu);
@@ -1804,16 +1801,11 @@ import {
       launchDialog.classList.add('hidden');
     });
 
-    // Review Tanks — placeholder; wired up fully in #290
-    document.getElementById('dev-review-tanks-btn').addEventListener('click', () => {
-      if (typeof openTankReview === 'function') {
-        openTankReview();
-      }
+    // Review Images — tabbed dialog (#388)
+    document.getElementById('dev-review-images-btn').addEventListener('click', () => {
+      devMenu.classList.add('hidden');
+      openReviewImages('tanks');
     });
-
-    document.getElementById('dev-review-balloons-btn').addEventListener('click', () => openBalloonReview());
-    document.getElementById('dev-review-planes-btn').addEventListener('click',   () => openPlaneReview());
-    document.getElementById('dev-review-aliens-btn').addEventListener('click',   () => openAlienReview());
 
     // ── Launch Craft logic (#332) ────────────────────────────────────────────
     const _styleSelect = document.getElementById('dev-launch-style');
@@ -1857,264 +1849,133 @@ import {
     });
   }
 
-  // Opens the DEV tank review panel — called from the DEV menu (#290).
-  // Shows every registered TANK_SPRITES entry at four sizes.
-  function openTankReview() {
-    let panel = document.getElementById('dev-tank-review');
+  // ── Review Images — single tabbed dialog (#388) ──────────────────────────
+  // Replaces the four separate review panels (tanks/balloons/planes/aliens).
+  function openReviewImages(initialTab) {
+    const PREVIEW_SCALES = [
+      { label: '0.75×', s: 0.75 },
+      { label: '1×',    s: 1.0  },
+      { label: '1.5×',  s: 1.5  },
+      { label: '3×',    s: 3.0  },
+    ];
+    const SPRITE_LABEL_CSS = 'color:#aaa;font-size:12px;margin-bottom:10px;text-transform:uppercase;letter-spacing:.06em;';
+
+    // Build panel once
+    let panel = document.getElementById('dev-review-images');
     if (!panel) {
       panel = document.createElement('div');
-      panel.id = 'dev-tank-review';
+      panel.id = 'dev-review-images';
       panel.className = 'hidden';
-
-      const header = document.createElement('div');
-      header.style.cssText = 'margin-bottom:16px;';
-      header.innerHTML = '<span class="dev-review-title">Tank Review</span>';
-      panel.appendChild(header);
-
-      const content = document.createElement('div');
-      content.id = 'dev-review-content';
-      panel.appendChild(content);
-
-      const footer = document.createElement('div');
-      footer.className = 'dev-review-footer';
-      const doneBtn = document.createElement('button');
-      doneBtn.className = 'dev-menu-btn';
-      doneBtn.style.cssText = 'width:auto;margin:0;';
-      doneBtn.textContent = 'Done';
-      doneBtn.addEventListener('click', () => panel.classList.add('hidden'));
-      footer.appendChild(doneBtn);
-      panel.appendChild(footer);
+      panel.innerHTML = `
+        <div class="dev-review-header">
+          <span class="dev-review-title">Review Images</span>
+          <div class="dev-review-tabs">
+            <button class="dev-review-tab active" data-tab="tanks">Tanks</button>
+            <button class="dev-review-tab" data-tab="balloons">Balloons</button>
+            <button class="dev-review-tab" data-tab="planes">Planes</button>
+            <button class="dev-review-tab" data-tab="aliens">Aliens</button>
+          </div>
+        </div>
+        <div id="dev-review-images-content"></div>
+        <div class="dev-review-footer">
+          <button class="dev-menu-btn" id="dev-review-images-close" style="width:auto;margin:0;">Done</button>
+        </div>
+      `;
       document.body.appendChild(panel);
+
+      document.getElementById('dev-review-images-close').addEventListener('click', () => {
+        panel.classList.add('hidden');
+      });
+
+      panel.querySelectorAll('.dev-review-tab').forEach(tab => {
+        tab.addEventListener('click', () => _switchReviewTab(tab.dataset.tab));
+      });
     }
 
-    const content = document.getElementById('dev-review-content');
+    _switchReviewTab(initialTab || 'tanks');
+    panel.classList.remove('hidden');
+  }
+
+  function _switchReviewTab(tab) {
+    const panel = document.getElementById('dev-review-images');
+    if (!panel) return;
+
+    // Update active tab button
+    panel.querySelectorAll('.dev-review-tab').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.tab === tab);
+    });
+
+    const content = document.getElementById('dev-review-images-content');
     content.innerHTML = '';
 
     const PREVIEW_SCALES = [
-      { label: 'Small (0.75×)',  s: 0.75 },
-      { label: 'Normal (1×)',    s: 1.0  },
-      { label: 'Large (1.5×)',   s: 1.5  },
-      { label: 'Double (3×)',    s: 3.0  },
+      { label: '0.75×', s: 0.75 },
+      { label: '1×',    s: 1.0  },
+      { label: '1.5×',  s: 1.5  },
+      { label: '3×',    s: 3.0  },
     ];
-    const PREVIEW_COLOUR  = '#c84040';   // neutral red — shows team colour tinting
-    const PREVIEW_ANGLE   = 70;          // slightly off-straight so barrel is visible
+    const LABEL_CSS = 'color:#aaa;font-size:12px;margin-bottom:10px;text-transform:uppercase;letter-spacing:.06em;';
 
-    Object.entries(TANK_SPRITES).forEach(([id, sprite]) => {
+    function _spriteRow(cvsMaker, titleText) {
       const section = document.createElement('div');
       section.style.marginBottom = '28px';
-
       const title = document.createElement('div');
-      title.style.cssText = 'color:#aaa;font-size:12px;margin-bottom:10px;text-transform:uppercase;letter-spacing:.06em;';
-      title.textContent = `Sprite: ${id}  (${sprite.w}×${sprite.h} units, pivot col ${sprite.pivotCol} row ${sprite.pivotRow})`;
+      title.style.cssText = LABEL_CSS;
+      title.textContent = titleText;
       section.appendChild(title);
-
       const row = document.createElement('div');
       row.className = 'dev-review-sprite-row';
-
       PREVIEW_SCALES.forEach(({ label, s }) => {
         const cell = document.createElement('div');
         cell.style.textAlign = 'center';
-
         const cvs = document.createElement('canvas');
         cvs.style.cssText = 'display:block;border:1px solid #333;background:#1a1a2a;';
-        renderTankSpriteToCanvas(cvs, id, PREVIEW_COLOUR, PREVIEW_ANGLE, s);
-
+        cvsMaker(cvs, s);
         const lbl = document.createElement('div');
         lbl.className = 'dev-review-sprite-label';
         lbl.textContent = `${label} · ${cvs.width}×${cvs.height}px`;
-
         cell.appendChild(cvs);
         cell.appendChild(lbl);
         row.appendChild(cell);
       });
-
       section.appendChild(row);
       content.appendChild(section);
-    });
-
-    panel.classList.remove('hidden');
-  }
-
-  // ── Shared helper: build a standard sprite-review panel ──────────────────
-  function _makeReviewPanel(panelId, titleText) {
-    let panel = document.getElementById(panelId);
-    if (!panel) {
-      panel = document.createElement('div');
-      panel.id = panelId;
-      panel.className = 'hidden';
-
-      const header = document.createElement('div');
-      header.style.cssText = 'margin-bottom:16px;';
-      header.innerHTML = `<span class="dev-review-title">${titleText}</span>`;
-      panel.appendChild(header);
-
-      const content = document.createElement('div');
-      content.id = `${panelId}-content`;
-      panel.appendChild(content);
-
-      const footer = document.createElement('div');
-      footer.className = 'dev-review-footer';
-      const doneBtn = document.createElement('button');
-      doneBtn.className = 'dev-menu-btn';
-      doneBtn.style.cssText = 'width:auto;margin:0;';
-      doneBtn.textContent = 'Done';
-      doneBtn.addEventListener('click', () => panel.classList.add('hidden'));
-      footer.appendChild(doneBtn);
-      panel.appendChild(footer);
-      document.body.appendChild(panel);
     }
-    return { panel, content: document.getElementById(`${panelId}-content`) };
-  }
 
-  // Opens the DEV balloon review panel (#333).
-  function openBalloonReview() {
-    const { panel, content } = _makeReviewPanel('dev-balloon-review', 'Balloon Review');
-    content.innerHTML = '';
-
-    const PREVIEW_SCALES = [
-      { label: '0.75×', s: 0.75 },
-      { label: '1×',    s: 1.0  },
-      { label: '1.5×',  s: 1.5  },
-      { label: '3×',    s: 3.0  },
-    ];
-
-    Object.entries(BALLOON_SPRITES).forEach(([id, sprite]) => {
-      const section = document.createElement('div');
-      section.style.marginBottom = '28px';
-
-      const title = document.createElement('div');
-      title.style.cssText = 'color:#aaa;font-size:12px;margin-bottom:10px;text-transform:uppercase;letter-spacing:.06em;';
-      title.textContent = `${id}  —  ${sprite.name}  (${sprite.w}×${sprite.h}px, ${sprite.ropeAnchors.length} rope anchors)`;
-      section.appendChild(title);
-
-      const row = document.createElement('div');
-      row.className = 'dev-review-sprite-row';
-
-      PREVIEW_SCALES.forEach(({ label, s }) => {
-        const cell = document.createElement('div');
-        cell.style.textAlign = 'center';
-
-        const cvs = document.createElement('canvas');
-        cvs.style.cssText = 'display:block;border:1px solid #333;';
-        renderBalloonSpriteToCanvas(cvs, id, s);
-
-        const lbl = document.createElement('div');
-        lbl.className = 'dev-review-sprite-label';
-        lbl.textContent = `${label} · ${cvs.width}×${cvs.height}px`;
-
-        cell.appendChild(cvs);
-        cell.appendChild(lbl);
-        row.appendChild(cell);
+    if (tab === 'tanks') {
+      const COLOUR = '#c84040', ANGLE = 70;
+      Object.entries(TANK_SPRITES).forEach(([id, sp]) => {
+        _spriteRow(
+          (cvs, s) => renderTankSpriteToCanvas(cvs, id, COLOUR, ANGLE, s),
+          `Sprite: ${id}  (${sp.w}×${sp.h} units, pivot col ${sp.pivotCol} row ${sp.pivotRow})`
+        );
       });
-
-      section.appendChild(row);
-      content.appendChild(section);
-    });
-
-    panel.classList.remove('hidden');
-  }
-
-  // Opens the DEV plane review panel (#333).
-  function openPlaneReview() {
-    const { panel, content } = _makeReviewPanel('dev-plane-review', 'Plane Review');
-    content.innerHTML = '';
-
-    const PREVIEW_SCALES = [
-      { label: '0.75×', s: 0.75 },
-      { label: '1×',    s: 1.0  },
-      { label: '1.5×',  s: 1.5  },
-      { label: '3×',    s: 3.0  },
-    ];
-
-    Object.entries(AIRPLANE_SPRITES).forEach(([id, sprite]) => {
-      const section = document.createElement('div');
-      section.style.marginBottom = '28px';
-
-      const attrs = [];
-      if (sprite.isJet) attrs.push('jet');
-      if (sprite.propellerAt) attrs.push(`prop at (${sprite.propellerAt.x},${sprite.propellerAt.y})`);
-      if (sprite.bannerAt)    attrs.push(`banner at (${sprite.bannerAt.x},${sprite.bannerAt.y})`);
-
-      const title = document.createElement('div');
-      title.style.cssText = 'color:#aaa;font-size:12px;margin-bottom:10px;text-transform:uppercase;letter-spacing:.06em;';
-      title.textContent = `${id}  —  ${sprite.name}  (${sprite.w}×${sprite.h}px${attrs.length ? '  |  ' + attrs.join('  ·  ') : ''})`;
-      section.appendChild(title);
-
-      // Right-facing only (left-facing is a mirror; no need to review separately)
-      const row = document.createElement('div');
-      row.className = 'dev-review-sprite-row';
-
-      PREVIEW_SCALES.forEach(({ label, s }) => {
-        const cell = document.createElement('div');
-        cell.style.textAlign = 'center';
-
-        const cvs = document.createElement('canvas');
-        cvs.style.cssText = 'display:block;border:1px solid #333;';
-        renderPlaneSpriteToCanvas(cvs, id, s, 1);
-
-        const lbl = document.createElement('div');
-        lbl.className = 'dev-review-sprite-label';
-        lbl.textContent = `${label} · ${cvs.width}×${cvs.height}px`;
-
-        cell.appendChild(cvs);
-        cell.appendChild(lbl);
-        row.appendChild(cell);
+    } else if (tab === 'balloons') {
+      Object.entries(BALLOON_SPRITES).forEach(([id, sp]) => {
+        _spriteRow(
+          (cvs, s) => renderBalloonSpriteToCanvas(cvs, id, s),
+          `${id}  —  ${sp.name}  (${sp.w}×${sp.h}px, ${sp.ropeAnchors.length} rope anchors)`
+        );
       });
-
-      section.appendChild(row);
-
-      content.appendChild(section);
-    });
-
-    panel.classList.remove('hidden');
-  }
-
-  // Opens the DEV alien review panel (#333).
-  function openAlienReview() {
-    const { panel, content } = _makeReviewPanel('dev-alien-review', 'Alien Review');
-    content.innerHTML = '';
-
-    const PREVIEW_SCALES = [
-      { label: '0.75×', s: 0.75 },
-      { label: '1×',    s: 1.0  },
-      { label: '1.5×',  s: 1.5  },
-      { label: '3×',    s: 3.0  },
-    ];
-
-    Object.entries(ALIEN_SPRITES).forEach(([id, sprite]) => {
-      const section = document.createElement('div');
-      section.style.marginBottom = '28px';
-
-      const title = document.createElement('div');
-      title.style.cssText = 'color:#aaa;font-size:12px;margin-bottom:10px;text-transform:uppercase;letter-spacing:.06em;';
-      title.textContent = `${id}  —  ${sprite.name}  (${sprite.w}×${sprite.h}px, beam at (${sprite.beamAt.x},${sprite.beamAt.y}))`;
-      section.appendChild(title);
-
-      const row = document.createElement('div');
-      row.className = 'dev-review-sprite-row';
-
-      PREVIEW_SCALES.forEach(({ label, s }) => {
-        const cell = document.createElement('div');
-        cell.style.textAlign = 'center';
-
-        const cvs = document.createElement('canvas');
-        cvs.style.cssText = 'display:block;border:1px solid #333;';
-        renderAlienSpriteToCanvas(cvs, id, s);
-
-        const lbl = document.createElement('div');
-        lbl.className = 'dev-review-sprite-label';
-        lbl.textContent = `${label} · ${cvs.width}×${cvs.height}px`;
-
-        cell.appendChild(cvs);
-        cell.appendChild(lbl);
-        row.appendChild(cell);
+    } else if (tab === 'planes') {
+      Object.entries(AIRPLANE_SPRITES).forEach(([id, sp]) => {
+        const attrs = [];
+        if (sp.isJet)        attrs.push('jet');
+        if (sp.propellerAt)  attrs.push(`prop at (${sp.propellerAt.x},${sp.propellerAt.y})`);
+        if (sp.bannerAt)     attrs.push(`banner at (${sp.bannerAt.x},${sp.bannerAt.y})`);
+        _spriteRow(
+          (cvs, s) => renderPlaneSpriteToCanvas(cvs, id, s, 1),
+          `${id}  —  ${sp.name}  (${sp.w}×${sp.h}px${attrs.length ? '  |  ' + attrs.join('  ·  ') : ''})`
+        );
       });
-
-      section.appendChild(row);
-      content.appendChild(section);
-    });
-
-    panel.classList.remove('hidden');
+    } else if (tab === 'aliens') {
+      Object.entries(ALIEN_SPRITES).forEach(([id, sp]) => {
+        _spriteRow(
+          (cvs, s) => renderAlienSpriteToCanvas(cvs, id, s),
+          `${id}  —  ${sp.name}  (${sp.w}×${sp.h}px, beam at (${sp.beamAt.x},${sp.beamAt.y}))`
+        );
+      });
+    }
   }
 
   // ── Wind simulation ───────────────────────────────────────────────────────
