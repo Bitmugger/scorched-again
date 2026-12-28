@@ -4012,10 +4012,12 @@ import {
       return;
     }
 
-    // Guard: if the active tank is buried, snap it to the surface before firing (#228)
+    // Guard: if the active tank is buried below terrain, snap it to the surface before firing (#228)
+    // Compare against the raw terrain surface (not surfaceY - 8) so tanks sitting flush on the
+    // ground are not incorrectly snapped up 8px on every shot (#372).
     if (activeTank) {
       const surfaceY = Terrain.groundAt(activeTank.x) - 8;
-      if (activeTank.y > surfaceY + 2) {
+      if (activeTank.y > Terrain.groundAt(activeTank.x) + 2) {
         activeTank.y = surfaceY;
         player.y = activeTank.y;
       }
