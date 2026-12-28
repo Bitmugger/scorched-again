@@ -1938,6 +1938,7 @@ import {
     (function initMagnify() {
       let active = false;
       let dragging = false;
+      let zoom = 2;   // 2 or 4
       let ox = 0, oy = 0;
 
       const btn = document.getElementById('dev-magnify-btn');
@@ -1950,6 +1951,19 @@ import {
       magCanvas.width  = 200;
       magCanvas.height = 200;
       loupe.appendChild(magCanvas);
+
+      // Zoom badge — click to toggle 2× / 4×
+      const zoomBadge = document.createElement('div');
+      zoomBadge.id = 'dev-magnify-zoom';
+      zoomBadge.textContent = '2×';
+      zoomBadge.addEventListener('click', e => {
+        e.stopPropagation();
+        zoom = zoom === 2 ? 4 : 2;
+        zoomBadge.textContent = zoom + '×';
+        redraw();
+      });
+      loupe.appendChild(zoomBadge);
+
       document.body.appendChild(loupe);
 
       const magCtx = magCanvas.getContext('2d');
@@ -1984,11 +1998,12 @@ import {
         const scaleY = G.canvas.height / cRect.height;
         const srcCX = (cx - cRect.left) * scaleX;
         const srcCY = (cy - cRect.top)  * scaleY;
-        // Source region: 100×100 canvas pixels centred on (srcCX, srcCY)
-        const srcX = Math.round(srcCX - 50);
-        const srcY = Math.round(srcCY - 50);
+        // Source region size: 200/zoom canvas pixels (100 for 2×, 50 for 4×)
+        const srcSize = 200 / zoom;
+        const srcX = Math.round(srcCX - srcSize / 2);
+        const srcY = Math.round(srcCY - srcSize / 2);
         magCtx.clearRect(0, 0, 200, 200);
-        magCtx.drawImage(G.canvas, srcX, srcY, 100, 100, 0, 0, 200, 200);
+        magCtx.drawImage(G.canvas, srcX, srcY, srcSize, srcSize, 0, 0, 200, 200);
         // Crosshair at centre
         magCtx.strokeStyle = 'rgba(255,80,80,0.85)';
         magCtx.lineWidth = 1;

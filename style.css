@@ -124,11 +124,26 @@ body {
   border-radius: 4px;
   box-shadow: 0 0 0 1px rgba(0,0,0,0.6), 0 4px 16px rgba(0,0,0,0.6);
   cursor: grab;
-  overflow: hidden;
 }
 #dev-magnify-loupe:active { cursor: grabbing; }
 #dev-magnify-loupe.hidden { display: none; }
 #dev-magnify-loupe canvas { display: block; }
+#dev-magnify-zoom {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  background: rgba(0,0,0,0.75);
+  color: rgba(255,200,0,0.95);
+  font-family: monospace;
+  font-size: 12px;
+  font-weight: bold;
+  padding: 1px 6px;
+  border: 1px solid rgba(255,200,0,0.5);
+  border-radius: 3px;
+  cursor: pointer;
+  user-select: none;
+}
+#dev-magnify-zoom:hover { background: rgba(255,200,0,0.2); }
 
 /* ── Shared dev modal pattern (#391) ───────────────────────────────────────
    Backdrop + centered dialog box used by all dev dialogs.
