@@ -229,7 +229,6 @@ body {
   align-items: center;
   gap: clamp(8px, 1vw, 18px);
   flex-wrap: wrap;
-  margin-left: auto;
 }
 
 #aim-controls {
