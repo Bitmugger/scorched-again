@@ -503,7 +503,7 @@ function renderHelpTab(tab) {
       <h3>Scoring Modes</h3>
       <ul style="margin:8px 0 0 16px;line-height:1.8">
         <li><strong>Kills</strong> — +100 per enemy tank destroyed, +250 for aircraft/balloons, −100 for destroying your own tank (unless Self-Destruct is used).</li>
-        <li><strong>Damage</strong> — +1 point per HP of damage dealt to enemy tanks, +250 for aircraft/balloons, −100 for self-kill.</li>
+        <li><strong>Damage</strong> — +1 point per point of Health damage dealt to enemy tanks, +250 for aircraft/balloons, −100 for self-kill.</li>
         <li><strong>Money</strong> — Score equals total kill reward cash earned. Destroying your own tank deducts what that kill would have been worth.</li>
         <li><strong>Self-Destruct</strong> — Destroys your tank but awards no kill or score to any enemy.</li>
       </ul>`;
@@ -900,7 +900,7 @@ function openEquipmentOverlay(player) {
           if (player.hp >= 100) return;
           player.hp = Math.min(100, player.hp + w.repairHp);
           Shop.consume(player, id);
-          document.getElementById('player-health').textContent = `HP: ${player.hp}`;
+          document.getElementById('player-health').textContent = `Health: ${player.hp}`;
           updatePowerCap(player);
           refresh();
         });
@@ -1012,7 +1012,7 @@ function openEquipmentOverlay(player) {
             player.hp = Math.min(100, player.hp + w.repairHp);
             Shop.consume(player, id);
           }
-          document.getElementById('player-health').textContent = `HP: ${player.hp}`;
+          document.getElementById('player-health').textContent = `Health: ${player.hp}`;
           updatePowerCap(player);
           refresh();
         });

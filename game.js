@@ -2352,7 +2352,7 @@ import {
     }
     const hp = newTank.hp;
     const hpEl = document.getElementById('player-health');
-    if (hpEl) hpEl.textContent = `HP ${hp}`;
+    if (hpEl) hpEl.textContent = `Health ${hp}`;
     const hpPct = Math.max(0, Math.min(100, hp));
     const hpColour = hpPct >= 60 ? '#44cc44' : hpPct >= 30 ? '#ccaa00' : '#cc3333';
     const hpBarEl = document.getElementById('player-healthbar');
@@ -3207,7 +3207,7 @@ import {
     nameEl.textContent = tankLabel;
     nameEl.style.color = player.colour;
     const hp = player.hp;
-    document.getElementById('player-health').textContent = `HP ${hp}`;
+    document.getElementById('player-health').textContent = `Health ${hp}`;
     // Health bar: green > 60, yellow 30-60, red < 30
     const hpPct = Math.max(0, Math.min(100, hp));
     const hpColour = hpPct >= 60 ? '#44cc44' : hpPct >= 30 ? '#ccaa00' : '#cc3333';
@@ -3696,12 +3696,12 @@ import {
       if (player.inventory['repair-kit-super'] > 0) {
         player.hp = Math.min(100, player.hp + 100);
         Shop.consume(player, 'repair-kit-super');
-        document.getElementById('player-health').textContent = `HP: ${player.hp}`;
+        document.getElementById('player-health').textContent = `Health: ${player.hp}`;
         updatePowerCap(player);
       } else if (player.inventory['repair-kit'] > 0) {
         player.hp = Math.min(100, player.hp + 5);
         Shop.consume(player, 'repair-kit');
-        document.getElementById('player-health').textContent = `HP: ${player.hp}`;
+        document.getElementById('player-health').textContent = `Health: ${player.hp}`;
         updatePowerCap(player);
       }
     }
