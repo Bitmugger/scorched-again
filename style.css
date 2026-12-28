@@ -2011,6 +2011,29 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 .ai-difficulty.hard         { background: rgba(224,96,96,0.18);  color: #e88080; border: 1px solid #e0606040; }
 .ai-difficulty.unpredictable{ background: rgba(192,96,224,0.18); color: #cc88e8; border: 1px solid #c060e040; }
 
+/* AI card structured profile (#403) */
+.ai-tagline {
+  font-style: italic;
+  color: rgba(232,192,96,0.8);   /* accent at 80% — matches Big Font subtitle tint */
+  margin: 2px 0 8px;
+  font-size: 0.95em;
+}
+
+.ai-section { margin: 5px 0 0; }
+
+.ai-section-head {
+  font-weight: 700;
+  font-size: 0.75em;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  margin-bottom: 2px;
+}
+
+.ai-section p  { margin: 0; }
+.ai-section ul { margin: 2px 0 0 16px; padding: 0; }
+.ai-section li { margin: 1px 0; }
+
 /* ── Shop sell button ── */
 .shop-sell-btn { color: var(--danger); border-color: var(--danger); padding: 4px 8px; font-size: 0.9em; }
 

@@ -734,58 +734,114 @@ function renderHelpTab(tab) {
 
         <div class="ai-card">
           <div class="ai-card-header"><span class="ai-name">Recruit</span><span class="ai-difficulty easy">Easy</span></div>
-          <p><em>Fresh out of training. Enthusiastic but wayward.</em></p>
-          <p><strong>Style:</strong> Picks a random target and fires with poor aim (up to ±100 m, ±20 km/h wind error). Switches to a new random target after 3 consecutive misses.</p>
-          <p><strong>Tips:</strong> Recruit is mostly harmless but occasionally lands a lucky shot. Great for introducing new players — it creates activity without dominating.</p>
+          <p class="ai-tagline">Fresh out of training. Shoots first, asks questions never.</p>
+          <div class="ai-section"><div class="ai-section-head">Motivation</div><p>Eager to participate but has no real strategy. Fires at whoever seems interesting at the time.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Attack</div><p>Picks a random target — not necessarily the closest. Poor aim: up to ±100 m position error and ±20 km/h wind error. Switches to a new random target after 3 consecutive misses.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Defense</div><p>Makes no effort to use shields, parachutes, or other protective equipment.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Spending</div><p>No specialist buying strategy. Spends cash on whatever direct-damage weapons are in the armoury.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Tips</div><ul>
+            <li>Mostly harmless — treat it as background noise in a larger battle.</li>
+            <li>Occasionally lands a lucky shot. Don't be embarrassed if it hits you.</li>
+            <li>Great for filling out a battle without dominating. Ideal when introducing new players to the game.</li>
+          </ul></div>
         </div>
 
         <div class="ai-card">
           <div class="ai-card-header"><span class="ai-name">Grunt</span><span class="ai-difficulty medium">Medium</span></div>
-          <p><em>Steady, methodical, and closer to accurate than you'd like.</em></p>
-          <p><strong>Style:</strong> Always targets the closest enemy. Fires with moderate noise (±50 m, ±10 km/h). Switches target after 3 misses. Chooses the heaviest weapon it can afford.</p>
-          <p><strong>Tips:</strong> Stay mobile. Grunt's bracket-and-correct approach means it gets more accurate over time. It won't change targets unless it has to — use that predictability against it.</p>
+          <p class="ai-tagline">Steady, methodical, and closer to accurate than you'd like.</p>
+          <div class="ai-section"><div class="ai-section-head">Motivation</div><p>Lock on. Bracket. Grind down the nearest target. Persistence over finesse.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Attack</div><p>Always targets the closest enemy. Fires with moderate noise (±50 m, ±10 km/h wind). Sticks to the same target until 3 consecutive misses, then re-locks on the new closest enemy. Picks a direct-damage weapon from inventory and sticks with it.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Defense</div><p>No defensive behaviour — purely offensive. Does not activate shields or deploy parachutes.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Spending</div><p>Spends available cash on direct-damage weapons. No terrain or utility buying.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Tips</div><ul>
+            <li>Stay mobile. Grunt brackets and corrects — it gets more accurate each shot as it narrows in.</li>
+            <li>Grunt always targets the closest tank. Use that predictability: position a low-value tank between you and Grunt to draw its fire.</li>
+            <li>Once it switches targets, it may not come back. Wait for 3 misses and you buy breathing room.</li>
+          </ul></div>
         </div>
 
         <div class="ai-card">
           <div class="ai-card-header"><span class="ai-name">Ricochet</span><span class="ai-difficulty medium">Medium</span></div>
-          <p><em>A cunning fighter that exploits bouncy walls — especially dangerous when wall mode is on.</em></p>
-          <p><strong>Style:</strong> Prefers Bounce Rounds (Bank Shot) when available, using high precision with them (±10 m). Falls back to Grunt-level aim with standard weapons. When Bounce Edge mode is active, it switches to wall-bounce tactics — firing at steep angles toward the nearest wall to attack from unexpected directions.</p>
-          <p><strong>Tips:</strong> Ricochet is at its most dangerous with Bounce Edge enabled — shots can arrive from any direction. Terrain carving can limit its bounce paths. Buy it out of Bounce Rounds and it reverts to a standard Grunt.</p>
+          <p class="ai-tagline">Believes wall bounces are the highest form of gunnery.</p>
+          <div class="ai-section"><div class="ai-section-head">Motivation</div><p>Seeks the indirect shot. If there's a wall to bounce off, it will find it. When no walls are available it falls back to standard tactics.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Attack</div><p>With Bounce Rounds in inventory: very high precision (±10 m, ±3 km/h wind). With Bounce Edge mode active: aims toward the nearest wall at a steep angle, using bouncy walls to attack from unexpected directions. Without either: Grunt-level aim (±50 m, ±10 km/h). Switches target after 3 misses.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Defense</div><p>No defensive behaviour.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Spending</div><p>Performs best when stocked with Bounce Rounds (Bank Shot). No special buying logic implemented — equip it in setup for best results.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Tips</div><ul>
+            <li>Most dangerous with Bounce Edge enabled — shots can arrive from any direction.</li>
+            <li>Carve away terrain near the walls to limit its bounce paths.</li>
+            <li>Deplete its Bounce Rounds and it reverts to standard Grunt accuracy.</li>
+          </ul></div>
         </div>
 
         <div class="ai-card">
           <div class="ai-card-header"><span class="ai-name">Wildcard</span><span class="ai-difficulty medium">Medium</span></div>
-          <p><em>Unpredictable by design — you never know which version shows up.</em></p>
-          <p><strong>Style:</strong> Randomly chooses Grunt or Ricochet tactics on each engagement. Mode can change after 3 misses.</p>
-          <p><strong>Tips:</strong> You can't rely on consistent behaviour. Watch what weapon it selects — that hints at which mode it's currently running. Difficulty is effectively "medium but surprising".</p>
+          <p class="ai-tagline">You never know which version shows up — and neither does it.</p>
+          <div class="ai-section"><div class="ai-section-head">Motivation</div><p>Keeps opponents guessing by alternating between two different tactical approaches every few turns.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Attack</div><p>On each engagement randomly picks either Grunt or Ricochet tactics. The chosen mode is used until 3 consecutive misses, then re-randomised. Targets the closest enemy in both modes.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Defense</div><p>No defensive behaviour.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Spending</div><p>No specialist buying preferences. Performance improves significantly if given Bounce Rounds.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Tips</div><ul>
+            <li>Watch the first shot or two. Aim scatter and angle give away which mode it's currently in.</li>
+            <li>If Bounce Edge is on and it has Bounce Rounds, it may suddenly become very dangerous. Don't underestimate it.</li>
+            <li>Difficulty is medium but inconsistent — treat it as a Grunt until it proves otherwise.</li>
+          </ul></div>
         </div>
 
         <div class="ai-card">
           <div class="ai-card-header"><span class="ai-name">Berserker</span><span class="ai-difficulty unpredictable">Unpredictable</span></div>
-          <p><em>All rage, no plan. Switches target the moment something goes wrong.</em></p>
-          <p><strong>Style:</strong> Switches target after every single miss (not 3). Poor aim (±100 m). Has a 25% chance to target a random player instead of the closest. Chaos is the strategy.</p>
-          <p><strong>Tips:</strong> You might not even be in its sights. Berserker is a danger to everyone on the field, including itself. In multiplayer it's a wildcard disruptor — stay low and let it cause havoc.</p>
+          <p class="ai-tagline">All rage, no plan. Switches target the moment anything goes wrong.</p>
+          <div class="ai-section"><div class="ai-section-head">Motivation</div><p>Chaos is the strategy. Berserker doesn't have patience for three misses — one is enough to send it spinning toward a new target.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Attack</div><p>Switches target after every single miss (not 3). Poor aim (±100 m, ±20 km/h wind). Picks targets at random rather than by distance — it may ignore a closer enemy to fire on a distant one. Never sticks with the same target for long.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Defense</div><p>No defensive behaviour — it's too busy shooting to care about incoming fire.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Spending</div><p>No special buying preferences. Spends on whatever direct-damage weapons are available.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Tips</div><ul>
+            <li>You might not even be in its sights. It rotates targets constantly and may leave you alone for several rounds.</li>
+            <li>In multiplayer it's a natural disruptor — stay low and let it cause havoc for everyone else first.</li>
+            <li>Don't waste a Shield charge on Berserker unless you're sure it has locked onto you.</li>
+          </ul></div>
         </div>
 
         <div class="ai-card">
           <div class="ai-card-header"><span class="ai-name">Wrecker</span><span class="ai-difficulty medium">Medium–Hard</span></div>
-          <p><em>Interested in the landscape as much as in you.</em></p>
-          <p><strong>Style:</strong> Targets the closest enemy but has a 25% chance per shot (up to 3 in a row) of using a terrain weapon — Napalm, Mud, Dirt, etc. Decent aim (±50 m).</p>
-          <p><strong>Tips:</strong> Wrecker will bury you or carve away your cover. Keep moving and don't rely on terrain protection. Its terrain phases are burst-style — if it starts reshaping the land, expect 2–3 more in a row.</p>
+          <p class="ai-tagline">Interested in the landscape as much as in you.</p>
+          <div class="ai-section"><div class="ai-section-head">Motivation</div><p>Believes terrain destruction is half the battle. Will bury you, drown you in mud, or carve away your cover before finishing the job with a direct hit.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Attack</div><p>Always targets the closest enemy with decent aim (±50 m, ±10 km/h wind). Has a 25% chance per shot to switch to a terrain weapon (Dirt Bomb, Mud Bomb, Digger, etc.) — and once it goes into a terrain phase, it fires up to 3 terrain shots in a row before returning to direct fire. Switches target after 3 direct-fire misses.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Defense</div><p>No defensive behaviour — relies on terrain manipulation as its defence.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Spending</div><p>Performs best when stocked with terrain weapons: Dirt Bombs, Mud Bombs, Diggers. No special buying logic — equip it in setup for full effect.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Tips</div><ul>
+            <li>Don't rely on terrain protection — Wrecker will bury you or dig it away.</li>
+            <li>Terrain phases come in bursts. If it starts reshaping the land, expect 2–3 more terrain shots before it returns to direct fire.</li>
+            <li>Keep moving: a buried or exposed tank is a sitting target once it switches back to direct fire.</li>
+          </ul></div>
         </div>
 
         <div class="ai-card">
           <div class="ai-card-header"><span class="ai-name">Marksman</span><span class="ai-difficulty hard">Hard</span></div>
-          <p><em>Patient. Precise. Occasionally perfect.</em></p>
-          <p><strong>Style:</strong> Targets the closest enemy with Grunt-level aim, but has a 25% chance of a mathematically perfect solve (zero error). Once it enters perfect mode it stays there until it hits.</p>
-          <p><strong>Tips:</strong> Marksman is the most dangerous personality at close range. When it locks on with a perfect solve, there is no avoiding the shot — destroy it first or use a Shield.</p>
+          <p class="ai-tagline">Patient. Precise. Occasionally perfect.</p>
+          <div class="ai-section"><div class="ai-section-head">Motivation</div><p>Believes in the perfect shot. Will spend most turns bracketing the target — but it always has a chance to deliver a mathematically flawless hit with no warning.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Attack</div><p>Targets the closest enemy. Each shot has a 25% chance of a perfect solve — zero position and wind error. Once it enters perfect mode it stays there until it scores a hit, then resets. Outside of perfect mode it fires with Grunt-level noise (±50 m, ±10 km/h). Switches target after 3 misses.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Defense</div><p>No defensive behaviour.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Spending</div><p>No special buying preferences. Spends on direct-damage weapons — benefits most from high-damage single rounds.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Tips</div><ul>
+            <li>Most dangerous at close range — the closer you are, the less the perfect solve can miss even with terrain in the way.</li>
+            <li>When it enters perfect mode there is no avoiding the shot. Activate a Shield before it fires, or destroy it first.</li>
+            <li>Distance and terrain are your best counters. High ground or a ridge between you can still save you even from a perfect shot.</li>
+          </ul></div>
         </div>
 
         <div class="ai-card">
           <div class="ai-card-header"><span class="ai-name">Random Computer</span><span class="ai-difficulty unpredictable">Variable</span></div>
-          <p><em>A mystery box. Even the computer doesn't know what it is yet.</em></p>
-          <p><strong>Style:</strong> Secretly picks one of the computer AI personalities at the start of each battle and plays as that type for the entire game. Its true identity is never revealed.</p>
-          <p><strong>Tips:</strong> Watch the first few shots carefully — the aim error and target-switching behaviour will give away its type. Treat it as an unknown threat until you've identified it.</p>
+          <p class="ai-tagline">A mystery box. Even the computer doesn't know what it is yet.</p>
+          <div class="ai-section"><div class="ai-section-head">Motivation</div><p>Keeps the battlefield unpredictable by hiding its true personality until you can read it from its behaviour.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Attack</div><p>Secretly picks one of the seven AI personalities at the start of each battle and plays as that type for the entire game. Its chosen identity is never revealed in the UI.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Defense</div><p>Depends on the resolved personality.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Spending</div><p>Depends on the resolved personality.</p></div>
+          <div class="ai-section"><div class="ai-section-head">Tips</div><ul>
+            <li>Watch target selection: Grunt, Ricochet, Wrecker, and Marksman always target the closest enemy. Recruit picks randomly. Berserker switches every miss.</li>
+            <li>Watch aim scatter: Recruit and Berserker are noticeably inaccurate (±100 m). Ricochet with Bounce Rounds is very tight (±10 m). Marksman is medium with occasional perfect shots.</li>
+            <li>Wildcard is the hardest to identify — it deliberately switches between two styles.</li>
+          </ul></div>
         </div>
 
       </div>`;
