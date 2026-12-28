@@ -377,6 +377,15 @@
           <div id="player-rows"></div>
           <button id="add-player-btn">+ Add Team</button>
         </div>
+        <!-- Battle name (#422 moved above game-options) -->
+        <div id="battle-name-section">
+          <label class="battle-name-label">Battle Name</label>
+          <div class="battle-name-row">
+            <input type="text" id="opt-battle-name" placeholder="">
+            <button id="regen-name-btn" title="Generate a new name">↺</button>
+            <button id="battle-name-custom-btn" title="Set a custom battle name">…</button>
+          </div>
+        </div>
         <div id="game-options">
           <label>Environment
             <select id="opt-environment">
@@ -419,14 +428,6 @@
               <option value="3000">Large ($3,000)</option>
             </select>
           </label>
-        </div>
-        <!-- Battle name -->
-        <div id="battle-name-section">
-          <label class="battle-name-label">Battle Name</label>
-          <div class="battle-name-row">
-            <input type="text" id="opt-battle-name" placeholder="">
-            <button id="regen-name-btn" title="Generate a new name">↺</button>
-          </div>
         </div>
         <div id="settings-summary"></div>
         <div id="advanced-config">
@@ -644,6 +645,24 @@
         <div id="help-content"></div>
       </div>
       <button id="help-close-btn">Close</button>
+    </div>
+  </div>
+
+  <!-- Battle Name dialog (#422) -->
+  <div id="battle-name-dialog" class="hidden">
+    <div id="battle-name-panel">
+      <div class="dialog-chrome">
+        <div class="dialog-title-line">Battle Name</div>
+      </div>
+      <div id="battle-name-dialog-body">
+        <input type="text" id="battle-name-input" maxlength="60" autocomplete="off" placeholder="Enter a custom name…">
+        <div id="battle-name-dialog-hint" class="battle-name-hint"></div>
+      </div>
+      <div id="battle-name-dialog-footer">
+        <button id="battle-name-generate-btn">Generate New</button>
+        <button id="battle-name-cancel-btn">Cancel</button>
+        <button id="battle-name-done-btn">Done</button>
+      </div>
     </div>
   </div>
 

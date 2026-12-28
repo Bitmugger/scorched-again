@@ -1007,9 +1007,12 @@ import {
   // setVal: true  → also write to input.value (regen button, initial load)
   //         false → only update placeholder (auto-triggered by terrain change)
   function regenBattleName(setVal) {
+    const input = document.getElementById('opt-battle-name');
+    // Skip auto-regen if user has set a custom name (unless forced via regen button)
+    if (!setVal && input?.dataset.custom === 'true') return;
+    if (setVal) delete input?.dataset.custom;
     const profile = document.getElementById('opt-terrain').value || 'hilly';
     G.generatedBattleName = generateBattleName(profile);
-    const input = document.getElementById('opt-battle-name');
     if (setVal) input.value = G.generatedBattleName;
     input.placeholder = G.generatedBattleName;
   }
@@ -1902,6 +1905,35 @@ import {
     });
     document.getElementById('regen-name-btn').addEventListener('click', () => regenBattleName(true));
     document.getElementById('opt-terrain').addEventListener('change', regenBattleName);
+
+    // Battle Name dialog (#422)
+    document.getElementById('battle-name-custom-btn').addEventListener('click', () => {
+      const input = document.getElementById('battle-name-input');
+      input.value = document.getElementById('opt-battle-name').value || '';
+      document.getElementById('battle-name-dialog').classList.remove('hidden');
+      input.focus();
+      input.select();
+    });
+
+    function closeBattleNameDialog(apply) {
+      if (apply) {
+        const val = document.getElementById('battle-name-input').value.trim();
+        if (val) {
+          document.getElementById('opt-battle-name').value = val;
+          // Mark as custom so it won't be auto-regenerated on terrain change
+          document.getElementById('opt-battle-name').dataset.custom = 'true';
+        }
+      }
+      document.getElementById('battle-name-dialog').classList.add('hidden');
+    }
+
+    document.getElementById('battle-name-done-btn').addEventListener('click', () => closeBattleNameDialog(true));
+    document.getElementById('battle-name-cancel-btn').addEventListener('click', () => closeBattleNameDialog(false));
+
+    document.getElementById('battle-name-generate-btn').addEventListener('click', () => {
+      const profile = document.getElementById('opt-terrain').value || 'hilly';
+      document.getElementById('battle-name-input').value = generateBattleName(profile);
+    });
 
     document.getElementById('angle').addEventListener('input', onAngleSlider);
     document.getElementById('power').addEventListener('input', e => {
@@ -3060,6 +3092,7 @@ import {
         document.getElementById('shop-done-btn').click();
         return;
       }
+      if (vis('battle-name-dialog')) { e.preventDefault(); document.getElementById('battle-name-cancel-btn').click(); return; }
       if (vis('weapon-info-panel')) { e.preventDefault(); closeWeaponInfo(); return; }
       if (vis('weapon-picker-overlay')) { e.preventDefault(); closeWeaponPicker(); return; }
       if (vis('help-overlay')) {

@@ -1217,6 +1217,48 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   padding: 4px 10px;
 }
 
+#battle-name-custom-btn {
+  padding: 4px 10px;
+}
+
+/* ── Battle Name dialog (#422) ── */
+#battle-name-dialog {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+#battle-name-dialog.hidden { display: none; }
+#battle-name-panel {
+  background: var(--panel-bg, #1a1a2e);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 8px;
+  padding: 20px 24px;
+  min-width: 320px;
+  max-width: 480px;
+  width: 90%;
+}
+#battle-name-dialog-body { margin: 16px 0; }
+#battle-name-dialog-body input {
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 1em;
+  padding: 8px 10px;
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.2);
+  color: #fff;
+  border-radius: 4px;
+}
+#battle-name-dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+#battle-name-generate-btn { margin-right: auto; }
+
 /* ── Menu actions row ── */
 #menu-actions {
   display: flex;
