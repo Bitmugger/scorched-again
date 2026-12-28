@@ -402,6 +402,13 @@ body {
   border-radius: 3px;
 }
 
+/* Wrapper gives the weapon button a relative anchor for its shift label (#387) */
+.weapon-btn-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
 /* Weapon name button — replaces the select dropdown in the HUD (#294) */
 #weapon-name-btn {
   font-size: 1.3em; /* #323: medium font — smaller than before (was 2em) */
