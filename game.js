@@ -2525,11 +2525,9 @@ import {
         drawWindsock();
       });
 
-      // Sync slider when dev menu opens so it reflects the current battle wind
+      // Sync slider on every toggle — harmless on close, correct on open
       devBtn.addEventListener('click', () => {
-        if (!devMenu.classList.contains('hidden')) return; // closing
-        const kmh = Math.round(Math.abs(G.wind ?? 0) / 70 * 100);
-        slider.value = kmh;
+        slider.value = Math.round(Math.abs(G.wind ?? 0) / 70 * 100);
       });
     })();
 
