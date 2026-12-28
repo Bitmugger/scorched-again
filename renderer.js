@@ -618,36 +618,63 @@ function drawDropCrates() {
 
     G.ctx.save();
 
-    // Parachute canopy
-    G.ctx.fillStyle = 'rgba(255,255,220,0.72)';
-    G.ctx.strokeStyle = 'rgba(180,160,80,0.9)';
-    G.ctx.lineWidth = 1.2;
-    G.ctx.beginPath();
-    G.ctx.arc(cx, cy - 24, 14, Math.PI, 0);
-    G.ctx.fill();
-    G.ctx.stroke();
-    // Risers
-    G.ctx.strokeStyle = 'rgba(180,160,80,0.75)';
-    G.ctx.lineWidth = 0.8;
-    G.ctx.beginPath();
-    G.ctx.moveTo(cx - 14, cy - 24); G.ctx.lineTo(cx - 5, cy - 8);
-    G.ctx.moveTo(cx,      cy - 38); G.ctx.lineTo(cx,     cy - 8);
-    G.ctx.moveTo(cx + 14, cy - 24); G.ctx.lineTo(cx + 5, cy - 8);
-    G.ctx.stroke();
+    if (c.type === 'ordnance') {
+      // Dark bomb silhouette — teardrop shape, no parachute (#343)
+      // Fin
+      G.ctx.fillStyle = '#1a1a1a';
+      G.ctx.beginPath();
+      G.ctx.moveTo(cx,     cy + 10);
+      G.ctx.lineTo(cx - 5, cy + 4);
+      G.ctx.lineTo(cx + 5, cy + 4);
+      G.ctx.closePath();
+      G.ctx.fill();
+      // Body (teardrop: round nose up, tapering tail)
+      G.ctx.beginPath();
+      G.ctx.ellipse(cx, cy - 1, 5, 9, 0, 0, Math.PI * 2);
+      G.ctx.fillStyle = '#222222';
+      G.ctx.fill();
+      G.ctx.strokeStyle = '#555555';
+      G.ctx.lineWidth = 0.8;
+      G.ctx.stroke();
+      // Nose highlight
+      G.ctx.beginPath();
+      G.ctx.arc(cx - 1, cy - 7, 2, 0, Math.PI * 2);
+      G.ctx.fillStyle = 'rgba(100,100,100,0.6)';
+      G.ctx.fill();
+    } else {
+      // Supply crate with parachute (type: 'supply' or legacy undefined)
 
-    // Crate body
-    G.ctx.fillStyle = '#8b6914';
-    G.ctx.fillRect(cx - 7, cy - 8, 14, 10);
-    G.ctx.strokeStyle = '#5a4000';
-    G.ctx.lineWidth = 1.2;
-    G.ctx.strokeRect(cx - 7, cy - 8, 14, 10);
-    // Cross banding
-    G.ctx.strokeStyle = '#5a4000';
-    G.ctx.lineWidth = 0.8;
-    G.ctx.beginPath();
-    G.ctx.moveTo(cx, cy - 8); G.ctx.lineTo(cx, cy + 2);
-    G.ctx.moveTo(cx - 7, cy - 3); G.ctx.lineTo(cx + 7, cy - 3);
-    G.ctx.stroke();
+      // Parachute canopy
+      G.ctx.fillStyle = 'rgba(255,255,220,0.72)';
+      G.ctx.strokeStyle = 'rgba(180,160,80,0.9)';
+      G.ctx.lineWidth = 1.2;
+      G.ctx.beginPath();
+      G.ctx.arc(cx, cy - 24, 14, Math.PI, 0);
+      G.ctx.fill();
+      G.ctx.stroke();
+      // Risers
+      G.ctx.strokeStyle = 'rgba(180,160,80,0.75)';
+      G.ctx.lineWidth = 0.8;
+      G.ctx.beginPath();
+      G.ctx.moveTo(cx - 14, cy - 24); G.ctx.lineTo(cx - 5, cy - 8);
+      G.ctx.moveTo(cx,      cy - 38); G.ctx.lineTo(cx,     cy - 8);
+      G.ctx.moveTo(cx + 14, cy - 24); G.ctx.lineTo(cx + 5, cy - 8);
+      G.ctx.stroke();
+
+      // Crate body
+      G.ctx.fillStyle = '#8b6914';
+      G.ctx.fillRect(cx - 7, cy - 8, 14, 10);
+      G.ctx.strokeStyle = '#5a4000';
+      G.ctx.lineWidth = 1.2;
+      G.ctx.strokeRect(cx - 7, cy - 8, 14, 10);
+      // Cross banding
+      G.ctx.strokeStyle = '#5a4000';
+      G.ctx.lineWidth = 0.8;
+      G.ctx.beginPath();
+      G.ctx.moveTo(cx, cy - 8); G.ctx.lineTo(cx, cy + 2);
+      G.ctx.moveTo(cx - 7, cy - 3); G.ctx.lineTo(cx + 7, cy - 3);
+      G.ctx.stroke();
+    }
 
     G.ctx.restore();
   }

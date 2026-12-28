@@ -409,13 +409,21 @@ function updateBalloons() {
           b.pitchTarget = 0;
         }
 
-        // Weapon drop (#260): trigger once when plane passes dropX
+        // Weapon drop (#260 / #343): trigger once when plane passes dropX.
+        // 25% chance of ordnance (ballistic bomb) vs supply crate.
         if (!b.dropped && b.dropX !== null) {
           const passed = (b.dir > 0 && b.x >= b.dropX) || (b.dir < 0 && b.x <= b.dropX);
           if (passed) {
             b.dropped = true;
             if (!G.dropCrates) G.dropCrates = [];
-            G.dropCrates.push({ x: b.x, y: b.y + 10, vy: 0.4, weapon: b.dropWeapon });
+            const isOrdnance = Math.random() < 0.25;  // #343
+            if (isOrdnance) {
+              // Bomb inherits plane's horizontal velocity and falls ballistically
+              G.dropCrates.push({ x: b.x, y: b.y + 10, vx: b.dir * b.speed * 0.6, vy: 0.5, type: 'ordnance' });
+            } else {
+              G.dropCrates.push({ x: b.x, y: b.y + 10, vx: 0, vy: 0.4, type: 'supply', weapon: b.dropWeapon });
+            }
+            // No warning — looks like a supply drop to players (#343)
             G.floatingMessages.push({ text: 'SUPPLY DROP', x: b.x, y: b.y - 20, age: 0, maxAge: 50, colour: '#ffd700' });
           }
         }
@@ -543,33 +551,66 @@ function makeParticle(randomX) {
   };
 }
 
-// Supply crates dropped by planes (#260)
+// Supply crates and ordnance dropped by planes (#260, #343)
 function updateDropCrates() {
   if (!G.dropCrates || !G.dropCrates.length) return;
+  const PX_PER_M = G.canvas ? G.canvas.width / 1000 : 1;
   for (const c of G.dropCrates) {
-    c.vy += 0.18;                    // gentle gravity — parachute brakes fall
-    c.vy = Math.min(c.vy, 2.8);     // terminal velocity with chute
-    c.y += c.vy;
-    const gy = Terrain.groundAt(c.x);
-    if (c.y >= gy - 4) {
-      c.landed = true;
-      if (c.weapon && G.players) {
-        const living = G.players.filter(p => p.alive);
-        if (living.length) {
-          // Award to nearest living tank
-          let nearest = living[0];
-          let minDist = Math.abs(nearest.x - c.x);
-          for (const p of living) {
-            const d = Math.abs(p.x - c.x);
-            if (d < minDist) { minDist = d; nearest = p; }
+    if (c.type === 'ordnance') {
+      // Ballistic bomb — real gravity, wind influence, no chute
+      c.vy += 0.45;
+      c.vx = (c.vx || 0) + (G.wind || 0) * 0.0004 * PX_PER_M;
+      c.x += c.vx;
+      c.y += c.vy;
+      const gy = Terrain.groundAt(c.x);
+      // Check tank hit (direct impact)
+      let hitTank = false;
+      if (G.players) {
+        for (const p of G.players) {
+          if (!p.alive) continue;
+          for (const tank of (p.tanks || [p])) {
+            if (tank.hp <= 0) continue;
+            if (Math.hypot(tank.x - c.x, tank.y - c.y) < 18) {
+              hitTank = true;
+              break;
+            }
           }
-          nearest.equip = nearest.equip || {};
-          nearest.equip[c.weapon] = (nearest.equip[c.weapon] || 0) + 1;
-          const wName = (Weapons.get(c.weapon) || {}).name || c.weapon;
-          G.floatingMessages.push({
-            text: `${nearest.name} gets ${wName}!`,
-            x: c.x, y: gy - 20, age: 0, maxAge: 150, colour: '#ffd700',
-          });
+          if (hitTank) break;
+        }
+      }
+      if (c.y >= gy - 4 || hitTank) {
+        c.landed = true;
+        // Queue explosion for game.js to process (can't call applySplashDamage here — circular dep)
+        if (!G.pendingOrdnanceHits) G.pendingOrdnanceHits = [];
+        G.pendingOrdnanceHits.push({ x: c.x, y: Math.min(c.y, gy) });
+      }
+    } else {
+      // Supply crate — gentle parachute descent (type: 'supply' or legacy undefined)
+      c.vy += 0.18;                    // gentle gravity — parachute brakes fall
+      c.vy = Math.min(c.vy, 2.8);     // terminal velocity with chute
+      c.y += c.vy;
+      const gy = Terrain.groundAt(c.x);
+      if (c.y >= gy - 4) {
+        c.landed = true;
+        const weapon = c.weapon;
+        if (weapon && G.players) {
+          const living = G.players.filter(p => p.alive);
+          if (living.length) {
+            // Award to nearest living tank
+            let nearest = living[0];
+            let minDist = Math.abs(nearest.x - c.x);
+            for (const p of living) {
+              const d = Math.abs(p.x - c.x);
+              if (d < minDist) { minDist = d; nearest = p; }
+            }
+            nearest.equip = nearest.equip || {};
+            nearest.equip[weapon] = (nearest.equip[weapon] || 0) + 1;
+            const wName = (Weapons.get(weapon) || {}).name || weapon;
+            G.floatingMessages.push({
+              text: `${nearest.name} gets ${wName}!`,
+              x: c.x, y: gy - 20, age: 0, maxAge: 150, colour: '#ffd700',
+            });
+          }
         }
       }
     }

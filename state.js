@@ -129,4 +129,7 @@ export const G = {
 
   // ── Supply drop crates (from plane weapon drops) ──
   dropCrates: [],
+
+  // ── Ordnance explosions queued by entities.js for game.js to process (#343) ──
+  pendingOrdnanceHits: [],
 };
