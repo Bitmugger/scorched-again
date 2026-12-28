@@ -1320,16 +1320,79 @@ import {
   }
 
 
+  // ── Letterbox (#401) ─────────────────────────────────────────────────────
+  // Applies a uniform CSS scale to the canvas so it fills the viewport while
+  // preserving the locked pixel dimensions from battle start.
+  function _applyLetterboxScale() {
+    if (!G.canvas || !G.letterboxW || !G.letterboxH) return;
+    const scale = Math.min(
+      window.innerWidth  / G.letterboxW,
+      window.innerHeight / G.letterboxH,
+    );
+    G.canvas.style.transform = `scale(${scale})`;
+    G.letterboxScale = scale;
+  }
+
+  function enterLetterboxMode() {
+    G.letterboxW = G.canvas.width;
+    G.letterboxH = G.canvas.height;
+    document.getElementById('app').classList.remove('menu-active');
+    document.getElementById('app').classList.add('letterbox-active');
+    _applyLetterboxScale();
+  }
+
+  function exitLetterboxMode() {
+    G.letterboxW = 0;
+    G.letterboxH = 0;
+    G.letterboxScale = 1;
+    G.canvas.style.transform = '';
+    const app = document.getElementById('app');
+    app.classList.remove('letterbox-active');
+    app.classList.add('menu-active');
+    resizeCanvas();
+  }
+
   // ── Boot ──────────────────────────────────────────────────────────────────
   function init() {
     G.canvas = document.getElementById('game-canvas');
     G.ctx    = G.canvas.getContext('2d');
 
     resizeCanvas();
+    // Show menu over black (canvas hidden) on first load
+    document.getElementById('app').classList.add('menu-active');
+
     let resizeTimer = null;
     window.addEventListener('resize', () => {
       clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(resizeCanvas, 250);
+      resizeTimer = setTimeout(() => {
+        if (G.state === 'MENU') {
+          resizeCanvas();
+        } else {
+          _applyLetterboxScale();  // rescale letterbox to fit new viewport
+        }
+      }, 150);
+    });
+
+    // Fullscreen toggle (#401)
+    const fsBtn = document.getElementById('fullscreen-btn');
+    function _updateFsBtn() {
+      fsBtn.textContent = document.fullscreenElement ? 'Exit Fullscreen' : 'Enter Fullscreen';
+    }
+    fsBtn.addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    });
+    document.addEventListener('fullscreenchange', () => {
+      _updateFsBtn();
+      // During menu: re-sync canvas size after fullscreen transition
+      if (G.state === 'MENU') {
+        setTimeout(resizeCanvas, 100);
+      } else {
+        _applyLetterboxScale();
+      }
     });
 
     buildMenu();
@@ -1466,6 +1529,7 @@ import {
        'settings-overlay'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
       G.state = 'MENU';
       G.players = [];
+      exitLetterboxMode();    // restore normal layout (#401)
       resumeGame();
       document.getElementById('menu-overlay').classList.remove('hidden');
     });
@@ -1535,6 +1599,7 @@ import {
       document.getElementById('settings-overlay').classList.add('hidden');
       G.state = 'MENU';
       G.players = [];
+      exitLetterboxMode();    // restore normal layout (#401)
       document.getElementById('menu-overlay').classList.remove('hidden');
     });
 
@@ -2962,6 +3027,7 @@ import {
     saveLastConfig(); // persist settings for next session (#278)
     giveStarterPack(packBudget);
     document.getElementById('menu-overlay').classList.add('hidden');
+    enterLetterboxMode();   // lock canvas dims and enable CSS letterboxing (#401)
     startGameLoop();
     startRound();
   }
@@ -4465,11 +4531,12 @@ import {
     saveMatchHistory();
 
     document.getElementById('round-end-overlay').classList.add('hidden');
-    document.getElementById('menu-overlay').classList.remove('hidden');
     document.getElementById('hud').classList.add('invisible');
     setTopBarVisible(false);
     G.state = 'MENU';
     stopGameLoop();
+    exitLetterboxMode();    // restore normal layout before showing config screen (#401)
+    document.getElementById('menu-overlay').classList.remove('hidden');
     randomizeTerrain(); // fresh name for next game
   }
 
@@ -4491,6 +4558,7 @@ import {
       setTopBarVisible(false);
       G.state = 'MENU';
       stopGameLoop();
+      exitLetterboxMode();    // restore normal layout (#401)
       resumeGame();
       randomizeTerrain();
 

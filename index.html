@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scorched Again</title>
-  <link rel="stylesheet" href="style.css?v=53">
+  <link rel="stylesheet" href="style.css?v=54">
   <!-- importmap: versioning all ES modules so cache is busted with the game version -->
   <script type="importmap">
   {
@@ -13,7 +13,7 @@
       "./animations.js":  "./animations.js?v=85",
       "./demo.js":        "./demo.js?v=81",
       "./entities.js":    "./entities.js?v=87",
-      "./game.js":        "./game.js?v=126",
+      "./game.js":        "./game.js?v=127",
       "./physics.js":     "./physics.js?v=81",
       "./renderer.js":    "./renderer.js?v=93",
       "./shop.js":        "./shop.js?v=80",
@@ -47,8 +47,10 @@
     </div>
   </div>
 
-  <!-- Game canvas -->
-  <canvas id="game-canvas"></canvas>
+  <!-- Game canvas (wrapped for letterbox scaling during battle) -->
+  <div id="canvas-wrap">
+    <canvas id="game-canvas"></canvas>
+  </div>
 
   <!-- HUD (visible during AIM state) -->
   <div id="hud" class="invisible">
@@ -428,6 +430,7 @@
           <button id="start-btn">Start Game</button>
           <button id="load-game-btn">Load Game</button>
           <button id="help-btn">Help</button>
+          <button id="fullscreen-btn">Enter Fullscreen</button>
         </div>
         <div id="save-list" class="hidden"></div>
       </div>
@@ -630,6 +633,6 @@
 
 </div>
 
-<script type="module" src="./game.js?v=116"></script>
+<script type="module" src="./game.js?v=127"></script>
 </body>
 </html>
