@@ -2030,28 +2030,13 @@ import {
       }
     });
 
-    // Advanced settings panel slide
-    // Wait for slide-out to complete before hiding main (avoids blank-space stacking)
-    document.getElementById('advanced-toggle-btn').addEventListener('click', () => {
-      const mainOpts = document.getElementById('main-opts');
-      const advOpts  = document.getElementById('advanced-opts');
-      mainOpts.classList.add('slide-out');
-      setTimeout(() => {
-        mainOpts.style.display = 'none';
-        advOpts.classList.remove('hidden');
-        setTimeout(() => advOpts.classList.add('slide-in'), 10);
-      }, 450);
+    // Advanced settings modal (#423)
+    document.getElementById('advanced-settings-btn').addEventListener('click', () => {
+      document.getElementById('advanced-opts').classList.remove('hidden');
     });
     document.getElementById('advanced-back-btn').addEventListener('click', () => {
-      const mainOpts = document.getElementById('main-opts');
-      const advOpts  = document.getElementById('advanced-opts');
-      advOpts.classList.remove('slide-in');
-      setTimeout(() => {
-        advOpts.classList.add('hidden');
-        mainOpts.style.display = '';
-        mainOpts.classList.remove('slide-out');
-        updateSettingsSummary();
-      }, 450);
+      document.getElementById('advanced-opts').classList.add('hidden');
+      updateSettingsSummary();
     });
 
     // Advanced Settings tabs (#410)
