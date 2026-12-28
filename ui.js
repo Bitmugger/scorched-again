@@ -937,7 +937,13 @@ function openEquipmentOverlay(player) {
             tank.shield = 100;
             playSound('shield-up', id);
             Shop.consume(player, id);
-            refresh();
+            if (!player.aiType) {
+              document.getElementById('equipment-overlay').classList.add('hidden');
+              resumeGame();
+              nextTurn();
+            } else {
+              refresh();
+            }
           } else if (isDamagedShield) {
             // Damaged shield: prompt before discarding
             if (confirm('Replacing a damaged shield will discard it. Continue?')) {
@@ -946,7 +952,13 @@ function openEquipmentOverlay(player) {
               tank.shield = 100;
               playSound('shield-up', id);
               Shop.consume(player, id);
-              refresh();
+              if (!player.aiType) {
+                document.getElementById('equipment-overlay').classList.add('hidden');
+                resumeGame();
+                nextTurn();
+              } else {
+                refresh();
+              }
             }
           }
         });
