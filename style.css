@@ -15,7 +15,7 @@
 }
 
 body {
-  background: var(--sky-top);
+  background: #000;   /* letterbox bar colour (#401) */
   color: var(--ui-text);
   font-family: 'Courier New', monospace;
   overflow: hidden;
@@ -240,11 +240,39 @@ body {
 .tp-stat-lg { font-size: 16px; opacity: 0.85; }
 
 /* Canvas fills all remaining height above the HUD */
+/* Canvas wrapper — passthrough in menu, letterbox container during battle (#401) */
+#canvas-wrap {
+  display: contents;   /* invisible in menu — children participate in #app flex layout */
+}
+#app.letterbox-active #canvas-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: fixed;
+  inset: 0;
+  background: #000;
+  z-index: 0;
+}
+
 #game-canvas {
   display: block;
   width: 100%;
   flex: 1;
   min-height: 0;   /* required for flex shrink to work in a column */
+}
+
+/* During battle: canvas has locked pixel dimensions; CSS transform scales it to fit */
+#app.letterbox-active #game-canvas {
+  flex: none;
+  width: auto;
+  height: auto;
+  transform-origin: center center;
+  /* transform: scale(N) applied by JS */
+}
+
+/* Config screen: hide canvas so the previous battlefield never bleeds through (#401) */
+#app.menu-active #game-canvas {
+  visibility: hidden;
 }
 
 /* ── HUD ── */
@@ -703,7 +731,7 @@ button:active { opacity: 0.7; }
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0,0,0,0.6);
+  background: #000;   /* solid black — no previous battle visible behind it (#401) */
 }
 
 #menu-overlay { transition: opacity 1s ease; }
@@ -1009,7 +1037,14 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 /* Advanced settings — see animated panel styles below */
 
 
-#start-btn    { padding: 10px 28px; font-size: 1.05em; }
+#start-btn      { padding: 10px 28px; font-size: 1.05em; }
+#fullscreen-btn {
+  padding: 10px 20px;
+  font-size: 1.05em;
+  opacity: 0.75;
+  align-self: center;
+}
+#fullscreen-btn:hover { opacity: 1; background: var(--btn-hover); }
 #load-game-btn {
   padding: 10px 20px;
   font-size: 1.05em;
