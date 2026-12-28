@@ -254,7 +254,6 @@ body {
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   padding: clamp(5px, 0.6vh, 10px) clamp(10px, 1.2vw, 20px);
   background: var(--ui-bg);
   border-top: 1px solid var(--ui-border);
@@ -347,6 +346,8 @@ body {
   align-items: center;
   gap: clamp(8px, 1vw, 18px);
   flex-wrap: wrap;
+  flex: 1;                  /* expand to fill remaining HUD width (#381) */
+  justify-content: flex-end; /* right-align wind + controls within that space */
 }
 
 #aim-controls {
