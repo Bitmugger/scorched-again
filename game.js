@@ -2084,12 +2084,8 @@ import {
       <button class="dev-menu-btn" id="dev-magnify-btn">Magnify</button>
       <button class="dev-menu-btn" id="dev-style-guide-btn">Style Guide</button>
       <div class="dev-wind-row">
-        <div class="dev-wind-label">Wind <span id="dev-wind-readout">— km/h</span></div>
+        <div class="dev-wind-label">Wind <button class="dev-wind-reverse" id="dev-wind-reverse-btn">Reverse</button></div>
         <input type="range" id="dev-wind-slider" min="0" max="100" value="0" class="dev-wind-slider">
-        <div class="dev-wind-dir">
-          <label><input type="radio" name="dev-wind-dir" value="1" checked> ▶</label>
-          <label><input type="radio" name="dev-wind-dir" value="-1"> ◀</label>
-        </div>
       </div>
     `;
     document.body.appendChild(devMenu);
@@ -2507,35 +2503,33 @@ import {
       dialog.querySelector('#dev-style-guide-close-btn').addEventListener('click', () => _devModalClose(dialog));
     })();
 
-    // ── Wind speed slider (#414) ─────────────────────────────────────────────
+    // ── Wind speed slider (#414, simplified #429) ────────────────────────────
     (function initWindSlider() {
-      const slider   = document.getElementById('dev-wind-slider');
-      const readout  = document.getElementById('dev-wind-readout');
-      const dirRadios = document.querySelectorAll('input[name="dev-wind-dir"]');
+      const slider     = document.getElementById('dev-wind-slider');
+      const reverseBtn = document.getElementById('dev-wind-reverse-btn');
 
       function applyWind() {
         const kmh = parseInt(slider.value, 10);
         // 70 internal units = 100 km/h (see Physics.windKmh)
-        const dirEl = document.querySelector('input[name="dev-wind-dir"]:checked');
-        const dir   = dirEl ? parseInt(dirEl.value, 10) : 1;
+        const dir = G.wind < 0 ? -1 : 1;
         G.wind = dir * kmh * 0.70;
-        readout.textContent = `${kmh} km/h ${dir > 0 ? '▶' : '◀'}`;
         updateWindDisplay();
         drawWindsock();
       }
 
       slider.addEventListener('input', applyWind);
-      dirRadios.forEach(r => r.addEventListener('change', applyWind));
+
+      reverseBtn.addEventListener('click', () => {
+        G.wind = -G.wind;
+        updateWindDisplay();
+        drawWindsock();
+      });
 
       // Sync slider when dev menu opens so it reflects the current battle wind
       devBtn.addEventListener('click', () => {
         if (!devMenu.classList.contains('hidden')) return; // closing
         const kmh = Math.round(Math.abs(G.wind ?? 0) / 70 * 100);
         slider.value = kmh;
-        const dir   = (G.wind ?? 0) >= 0 ? '1' : '-1';
-        const radio = document.querySelector(`input[name="dev-wind-dir"][value="${dir}"]`);
-        if (radio) radio.checked = true;
-        readout.textContent = `${kmh} km/h ${(G.wind ?? 0) >= 0 ? '▶' : '◀'}`;
       });
     })();
 
