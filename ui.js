@@ -785,7 +785,7 @@ function renderHelpTab(tab) {
         <div class="ai-card">
           <div class="ai-card-header"><span class="ai-name">Random Computer</span><span class="ai-difficulty unpredictable">Variable</span></div>
           <p><em>A mystery box. Even the computer doesn't know what it is yet.</em></p>
-          <p><strong>Style:</strong> Secretly picks one of the 7 personalities above at the start of each battle and plays as that type for the entire game. Its true identity is never revealed.</p>
+          <p><strong>Style:</strong> Secretly picks one of the computer AI personalities at the start of each battle and plays as that type for the entire game. Its true identity is never revealed.</p>
           <p><strong>Tips:</strong> Watch the first few shots carefully — the aim error and target-switching behaviour will give away its type. Treat it as an unknown threat until you've identified it.</p>
         </div>
 
