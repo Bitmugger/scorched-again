@@ -277,6 +277,19 @@ export function carve(cx, cy, radius) {
     }
   }
 
+// Flatten a rectangular strip of terrain to exactly baseY — creates a true flat pad.
+// Affects ALL columns within halfWidth regardless of whether terrain is above or below.
+// Used for tank landing pads so the tank sits flush with no hovering (#284).
+export function flatPad(cx, baseY, halfWidth) {
+  const x0 = Math.max(0, Math.floor(cx - halfWidth));
+  const x1 = Math.min(width - 1, Math.ceil(cx + halfWidth));
+  const clampedY = Math.min(canvasHeight - TERRAIN_FLOOR_PX,
+                            Math.max(canvasHeight * TERRAIN_CEILING_FRAC, baseY));
+  for (let x = x0; x <= x1; x++) {
+    heights[x] = clampedY;
+  }
+}
+
 // Flatten/clear debris in a half-circle below baseY — raises terrain to baseY
 // within the circle, leaving a flat-bottomed landing zone.
 export function carveHemisphere(cx, baseY, radius) {
