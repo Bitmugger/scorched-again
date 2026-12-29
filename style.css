@@ -336,7 +336,7 @@ body {
 #player-info {
   display: flex;
   flex-direction: row;
-  align-items: center;
+  align-items: baseline;
   gap: 20px;
 }
 #player-name {
