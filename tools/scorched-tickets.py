@@ -1,0 +1,498 @@
+#!/usr/bin/env python3
+"""
+scorched-tickets — live terminal issue monitor for Bitmugger/scorched-again
+===========================================================================
+
+Shows GitHub issues (open + closed) and auto-refreshes every 30 seconds.
+Automatically sizes the fetch count to fill the terminal window.
+
+LAUNCH
+------
+  python3 tools/scorched-tickets.py          # auto-size to terminal height
+  python3 tools/scorched-tickets.py 40       # override: always fetch 40 rows
+  python3 /path/to/scorched-again/tools/scorched-tickets.py   # from anywhere
+
+CONTROLS
+--------
+  TAB       cycle view mode (also forces immediate refresh):
+              Open & Ready  — open issues, excluding Idea: tickets
+              Open          — all open issues including Ideas
+              All           — everything including closed issues
+  SPACE     force immediate refresh
+  F         enter filter mode — type to filter by title (case-insensitive)
+              matching characters highlighted in cyan
+              BACKSPACE to delete  |  ENTER to exit (keep filter)  |  ESC to clear and exit
+  Q / X     quit
+
+DISPLAY
+-------
+  Red       Open    = open issue, not claimed
+  Magenta   Claimed = open issue being actively worked on (has "claimed" label)
+  Magenta   Idea    = open issue whose title starts with "Idea:" (sorted to bottom,
+            dimmer than Claimed to distinguish)
+  Green     Done    = closed issue
+  Cyan      Filter  = characters in a title that match the current filter
+  Status bar shows seconds since last fetch and countdown to next auto-refresh.
+  When a filter is active, the match count is shown in the status bar.
+
+REQUIREMENTS
+------------
+  - Python 3.6+  (standard library only — no pip installs needed)
+  - gh CLI authenticated: https://cli.github.com  (run `gh auth login` once)
+
+REPO
+----
+  Hardcoded in REPO constant below. Change it to monitor a different repository.
+"""
+
+import curses
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+from datetime import datetime, timezone
+
+REPO             = "Bitmugger/scorched-again"
+REFRESH_INTERVAL = 30
+HEADER_ROWS      = 4    # title + status + divider + column-header
+MIN_ISSUES       = 5
+MAX_ISSUES       = 100
+
+# Tab modes (cycled with TAB key)
+TAB_READY = 0   # Open & Ready — open, excludes Idea: tickets
+TAB_OPEN  = 1   # Open         — all open including Ideas
+TAB_ALL   = 2   # All          — open + closed
+
+TAB_LABELS = {
+    TAB_READY: "Open & Ready",
+    TAB_OPEN:  "Open",
+    TAB_ALL:   "All",
+}
+
+# Optional fixed count from command line (None = auto-size to terminal)
+_fixed_count = None
+if len(sys.argv) > 1:
+    try:
+        _fixed_count = max(MIN_ISSUES, min(MAX_ISSUES, int(sys.argv[1])))
+    except ValueError:
+        pass
+
+
+def desired_count():
+    """Return how many issues to fetch: fixed override, or terminal rows minus chrome.
+    Uses os.get_terminal_size() — thread-safe, no curses dependency."""
+    if _fixed_count is not None:
+        return _fixed_count
+    try:
+        height = os.get_terminal_size().lines
+    except OSError:
+        height = 24  # safe fallback if terminal size is unavailable
+    return max(MIN_ISSUES, min(MAX_ISSUES, height - HEADER_ROWS))
+
+
+def is_idea(issue):
+    """Return True if this issue is an Idea: ticket."""
+    return issue.get("title", "").startswith("Idea:")
+
+
+# ── GitHub fetch (runs in background thread) ─────────────────────────────────
+
+def fetch_issues(count, include_closed=False):
+    """Return (list_of_issues, error_string). Uses gh CLI for auth."""
+    state_param = "all" if include_closed else "open"
+    try:
+        result = subprocess.run(
+            [
+                "gh", "api",
+                f"repos/{REPO}/issues"
+                f"?state={state_param}&per_page={count}&sort=created&direction=desc",
+            ],
+            capture_output=True, text=True, timeout=15,
+        )
+        if result.returncode != 0:
+            return [], result.stderr.strip() or "gh api call failed"
+        return json.loads(result.stdout), None
+    except FileNotFoundError:
+        return [], "gh CLI not found — install from https://cli.github.com"
+    except Exception as exc:
+        return [], str(exc)
+
+
+def strip_claimed_from_closed(issues, already_cleaned):
+    """
+    Remove the 'claimed' label from any closed issue that still carries it.
+
+    Race-condition notes:
+    - Only touches state==closed issues — never strips an open/in-progress one.
+    - gh issue edit --remove-label is idempotent; two concurrent tool instances
+      both attempting the same strip is harmless.
+    - already_cleaned (a set) prevents re-attempting the same issue every cycle.
+
+    Returns a list of issue numbers that were cleaned this call.
+    """
+    cleaned = []
+    for issue in issues:
+        num    = issue.get("number")
+        state  = issue.get("state")
+        labels = [l["name"] for l in issue.get("labels", [])]
+        if state == "closed" and "claimed" in labels and num not in already_cleaned:
+            try:
+                subprocess.run(
+                    ["gh", "issue", "edit", str(num),
+                     "--repo", REPO, "--remove-label", "claimed"],
+                    capture_output=True, timeout=10,
+                )
+                already_cleaned.add(num)
+                cleaned.append(num)
+            except Exception:
+                pass   # silent — cleanup is best-effort
+    return cleaned
+
+
+def format_age(iso_str):
+    """Return a compact age string from an ISO 8601 timestamp, e.g. '2h', '4d', '3w', '2mo', '1y'."""
+    try:
+        dt  = datetime.fromisoformat(iso_str.replace("Z", "+00:00"))
+        sec = int((datetime.now(timezone.utc) - dt).total_seconds())
+    except Exception:
+        return "?"
+    if sec < 3600:
+        return f"{sec // 60}m"
+    if sec < 86400:
+        return f"{sec // 3600}h"
+    if sec < 7 * 86400:
+        return f"{sec // 86400}d"
+    if sec < 30 * 86400:
+        return f"{sec // (7 * 86400)}w"
+    if sec < 365 * 86400:
+        return f"{sec // (30 * 86400)}mo"
+    return f"{sec // (365 * 86400)}y"
+
+
+def apply_filter(issues, filter_text):
+    """Return issues whose title contains filter_text (case-insensitive).
+    Returns all issues when filter_text is empty."""
+    if not filter_text:
+        return issues
+    fl = filter_text.lower()
+    return [i for i in issues if fl in i.get("title", "").lower()]
+
+
+def sort_issues(issues):
+    """Sort issues so Idea: tickets always appear at the bottom.
+    Preserves original order within each group."""
+    non_ideas = [i for i in issues if not is_idea(i)]
+    ideas     = [i for i in issues if is_idea(i)]
+    return non_ideas + ideas
+
+
+# ── Curses UI ─────────────────────────────────────────────────────────────────
+
+def draw_title_highlighted(stdscr, row, col, title, pattern, max_w, C_NORMAL, C_HIGHLIGHT):
+    """Draw title up to max_w chars, highlighting all case-insensitive occurrences
+    of pattern in C_HIGHLIGHT.  Falls back to plain draw when pattern is empty."""
+    if not pattern:
+        try:
+            stdscr.addstr(row, col, title[:max_w], C_NORMAL)
+        except curses.error:
+            pass
+        return
+
+    tl   = title.lower()
+    pl   = pattern.lower()
+    plen = len(pl)
+    x    = col
+    i    = 0
+    limit = col + max_w
+
+    while i < len(title) and x < limit:
+        remaining = limit - x
+        if plen and tl[i:i + plen] == pl:
+            chunk = title[i:i + plen][:remaining]
+            if chunk:
+                try:
+                    stdscr.addstr(row, x, chunk, C_HIGHLIGHT | curses.A_BOLD)
+                except curses.error:
+                    pass
+                x += len(chunk)
+            i += plen
+        else:
+            if x < limit:
+                try:
+                    stdscr.addstr(row, x, title[i], C_NORMAL)
+                except curses.error:
+                    pass
+                x += 1
+            i += 1
+
+
+def draw(stdscr, issues, error, loading, last_refresh_t, snap):
+    stdscr.erase()
+    height, width = stdscr.getmaxyx()
+
+    C_HEADER    = curses.color_pair(1)   # yellow bold — header bar
+    C_DONE      = curses.color_pair(2)   # green  — "Done" status
+    C_OPEN      = curses.color_pair(3)   # red    — "Open" status
+    C_NUM       = curses.color_pair(4)   # cyan   — issue number
+    C_LABEL     = curses.color_pair(5)   # dim    — column labels
+    C_CLAIMED   = curses.color_pair(6)   # magenta bold — "Claimed" status
+    C_HIGHLIGHT = curses.color_pair(7)   # cyan bold — filter match in title
+    C_IDEA      = curses.color_pair(8)   # magenta dim — Idea: tickets
+    C_NORMAL    = curses.color_pair(0)   # default terminal colours
+
+    filter_text = snap.get("filter_text", "")
+    filter_mode = snap.get("filter_mode", False)
+    tab_mode    = snap.get("tab_mode", TAB_READY)
+
+    def safe_addstr(row, col, text, attr=0):
+        try:
+            stdscr.addstr(row, col, text[:max(0, width - col)], attr)
+        except curses.error:
+            pass
+
+    # ── Row 0: title bar ──
+    bar = f" Scorched Again — Issue Monitor   {REPO} ".ljust(width)
+    safe_addstr(0, 0, bar[:width], C_HEADER | curses.A_BOLD)
+
+    # ── Row 1: status line or filter input ──
+    mode_label = TAB_LABELS[tab_mode]
+    next_label = TAB_LABELS[(tab_mode + 1) % 3]
+
+    if filter_mode:
+        cursor = "▮"
+        prompt = f" Filter: {filter_text}{cursor}"
+        safe_addstr(1, 0, prompt.ljust(width), C_HIGHLIGHT | curses.A_BOLD)
+    elif loading:
+        status = f" Fetching…  [{mode_label}]"
+        safe_addstr(1, 0, status, C_LABEL)
+    elif error:
+        status = f" ⚠  {error}"
+        safe_addstr(1, 0, status, C_OPEN)
+    else:
+        ago     = int(time.time() - last_refresh_t)
+        nxt     = max(0, REFRESH_INTERVAL - ago)
+        cleaned = snap.get("cleaned", [])
+        clean_note   = f"  │  cleaned {len(cleaned)} stale claimed" if cleaned else ""
+        filter_note  = f'  \u2502  filter: \u201c{filter_text}\u201d' if filter_text else ""
+        filter_hint  = "F filter" if not filter_text else "F edit filter"
+        status = (
+            f" Updated {ago}s ago  │  next in {nxt}s  │  [{mode_label}]  │  "
+            f"TAB → {next_label}  │  SPACE refresh  │  {filter_hint}  │  Q/X quit"
+            f"{filter_note}{clean_note}"
+        )
+        safe_addstr(1, 0, status, C_LABEL)
+
+    # ── Row 2: divider ──
+    safe_addstr(2, 0, "─" * width, C_LABEL)
+
+    # Layout constants
+    AGE_W    = 4
+    STATUS_W = 8
+    TITLE_COL = 9 + STATUS_W   # col 17
+    age_col   = width - AGE_W - 1
+    max_title = age_col - TITLE_COL - 1
+
+    # ── Row 3: column headers ──
+    safe_addstr(3, 2,          f"{'#':>5}",              C_LABEL | curses.A_BOLD)
+    safe_addstr(3, 9,          f"{'Status':<{STATUS_W}}", C_LABEL | curses.A_BOLD)
+    safe_addstr(3, TITLE_COL,  "Title",                   C_LABEL | curses.A_BOLD)
+    safe_addstr(3, age_col,    f"{'Age':>{AGE_W}}",       C_LABEL | curses.A_BOLD)
+
+    # ── Rows 4+: issues (filtered, sorted) ──
+    # In Open & Ready mode, exclude Idea: tickets before filtering
+    display_issues = issues
+    if tab_mode == TAB_READY:
+        display_issues = [i for i in issues if not is_idea(i)]
+
+    display_issues = sort_issues(apply_filter(display_issues, filter_text))
+
+    row = 4
+    if not display_issues and not loading:
+        if filter_text and issues:
+            msg = f'  No matches for \u201c{filter_text}\u201d'
+        else:
+            msg = error if error else "No issues returned."
+        safe_addstr(row, 4, msg, C_LABEL)
+    else:
+        for issue in display_issues:
+            if row >= height - 1:
+                break
+
+            num    = issue.get("number", 0)
+            title  = issue.get("title", "")
+            state  = issue.get("state", "")
+            labels = [l["name"] for l in issue.get("labels", [])]
+            age    = format_age(issue.get("updated_at", ""))
+
+            if state == "closed":
+                status_text   = "Done"
+                status_colour = C_DONE
+                title_colour  = C_DONE
+            elif is_idea(issue):
+                status_text   = "Idea"
+                status_colour = C_IDEA
+                title_colour  = C_IDEA
+            elif "claimed" in labels:
+                status_text   = "Claimed"
+                status_colour = C_CLAIMED | curses.A_BOLD
+                title_colour  = C_CLAIMED | curses.A_BOLD
+            else:
+                status_text   = "Open"
+                status_colour = C_OPEN
+                title_colour  = C_NORMAL
+
+            if len(title) > max_title:
+                title = title[:max_title - 1] + "…"
+
+            safe_addstr(row, 2,         f"#{num:>5}",                C_NUM)
+            safe_addstr(row, 9,         f"{status_text:<{STATUS_W}}", status_colour)
+            draw_title_highlighted(
+                stdscr, row, TITLE_COL, title, filter_text,
+                max_title, title_colour, C_HIGHLIGHT,
+            )
+            safe_addstr(row, age_col,   f"{age:>{AGE_W}}",            C_LABEL)
+            row += 1
+
+    # Show match count in bottom-right corner when filter is active
+    if filter_text and not filter_mode and not loading:
+        total   = len(display_issues)
+        matched = len(display_issues)  # apply_filter already applied
+        all_filtered = apply_filter(issues, filter_text)
+        badge   = f" {len(all_filtered)}/{len(issues)} match{'es' if len(all_filtered) != 1 else ''} "
+        badge_col = max(0, width - len(badge))
+        try:
+            stdscr.addstr(1, badge_col, badge, C_HIGHLIGHT | curses.A_BOLD)
+        except curses.error:
+            pass
+
+    stdscr.refresh()
+
+
+def main(stdscr):
+    # Colours
+    curses.start_color()
+    curses.use_default_colors()
+    curses.init_pair(1, curses.COLOR_YELLOW,  -1)  # header
+    curses.init_pair(2, curses.COLOR_GREEN,   -1)  # Done status
+    curses.init_pair(3, curses.COLOR_RED,     -1)  # Open status
+    curses.init_pair(4, curses.COLOR_CYAN,    -1)  # issue number
+    curses.init_pair(5, curses.COLOR_WHITE,   -1)  # labels / dim
+    curses.init_pair(6, curses.COLOR_MAGENTA, -1)  # Claimed status (bold in use)
+    curses.init_pair(7, curses.COLOR_CYAN,    -1)  # filter match highlight
+    curses.init_pair(8, curses.COLOR_MAGENTA, -1)  # Idea tickets (no bold — dimmer than Claimed)
+
+    curses.curs_set(0)
+    stdscr.nodelay(True)  # non-blocking getch
+
+    # Shared state (written by fetcher thread, read by main loop)
+    lock    = threading.Lock()
+    state   = {
+        "issues":          [],
+        "error":           None,
+        "loading":         True,
+        "last_refresh_t":  0.0,
+        "cleaned":         [],
+        "tab_mode":        TAB_READY,
+        "filter_text":     "",
+        "filter_mode":     False,
+    }
+    trigger          = threading.Event()
+    already_cleaned  = set()
+
+    # Background fetcher — re-reads terminal size each cycle
+    def fetcher():
+        while True:
+            try:
+                count = desired_count()
+                with lock:
+                    include_closed = state["tab_mode"] == TAB_ALL
+                issues, err = fetch_issues(count, include_closed=include_closed)
+                cleaned = strip_claimed_from_closed(issues, already_cleaned)
+                if cleaned:
+                    cleaned_set = set(cleaned)
+                    for issue in issues:
+                        if issue.get("number") in cleaned_set:
+                            issue["labels"] = [
+                                l for l in issue.get("labels", [])
+                                if l["name"] != "claimed"
+                            ]
+                with lock:
+                    state["issues"]         = issues
+                    state["error"]          = err
+                    state["loading"]        = False
+                    state["last_refresh_t"] = time.time()
+                    state["cleaned"]        = cleaned
+            except Exception as exc:
+                with lock:
+                    state["error"]   = f"fetcher crashed: {exc}"
+                    state["loading"] = False
+            trigger.wait(REFRESH_INTERVAL)
+            trigger.clear()
+            with lock:
+                state["loading"] = True
+
+    threading.Thread(target=fetcher, daemon=True).start()
+
+    # Main loop
+    while True:
+        try:
+            key = stdscr.getch()
+        except Exception:
+            key = -1
+
+        with lock:
+            filter_mode = state["filter_mode"]
+            filter_text = state["filter_text"]
+
+        if filter_mode:
+            # ── Filter input mode ──
+            if key == 27:                        # ESC — clear filter and exit
+                with lock:
+                    state["filter_mode"] = False
+                    state["filter_text"] = ""
+            elif key in (10, 13, curses.KEY_ENTER):  # Enter — confirm and exit
+                with lock:
+                    state["filter_mode"] = False
+            elif key in (curses.KEY_BACKSPACE, 127, 8):  # Backspace
+                with lock:
+                    state["filter_text"] = state["filter_text"][:-1]
+            elif 32 <= key <= 126:               # printable ASCII
+                with lock:
+                    state["filter_text"] += chr(key)
+            # Ignore other keys while in filter mode
+        else:
+            # ── Normal mode ──
+            if key in (ord('q'), ord('Q'), ord('x'), ord('X')):
+                break
+            elif key in (ord('f'), ord('F')):
+                with lock:
+                    state["filter_mode"] = True
+            elif key == ord('\t'):
+                with lock:
+                    state["tab_mode"] = (state["tab_mode"] + 1) % 3
+                    state["loading"]  = True
+                trigger.set()
+            elif key == ord(' ') or key == curses.KEY_RESIZE:
+                with lock:
+                    state["loading"] = True
+                trigger.set()
+
+        with lock:
+            snap = dict(state)
+
+        draw(
+            stdscr,
+            snap["issues"],
+            snap["error"],
+            snap["loading"],
+            snap["last_refresh_t"],
+            snap,
+        )
+
+        time.sleep(0.1)   # ~10 fps
+
+
+if __name__ == "__main__":
+    curses.wrapper(main)
