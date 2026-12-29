@@ -3703,7 +3703,7 @@ import {
     { id: 'stormy', label: 'Stormy Sky' },
   ];
 
-  function _drawColourPreview(canvas, bgId, hexColour) {
+  function _drawColourPreview(canvas, bgId, hexColour, starPositions = null) {
     const W = canvas.width, H = canvas.height;
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, W, H);
@@ -3725,18 +3725,21 @@ import {
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
 
-    // Stars
+    // Stars — use provided positions (stable per session) or fall back to deterministic formula
     if (bgId === 'stars') {
-      ctx.fillStyle = '#ffffff';
-      for (let n = 0; n < 60; n++) {
-        const sx = ((n * 137.508) % 1) * W;
-        const sy = ((n * 97.3)   % 1) * (H * 0.75);
-        const sr = n % 5 === 0 ? 1.2 : 0.7;
-        ctx.globalAlpha = 0.4 + (n % 3) * 0.2;
+      const positions = starPositions || Array.from({ length: 60 }, (_, n) => ({
+        x:     ((n * 137.508) % 1),
+        y:     ((n * 97.3) % 1) * 0.75,
+        r:     n % 5 === 0 ? 1.2 : 0.7,
+        alpha: 0.4 + (n % 3) * 0.2,
+      }));
+      positions.forEach(({ x, y, r, alpha }) => {
+        ctx.fillStyle = '#ffffff';
+        ctx.globalAlpha = alpha;
         ctx.beginPath();
-        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.arc(x * W, y * H, r, 0, Math.PI * 2);
         ctx.fill();
-      }
+      });
       ctx.globalAlpha = 1;
     }
 
@@ -3749,6 +3752,8 @@ import {
     ctx.fillRect(0, groundY, W, 3);
 
     // Tank — draw at horizontal centre, sitting on ground
+    // Apply OKLab contrast adjustment so tank is always legible against the sky
+    const renderColour = computeTankRenderColour(hexColour, bgId);
     const sprite = TANK_SPRITES.tank1;
     const s = Math.min(2.5, W / 100);
     const tx = Math.round(W / 2);
@@ -3757,13 +3762,13 @@ import {
     const ox = tx - (sprite.w / 2) * s;
     const oy = ty - sprite.h * s;
     for (const [col, row, rw, rh, ck] of sprite.rects) {
-      ctx.fillStyle = ck === 'K' ? '#444444' : hexColour;
+      ctx.fillStyle = ck === 'K' ? '#444444' : renderColour;
       ctx.fillRect(ox + col * s, oy + row * s, rw * s, rh * s);
     }
     // Barrel pointing straight up
     const pivotX = ox + (sprite.pivotCol + 0.5) * s;
     const pivotY = oy + (sprite.pivotRow + 0.5) * s;
-    ctx.fillStyle = hexColour;
+    ctx.fillStyle = renderColour;
     ctx.save();
     ctx.translate(pivotX, pivotY);
     ctx.beginPath();
@@ -3780,6 +3785,14 @@ import {
   function openColourPicker({ teamName, currentHex, usedHexes, onChoose }) {
     let selectedHex = currentHex;
     let bgIdx = 0;
+
+    // Random star positions for Night Sky preview — stable per session, not per repaint
+    const cpStarPositions = Array.from({ length: 60 }, () => ({
+      x:     Math.random(),
+      y:     Math.random() * 0.75,
+      r:     Math.random() < 0.2 ? 1.2 : 0.7,
+      alpha: 0.4 + Math.random() * 0.4,
+    }));
 
     const overlay = document.createElement('div');
     overlay.className = 'cp-overlay';
@@ -3838,19 +3851,19 @@ import {
         item.classList.add('cp-swatch-selected');
         dialog.querySelector('#cp-selected-swatch').style.background = hex;
         dialog.querySelector('#cp-selected-name').textContent = name;
-        _drawColourPreview(dialog.querySelector('#cp-preview'), CP_BACKGROUNDS[bgIdx].id, hex);
+        _drawColourPreview(dialog.querySelector('#cp-preview'), CP_BACKGROUNDS[bgIdx].id, hex, cpStarPositions);
       });
       grid.appendChild(item);
     });
 
     // Draw initial preview
-    _drawColourPreview(dialog.querySelector('#cp-preview'), CP_BACKGROUNDS[bgIdx].id, selectedHex);
+    _drawColourPreview(dialog.querySelector('#cp-preview'), CP_BACKGROUNDS[bgIdx].id, selectedHex, cpStarPositions);
 
     // Background controls
     function updateBg(dir) {
       bgIdx = (bgIdx + dir + CP_BACKGROUNDS.length) % CP_BACKGROUNDS.length;
       dialog.querySelector('#cp-bg-label').textContent = CP_BACKGROUNDS[bgIdx].label;
-      _drawColourPreview(dialog.querySelector('#cp-preview'), CP_BACKGROUNDS[bgIdx].id, selectedHex);
+      _drawColourPreview(dialog.querySelector('#cp-preview'), CP_BACKGROUNDS[bgIdx].id, selectedHex, cpStarPositions);
     }
     dialog.querySelector('#cp-bg-prev').addEventListener('click', () => updateBg(-1));
     dialog.querySelector('#cp-bg-next').addEventListener('click', () => updateBg(1));
