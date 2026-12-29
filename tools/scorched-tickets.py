@@ -34,6 +34,7 @@ DISPLAY
   Cyan      Filter  = characters in a title that match the current filter
   Status bar shows seconds since last fetch and countdown to next auto-refresh.
   When a filter is active, the match count is shown in the status bar.
+  A permanent footer shows notices, including when a restart is needed to apply an update.
 
 REQUIREMENTS
 ------------
@@ -76,8 +77,9 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261229.1822.102"   # bump on every change to this file
+BUILD = "261229.1904.104"   # bump on every change to this file
 HEADER_ROWS      = 4    # title + status + divider + column-header
+FOOTER_ROWS      = 2    # divider + message area
 MIN_ISSUES       = 5
 MAX_ISSUES       = 100
 
@@ -110,7 +112,7 @@ def desired_count():
         height = os.get_terminal_size().lines
     except OSError:
         height = 24  # safe fallback if terminal size is unavailable
-    return max(MIN_ISSUES, min(MAX_ISSUES, height - HEADER_ROWS))
+    return max(MIN_ISSUES, min(MAX_ISSUES, height - HEADER_ROWS - FOOTER_ROWS))
 
 
 def is_idea(issue):
@@ -262,12 +264,15 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap):
     C_HIGHLIGHT = curses.color_pair(7)   # cyan bold — filter match in title
     C_IDEA      = curses.color_pair(8)   # magenta dim — Idea: tickets
     C_NORMAL    = curses.color_pair(0)   # default terminal colours
+    C_NOTICE    = curses.color_pair(1)   # amber / terminal yellow — footer notices
 
     filter_text = snap.get("filter_text", "")
     filter_mode = snap.get("filter_mode", False)
     tab_mode    = snap.get("tab_mode", TAB_READY)
 
     def safe_addstr(row, col, text, attr=0):
+        if not (0 <= row < height and 0 <= col < width):
+            return
         try:
             stdscr.addstr(row, col, text[:max(0, width - col)], attr)
         except curses.error:
@@ -314,7 +319,7 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap):
     max_title = age_col - TITLE_COL - 1
 
     # ── Row 3: column headers ──
-    safe_addstr(3, 2,          f"{'#':>5}",              C_LABEL | curses.A_BOLD)
+    safe_addstr(3, 2,          f"{'#':>6}",              C_LABEL | curses.A_BOLD)
     safe_addstr(3, 9,          f"{'Status':<{STATUS_W}}", C_LABEL | curses.A_BOLD)
     safe_addstr(3, TITLE_COL,  "Title",                   C_LABEL | curses.A_BOLD)
     safe_addstr(3, age_col,    f"{'Age':>{AGE_W}}",       C_LABEL | curses.A_BOLD)
@@ -327,16 +332,18 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap):
 
     display_issues = sort_issues(apply_filter(display_issues, filter_text))
 
-    row = 4
+    issue_end = height - FOOTER_ROWS
+    row = HEADER_ROWS
     if not display_issues and not loading:
         if filter_text and issues:
             msg = f'  No matches for \u201c{filter_text}\u201d'
         else:
             msg = error if error else "No issues returned."
-        safe_addstr(row, 4, msg, C_LABEL)
+        if row < issue_end:
+            safe_addstr(row, 4, msg, C_LABEL)
     else:
         for issue in display_issues:
-            if row >= height - 1:
+            if row >= issue_end:
                 break
 
             num    = issue.get("number", 0)
@@ -386,10 +393,16 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap):
         except curses.error:
             pass
 
+    # Permanent footer: reserve both rows even when there is no notice.
+    safe_addstr(height - FOOTER_ROWS, 0, "─" * width, C_LABEL)
+    safe_addstr(height - 1, 0, snap.get("message", "").ljust(width), C_NOTICE)
+
     stdscr.refresh()
 
 
 def main(stdscr):
+    startup_mtime = os.path.getmtime(__file__)
+
     # Colours
     curses.start_color()
     curses.use_default_colors()
@@ -416,6 +429,7 @@ def main(stdscr):
         "tab_mode":        TAB_READY,
         "filter_text":     "",
         "filter_mode":     False,
+        "message":         "",
     }
     trigger          = threading.Event()
     already_cleaned  = set()
@@ -423,6 +437,13 @@ def main(stdscr):
     # Background fetcher — re-reads terminal size each cycle
     def fetcher():
         while True:
+            # Keep the notice until restart, even if a later fetch fails.
+            try:
+                if os.path.getmtime(__file__) != startup_mtime:
+                    with lock:
+                        state["message"] = "  ⟳  New version available — restart to apply"
+            except OSError:
+                pass  # An editor may briefly remove the file while replacing it.
             try:
                 count = desired_count()
                 with lock:
