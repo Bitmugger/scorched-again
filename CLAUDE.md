@@ -19,6 +19,10 @@ Always create a GitHub issue before writing any code. Even small tweaks get a ti
 - **Never make code changes on an `Idea:` ticket.** If asked to work on one, ask the user to first convert it to a `feat:`, `fix:`, or `refactor:` ticket.
 - Idea tickets are open-ended notes — they may be vague, speculative, or incomplete. That is intentional.
 
+**Discussion tickets:** Use the prefix `Disc:` for topics that require a decision or conversation before work can begin. Format: `Disc: <description>` (no area prefix required).
+- **Never make code changes on a `Disc:` ticket.** Raise the discussion with the user first.
+- Once the discussion is resolved, convert to a `feat:`, `fix:`, or `refactor:` ticket before implementing.
+
 When closing a ticket, post the commit SHA(s) as a comment before closing:
 ```
 gh issue comment <N> --repo Bitmugger/scorched-again --body "Implemented in commit <SHA>."

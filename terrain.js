@@ -306,32 +306,35 @@ export function carveTunnel(sx, sy, ex, ey, halfWidth) {
   }
 }
 
-// Flatten a rectangular strip of terrain to exactly baseY — creates a true flat pad.
-// Affects ALL columns within halfWidth regardless of whether terrain is above or below.
-// Used for tank landing pads so the tank sits flush with no hovering (#284).
-//
-// A cosine taper is applied on each side just outside the flat pad (#497).
-// The taper width defaults to TAPER_WIDTH but can be overridden by G.dev_taperWidth (#523).
-// The taper only lowers terrain — it never raises it. If the original terrain at
-// a taper column is already at or below padY, it is left unchanged.
-//
-// Taper index i runs 0…taperW-1, where i=0 is adjacent to the pad edge:
-//   t = i / taperW   → 0 at pad edge (blendY = padY), approaches 1 outward
-//   blendY = padY + (originalY − padY) × (1 − cos(t × π)) / 2
 const TAPER_WIDTH = 40; // px on each side outside the flat pad (default; overridable via G.dev_taperWidth)
 
-export function flatPad(cx, baseY, halfWidth) {
-  // Dev Mode (#523): allow taper width and half-width to be tuned at runtime.
-  const taperW = (G.devMode && G.dev_taperWidth != null) ? G.dev_taperWidth : TAPER_WIDTH;
+// ── carvePlatform ─────────────────────────────────────────────────────────────
+// Generic: carve a flat strip at padY and apply a cosine taper on both sides.
+//
+// Parameters (all explicit — no dev-mode magic, safe to call from weapons):
+//   cx        — centre X of the platform (canvas pixels)
+//   padY      — canvas Y coordinate of the flat surface (smaller = higher ground)
+//   halfWidth — half-width of the flat section in pixels
+//   taperW    — width of the cosine blend zone on each side (pixels); 0 = no taper
+//
+// Taper behaviour:
+//   Into a hillside (terrain higher than pad): blend cuts down toward padY — no jagged ledge
+//   Exposed dropoff (terrain lower than pad):  blend raises up toward padY — no jagged cliff
+//   t = i / taperW, blendY = padY + (originalY − padY) × (1 − cos(t × π)) / 2
+//
+// padY is clamped to the terrain floor/ceiling limits before carving.
+// Safe to call multiple times on overlapping regions — uses min/max to avoid
+// undoing a neighbouring platform's taper.
+export function carvePlatform(cx, padY, halfWidth, taperW) {
+  padY = Math.min(canvasHeight - TERRAIN_FLOOR_PX,
+                  Math.max(canvasHeight * TERRAIN_CEILING_FRAC, padY));
 
   const x0 = Math.max(0, Math.floor(cx - halfWidth));
   const x1 = Math.min(width - 1, Math.ceil(cx + halfWidth));
-  const padY = Math.min(canvasHeight - TERRAIN_FLOOR_PX,
-                        Math.max(canvasHeight * TERRAIN_CEILING_FRAC, baseY));
 
-  // Snapshot original terrain heights in the taper zones before flattening.
-  // origLeft[i]  = height at column (x0 - 1 - i), i=0 is adjacent to left pad edge.
-  // origRight[i] = height at column (x1 + 1 + i), i=0 is adjacent to right pad edge.
+  // Snapshot original terrain in the taper zones before the flat carve changes anything.
+  // origLeft[i]  = height at column (x0 - 1 - i), i=0 adjacent to left pad edge.
+  // origRight[i] = height at column (x1 + 1 + i), i=0 adjacent to right pad edge.
   const origLeft  = new Float64Array(taperW);
   const origRight = new Float64Array(taperW);
   for (let i = 0; i < taperW; i++) {
@@ -341,34 +344,36 @@ export function flatPad(cx, baseY, halfWidth) {
     origRight[i] = rx < width ? heights[rx] : padY;
   }
 
-  // Carve the flat pad.
-  for (let x = x0; x <= x1; x++) {
-    heights[x] = padY;
+  // Carve the flat pad strip.
+  for (let x = x0; x <= x1; x++) heights[x] = padY;
+
+  // Apply cosine taper on both sides.
+  //   originalY < padY (INTO hillside): Math.max lowers the high terrain toward padY near the edge.
+  //   originalY > padY (EXPOSED dropoff): Math.min raises the low terrain toward padY near the edge.
+  function applyTaperSide(origArr, startCol, step) {
+    for (let i = 0; i < taperW; i++) {
+      const col = startCol + step * i;
+      if (col < 0 || col >= width) continue;
+      const originalY = origArr[i];
+      if (originalY === padY) continue;
+      const t      = i / taperW;
+      const blendY = padY + (originalY - padY) * (1 - Math.cos(t * Math.PI)) / 2;
+      heights[col] = originalY < padY
+        ? Math.max(heights[col], blendY)   // INTO hillside
+        : Math.min(heights[col], blendY);  // EXPOSED dropoff
+    }
   }
 
-  // Apply left cosine taper: columns x0-1 down to x0-taperW.
-  // i=0 is adjacent to pad (t=0 → padY); i=taperW-1 is outermost (t→1 → originalY).
-  for (let i = 0; i < taperW; i++) {
-    const col = x0 - 1 - i;
-    if (col < 0) continue;
-    const originalY = origLeft[i];
-    if (originalY >= padY) continue; // terrain already at or below pad level — no step to blend
-    const t      = taperW > 0 ? i / taperW : 0;
-    const blendY = padY + (originalY - padY) * (1 - Math.cos(t * Math.PI)) / 2;
-    heights[col] = Math.max(heights[col], blendY); // only lower terrain
-  }
+  applyTaperSide(origLeft,  x0 - 1, -1);  // left side: step outward (decreasing x)
+  applyTaperSide(origRight, x1 + 1, +1);  // right side: step outward (increasing x)
+}
 
-  // Apply right cosine taper: columns x1+1 up to x1+taperW.
-  // i=0 is adjacent to pad (t=0 → padY); i=taperW-1 is outermost (t→1 → originalY).
-  for (let i = 0; i < taperW; i++) {
-    const col = x1 + 1 + i;
-    if (col >= width) continue;
-    const originalY = origRight[i];
-    if (originalY >= padY) continue; // terrain already at or below pad level — no step to blend
-    const t      = taperW > 0 ? i / taperW : 0;
-    const blendY = padY + (originalY - padY) * (1 - Math.cos(t * Math.PI)) / 2;
-    heights[col] = Math.max(heights[col], blendY); // only lower terrain
-  }
+// ── flatPad ───────────────────────────────────────────────────────────────────
+// Wrapper used for tank landing pads. Resolves dev-mode overrides then delegates
+// to carvePlatform. Call carvePlatform directly from weapons for full control.
+export function flatPad(cx, baseY, halfWidth) {
+  const taperW = (G.devMode && G.dev_taperWidth != null) ? G.dev_taperWidth : TAPER_WIDTH;
+  carvePlatform(cx, baseY, halfWidth, taperW);
 }
 
 // Flatten/clear debris in a half-circle below baseY — raises terrain to baseY

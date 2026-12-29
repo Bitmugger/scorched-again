@@ -598,11 +598,24 @@ body {
   flex-direction: column;
 }
 
+.wind-speed-line {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+}
+
 .wind-speed {
   font-size: 2em;        /* Big Font */
   font-weight: bold;
   color: var(--accent);
   letter-spacing: 0.03em;
+  line-height: 1;
+}
+
+.wind-unit {
+  font-size: 1em;        /* Normal Font */
+  color: var(--accent);
+  margin-left: 0.15em;
   line-height: 1;
 }
 

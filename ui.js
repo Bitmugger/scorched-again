@@ -530,7 +530,8 @@ function renderHelpTab(tab) {
           <tr><td><kbd>Shift</kbd> (hold)</td><td>Reveal all tank names and health</td></tr>
         </tbody>
       </table>
-      <p style="margin-top:12px;opacity:0.65;font-size:0.9em">Letter shortcuts are suppressed when any dialog or input is focused.</p>`;
+      <p style="margin-top:12px;opacity:0.65;font-size:0.9em">Letter shortcuts are suppressed when any dialog or input is focused.</p>
+      <p style="margin-top:14px;padding:8px 12px;background:rgba(255,200,50,0.08);border-left:3px solid var(--accent);border-radius:0 4px 4px 0;font-size:0.95em"><strong>Tip:</strong> Hold <kbd>Shift</kbd> during the opening drop sequence to triple tank fall speed.</p>`;
   } else if (tab === 'overview') {
     el.innerHTML = `
       <p>Scorched Again is a turn-based artillery game. Players take turns aiming and firing at each other. The last tank standing wins the battle.</p>

@@ -3998,7 +3998,7 @@ import {
     } else {
       arrowEl.textContent = G.wind > 0 ? '▶' : '◀';
     }
-    kmhEl.innerHTML = `<span class="wind-speed">${kmh} km/h</span><span class="wind-desc">${desc.charAt(0).toUpperCase() + desc.slice(1)}</span>`; // #438: descriptor below speed; #452: sentence case; #484: speed in own span
+    kmhEl.innerHTML = `<span class="wind-speed-line"><span class="wind-speed">${kmh}</span><span class="wind-unit"> km/h</span></span><span class="wind-desc">${desc.charAt(0).toUpperCase() + desc.slice(1)}</span>`; // #438: descriptor below speed; #452: sentence case; #484: speed in own span
   }
 
   // ── Game loop (drives particle animation during AIM / DROPPING) ─────────
@@ -5010,7 +5010,9 @@ import {
     'Priya','Ananya','Meera','Deepa','Sana','Pari','Riya','Nisha','Pooja','Kavya',
     // Other cultures — East / South-East Asian (Latin-alphabet names or romanisations)
     'Kai','Kenji','Daichi','Ryo','Sota','Hiro','Ren','Jin','Wei','Liang',
-    'Mei','Yuki','Hana','Sakura','Aiko','Mika','Yuna','Ji','Lin','Ting',
+    'Mei','Yuki','Hana','Sakura','Aiko','Mika','Yuna','Lin','Ting',
+    // Pets
+    'Goose','Whisker',
     // Other cultures — Nordic / Scandinavian
     'Erik','Lars','Bjorn','Leif','Gunnar','Sven','Axel','Sigurd','Rolf','Magnus',
     'Astrid','Ingrid','Sigrid','Freya','Ragnhild','Solveig','Gudrun','Thyra','Åse','Bodil',
@@ -5201,7 +5203,6 @@ import {
     'Aiko':   'Love of the game, hate of tanks',
     'Mika':   'Sees you before you see her',
     'Yuna':   'The gentle destroyer',
-    'Ji':     'Foundation of fear',
     'Lin':    'Forests fall before her',
     'Ting':   'The sound before the impact',
     // Nordic / Scandinavian
@@ -5246,6 +5247,9 @@ import {
     'Nandi':   'High and mighty',
     'Sade':    'Honour in every shot',
     'Yetunde': 'Returns victorious',
+    // Pets
+    'Goose':   'Treats are incoming',
+    'Whisker': 'Meow Meow Meow',
   };
 
   function shuffleArray(arr) {
@@ -5429,7 +5433,7 @@ import {
   function giveStarterPack(budget) {
     if (budget === 'all') {
       const pack = {};
-      Weapons.shopList().forEach(w => { pack[w.id] = 1; });
+      Weapons.shopList().forEach(w => { pack[w.id] = 10; });
       G.players.forEach(p => {
         Object.entries(pack).forEach(([id, qty]) => {
           p.inventory[id] = (p.inventory[id] || 0) + qty;
@@ -6124,7 +6128,8 @@ import {
     if (!G.droppers.length) return;
 
     const windPx    = G.wind * 0.012;  // subtle horizontal drift from wind
-    const terminalV = G.devMode ? (G.dev_chuteTerminalV ?? 3.5) : 3.5; // #525: tunable in Tinker Tools
+    const baseTermV = G.devMode ? (G.dev_chuteTerminalV ?? 3.5) : 3.5; // #525: tunable in Tinker Tools
+    const terminalV = baseTermV * (G.shiftHeld ? 3 : 1); // SHIFT held → triple fall speed
     const gravity_d = 0.08;          // px/frame² drop acceleration
 
     G.droppers.forEach(d => {
