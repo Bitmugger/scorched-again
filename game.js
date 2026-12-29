@@ -2243,7 +2243,10 @@ import {
           <label><input type="radio" name="dev-craft-type" value="plane"> Plane</label>
           <label><input type="radio" name="dev-craft-type" value="alien"> Space Ship</label>
         </div>
-        <select class="dev-launch-select" id="dev-launch-style"></select>
+        <div class="dev-launch-row">
+          <span class="dev-launch-label">Type</span>
+          <select class="dev-launch-select" id="dev-launch-style"></select>
+        </div>
         <label class="dev-launch-banner hidden" id="dev-launch-banner-row">
           <input type="checkbox" id="dev-launch-banner-chk"> With banner
         </label>
@@ -3320,6 +3323,14 @@ import {
     const player = G.players[G.activeIdx];
     const colour = player ? player.colour : '#4a9eff';
 
+    // Subtle background fill for the hemisphere
+    ac.beginPath();
+    ac.moveTo(cx, cy);
+    ac.arc(cx, cy, R, Math.PI, 0, false);
+    ac.closePath();
+    ac.fillStyle = 'rgba(0,0,0,0.25)';
+    ac.fill();
+
     // Background arc (full hemisphere)
     ac.beginPath();
     ac.arc(cx, cy, R, Math.PI, 0, false);  // 180°→0° (left→right)
@@ -3351,7 +3362,7 @@ import {
     ac.moveTo(cx, cy);
     ac.lineTo(px, py);
     ac.strokeStyle = colour;
-    ac.lineWidth = 2;
+    ac.lineWidth = 3;
     ac.stroke();
     // Dot at tip
     ac.beginPath();
