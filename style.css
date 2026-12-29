@@ -3361,3 +3361,48 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   background: var(--accent);
   border-radius: 0 2px 2px 0;
 }
+
+/* ── Reset to Defaults confirmation dialog (#503) ── */
+#reset-confirm-dialog {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 600;  /* above advanced-opts (500) */
+}
+#reset-confirm-dialog.hidden { display: none; }
+#reset-confirm-panel {
+  background: var(--panel-bg, #1a1a2e);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 8px;
+  padding: 32px 32px 24px;
+  width: var(--dlg-w-sm);   /* #503 Small */
+  height: var(--dlg-h-sm);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+#reset-confirm-message {
+  font-size: 1.15em;
+  line-height: 1.5;
+  margin: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+#reset-confirm-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+#reset-confirm-footer #reset-confirm-cancel-btn { margin-right: auto; }
+.reset-confirm-danger-btn {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+.reset-confirm-danger-btn:hover {
+  background: rgba(224,80,80,0.18);
+}

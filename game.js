@@ -491,7 +491,7 @@ import {
   }
 
   function resetPrefsToDefaults() {
-    // No confirm() — the button click is intentional (#482)
+    // Called only after user confirms via showResetConfirm (#503)
     try {
       localStorage.removeItem(PREFS_KEY);
       localStorage.removeItem(LAST_CONFIG_KEY);
@@ -516,9 +516,34 @@ import {
     setVal('opt-interest-rate',  '10');
     setVal('opt-price-inflation','on');
     setVal('opt-tanks',          '3');
-
+    setVal('opt-max-tanks',      '6');
+    // Re-render weapons availability list to reflect cleared defaults (#503)
+    buildWeaponsAvailabilityList();
     // Refresh summary panel to show updated values
     updateSettingsSummary();
+  }
+
+  // Show confirmation dialog before wiping settings (#503)
+  function showResetConfirm() {
+    const dlg = document.getElementById('reset-confirm-dialog');
+    if (!dlg) return;
+    dlg.classList.remove('hidden');
+
+    function closeConfirm() {
+      dlg.classList.add('hidden');
+      document.removeEventListener('keydown', onKey);
+    }
+    function onKey(e) {
+      if (e.key === 'Escape') { e.stopPropagation(); closeConfirm(); }
+    }
+
+    document.addEventListener('keydown', onKey);
+
+    document.getElementById('reset-confirm-cancel-btn').onclick = closeConfirm;
+    document.getElementById('reset-confirm-ok-btn').onclick = () => {
+      closeConfirm();
+      resetPrefsToDefaults();
+    };
   }
 
   // ── Weapon availability tab (#445) ────────────────────────────────────
@@ -2230,8 +2255,8 @@ import {
     document.getElementById('advanced-opts')?.addEventListener('change', updateSettingsSummary);
     updateSettingsSummary();
 
-    // Reset preferences (#411)
-    document.getElementById('reset-prefs-btn')?.addEventListener('click', resetPrefsToDefaults);
+    // Reset preferences — show confirmation first (#503)
+    document.getElementById('reset-prefs-btn')?.addEventListener('click', showResetConfirm);
 
     // Weapons & Equipment availability tab (#445)
     document.getElementById('adv-weapons-enable-all')?.addEventListener('click', () => {
