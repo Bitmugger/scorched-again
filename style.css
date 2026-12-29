@@ -356,7 +356,7 @@ body {
 #player-info {
   display: flex;
   flex-direction: row;
-  align-items: stretch; /* #472: stretch so .hud-sep fills full height */
+  align-items: center; /* #491: centre-align; .hud-sep now uses fixed height */
   gap: 0; /* #472: remove gap; spacing handled by margin-right on #player-name-col */
 }
 #player-name-col {
@@ -427,7 +427,8 @@ body {
 /* #438: vertical separator bars between HUD groups */
 .hud-sep {
   width: 1px;
-  align-self: stretch;
+  height: 3em;       /* fixed height — same in every flex context (#491) */
+  align-self: center;
   background: rgba(255,255,255,0.18);
   flex-shrink: 0;
   margin: 0 4px;
