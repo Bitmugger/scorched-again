@@ -1560,6 +1560,35 @@ function redraw() {
   drawDamageNumbers();     // floating damage numbers — topmost layer
   drawTracerTrails();      // persistent tracer paths — in front of all game elements (#219)
   drawTargetingBanner();   // tank-pick mode banner — topmost canvas layer
+  if (G.devMode) drawDevScreenDims(); // dev overlay — usable canvas dimensions (#548)
+}
+
+// ── Dev screen-dimensions overlay (#548) ─────────────────────────────────
+// Shown in dev mode only. Displays the current canvas pixel dimensions in the
+// upper-left corner of the Battlefield so layout testing at different window
+// sizes is easy.
+function drawDevScreenDims() {
+  const ctx  = G.ctx;
+  const w    = G.canvas.width;
+  const h    = G.canvas.height;
+  const text = `${w} × ${h} px`;
+
+  ctx.save();
+  ctx.font         = 'bold 13px "Courier New", monospace';
+  ctx.textBaseline = 'top';
+  ctx.textAlign    = 'left';
+
+  const pad  = 5;
+  const tw   = ctx.measureText(text).width;
+  const bx   = 8, by = 8;
+  const bw   = tw + pad * 2, bh = 18;
+
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.fillRect(bx, by, bw, bh);
+
+  ctx.fillStyle = '#c8e060';   // muted lime — readable but unobtrusive
+  ctx.fillText(text, bx + pad, by + 3);
+  ctx.restore();
 }
 
 // ── Targeting banner ──────────────────────────────────────────────────────
