@@ -301,7 +301,7 @@ export function showItemTooltip(weaponId, anchorEl) {
     if (top < 8) top = rect.bottom + 8;  // flip below
     top = Math.max(8, Math.min(vh - th - 8, top));
 
-    let left = rect.left;
+    let left = rect.left + 32;
     left = Math.max(8, Math.min(vw - tw - 8, left));
 
     tt.style.top  = top  + 'px';
