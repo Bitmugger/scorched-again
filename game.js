@@ -2256,22 +2256,36 @@ import {
     });
     document.getElementById('weapon-info-close').addEventListener('click', closeWeaponInfo);
 
-    // Volume slider
-    const volSlider = document.getElementById('settings-volume');
-    const volValue  = document.getElementById('settings-volume-value');
-    if (volSlider) {
-      volSlider.addEventListener('input', e => {
-        G.masterVolume = parseInt(e.target.value, 10) / 100;
-        volValue.textContent = e.target.value + '%';
-        localStorage.setItem('scorched-volume', e.target.value);
-      });
-      const savedVol = localStorage.getItem('scorched-volume');
-      if (savedVol) {
-        G.masterVolume = parseInt(savedVol, 10) / 100;
-        volSlider.value = savedVol;
-        volValue.textContent = savedVol + '%';
-      }
+    // ── Master Volume sliders (#492) ─────────────────────────────────────────
+    // Both the Lobby slider (#settings-volume) and the Advanced Settings slider
+    // (#adv-master-volume) control the same G.masterVolume value and share the
+    // same localStorage key so they stay in sync at all times.
+    const volSlider    = document.getElementById('settings-volume');
+    const volValue     = document.getElementById('settings-volume-value');
+    const advVolSlider = document.getElementById('adv-master-volume');
+    const advVolValue  = document.getElementById('adv-master-volume-value');
+
+    function applyVolume(val) {
+      // val is a string or number in range 0–100
+      const n = parseInt(val, 10);
+      G.masterVolume = n / 100;
+      localStorage.setItem('scorched-volume', String(n));
+      if (volSlider)    { volSlider.value    = n; }
+      if (volValue)     { volValue.textContent     = n + '%'; }
+      if (advVolSlider) { advVolSlider.value = n; }
+      if (advVolValue)  { advVolValue.textContent  = n + '%'; }
     }
+
+    if (volSlider) {
+      volSlider.addEventListener('input', e => applyVolume(e.target.value));
+    }
+    if (advVolSlider) {
+      advVolSlider.addEventListener('input', e => applyVolume(e.target.value));
+    }
+
+    // Restore saved volume (or default to 100 — full volume per #492)
+    const savedVol = localStorage.getItem('scorched-volume');
+    applyVolume(savedVol !== null ? savedVol : '100');
 
     // Randomise terrain dropdown and generate initial battle name on page load
     randomizeTerrain();
