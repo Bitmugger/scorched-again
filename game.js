@@ -506,7 +506,7 @@ import {
     buildMenu();
     // Reset environment dropdown + all advanced env fields (#482)
     const envEl = document.getElementById('opt-environment');
-    if (envEl) { envEl.value = 'classic'; applyEnvironmentPreset('classic'); }
+    if (envEl) { envEl.value = 'random'; applyEnvironmentPreset('random'); }
     // Reset lobby economy / battle-rules fields to their HTML defaults (#482)
     const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
     setVal('opt-starting-cash',  '1000');
