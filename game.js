@@ -5629,6 +5629,19 @@ import {
     const tr = document.createElement('tr');
     tr.className = 'wp-row';
 
+    // Highlight currently equipped weapon (#467)
+    const currentWeaponId = document.getElementById('weapon-select')?.value || 'baby-missile';
+    if (id === currentWeaponId) tr.classList.add('wp-row-active');
+
+    // Click anywhere on the row (outside buttons) to select weapon and close (#467)
+    tr.addEventListener('click', e => {
+      if (e.target.closest('button')) return;
+      const sel = document.getElementById('weapon-select');
+      if (sel) { sel.value = id; sel.dispatchEvent(new Event('change')); }
+      updateWeaponNameBtn();
+      closeWeaponPicker();
+    });
+
     // Weapon name (clickable → weapon info)
     const nameTd = document.createElement('td');
     const nameBtn = document.createElement('button');
@@ -5662,19 +5675,13 @@ import {
     qtyTd.textContent = qty === Infinity ? '∞' : qty;
     tr.appendChild(qtyTd);
 
-    // Select button
+    // Preview button — shows weapon demo without closing picker (#467)
     const selTd = document.createElement('td');
     const selBtn = document.createElement('button');
     selBtn.className = 'wp-select-btn';
-    selBtn.textContent = 'Select';
+    selBtn.textContent = 'Preview';
     selBtn.addEventListener('click', () => {
-      const sel = document.getElementById('weapon-select');
-      if (sel) {
-        sel.value = id;
-        sel.dispatchEvent(new Event('change'));
-      }
-      updateWeaponNameBtn();
-      closeWeaponPicker();
+      showWeaponInfo(id);
     });
     selTd.appendChild(selBtn);
     tr.appendChild(selTd);
