@@ -564,7 +564,7 @@
             <p class="adv-helper-text">Battlefield cap: 12 tanks total at once.</p>
             <label title="Order in which tanks drop onto the battlefield at round start">Drop Order
               <select id="opt-drop-order">
-                <option value="grouped" selected>Grouped</option>
+                <option value="grouped" selected>Grouped by team</option>
                 <option value="random">Random</option>
               </select>
             </label>
@@ -579,12 +579,13 @@
               </select>
             </label>
             <label title="Interest earned on cash held between rounds">Interest rate (%)
-              <input type="number" id="opt-interest-rate" min="0" max="20" value="5">
+              <input type="number" id="opt-interest-rate" min="0" max="100" value="10">
             </label>
-            <label title="Equipment prices increase each round when enabled">Equipment Price Inflation
+            <label title="How item prices change over the course of a battle">Equipment Price Inflation
               <select id="opt-price-inflation">
-                <option value="off">Off</option>
-                <option value="on" selected>On</option>
+                <option value="fixed" selected>Fixed prices</option>
+                <option value="per-purchase">Prices increase with purchases</option>
+                <option value="per-round">Prices increase 5% per round</option>
               </select>
             </label>
           </div>

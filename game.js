@@ -614,7 +614,9 @@ import {
           item('Max on screen', maxTanks),
           item('Rewards', rewardLabel),
           item('Interest rate', `${interest}%`),
-          item('Price inflation', cap(inflation)),
+          item('Price inflation', inflation === 'per-purchase' ? 'Per purchase'
+                               : inflation === 'per-round'    ? '5% per round'
+                               : 'Fixed'),
         ])}
       </div>`;
   }
@@ -4218,8 +4220,9 @@ import {
     G.postApocalypse       = document.getElementById('opt-post-apocalypse').value === 'on';
     G.dropOrder            = document.getElementById('opt-drop-order').value || 'grouped';
     G.maxTanksOnScreen     = parseInt(document.getElementById('opt-max-tanks').value, 10) || 6;
-    G.interestRate         = Math.max(0, Math.min(20, parseInt(document.getElementById('opt-interest-rate').value, 10) || 5)) / 100;
-    G.weaponPriceInflation = document.getElementById('opt-price-inflation').value === 'on';
+    G.interestRate         = Math.max(0, Math.min(100, parseInt(document.getElementById('opt-interest-rate').value, 10) || 10)) / 100;
+    G.priceInflation       = document.getElementById('opt-price-inflation').value || 'fixed';
+    G.priceInflationRound  = 0;
     G.weaponPrices         = {};
     G.scoreMode            = document.getElementById('opt-score-mode').value;
     G.rewardMode           = document.getElementById('opt-reward-mode')?.value || 'fixed';
@@ -6047,7 +6050,7 @@ import {
     });
 
     // Apply weapon price inflation
-    if (G.weaponPriceInflation) {
+    if (G.priceInflation === 'per-purchase') {
       Object.entries(G.roundPurchases).forEach(([id, qty]) => {
         const base = Weapons.getPrice(id);
         if (qty > 0) {
@@ -6057,6 +6060,19 @@ import {
         }
       });
       G.roundPurchases = {};
+    } else if (G.priceInflation === 'per-round') {
+      G.priceInflationRound = (G.priceInflationRound || 0) + 1;
+      if (G.priceInflationRound >= 2) {
+        // Apply compounding 5% increase from round 2 onwards
+        const multiplier = Math.pow(1.05, G.priceInflationRound - 1);
+        // Reset to base prices then apply multiplier
+        Weapons.shopList().forEach(({ id }) => {
+          const w = Weapons.get(id);
+          if (w && w.cost > 0) {
+            Weapons.setPriceOverride(id, Math.round(w.cost * multiplier));
+          }
+        });
+      }
     }
 
     // Deduct a life for each dead tank in the roster
