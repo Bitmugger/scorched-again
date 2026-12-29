@@ -231,10 +231,12 @@ Use these terms in all code comments, tickets, and communications:
 | **Equipment Screen** | In-battle equipment activation dialog |
 | **Scoreboard** | Scores/stats dialog |
 | **Help** | Help reference dialog |
-| **Dev Menu** | Developer tools dialog (`?dev` mode) |
+| **Dev Mode** | The `?dev` URL flag that unlocks developer features |
+| **Dev Menu** | Developer tools dialog (available in Dev Mode) |
 | **Tinker Tools** | Dev-mode tab in Advanced Settings — terrain pad, apocalypse, random health, parachute sliders |
 | **Tank Context Menu** | Dev-mode right-click / context menu on a tank during battle |
 | **Demo** | Mini animated weapon/equipment preview in Armoury or Help |
+| **Issue Monitor** | CLI tool at `tools/scorched-tickets.py` — live terminal view of GitHub issues; all changes go through tickets |
 
 ---
 
