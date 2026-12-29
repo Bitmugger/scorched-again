@@ -2100,10 +2100,10 @@ import {
       resumeGame();
     };
     document.getElementById('log-footer-close-btn').addEventListener('click', _logClose);
-    document.querySelectorAll('.log-tab').forEach(btn => {
+    document.querySelectorAll('#log-tabs .ts-tab').forEach(btn => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.log-tab').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
+        document.querySelectorAll('#log-tabs .ts-tab').forEach(b => b.classList.remove('ts-tab-active'));
+        btn.classList.add('ts-tab-active');
         const sub = document.getElementById('log-subtitle');
         if (sub) sub.textContent = btn.dataset.tab === 'scoreboard' ? 'Scoreboard' : btn.dataset.tab === 'statistics' ? 'Statistics' : 'Battle Log';
         if (btn.dataset.tab === 'statistics') renderStatisticsTab._teamIdx = G.activeIdx ?? 0;
@@ -2301,11 +2301,11 @@ import {
       updateSettingsSummary();
     });
 
-    // Advanced Settings tabs (#410)
-    document.querySelectorAll('.adv-tab').forEach(btn => {
+    // Advanced Settings tabs (#410, migrated to ts-underline #504)
+    document.querySelectorAll('#advanced-tabs .ts-tab').forEach(btn => {
       btn.addEventListener('click', () => {
         const tab = btn.dataset.advTab;
-        document.querySelectorAll('.adv-tab').forEach(b => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('#advanced-tabs .ts-tab').forEach(b => b.classList.toggle('ts-tab-active', b === btn));
         document.querySelectorAll('.adv-tab-panel').forEach(p => {
           p.classList.toggle('hidden', p.id !== `adv-tab-${tab}`);
         });
@@ -4982,8 +4982,8 @@ import {
     // Show export buttons only when battle is over
     document.getElementById('log-export').classList.toggle('hidden', !G.battleOver);
     // Activate requested tab
-    document.querySelectorAll('.log-tab').forEach(b => {
-      b.classList.toggle('active', b.dataset.tab === tab);
+    document.querySelectorAll('#log-tabs .ts-tab').forEach(b => {
+      b.classList.toggle('ts-tab-active', b.dataset.tab === tab);
     });
     if (tab === 'statistics') renderStatisticsTab._teamIdx = G.activeIdx ?? 0;
     renderLogTab(tab);
@@ -5016,15 +5016,12 @@ import {
       el.innerHTML = sorted.length ? html : '<p style="opacity:0.5">No players</p>';
     } else if (tab === 'statistics') {
       el.innerHTML = renderStatisticsTab();
-      const prevBtn = document.getElementById('stats-prev-btn');
-      const nextBtn = document.getElementById('stats-next-btn');
-      if (prevBtn) prevBtn.addEventListener('click', () => {
-        renderStatisticsTab._teamIdx = (renderStatisticsTab._teamIdx - 1 + G.players.length) % G.players.length;
-        renderLogTab('statistics');
-      });
-      if (nextBtn) nextBtn.addEventListener('click', () => {
-        renderStatisticsTab._teamIdx = (renderStatisticsTab._teamIdx + 1) % G.players.length;
-        renderLogTab('statistics');
+      // Wire up vertical team tab buttons (#504 — replaces ◀▶ arrows)
+      document.querySelectorAll('#stats-team-tabs .stats-team-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          renderStatisticsTab._teamIdx = parseInt(btn.dataset.teamIdx, 10);
+          renderLogTab('statistics');
+        });
       });
     } else {
       // Battle log tab
@@ -5100,56 +5097,60 @@ import {
       return `<tr class="stats-section-header"><td colspan="2">${title}</td></tr>${r}`;
     }
 
+    // Build vertical team tab list (#504 — replaces ◀▶ arrows)
+    const teamTabs = G.players.map((pl, i) =>
+      `<button class="sg-vt sg-vt-border stats-team-tab${i === idx ? ' active' : ''}" data-team-idx="${i}" style="${i === idx ? `color:${pl.colour}` : ''}">${pl.name}</button>`
+    ).join('');
+
     const html = `
-      <div class="stats-team-nav">
-        <button class="stats-nav-btn" id="stats-prev-btn">◀</button>
-        <div class="stats-team-info">
-          <div class="stats-team-name" style="color:${p.colour}">${p.name}</div>
-          <div class="stats-team-sub">${idx + 1} of ${teamCount}</div>
+      <div class="stats-layout">
+        <div class="sg-vtabs sg-vtabs-border stats-team-tabs" id="stats-team-tabs">
+          ${teamTabs}
         </div>
-        <button class="stats-nav-btn" id="stats-next-btn">▶</button>
+        <div class="stats-panel-content" id="stats-panel-content">
+          <table class="stats-single-table">
+            <tbody>
+              ${section('Combat Accuracy', [
+                row('Shot Accuracy', pct(accuracy)),
+                row('Direct Hit Count', s.shotsDealtDamage),
+                row('Friendly Fire %', s.shotsFired > 0 ? pct(Math.round((s.shotsSelfDamage||0)/s.shotsFired*100)) : null),
+                row('Longest Kill Distance', s.longestKillDistance ? m(s.longestKillDistance) : null),
+              ])}
+              ${section('Damage', [
+                row('Total Damage Dealt', s.totalDamageDealt),
+                row('Avg Turn Damage', avgTurnDmg),
+                row('Avg Shot Damage', avgShotDmg),
+                row('Highest Single Shot', s.highestSingleShot),
+                row('Overkill Damage', s.overkillDamage),
+              ])}
+              ${section('Self & Friendly', [
+                row('Total Self-Inflicted Damage', s.totalSelfDamage),
+              ])}
+              ${section('Kills', [
+                row('Human Kills', s.humanKills),
+                row('AI Kills', s.aiKills),
+              ])}
+              ${section('Economy', [
+                row('Kill Earnings', dollar(s.killEarnings||0)),
+                row('Interest Earned', dollar(s.interestEarned||0)),
+                row('Money Spent', dollar(s.moneySpent||0)),
+                row('Net Profit', dollar(netProfit)),
+              ])}
+              ${section('Field', [
+                row('Turns Played', s.turnsPlayed),
+                row('Shots Fired', s.shotsFired),
+                row('Distance Driven', s.distanceDriven ? m(s.distanceDriven) : null),
+                row('Parachutes Deployed', s.parachutesDeployed),
+                row('Fall Damage Taken', s.fallDamageReceived),
+              ])}
+              ${section('Weapons', [
+                row('Favourite Weapon', favWeapon !== '—' ? favWeapon : null),
+                row('Most Damaging Weapon', mostDmgWeapon !== '—' ? mostDmgWeapon : null),
+              ])}
+            </tbody>
+          </table>
+        </div>
       </div>
-      <table class="stats-single-table">
-        <tbody>
-          ${section('Combat Accuracy', [
-            row('Shot Accuracy', pct(accuracy)),
-            row('Direct Hit Count', s.shotsDealtDamage),
-            row('Friendly Fire %', s.shotsFired > 0 ? pct(Math.round((s.shotsSelfDamage||0)/s.shotsFired*100)) : null),
-            row('Longest Kill Distance', s.longestKillDistance ? m(s.longestKillDistance) : null),
-          ])}
-          ${section('Damage', [
-            row('Total Damage Dealt', s.totalDamageDealt),
-            row('Avg Turn Damage', avgTurnDmg),
-            row('Avg Shot Damage', avgShotDmg),
-            row('Highest Single Shot', s.highestSingleShot),
-            row('Overkill Damage', s.overkillDamage),
-          ])}
-          ${section('Self & Friendly', [
-            row('Total Self-Inflicted Damage', s.totalSelfDamage),
-          ])}
-          ${section('Kills', [
-            row('Human Kills', s.humanKills),
-            row('AI Kills', s.aiKills),
-          ])}
-          ${section('Economy', [
-            row('Kill Earnings', dollar(s.killEarnings||0)),
-            row('Interest Earned', dollar(s.interestEarned||0)),
-            row('Money Spent', dollar(s.moneySpent||0)),
-            row('Net Profit', dollar(netProfit)),
-          ])}
-          ${section('Field', [
-            row('Turns Played', s.turnsPlayed),
-            row('Shots Fired', s.shotsFired),
-            row('Distance Driven', s.distanceDriven ? m(s.distanceDriven) : null),
-            row('Parachutes Deployed', s.parachutesDeployed),
-            row('Fall Damage Taken', s.fallDamageReceived),
-          ])}
-          ${section('Weapons', [
-            row('Favourite Weapon', favWeapon !== '—' ? favWeapon : null),
-            row('Most Damaging Weapon', mostDmgWeapon !== '—' ? mostDmgWeapon : null),
-          ])}
-        </tbody>
-      </table>
     `;
     return html;
   }

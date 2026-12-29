@@ -462,9 +462,9 @@ function openHelp(tab) {
   pauseGame();
   renderHelpTab(tab || 'overview');
 
-  document.querySelectorAll('.help-tab').forEach(btn => {
+  document.querySelectorAll('#help-tabs .sg-vt').forEach(btn => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.help-tab').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('#help-tabs .sg-vt').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       renderHelpTab(btn.dataset.tab);
     });
@@ -473,6 +473,10 @@ function openHelp(tab) {
 
 function renderHelpTab(tab) {
   const el = document.getElementById('help-content');
+  // Sync the active state on the vertical tab buttons (#504)
+  document.querySelectorAll('#help-tabs .sg-vt').forEach(b => {
+    b.classList.toggle('active', b.dataset.tab === tab);
+  });
   // allWeapons needed by both 'weapons' and 'equipment' tabs (#330)
   var allWeapons = [{ id: 'baby-missile', ...Weapons.get('baby-missile'), unlimited: true }]
     .concat(Weapons.shopList());
