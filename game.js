@@ -3145,7 +3145,7 @@ import {
       spawnCraftNow(type, spriteId, banner);
     });
 
-    // ── Dev Mode tab in Advanced Settings (#523) ─────────────────────────────
+    // ── Tinker Tools tab in Advanced Settings (#523, renamed #525) ───────────
     // Injected dynamically — only present in the DOM when G.devMode is true.
     (function initDevModeAdvTab() {
       // Add tab button to the tab bar
@@ -3153,7 +3153,7 @@ import {
       const devTabBtn = document.createElement('button');
       devTabBtn.className = 'ts-tab';
       devTabBtn.dataset.advTab = 'dev-mode';
-      devTabBtn.textContent = 'Dev Mode';
+      devTabBtn.textContent = 'Tinker Tools';
       tabBar.appendChild(devTabBtn);
 
       // Build the panel and inject it into the scrollable content area
@@ -3190,6 +3190,15 @@ import {
             <label class="adv-dev-label" for="adv-dev-random-health">Random Starting Health</label>
             <input type="checkbox" id="adv-dev-random-health" ${G.dev_randomHealth ? 'checked' : ''}>
           </div>
+
+          <hr class="adv-section-hr">
+          <div class="adv-section-label">Drop Phase</div>
+
+          <div class="adv-dev-row">
+            <label class="adv-dev-label" for="adv-dev-chute-terminal">Parachute Fall Speed</label>
+            <input type="range" id="adv-dev-chute-terminal" class="adv-dev-slider" min="0.5" max="10" step="0.1" value="${G.dev_chuteTerminalV}">
+            <span class="adv-dev-readout" id="adv-dev-chute-terminal-val">${G.dev_chuteTerminalV}</span>
+          </div>
         </div>
       `;
       content.appendChild(panel);
@@ -3215,6 +3224,14 @@ import {
       wireSlider('adv-dev-taper-width',    'adv-dev-taper-width-val',    'dev_taperWidth');
       wireSlider('adv-dev-pad-half-width', 'adv-dev-pad-half-width-val', 'dev_padHalfWidth');
       wireSlider('adv-dev-apoc-strikes',   'adv-dev-apoc-strikes-val',   'dev_apocStrikes');
+      // Parachute fall speed uses float — wire manually (#525)
+      const chuteSlider  = document.getElementById('adv-dev-chute-terminal');
+      const chuteReadout = document.getElementById('adv-dev-chute-terminal-val');
+      chuteSlider.addEventListener('input', () => {
+        const v = parseFloat(chuteSlider.value);
+        chuteReadout.textContent = v.toFixed(1);
+        G.dev_chuteTerminalV = v;
+      });
 
       // Checkbox write-through
       document.getElementById('adv-dev-random-health').addEventListener('change', e => {
@@ -5698,7 +5715,7 @@ import {
     if (!G.droppers.length) return;
 
     const windPx    = G.wind * 0.012;  // subtle horizontal drift from wind
-    const terminalV = 3.5;           // px/frame top speed
+    const terminalV = G.devMode ? (G.dev_chuteTerminalV ?? 3.5) : 3.5; // #525: tunable in Tinker Tools
     const gravity_d = 0.08;          // px/frame² drop acceleration
 
     G.droppers.forEach(d => {
