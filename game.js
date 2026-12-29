@@ -3144,6 +3144,83 @@ import {
       _devModalClose(launchDialog);
       spawnCraftNow(type, spriteId, banner);
     });
+
+    // ── Dev Mode tab in Advanced Settings (#523) ─────────────────────────────
+    // Injected dynamically — only present in the DOM when G.devMode is true.
+    (function initDevModeAdvTab() {
+      // Add tab button to the tab bar
+      const tabBar = document.getElementById('advanced-tabs');
+      const devTabBtn = document.createElement('button');
+      devTabBtn.className = 'ts-tab';
+      devTabBtn.dataset.advTab = 'dev-mode';
+      devTabBtn.textContent = 'Dev Mode';
+      tabBar.appendChild(devTabBtn);
+
+      // Build the panel and inject it into the scrollable content area
+      const content = document.getElementById('advanced-content');
+      const panel = document.createElement('div');
+      panel.id = 'adv-tab-dev-mode';
+      panel.className = 'adv-tab-panel hidden';
+      panel.innerHTML = `
+        <div id="adv-dev-fields">
+          <div class="adv-section-label">Terra Form Pad</div>
+
+          <div class="adv-dev-row">
+            <label class="adv-dev-label" for="adv-dev-taper-width">Taper Width</label>
+            <input type="range" id="adv-dev-taper-width" class="adv-dev-slider" min="0" max="40" step="1" value="${G.dev_taperWidth}">
+            <span class="adv-dev-readout" id="adv-dev-taper-width-val">${G.dev_taperWidth}</span>
+          </div>
+
+          <div class="adv-dev-row">
+            <label class="adv-dev-label" for="adv-dev-pad-half-width">Pad Half-Width</label>
+            <input type="range" id="adv-dev-pad-half-width" class="adv-dev-slider" min="4" max="60" step="1" value="${G.dev_padHalfWidth}">
+            <span class="adv-dev-readout" id="adv-dev-pad-half-width-val">${G.dev_padHalfWidth}</span>
+          </div>
+
+          <hr class="adv-section-hr">
+          <div class="adv-section-label">Misc</div>
+
+          <div class="adv-dev-row">
+            <label class="adv-dev-label" for="adv-dev-apoc-strikes">Apocalypse Strikes</label>
+            <input type="range" id="adv-dev-apoc-strikes" class="adv-dev-slider" min="1" max="50" step="1" value="${G.dev_apocStrikes}">
+            <span class="adv-dev-readout" id="adv-dev-apoc-strikes-val">${G.dev_apocStrikes}</span>
+          </div>
+
+          <div class="adv-dev-row">
+            <label class="adv-dev-label" for="adv-dev-random-health">Random Starting Health</label>
+            <input type="checkbox" id="adv-dev-random-health" ${G.dev_randomHealth ? 'checked' : ''}>
+          </div>
+        </div>
+      `;
+      content.appendChild(panel);
+
+      // Wire up the tab button click (integrate with existing tab-switching logic)
+      devTabBtn.addEventListener('click', () => {
+        document.querySelectorAll('#advanced-tabs .ts-tab').forEach(b => b.classList.toggle('ts-tab-active', b === devTabBtn));
+        document.querySelectorAll('.adv-tab-panel').forEach(p => {
+          p.classList.toggle('hidden', p.id !== 'adv-tab-dev-mode');
+        });
+      });
+
+      // Live slider readout updates + write-through to G.*
+      function wireSlider(sliderId, readoutId, key) {
+        const slider  = document.getElementById(sliderId);
+        const readout = document.getElementById(readoutId);
+        slider.addEventListener('input', () => {
+          const v = parseInt(slider.value, 10);
+          readout.textContent = v;
+          G[key] = v;
+        });
+      }
+      wireSlider('adv-dev-taper-width',    'adv-dev-taper-width-val',    'dev_taperWidth');
+      wireSlider('adv-dev-pad-half-width', 'adv-dev-pad-half-width-val', 'dev_padHalfWidth');
+      wireSlider('adv-dev-apoc-strikes',   'adv-dev-apoc-strikes-val',   'dev_apocStrikes');
+
+      // Checkbox write-through
+      document.getElementById('adv-dev-random-health').addEventListener('change', e => {
+        G.dev_randomHealth = e.target.checked;
+      });
+    })();
   }
 
   // ── Review Images — single tabbed dialog (#388) ──────────────────────────
@@ -5230,7 +5307,8 @@ import {
         const slots = Math.max(1, Math.min(p.lives, Math.floor(G.maxTanksOnScreen / (numLivingPlayers || 1))));
         const prevRoster = p.tankRoster || [];
         p.tankRoster = Array.from({ length: slots }, (_, si) => ({
-          x: 0, y: 0, hp: 100, alive: true,
+          // Dev Mode (#523): random starting HP when G.dev_randomHealth is true
+          x: 0, y: 0, hp: (G.devMode && G.dev_randomHealth) ? (10 + Math.floor(Math.random() * 91)) : 100, alive: true,
           angle:    prevRoster[si]?.angle    ?? 90,
           power:    prevRoster[si]?.power    ?? 50,
           weaponId: prevRoster[si]?.weaponId || 'baby-missile',
@@ -5646,7 +5724,7 @@ import {
       if (d.dropY >= groundY) {
         // Landed — carve a flat pad; position sprite bottom flush with terrain surface (#284)
         // tank.y = groundAt (no -8): _drawTankSprite uses y as sprite bottom, so y = terrain surface
-        Terrain.flatPad(tank.x, groundY + 8, 24); // halfWidth 24 → 48px pad for 32px tank
+        Terrain.flatPad(tank.x, groundY + 8, G.devMode ? (G.dev_padHalfWidth ?? 24) : 24); // halfWidth 24 → 48px pad for 32px tank; Dev Mode (#523): tunable
         const snapY = Terrain.groundAt(tank.x); // sprite bottom = terrain surface (no -8 offset)
         d.dropY = snapY;
         tank.y  = snapY;

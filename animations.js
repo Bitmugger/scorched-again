@@ -1466,7 +1466,7 @@ function beginBombardment(done) {
   showTargetingBanner("IT'S AN APOCALYPSE!");
   showDropMessage("IT'S AN APOCALYPSE!"); // #284: bottom stripe during bombardment
 
-  const NUM_BOMBS     = 10;
+  const NUM_BOMBS     = G.dev_apocStrikes ?? 10; // Dev Mode (#523): tunable via Advanced Settings Dev Mode tab
   const MAX_CONCURRENT = 3;
   const STAGGER_MS    = 180;  // ms between initial staggered launches
 
