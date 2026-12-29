@@ -344,6 +344,7 @@ body {
   font-weight: bold;
   color: var(--accent);
   white-space: nowrap;
+  min-width: 220px;
 }
 #player-hp-col {
   display: flex;
