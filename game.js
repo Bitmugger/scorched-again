@@ -2739,9 +2739,6 @@ import {
               <dt>Kill Reward</dt>
               <dd>Cash paid to the shooter for each enemy Tank destroyed.</dd>
 
-              <dt>Survival Bonus</dt>
-              <dd>Cash paid to any Team that survives to the end of a Battle.</dd>
-
               <dt>Interest</dt>
               <dd>Percentage added to cash on hand at the end of each Round.</dd>
 
@@ -6478,11 +6475,10 @@ import {
   function endRound(battleWinner) {
     G.state = 'ENDROUND';
 
-    const survivors = G.players.filter(p => p.alive);
     // ── Capture pre-payout cash to compute interest earned (#382) ──────────
     const preCash = G.players.map(p => p.cash);
-    Shop.applyPayouts(G.players, survivors, G.killedThisRound, G.interestRate);
-    // Track interest earned per player (post-payout minus pre-payout, excluding survival bonus)
+    Shop.applyPayouts(G.players, G.killedThisRound, G.interestRate);
+    // Track interest earned per player (post-payout minus pre-payout)
     G.players.forEach((p, idx) => {
       const interestGained = Math.floor(preCash[idx] * G.interestRate);
       if (interestGained > 0) trackStat(p.id, 'interestEarned', interestGained);

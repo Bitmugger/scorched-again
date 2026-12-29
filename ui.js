@@ -558,7 +558,6 @@ function renderHelpTab(tab) {
       <h3>Earning Cash</h3>
       <ul style="margin:8px 0 0 16px;line-height:1.8">
         <li><strong>Kill Reward</strong> — Paid for each enemy tank you destroy. Amount depends on the Kill Rewards mode setting.</li>
-        <li><strong>Survival Bonus</strong> — Earned for surviving to the end of a battle ($200 by default).</li>
       </ul>
       <h3>Kill Rewards Modes</h3>
       <ul style="margin:8px 0 0 16px;line-height:1.8">
