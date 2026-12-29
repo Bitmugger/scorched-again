@@ -105,11 +105,21 @@ All dialogs (game and dev) follow this structure:
 - **Layout**: header (title) | scrollable content | footer
 - **ESC** always closes
 - **Button placement**: Help on the **lower left**; Done / Apply / Close / Start on the **lower right**
+- **Button alignment**: Buttons in a footer must be aligned to the **left** or **right** edge. Never use `justify-content: space-between`, `space-around`, `space-evenly`, or any other even-distribution layout unless explicitly requested. Left-aligned buttons flush left; right-aligned buttons flush right; mixed footers use a flex row with left group and right group, never distributed spacing.
 - **Button label**: **"Done"** is the preferred label for the button that finishes and closes a dialog. Use action verbs only when the button does something distinct (e.g. "Save Preset", "Next Battle"). Never use "Close", "OK", "Choose", or "Apply & Close" — these all become "Done".
 - Opening a dialog must **not** close the parent menu that triggered it
 - Dialog size must **not** change when switching tabs, filtering, or expanding sections — use a fixed size with internal scrolling
 
 **Simple dialogs** (confirmation prompts and single-action panels) are exempt from the header/content/footer structure — they may use a minimal layout. ESC and button placement rules still apply.
+
+### Label + control layout
+
+Every form control (dropdown, text input, checkbox, slider, number field) must have its label **immediately adjacent** to the control — never on the opposite side of a wide container:
+
+- **Horizontal arrangement**: label on the left, control directly to its right, the pair left-aligned together as a unit. Do not stretch the label to fill available width with the control pushed to the far right.
+- **Vertical arrangement**: label above the control, both sharing the same left edge.
+
+Avoid full-width label/control pairs that use `justify-content: space-between` to push the control to the far right of the row. That layout makes controls hard to scan and breaks at different dialog sizes.
 
 ### Dialog scrolling rules
 
