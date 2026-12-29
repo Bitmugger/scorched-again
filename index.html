@@ -451,6 +451,7 @@
         <div id="advanced-tabs">
           <button class="adv-tab active" data-adv-tab="environment">Environment</button>
           <button class="adv-tab" data-adv-tab="battle-conditions">Battle Conditions</button>
+          <button class="adv-tab" data-adv-tab="weapons">Weapons &amp; Equipment</button>
         </div>
         <!-- Environment tab -->
         <div id="adv-tab-environment" class="adv-tab-panel">
@@ -589,6 +590,16 @@
                 <option value="per-round">Prices increase 5% per round</option>
               </select>
             </label>
+          </div>
+        </div>
+        <!-- Weapons & Equipment availability tab (#445) -->
+        <div id="adv-tab-weapons" class="adv-tab-panel hidden">
+          <div id="adv-weapons-controls">
+            <button id="adv-weapons-enable-all" class="adv-weapons-ctrl-btn">Enable All</button>
+            <button id="adv-weapons-disable-all" class="adv-weapons-ctrl-btn">Disable All</button>
+          </div>
+          <div id="adv-weapons-list">
+            <!-- Populated by JS -->
           </div>
         </div>
         <div id="advanced-footer">

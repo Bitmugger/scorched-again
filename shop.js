@@ -75,6 +75,15 @@ export function initialInventory() {
   const WEAPONS_SUBCAT_ORDER = ['Direct Fire', 'Area Blast', 'MIRV', 'Incendiary', 'Rollers', 'Bouncers', 'Mine Fields', 'Mine Sweepers', 'Terrain Shapers', 'Terrain Builders', 'Terrain Destroyers'];
   const EQUIP_SUBCAT_ORDER   = ['Parachutes', 'Shields & Armour', 'Repair & Recovery', 'Mobility', 'Fire Control Systems', 'Other'];
 
+  // Weapon availability map set by game.js before opening the shop (#445).
+  // Keys are weapon IDs; value false means disabled for this battle.
+  let _weaponAvailability = {};
+
+  // Called by game.js at battle start and before shop opens (#445).
+export function setWeaponAvailability(avail) {
+    _weaponAvailability = avail || {};
+  }
+
   let _shopPlayer      = null;
   let _shopOnDone      = null;
   let _shopOnTx        = null;
@@ -139,6 +148,10 @@ export function initialInventory() {
         div.className = 'shop-item';
         div.dataset.weaponId = w.id;
 
+        // Availability check (#445): grey out items disabled in Advanced Settings
+        const isUnavailable = _weaponAvailability[w.id] === false;
+        if (isUnavailable) div.classList.add('shop-item-unavailable');
+
         const ownedQty  = _shopPlayer.inventory[w.id] || 0;
         const owned     = w.unlimited ? '∞' : ownedQty;
         const price     = Weapons.getPrice(w.id);
@@ -154,7 +167,8 @@ export function initialInventory() {
         if (_shopMode === 'buy') {
           const btn = document.createElement('button');
           btn.textContent = 'Buy';
-          btn.disabled = _shopPlayer.cash < price;
+          btn.disabled = _shopPlayer.cash < price || isUnavailable;
+          if (isUnavailable) btn.title = 'Not available in this battle';
           btn.addEventListener('click', () => {
             if (buy(_shopPlayer, w.id, _shopOnTx)) _shopRefresh();
           });

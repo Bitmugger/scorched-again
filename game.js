@@ -495,6 +495,7 @@ import {
     try {
       localStorage.removeItem(PREFS_KEY);
       localStorage.removeItem(LAST_CONFIG_KEY);
+      localStorage.removeItem(WEAPON_AVAIL_KEY); // #445 — clear weapon availability too
     } catch (_) {}
     // Reset playerDefs and rebuild menu with defaults
     playerDefs.length = 0;
@@ -509,6 +510,86 @@ import {
     // Reset economy fields to defaults (#470)
     const inflEl = document.getElementById('opt-price-inflation');
     if (inflEl) inflEl.value = 'fixed';
+  }
+
+  // ── Weapon availability tab (#445) ────────────────────────────────────
+  const WEAPON_AVAIL_KEY = 'scorched-weapon-availability';
+
+  // Subcategory order mirrors shop.js grouping (weapons first, then equipment).
+  const AVAIL_SUBCAT_ORDER = [
+    'Direct Fire', 'Area Blast', 'MIRV', 'Incendiary', 'Rollers', 'Bouncers',
+    'Mine Fields', 'Mine Sweepers', 'Terrain Shapers', 'Terrain Builders', 'Terrain Destroyers',
+    'Special Shots',
+    'Parachutes', 'Shields & Armour', 'Repair & Recovery', 'Mobility',
+    'Fire Control Systems', 'Other'
+  ];
+
+  function buildWeaponsAvailabilityList() {
+    const listEl = document.getElementById('adv-weapons-list');
+    if (!listEl) return;
+    listEl.innerHTML = '';
+
+    const saved = loadWeaponAvailability();
+    const allItems = Weapons.shopList();
+
+    // Group by subcategory
+    const grouped = {};
+    allItems.forEach(w => {
+      const cat = w.subcategory || 'Other';
+      if (!grouped[cat]) grouped[cat] = [];
+      grouped[cat].push(w);
+    });
+
+    const orderedCats = AVAIL_SUBCAT_ORDER.filter(c => grouped[c]);
+    const extraCats   = Object.keys(grouped).filter(c => !AVAIL_SUBCAT_ORDER.includes(c));
+
+    [...orderedCats, ...extraCats].forEach(cat => {
+      const items = grouped[cat];
+      if (!items || items.length === 0) return;
+
+      const header = document.createElement('div');
+      header.className = 'adv-weapon-category';
+      header.textContent = cat;
+      listEl.appendChild(header);
+
+      items.forEach(w => {
+        const row = document.createElement('div');
+        row.className = 'adv-weapon-item';
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.id = `avail-${w.id}`;
+        cb.dataset.weaponId = w.id;
+        // Default to enabled unless explicitly saved as false
+        cb.checked = saved[w.id] !== false;
+        cb.addEventListener('change', saveWeaponAvailability);
+
+        const lbl = document.createElement('label');
+        lbl.htmlFor = `avail-${w.id}`;
+        lbl.textContent = w.name;
+
+        row.appendChild(cb);
+        row.appendChild(lbl);
+        listEl.appendChild(row);
+      });
+    });
+  }
+
+  function saveWeaponAvailability() {
+    const avail = {};
+    document.querySelectorAll('#adv-weapons-list input[type=checkbox]').forEach(cb => {
+      avail[cb.dataset.weaponId] = cb.checked;
+    });
+    try { localStorage.setItem(WEAPON_AVAIL_KEY, JSON.stringify(avail)); } catch (_) {}
+    return avail;
+  }
+
+  function loadWeaponAvailability() {
+    try {
+      const raw = localStorage.getItem(WEAPON_AVAIL_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    return {};
   }
 
   // ── Gravity label helper (#457) ────────────────────────────────────────
@@ -2122,6 +2203,7 @@ import {
 
     // Advanced settings modal (#423)
     document.getElementById('advanced-settings-btn').addEventListener('click', () => {
+      buildWeaponsAvailabilityList(); // #445 — populate on open in case weapons change
       document.getElementById('advanced-opts').classList.remove('hidden');
     });
     document.getElementById('advanced-back-btn').addEventListener('click', () => {
@@ -2146,6 +2228,16 @@ import {
 
     // Reset preferences (#411)
     document.getElementById('reset-prefs-btn')?.addEventListener('click', resetPrefsToDefaults);
+
+    // Weapons & Equipment availability tab (#445)
+    document.getElementById('adv-weapons-enable-all')?.addEventListener('click', () => {
+      document.querySelectorAll('#adv-weapons-list input[type=checkbox]').forEach(cb => cb.checked = true);
+      saveWeaponAvailability();
+    });
+    document.getElementById('adv-weapons-disable-all')?.addEventListener('click', () => {
+      document.querySelectorAll('#adv-weapons-list input[type=checkbox]').forEach(cb => cb.checked = false);
+      saveWeaponAvailability();
+    });
 
     // Help system
     document.getElementById('help-btn').addEventListener('click', () => openHelp('overview'));
@@ -4298,6 +4390,18 @@ import {
     G.priceInflationRound  = 0;
     G.weaponPrices         = {};
     G.scoreMode            = document.getElementById('opt-score-mode').value;
+
+    // Weapon availability (#445) — read from checkboxes if list exists, else fall back to localStorage
+    G.weaponAvailability = {};
+    const availCbs = document.querySelectorAll('#adv-weapons-list input[type=checkbox]');
+    if (availCbs.length > 0) {
+      availCbs.forEach(cb => { G.weaponAvailability[cb.dataset.weaponId] = cb.checked; });
+    } else {
+      // List not yet built (Advanced Settings never opened this session) — load from localStorage
+      G.weaponAvailability = loadWeaponAvailability();
+    }
+    // Propagate to shop so Armoury greying is applied (#445)
+    Shop.setWeaponAvailability(G.weaponAvailability);
     G.rewardMode           = document.getElementById('opt-reward-mode')?.value || 'fixed';
     G.killReward           = 1000;
     G.killCount            = 0;
