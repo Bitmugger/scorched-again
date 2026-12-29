@@ -343,14 +343,15 @@ body {
 #player-info {
   display: flex;
   flex-direction: row;
-  align-items: baseline;
-  gap: 20px;
+  align-items: stretch; /* #472: stretch so .hud-sep fills full height */
+  gap: 0; /* #472: remove gap; spacing handled by margin-right on #player-name-col */
 }
 #player-name-col {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   min-width: 220px;
+  margin-right: 8px; /* #472: spacing between name col and .hud-sep, replacing gap */
 }
 #player-name {
   font-size: 2em;
@@ -529,12 +530,7 @@ body {
   letter-spacing: 0.03em;
 }
 
-/* Wind readout */
-#wind-display {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
+/* Wind readout — #wind-display rule is defined above near #player-info; no duplicate needed (#472) */
 
 #wind-readout {
   display: flex;
