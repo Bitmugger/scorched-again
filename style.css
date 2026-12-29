@@ -15,11 +15,12 @@
   --lobby-dialog-height: 90vh;
   --lobby-dialog-padding: 28px 36px;
 
-  /* ── Dialog size constants (#461) ── */
+  /* ── Dialog size constants (#461, #521) ── */
   --dlg-w-sm:   420px;  --dlg-h-sm:   280px;  /* Small        */
   --dlg-w-md:   580px;  --dlg-h-md:   480px;  /* Medium       */
   --dlg-w-mdt:  800px;  --dlg-h-mdt:  620px;  /* Medium-Tall  */
-  --dlg-w-lt:   800px;  --dlg-h-lt:   760px;  /* Large-Tall   */
+  --dlg-w-lg:   880px;  --dlg-h-lg:   620px;  /* Large (#521) */
+  --dlg-w-lt:   880px;  --dlg-h-lt:   760px;  /* Large-Tall (#521 widened from 800px) */
   --dlg-w-xl:  1080px;  --dlg-h-xl:   760px;  /* XL           */
 }
 
