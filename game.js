@@ -2772,7 +2772,7 @@ import {
               <dt>Interest</dt>
               <dd>Percentage added to cash on hand at the end of each Round.</dd>
 
-              <dt>Environment</dt>
+              <dt>World</dt>
               <dd>The named bundle of terrain, background, wind, and battlefield conditions.</dd>
 
               <dt>Flying Craft</dt>
@@ -2801,7 +2801,7 @@ import {
                     <button class="sg-vt sg-vt-pill active" data-tab="p1">Overview</button>
                     <button class="sg-vt sg-vt-pill" data-tab="p2">Weapons</button>
                     <button class="sg-vt sg-vt-pill" data-tab="p3">Equipment</button>
-                    <button class="sg-vt sg-vt-pill" data-tab="p4">Environments</button>
+                    <button class="sg-vt sg-vt-pill" data-tab="p4">Worlds</button>
                     <button class="sg-vt sg-vt-pill" data-tab="p5">Economy</button>
                     <button class="sg-vt sg-vt-pill" data-tab="p6">Tips</button>
                   </div>
@@ -2818,7 +2818,7 @@ import {
                     <button class="sg-vt sg-vt-border active" data-tab="b1">Overview</button>
                     <button class="sg-vt sg-vt-border" data-tab="b2">Weapons</button>
                     <button class="sg-vt sg-vt-border" data-tab="b3">Equipment</button>
-                    <button class="sg-vt sg-vt-border" data-tab="b4">Environments</button>
+                    <button class="sg-vt sg-vt-border" data-tab="b4">Worlds</button>
                     <button class="sg-vt sg-vt-border" data-tab="b5">Economy</button>
                     <button class="sg-vt sg-vt-border" data-tab="b6">Tips</button>
                   </div>
@@ -2835,7 +2835,7 @@ import {
                     <button class="sg-vt sg-vt-line active" data-tab="l1">Overview</button>
                     <button class="sg-vt sg-vt-line" data-tab="l2">Weapons</button>
                     <button class="sg-vt sg-vt-line" data-tab="l3">Equipment</button>
-                    <button class="sg-vt sg-vt-line" data-tab="l4">Environments</button>
+                    <button class="sg-vt sg-vt-line" data-tab="l4">Worlds</button>
                     <button class="sg-vt sg-vt-line" data-tab="l5">Economy</button>
                     <button class="sg-vt sg-vt-line" data-tab="l6">Tips</button>
                   </div>
