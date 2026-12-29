@@ -6279,14 +6279,18 @@ import {
         const chuteId = p.activeChuteId;
         const chute   = chuteId ? Weapons.get(chuteId) : null;
         if (chute && (p.inventory[chuteId] > 0)) {
-          // Mirror chuteAlways / chuteOnLethal deployment rules (#533)
+          // Mirror chuteAlways / chuteOnLethal / chuteThreshold deployment rules (#544)
           const PX_PER_M   = G.canvas.width / 1000;
           const heightSoFar = (Terrain.groundAt(tank.x) - 8 - ab.apexY) / PX_PER_M;
           const projDamage  = Math.floor(heightSoFar * (G.gravity / 9.8) * 1.5);
-          if (chute.chuteAlways) {
+          let deploys = false;
+          if (chute.chuteAlways) deploys = true;
+          if (chute.chuteOnLethal && projDamage >= tank.hp) deploys = true;
+          if (chute.chuteThreshold && projDamage / 100 > chute.chuteThreshold) deploys = true;
+          if (deploys) {
             ab.parachute = true;
-          } else if (chute.chuteOnLethal && projDamage >= tank.hp) {
-            ab.parachute = true;
+            Shop.consume(p, chuteId);           // decrement inventory (#544)
+            trackStat(p.id, 'parachutesDeployed'); // (#544)
           }
         }
       }
