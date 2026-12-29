@@ -2312,7 +2312,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   gap: 4px;
   font-size: 0.85em;
 }
-#adv-master-volume { accent-color: var(--accent); width: 180px; }
+#adv-master-volume { accent-color: var(--accent); flex: 1; min-width: 120px; }
 #adv-master-volume-value { font-size: 0.85em; min-width: 36px; }
 
 /* ── Equipment overlay ── */
