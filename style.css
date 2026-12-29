@@ -2651,6 +2651,58 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 }
 .adv-tab-panel { width: 100%; min-height: 0; }
 
+/* ── Weapons & Equipment availability tab (#445) ─────────── */
+#adv-weapons-controls {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.adv-weapons-ctrl-btn {
+  background: transparent;
+  border: 1px solid #555;
+  color: #aaa;
+  padding: 4px 14px;
+  font-size: 0.9em;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.adv-weapons-ctrl-btn:hover {
+  background: rgba(232,192,96,0.12);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+#adv-weapons-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  max-height: 340px;
+  padding: 4px 0;
+}
+.adv-weapon-category {
+  font-size: 0.75em;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.55;
+  margin: 10px 0 4px;
+}
+.adv-weapon-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.adv-weapon-item label {
+  cursor: pointer;
+  font-size: 0.95em;
+}
+/* Unavailable items in the Armoury (#445) */
+.shop-item-unavailable {
+  opacity: 0.4;
+}
+.shop-item-unavailable button {
+  pointer-events: none;
+}
+
 /* Per-player buy toggles (#337) */
 .buy-toggle {
   display: flex;
