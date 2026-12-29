@@ -527,8 +527,9 @@ body {
 
 #wind-readout {
   display: flex;
-  align-items: center;   /* centre-align arrow and text vertically */
-  gap: 4px;
+  flex-direction: column;  /* arrow stacked above speed (#474) */
+  align-items: center;
+  gap: 0;
 }
 
 #wind-arrow {
