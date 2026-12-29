@@ -1624,41 +1624,27 @@ function drawActiveTankMarker() {
   }
 
   G.ctx.save();
-  // Top arrow: downward-pointing triangle
-  const topTipY = 18 + bobOffset;
-  const topBaseY = 4 + bobOffset;
+
+  // 3 upward-pointing arrows below terrain (#439)
+  const groundY = Terrain.groundAt(Math.round(tx));
+  const arrowBaseY = groundY + 15;        // 15px below terrain surface
+  const arrowSpacing = 12;                // vertical gap between arrows
+  const arrowHalfW = 7;                   // half-width of each arrow
+  const arrowH = 8;                       // height of each arrow
+
   G.ctx.fillStyle = colour;
   G.ctx.strokeStyle = '#000';
-  G.ctx.lineWidth = 1.5;
-  G.ctx.beginPath();
-  G.ctx.moveTo(tx, topTipY);
-  G.ctx.lineTo(tx - 9, topBaseY);
-  G.ctx.lineTo(tx + 9, topBaseY);
-  G.ctx.closePath();
-  G.ctx.fill();
-  G.ctx.stroke();
+  G.ctx.lineWidth = 1.2;
 
-  // Bottom arrow: upward-pointing triangle
-  const botTipY = G.canvas.height - 18 - bobOffset;
-  const botBaseY = G.canvas.height - 4 - bobOffset;
-  G.ctx.beginPath();
-  G.ctx.moveTo(tx, botTipY);
-  G.ctx.lineTo(tx - 9, botBaseY);
-  G.ctx.lineTo(tx + 9, botBaseY);
-  G.ctx.closePath();
-  G.ctx.fill();
-  G.ctx.stroke();
-
-  // #265: 1px vertical line from arrow tip up to 5px below tank tread
-  const lineBottom = botTipY;
-  const lineTop    = ty + 8 + 5;   // tank y is centre-ish; +8 brings to tread; +5 gap
-  if (lineTop < lineBottom) {
+  for (let i = 0; i < 3; i++) {
+    const baseY = arrowBaseY + i * arrowSpacing + bobOffset;
+    const tipY  = baseY - arrowH;
     G.ctx.beginPath();
-    G.ctx.strokeStyle = colour;
-    G.ctx.lineWidth   = 1;
-    G.ctx.globalAlpha = 0.55;
-    G.ctx.moveTo(tx, lineBottom);
-    G.ctx.lineTo(tx, lineTop);
+    G.ctx.moveTo(tx, tipY);               // tip points UP (toward tank)
+    G.ctx.lineTo(tx - arrowHalfW, baseY);
+    G.ctx.lineTo(tx + arrowHalfW, baseY);
+    G.ctx.closePath();
+    G.ctx.fill();
     G.ctx.stroke();
   }
 
