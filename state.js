@@ -155,7 +155,7 @@ export const G = {
   // Only used when G.devMode is true. Exposed via the Tinker Tools tab in Advanced Settings.
   // All reset to defaults on page reload — no persistence intended.
   dev_taperWidth:       10,   // px taper on each side of a flat terrain pad (default matches TAPER_WIDTH)
-  dev_padHalfWidth:     24,   // half-width of the flat pad carved at tank placement (default 24 → 48 px pad)
+  dev_padHalfWidth:     38,   // half-width of the flat pad carved at tank placement (default 38 → 76 px pad)
   dev_apocStrikes:      10,   // number of bombs in Post Apocalypse bombardment (default matches NUM_BOMBS)
   dev_randomHealth:     false, // when true, each tank starts with random HP 10–100 instead of 100
   dev_chuteTerminalV:   3.5,  // #525: parachute drop-in terminal velocity (px/frame); default 3.5
