@@ -2166,6 +2166,7 @@ import {
           <button class="dev-menu-btn dev-dialog-sizes-show-btn" id="dev-dialog-sizes-show-btn">Show</button>
         </div>
       </div>
+      <button class="dev-menu-btn" id="dev-tab-styles-btn">Tab Styles</button>
       <div class="dev-wind-row">
         <div class="dev-wind-label">Wind <button class="dev-wind-reverse" id="dev-wind-reverse-btn">Reverse</button></div>
         <input type="range" id="dev-wind-slider" min="0" max="100" value="0" class="dev-wind-slider">
@@ -2620,6 +2621,121 @@ import {
         const [w, h] = val.split('x').map(Number);
         const label  = sizesSel.options[sizesSel.selectedIndex].text;
         openDialogSizePreview(w, h, label);
+      });
+    })();
+
+    // ── Tab Style Comparison dialog (#436) ───────────────────────────────────
+    (function initTabStyles() {
+      const btn = document.getElementById('dev-tab-styles-btn');
+
+      const dialog = document.createElement('div');
+      dialog.id = 'dev-tab-styles';
+      dialog.className = 'dev-dialog hidden';
+      dialog.innerHTML = `
+        <div class="dev-dialog-header">
+          <span class="dev-dialog-title">TAB STYLE COMPARISON</span>
+        </div>
+        <div class="dev-dialog-content" id="tab-styles-body">
+
+          <div class="ts-section">
+            <div class="ts-section-title">Style A — Pill</div>
+            <div class="ts-tabs ts-pill">
+              <button class="ts-tab ts-tab-active" data-ts-panel="ts-a-general">General</button>
+              <button class="ts-tab" data-ts-panel="ts-a-advanced">Advanced</button>
+              <button class="ts-tab" data-ts-panel="ts-a-details">Details</button>
+            </div>
+            <div class="ts-panel" id="ts-a-general"><p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation.</p></div>
+            <div class="ts-panel hidden" id="ts-a-advanced"><p>Advanced settings allow fine-grained control over behaviour. Phasellus nec orci vel lorem cursus auctor. Donec fringilla nisi at ligula pretium, vel vehicula tortor pharetra.</p></div>
+            <div class="ts-panel hidden" id="ts-a-details"><p>Detail view shows granular data and diagnostics. Curabitur efficitur risus nec ante finibus, non interdum velit convallis. Proin volutpat eros vel sapien blandit tincidunt.</p></div>
+          </div>
+          <hr class="ts-divider">
+
+          <div class="ts-section">
+            <div class="ts-section-title">Style B — Underline</div>
+            <div class="ts-tabs ts-underline">
+              <button class="ts-tab ts-tab-active" data-ts-panel="ts-b-general">General</button>
+              <button class="ts-tab" data-ts-panel="ts-b-advanced">Advanced</button>
+              <button class="ts-tab" data-ts-panel="ts-b-details">Details</button>
+            </div>
+            <div class="ts-panel" id="ts-b-general"><p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation.</p></div>
+            <div class="ts-panel hidden" id="ts-b-advanced"><p>Advanced settings allow fine-grained control over behaviour. Phasellus nec orci vel lorem cursus auctor. Donec fringilla nisi at ligula pretium, vel vehicula tortor pharetra.</p></div>
+            <div class="ts-panel hidden" id="ts-b-details"><p>Detail view shows granular data and diagnostics. Curabitur efficitur risus nec ante finibus, non interdum velit convallis. Proin volutpat eros vel sapien blandit tincidunt.</p></div>
+          </div>
+          <hr class="ts-divider">
+
+          <div class="ts-section">
+            <div class="ts-section-title">Style C — Box</div>
+            <div class="ts-tabs ts-box">
+              <button class="ts-tab ts-tab-active" data-ts-panel="ts-c-general">General</button>
+              <button class="ts-tab" data-ts-panel="ts-c-advanced">Advanced</button>
+              <button class="ts-tab" data-ts-panel="ts-c-details">Details</button>
+            </div>
+            <div class="ts-panel" id="ts-c-general"><p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation.</p></div>
+            <div class="ts-panel hidden" id="ts-c-advanced"><p>Advanced settings allow fine-grained control over behaviour. Phasellus nec orci vel lorem cursus auctor. Donec fringilla nisi at ligula pretium, vel vehicula tortor pharetra.</p></div>
+            <div class="ts-panel hidden" id="ts-c-details"><p>Detail view shows granular data and diagnostics. Curabitur efficitur risus nec ante finibus, non interdum velit convallis. Proin volutpat eros vel sapien blandit tincidunt.</p></div>
+          </div>
+
+        </div>
+        <div class="dev-dialog-footer" style="justify-content:space-between;">
+          <button class="dev-menu-btn" id="dev-tab-styles-help-btn">Help</button>
+          <button class="dev-menu-btn" id="dev-tab-styles-done-btn">Done</button>
+        </div>
+      `;
+      document.body.appendChild(dialog);
+
+      // Synthesise Whump Whump sound in Web Audio API
+      function playWhumpWhump() {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        function whump(delayS) {
+          const osc  = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.frequency.value = 80;
+          osc.type = 'sine';
+          const t = ctx.currentTime + delayS;
+          gain.gain.setValueAtTime(0.5, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+          osc.start(t);
+          osc.stop(t + 0.13);
+        }
+        whump(0);
+        whump(0.15);
+      }
+
+      // Wire tab-switching for all three style sections
+      function attachTabHandlers() {
+        dialog.querySelectorAll('.ts-tab').forEach(tabBtn => {
+          tabBtn.addEventListener('click', () => {
+            const panelId = tabBtn.dataset.tsPanel;
+            const tabsEl  = tabBtn.closest('.ts-tabs');
+            const section = tabBtn.closest('.ts-section');
+
+            // Deactivate all sibling tabs
+            tabsEl.querySelectorAll('.ts-tab').forEach(t => t.classList.remove('ts-tab-active'));
+            tabBtn.classList.add('ts-tab-active');
+
+            // Hide all panels in this section, show the target
+            section.querySelectorAll('.ts-panel').forEach(p => p.classList.add('hidden'));
+            const target = section.querySelector('#' + panelId);
+            if (target) target.classList.remove('hidden');
+          });
+        });
+      }
+      attachTabHandlers();
+
+      btn.addEventListener('click', () => {
+        playWhumpWhump();
+        _devModalOpen(dialog);
+      });
+
+      dialog.querySelector('#dev-tab-styles-help-btn').addEventListener('click', () => {
+        playWhumpWhump();
+      });
+
+      dialog.querySelector('#dev-tab-styles-done-btn').addEventListener('click', () => {
+        playWhumpWhump();
+        _devModalClose(dialog);
       });
     })();
 
