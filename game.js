@@ -1443,6 +1443,47 @@ import {
           src.start();
           break;
         }
+        case 'tank-toss': {
+          // Rising launch whoosh — heavier than sweep; tank tossed upward
+          // Noise burst through rising bandpass (120 Hz → 900 Hz over 0.3 s)
+          // plus a short sub-bass thump at onset for physical impact
+          const dur = 0.4;
+          const bufSize = Math.floor(ctx2.sampleRate * dur);
+          const buf = ctx2.createBuffer(1, bufSize, ctx2.sampleRate);
+          const data = buf.getChannelData(0);
+          // Fast-attack, medium-decay amplitude shape baked into the buffer
+          for (let i = 0; i < bufSize; i++) {
+            const t = i / ctx2.sampleRate;
+            const env = t < 0.08
+              ? t / 0.08                                    // fast attack to peak
+              : Math.pow(1 - (t - 0.08) / (dur - 0.08), 1.8); // medium decay
+            data[i] = (Math.random() * 2 - 1) * env;
+          }
+          const src = ctx2.createBufferSource();
+          src.buffer = buf;
+          const bp = ctx2.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(120, ctx2.currentTime);
+          bp.frequency.exponentialRampToValueAtTime(900, ctx2.currentTime + 0.3);
+          bp.Q.value = 1.4;
+          src.connect(bp);
+          bp.connect(gain);
+          gain.gain.setValueAtTime(G.masterVolume * 0.85, ctx2.currentTime);
+          src.start();
+          // Sub-bass thump at onset — physical impact of launch
+          const thump = ctx2.createOscillator();
+          const thumpG = ctx2.createGain();
+          thump.type = 'sine';
+          thump.frequency.setValueAtTime(55, ctx2.currentTime);
+          thump.frequency.exponentialRampToValueAtTime(28, ctx2.currentTime + 0.08);
+          thumpG.gain.setValueAtTime(G.masterVolume * 0.7, ctx2.currentTime);
+          thumpG.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + 0.08);
+          thump.connect(thumpG);
+          thumpG.connect(ctx2.destination);
+          thump.start();
+          thump.stop(ctx2.currentTime + 0.08);
+          break;
+        }
         case 'ui-click': {
           // Soft sine tick
           const osc = ctx2.createOscillator();
@@ -3248,6 +3289,7 @@ import {
         { id: 'ricochet',    desc: 'Metallic twang — projectile bounces off a surface' },
         { id: 'dirt',        desc: 'Muffled earth thud — terrain impact (non-explosive)' },
         { id: 'sweep',       desc: 'Rising whoosh — played when teleporter activates' },
+        { id: 'tank-toss',   desc: 'Rising launch whoosh — tank is tossed into the air' },
         { id: 'ui-click',    desc: 'Soft click — menu and dialog button presses' },
         { id: 'balloon',     desc: 'Pop + air hiss — balloon or aircraft shot down' },
         { id: 'buy',         desc: 'Rising tone — weapon purchased in Armoury' },
