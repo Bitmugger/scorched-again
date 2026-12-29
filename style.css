@@ -3311,7 +3311,8 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 
 /* Style B — Underline */
 .ts-tabs.ts-underline { display: flex; gap: 0; padding: 4px 0 0; border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 12px; }
-.ts-tabs.ts-underline .ts-tab { background: transparent; border: none; border-bottom: 2px solid transparent; color: rgba(255,255,255,0.4); padding: 6px 18px 8px; cursor: pointer; font-size: 0.95em; margin-bottom: -1px; }
+.ts-tabs.ts-underline .ts-tab { background: transparent; border: none; border-bottom: 2px solid transparent; color: rgba(255,255,255,0.75); padding: 6px 18px 8px; cursor: pointer; font-size: 0.95em; margin-bottom: -1px; }
+.ts-tabs.ts-underline .ts-tab:hover { color: rgba(255,255,255,0.95); }
 .ts-tabs.ts-underline .ts-tab.ts-tab-active { color: #ffcc44; border-bottom-color: #ffcc44; }
 
 /* Style C — Box */
