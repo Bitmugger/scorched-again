@@ -32,6 +32,7 @@ import {
   spawnMushroomCloud, drawMushrooms, redraw,
   drawActiveTankMarker, drawTankBody, drawParachute, drawTanks,
   spawnDamageNumber,
+  spawnPadRings,
   MUSHROOM_SCALES,
   TANK_SPRITES, renderTankSpriteToCanvas,
   BALLOON_SPRITES, renderBalloonSpriteToCanvas,
@@ -1418,6 +1419,45 @@ import {
           gain.gain.setValueAtTime(G.masterVolume * 0.65, ctx2.currentTime);
           gain.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + dur);
           src.start();
+          break;
+        }
+        case 'dig-pad': {
+          // Gritty scraping + low thuds — tank carving a flat pad into the ground (#549).
+          // Three overlapping noise bursts with decreasing pitch, like a shovel scraping dirt.
+          [0, 0.09, 0.19].forEach((offset, i) => {
+            const dur = 0.28 - i * 0.04;
+            const bufSize = Math.floor(ctx2.sampleRate * dur);
+            const buf2 = ctx2.createBuffer(1, bufSize, ctx2.sampleRate);
+            const data2 = buf2.getChannelData(0);
+            for (let s = 0; s < bufSize; s++)
+              data2[s] = (Math.random() * 2 - 1) * Math.pow(1 - s / bufSize, 1.8);
+            const src2 = ctx2.createBufferSource();
+            src2.buffer = buf2;
+            const bp = ctx2.createBiquadFilter();
+            bp.type = 'bandpass';
+            bp.frequency.setValueAtTime(320 - i * 60, ctx2.currentTime + offset);
+            bp.frequency.exponentialRampToValueAtTime(80 - i * 10, ctx2.currentTime + offset + dur);
+            bp.Q.value = 1.4;
+            src2.connect(bp);
+            const g2 = ctx2.createGain();
+            g2.gain.setValueAtTime(G.masterVolume * (0.55 - i * 0.1), ctx2.currentTime + offset);
+            g2.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + offset + dur);
+            bp.connect(g2);
+            g2.connect(ctx2.destination);
+            src2.start(ctx2.currentTime + offset);
+          });
+          // Low sub-thump on the initial impact
+          const thump = ctx2.createOscillator();
+          const thumpG = ctx2.createGain();
+          thump.type = 'sine';
+          thump.frequency.setValueAtTime(55, ctx2.currentTime);
+          thump.frequency.exponentialRampToValueAtTime(22, ctx2.currentTime + 0.18);
+          thumpG.gain.setValueAtTime(G.masterVolume * 0.5, ctx2.currentTime);
+          thumpG.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + 0.18);
+          thump.connect(thumpG);
+          thumpG.connect(ctx2.destination);
+          thump.start();
+          thump.stop(ctx2.currentTime + 0.18);
           break;
         }
         case 'sweep': {
@@ -3323,6 +3363,7 @@ import {
         { id: 'explosion-sm',desc: 'Small explosion — mines and small warheads' },
         { id: 'ricochet',    desc: 'Metallic twang — projectile bounces off a surface' },
         { id: 'dirt',        desc: 'Muffled earth thud — terrain impact (non-explosive)' },
+        { id: 'dig-pad',     desc: 'Gritty scraping + low thud — tank carves flat pad on landing' },
         { id: 'sweep',       desc: 'Rising whoosh — played when teleporter activates' },
         { id: 'tank-toss',   desc: 'Rising launch whoosh — tank is tossed into the air' },
         { id: 'ui-click',    desc: 'Soft click — menu and dialog button presses' },
@@ -6224,11 +6265,15 @@ import {
       if (d.dropY >= groundY) {
         // Landed — carve a flat pad; position sprite bottom flush with terrain surface (#284)
         // tank.y = groundAt (no -8): _drawTankSprite uses y as sprite bottom, so y = terrain surface
-        Terrain.flatPad(tank.x, groundY + 8, G.devMode ? (G.dev_padHalfWidth ?? 38) : 38); // halfWidth 38 → 76px pad for 32px tank; Dev Mode (#523): tunable
+        const halfW = G.devMode ? (G.dev_padHalfWidth ?? 38) : 38;
+        Terrain.flatPad(tank.x, groundY + 8, halfW); // halfWidth 38 → 76px pad for 32px tank; Dev Mode (#523): tunable
         const snapY = Terrain.groundAt(tank.x); // sprite bottom = terrain surface (no -8 offset)
         d.dropY = snapY;
         tank.y  = snapY;
         d.done  = true;
+        // Dirt rings + digging sound — tank displaces terrain as it carves a pad (#549)
+        spawnPadRings(tank.x, snapY, halfW);
+        playSound('dig-pad');
       } else {
         tank.y = d.dropY;
       }

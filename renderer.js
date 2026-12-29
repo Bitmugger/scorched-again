@@ -1560,7 +1560,69 @@ function redraw() {
   drawDamageNumbers();     // floating damage numbers — topmost layer
   drawTracerTrails();      // persistent tracer paths — in front of all game elements (#219)
   drawTargetingBanner();   // tank-pick mode banner — topmost canvas layer
+  drawPadRings();          // dirt displacement rings when tanks carve pads on landing (#549)
   if (G.devMode) drawDevScreenDims(); // dev overlay — usable canvas dimensions (#548)
+}
+
+// ── Pad dirt rings (#549) ─────────────────────────────────────────────────
+// Small expanding rings emitted when a tank carves its flat pad on landing.
+// Simulates displaced dirt: earthy brown tones, 2.5 → 5 px radius, staggered.
+//
+// Each ring: { cx, cy, r0, r1, life, maxLife, colour }
+//   r0  — starting radius (px)
+//   r1  — ending radius (px)
+//   life / maxLife — ageing counter (0 → maxLife)
+//
+// spawnPadRings(x, y, halfWidth) — called from game.js at the landing moment.
+export function spawnPadRings(cx, cy, halfWidth) {
+  if (!G.padRings) G.padRings = [];
+
+  // Earthy soil tones sampled from the terrain gradient
+  const COLOURS = ['#8b6334', '#7a5225', '#9b7040', '#6b4a1e', '#a07840'];
+  const COUNT   = 10;   // rings per landing
+
+  for (let i = 0; i < COUNT; i++) {
+    const delay   = i * 2;              // stagger launch by 2 frames each
+    const spread  = halfWidth * 0.9;    // rings spread across the pad width
+    const offX    = (Math.random() * 2 - 1) * spread;
+    const offY    = (Math.random() - 0.3) * 4;  // slight upward bias
+
+    G.padRings.push({
+      cx:      cx + offX,
+      cy:      cy + offY,
+      r0:      2.5,
+      r1:      5,
+      life:    -delay,                  // negative life = pending
+      maxLife: 18 + Math.floor(Math.random() * 6),
+      colour:  COLOURS[Math.floor(Math.random() * COLOURS.length)],
+    });
+  }
+}
+
+function drawPadRings() {
+  if (!G.padRings || !G.padRings.length) return;
+  const ctx = G.ctx;
+
+  G.padRings = G.padRings.filter(ring => {
+    ring.life++;
+    if (ring.life < 0) return true;  // still pending — keep but don't draw
+    if (ring.life >= ring.maxLife) return false;
+
+    const t     = ring.life / ring.maxLife;         // 0 → 1
+    const r     = ring.r0 + (ring.r1 - ring.r0) * t;
+    const alpha = (1 - t) * 0.7;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth   = Math.max(0.8, 2 * (1 - t));
+    ctx.strokeStyle = ring.colour;
+    ctx.beginPath();
+    ctx.arc(ring.cx, ring.cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    return true;
+  });
 }
 
 // ── Dev screen-dimensions overlay (#548) ─────────────────────────────────
@@ -6615,4 +6677,5 @@ export {
   drawDestroyedHulls,
   drawSupplyCrates,
   drawLootBoxes,
+  spawnPadRings,
 };
