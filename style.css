@@ -3438,3 +3438,10 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 .reset-confirm-danger-btn:hover {
   background: rgba(224,80,80,0.18);
 }
+
+/* ── Narrow-screen HUD adjustments (≤1366px) ── */
+@media (max-width: 1366px) {
+  /* #513: hide tank name and motto — the internal separator goes with them */
+  #player-name-col,
+  #player-info > .hud-sep { display: none; }
+}
