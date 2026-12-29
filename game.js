@@ -3211,7 +3211,7 @@ import {
     } else {
       arrowEl.textContent = G.wind > 0 ? '▶' : '◀';
     }
-    kmhEl.innerHTML = `${kmh} km/h<br><span class="wind-desc">${desc.toUpperCase()}</span>`; // #438: descriptor on separate line
+    kmhEl.innerHTML = `${kmh} km/h<br><span class="wind-desc">${desc.charAt(0).toUpperCase() + desc.slice(1)}</span>`; // #438: descriptor on separate line; #452: sentence case
   }
 
   // ── Game loop (drives particle animation during AIM / DROPPING) ─────────
