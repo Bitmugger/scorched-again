@@ -197,7 +197,7 @@ function createMockBrowser(elementValues) {
     'advanced-config', 'advanced-toggle-btn', 'advanced-opts',
     'opt-wind-min', 'opt-wind-max', 'opt-gravity', 'opt-gravity-ms2',
     'opt-balloon-wind', 'opt-shot-wrap', 'opt-debris', 'opt-cloud-density',
-    'opt-post-apocalypse', 'opt-max-tanks', 'opt-interest-rate',
+    'opt-post-apocalypse', 'opt-interest-rate',
     'opt-price-inflation', 'start-btn', 'load-game-btn', 'help-btn',
     'save-list', 'help-overlay', 'help-panel', 'help-tabs', 'help-content',
     'help-close-btn', 'battle-name-section', 'use-equipment-btn',
@@ -235,7 +235,7 @@ function createMockBrowser(elementValues) {
     'opt-debris': 'on',
     'opt-cloud-density': 'light',
     'opt-post-apocalypse': 'off',
-    'opt-max-tanks': '6',
+
     'opt-interest-rate': '5',
     'opt-price-inflation': 'off',
     'angle': '90',

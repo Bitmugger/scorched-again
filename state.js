@@ -31,7 +31,7 @@ export const G = {
   cloudDensity: 'light',
   postApocalypse: false,
   dropOrder: 'grouped',
-  maxTanksOnScreen: 6,
+
   interestRate: 0.05,
   weaponPriceInflation: false,
   weaponPrices: {},

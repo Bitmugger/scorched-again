@@ -13,11 +13,11 @@
       "./animations.js":  "./animations.js?v=87",
       "./demo.js":        "./demo.js?v=81",
       "./entities.js":    "./entities.js?v=88",
-      "./game.js":        "./game.js?v=193",
+      "./game.js":        "./game.js?v=194",
       "./physics.js":     "./physics.js?v=81",
       "./renderer.js":    "./renderer.js?v=104",
       "./shop.js":        "./shop.js?v=86",
-      "./state.js":       "./state.js?v=88",
+      "./state.js":       "./state.js?v=89",
       "./terrain.js":     "./terrain.js?v=82",
       "./ui.js":          "./ui.js?v=100",
       "./weapon-info.js": "./weapon-info.js?v=82",
@@ -576,10 +576,7 @@
             <label title="Maximum number of tanks each team can field">Max tanks per team
               <input type="number" id="opt-tanks" min="1" max="12" value="3">
             </label>
-            <label title="Maximum total tanks on the battlefield at once (all teams combined)">Max tanks on screen
-              <input type="number" id="opt-max-tanks" min="2" max="40" value="6">
-            </label>
-            <p class="adv-helper-text">Battlefield cap: 12 tanks total at once.</p>
+            <p class="adv-helper-text">Battlefield cap: 12 tanks total at once — auto-calculated from player count.</p>
             <label title="Order in which tanks drop onto the battlefield at round start">Drop Order
               <select id="opt-drop-order">
                 <option value="grouped" selected>Grouped by team</option>
@@ -762,6 +759,6 @@
 
 </div>
 
-<script type="module" src="./game.js?v=193"></script>
+<script type="module" src="./game.js?v=194"></script>
 </body>
 </html>

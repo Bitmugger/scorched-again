@@ -438,7 +438,7 @@ import {
         shotWrap:      get('opt-shot-wrap'),
         dropOrder:     get('opt-drop-order'),
         tanks:         get('opt-tanks'),
-        maxTanks:      get('opt-max-tanks'),
+
         rewardMode:    get('opt-reward-mode'),
         interestRate:  get('opt-interest-rate'),
         priceInflation:get('opt-price-inflation'),
@@ -483,7 +483,7 @@ import {
       setVal('opt-shot-wrap',      cfg.shotWrap);
       setVal('opt-drop-order',     cfg.dropOrder);
       setVal('opt-tanks',          cfg.tanks);
-      setVal('opt-max-tanks',      cfg.maxTanks);
+
       setVal('opt-reward-mode',    cfg.rewardMode);
       setVal('opt-interest-rate',  cfg.interestRate);
       setVal('opt-price-inflation',cfg.priceInflation);
@@ -516,7 +516,7 @@ import {
     setVal('opt-interest-rate',  '10');
     setVal('opt-price-inflation','on');
     setVal('opt-tanks',          '3');
-    setVal('opt-max-tanks',      '6');
+
     // Refresh summary panel to show updated values
     updateSettingsSummary();
   }
@@ -660,7 +660,7 @@ import {
     const dropOrder  = get('opt-drop-order');
     const shotWrap   = get('opt-shot-wrap');
     const tanks      = get('opt-tanks');
-    const maxTanks   = get('opt-max-tanks');
+
     const rewards    = get('opt-reward-mode');
     const interest   = get('opt-interest-rate');
     const inflation  = get('opt-price-inflation');
@@ -703,7 +703,6 @@ import {
         ${group('Battle Conditions', [
           item('Shot edge', shotWrapLabel),
           item('Max tanks / team', tanks),
-          item('Max on screen', maxTanks),
           item('Rewards', rewardLabel),
           item('Interest rate', `${interest}%`),
           item('Price inflation', inflation === 'per-purchase' ? 'Per purchase'
@@ -1923,7 +1922,7 @@ import {
         document.getElementById('opt-environment').value = 'custom';
       });
     });
-    ['opt-tanks','opt-balloon-wind','opt-max-tanks','opt-interest-rate'].forEach(id => {
+    ['opt-tanks','opt-balloon-wind','opt-interest-rate'].forEach(id => {
       document.getElementById(id).addEventListener('input', () => {
         document.getElementById('opt-environment').value = 'custom';
       });
@@ -4688,7 +4687,6 @@ import {
     G.cloudDensity         = document.getElementById('opt-cloud-density').value;
     G.postApocalypse       = document.getElementById('opt-post-apocalypse').value === 'on';
     G.dropOrder            = document.getElementById('opt-drop-order').value || 'grouped';
-    G.maxTanksOnScreen     = parseInt(document.getElementById('opt-max-tanks').value, 10) || 6;
     G.interestRate         = Math.max(0, Math.min(100, parseInt(document.getElementById('opt-interest-rate').value, 10) || 10)) / 100;
     G.priceInflation       = document.getElementById('opt-price-inflation').value || 'fixed';
     G.priceInflationRound  = 0;
@@ -4711,18 +4709,9 @@ import {
     G.killCount            = 0;
     G.roundPurchases       = {};
 
-    // Validate maxTanksOnScreen vs player count
+    // Auto-calculate max tanks on screen: largest multiple of nPlayers that is <= 12 (#500)
     const nPlayers = playerDefs.length;
-    if (G.maxTanksOnScreen % nPlayers !== 0) {
-      const lower = Math.floor(G.maxTanksOnScreen / nPlayers) * nPlayers || nPlayers;
-      const upper = Math.ceil(G.maxTanksOnScreen / nPlayers) * nPlayers;
-      const correction = Math.abs(lower - G.maxTanksOnScreen) <= Math.abs(upper - G.maxTanksOnScreen) ? lower : upper;
-      const yes = confirm(`Max tanks on screen (${G.maxTanksOnScreen}) is not a multiple of player count (${nPlayers}).\n\nCorrect to ${correction}?`);
-      if (yes) {
-        G.maxTanksOnScreen = correction;
-        document.getElementById('opt-max-tanks').value = correction;
-      }
-    }
+    G.maxTanksOnScreen = Math.floor(12 / nPlayers) * nPlayers;
 
     G.players = playerDefs.map((def, i) => {
       const p = {
