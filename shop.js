@@ -2,7 +2,7 @@
 //
 // Economy rules (matching original Scorched Earth):
 //   - Each player starts a match with $1000
-//   - Kills earn $500; surviving a round earns $200
+//   - Kills earn $500
 //   - Interest accrues on held cash between rounds (rate configurable)
 //   - Weapons bought here are added to inventory and persist across rounds
 
@@ -12,18 +12,14 @@ import { getStatSummary } from './weapon-info.js';
 const DEFAULT_INTEREST_RATE = 0.05;   // 5% per round
 
   // Apply end-of-round payouts to all players.
-  // survivors : array of player objects who survived the round
+  // Interest is calculated on cash-on-hand before kill rewards are applied.
   // killers   : array of { killer, victim } pairs
-export function applyPayouts(players, survivors, killers, interestRate) {
+export function applyPayouts(players, killers, interestRate) {
     const rate = interestRate ?? DEFAULT_INTEREST_RATE;
 
     players.forEach(player => {
-      // Interest on existing cash
+      // Interest on existing cash (applied before kill rewards)
       player.cash = Math.floor(player.cash * (1 + rate));
-    });
-
-    survivors.forEach(player => {
-      player.cash += 200;
     });
 
     // Kill rewards are paid immediately on kill (see applySplashDamage in game.js)
