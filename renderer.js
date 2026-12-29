@@ -1642,7 +1642,7 @@ function drawDevScreenDims() {
 
   const pad  = 5;
   const tw   = ctx.measureText(text).width;
-  const bx   = 8, by = 8;
+  const bx   = 8, by = 18;  // #550: nudged down 10 px so overlay clears canvas top edge
   const bw   = tw + pad * 2, bh = 18;
 
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
