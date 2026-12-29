@@ -564,7 +564,7 @@ function onImpact(weapon, impact, shooter, power) {
     } else {
       afterExplosion();
     }
-  });
+  }, weapon.hitSound);  // #536 — per-weapon impact sound (falls back to 'explosion' in drawExplosion)
 }
 
 function animateDirtyDanEjecta(ix, iy, weapon, shooter, onDone) {
@@ -633,8 +633,8 @@ function animateGopherBurrow(startX, startY, endX, endY, weapon, shooter) {
   const halfW    = weapon.gopherWidth / 2;
   let step       = 0;
 
-  // Play gopher-chewing sound at the start
-  playSound('gopher');
+  // Play gopher-chewing sound at the start (#536 — uses weapon.hitSound if set)
+  playSound(weapon.hitSound ?? 'gopher');
 
   function tick() {
     step++;
@@ -1914,8 +1914,8 @@ function animateNapalmFlow(impactX, weapon, shooter, done) {
         minesTrigger.forEach(mine => Terrain.carve(mine.x, mine.y, mine.radius || 20));
       }
 
-      // Fade out napalm with crackle
-      playSound('crackle');
+      // Fade out napalm with crackle (#536 — uses weapon.hitSound if set)
+      playSound(weapon.hitSound ?? 'crackle');
       setTimeout(() => {
         G.activeNapalm = null;
         redraw();

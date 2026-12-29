@@ -6731,7 +6731,7 @@ import {
     }
 
     Shop.consume(player, weaponId);
-    playSound('fire');
+    playSound(weapon.launchSound ?? 'fire'); // #536 — per-weapon launch sound
 
     // ── Shot stats (#382) ─────────────────────────────────────────────────
     trackStat(player.id, 'shotsFired');
