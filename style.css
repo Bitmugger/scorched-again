@@ -3013,6 +3013,21 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 .cp-dev-contrast-tip.hidden { display: none; }
 
 /* ── Dialog Size Preview — dev menu row (#435) ──────────────────────────── */
+.dev-window-sizes-row {
+  margin-bottom: 8px;
+}
+.dev-window-sizes-label {
+  display: block;
+  font-size: 11px;
+  color: #888;
+  letter-spacing: 0.04em;
+  margin-bottom: 4px;
+}
+.dev-window-sizes-row .dev-menu-btn {
+  margin-right: 4px;
+  font-size: 11px;
+  letter-spacing: 0.03em;
+}
 .dev-dialog-sizes-row {
   margin-bottom: 8px;
 }
