@@ -347,7 +347,7 @@ body {
 
 #player-banner {
   display: flex;
-  gap: 16px;
+  gap: 8px; /* #506: reduced from 16px — tightens right side of health group */
   align-items: center;
   position: relative;
   flex-shrink: 0; /* #351: prevent banner shrink causing layout reflow */
@@ -382,6 +382,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  margin-left: 12px; /* #506: more space between internal separator and health column */
 }
 #player-health {
   font-size: 2em;
