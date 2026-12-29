@@ -2400,7 +2400,8 @@ import {
             <option value="420x280">Small (420 × 280)</option>
             <option value="580x480" selected>Medium (580 × 480)</option>
             <option value="800x620">Medium-Tall (800 × 620)</option>
-            <option value="800x760">Large-Tall (800 × 760)</option>
+            <option value="880x620">Large (880 × 620)</option>
+            <option value="880x760">Large-Tall (880 × 760)</option>
             <option value="1080x760">XL (1080 × 760)</option>
           </select>
           <button class="dev-menu-btn dev-dialog-sizes-show-btn" id="dev-dialog-sizes-show-btn">Show</button>
