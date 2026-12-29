@@ -307,13 +307,60 @@ export function carveTunnel(sx, sy, ex, ey, halfWidth) {
 // Flatten a rectangular strip of terrain to exactly baseY — creates a true flat pad.
 // Affects ALL columns within halfWidth regardless of whether terrain is above or below.
 // Used for tank landing pads so the tank sits flush with no hovering (#284).
+//
+// A 10 px cosine taper is applied on each side just outside the flat pad (#497).
+// The taper only lowers terrain — it never raises it. If the original terrain at
+// a taper column is already at or below padY, it is left unchanged.
+//
+// Taper index i runs 0…TAPER_WIDTH-1, where i=0 is adjacent to the pad edge:
+//   t = i / TAPER_WIDTH   → 0 at pad edge (blendY = padY), approaches 1 outward
+//   blendY = padY + (originalY − padY) × (1 − cos(t × π)) / 2
+const TAPER_WIDTH = 10; // px on each side outside the flat pad
 export function flatPad(cx, baseY, halfWidth) {
   const x0 = Math.max(0, Math.floor(cx - halfWidth));
   const x1 = Math.min(width - 1, Math.ceil(cx + halfWidth));
-  const clampedY = Math.min(canvasHeight - TERRAIN_FLOOR_PX,
-                            Math.max(canvasHeight * TERRAIN_CEILING_FRAC, baseY));
+  const padY = Math.min(canvasHeight - TERRAIN_FLOOR_PX,
+                        Math.max(canvasHeight * TERRAIN_CEILING_FRAC, baseY));
+
+  // Snapshot original terrain heights in the taper zones before flattening.
+  // origLeft[i]  = height at column (x0 - 1 - i), i=0 is adjacent to left pad edge.
+  // origRight[i] = height at column (x1 + 1 + i), i=0 is adjacent to right pad edge.
+  const origLeft  = new Float64Array(TAPER_WIDTH);
+  const origRight = new Float64Array(TAPER_WIDTH);
+  for (let i = 0; i < TAPER_WIDTH; i++) {
+    const lx = x0 - 1 - i;
+    origLeft[i]  = lx >= 0 ? heights[lx] : padY;
+    const rx = x1 + 1 + i;
+    origRight[i] = rx < width ? heights[rx] : padY;
+  }
+
+  // Carve the flat pad.
   for (let x = x0; x <= x1; x++) {
-    heights[x] = clampedY;
+    heights[x] = padY;
+  }
+
+  // Apply left cosine taper: columns x0-1 down to x0-TAPER_WIDTH.
+  // i=0 is adjacent to pad (t=0 → padY); i=TAPER_WIDTH-1 is outermost (t→1 → originalY).
+  for (let i = 0; i < TAPER_WIDTH; i++) {
+    const col = x0 - 1 - i;
+    if (col < 0) continue;
+    const originalY = origLeft[i];
+    if (originalY <= padY) continue; // terrain already at or below pad — leave it
+    const t      = i / TAPER_WIDTH;
+    const blendY = padY + (originalY - padY) * (1 - Math.cos(t * Math.PI)) / 2;
+    heights[col] = Math.max(heights[col], blendY); // only lower terrain
+  }
+
+  // Apply right cosine taper: columns x1+1 up to x1+TAPER_WIDTH.
+  // i=0 is adjacent to pad (t=0 → padY); i=TAPER_WIDTH-1 is outermost (t→1 → originalY).
+  for (let i = 0; i < TAPER_WIDTH; i++) {
+    const col = x1 + 1 + i;
+    if (col >= width) continue;
+    const originalY = origRight[i];
+    if (originalY <= padY) continue; // terrain already at or below pad — leave it
+    const t      = i / TAPER_WIDTH;
+    const blendY = padY + (originalY - padY) * (1 - Math.cos(t * Math.PI)) / 2;
+    heights[col] = Math.max(heights[col], blendY); // only lower terrain
   }
 }
 
