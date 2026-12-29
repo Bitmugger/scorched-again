@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scorched Again</title>
-  <link rel="stylesheet" href="style.css?v=114">
+  <link rel="stylesheet" href="style.css?v=115">
   <!-- importmap: versioning all ES modules so cache is busted with the game version -->
   <script type="importmap">
   {
@@ -638,6 +638,17 @@
     </div>
     <!-- Fullscreen icon button — lower-right of start screen (#408) -->
     <button id="fullscreen-btn" aria-label="Enter fullscreen" data-tooltip="Enter fullscreen"></button>
+  </div>
+
+  <!-- Reset to Defaults confirmation dialog (#503) -->
+  <div id="reset-confirm-dialog" class="hidden">
+    <div id="reset-confirm-panel">
+      <p id="reset-confirm-message">Reset all settings to defaults?</p>
+      <div id="reset-confirm-footer">
+        <button id="reset-confirm-cancel-btn" class="game-btn">Cancel</button>
+        <button id="reset-confirm-ok-btn" class="game-btn reset-confirm-danger-btn">Reset</button>
+      </div>
+    </div>
   </div>
 
   <!-- Save Environment Preset modal (#126) -->
