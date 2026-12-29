@@ -667,7 +667,10 @@ body {
   border-bottom: 1px solid rgba(255,255,255,0.05);
   vertical-align: middle;
 }
+.wp-row { cursor: pointer; }
 .wp-row:hover { background: rgba(255,255,255,0.05); }
+.wp-row-active > td { background: rgba(255,255,255,0.1); }
+.wp-row-active:hover > td { background: rgba(255,255,255,0.15); }
 .wp-subcat-header td {
   background: rgba(255,255,255,0.03);
   font-size: 0.8em;
