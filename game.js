@@ -3399,6 +3399,184 @@ import {
 
       audioFields.appendChild(list);
     })();
+
+    // ── Tank Context Menu (#535) — right-click any tank in AIM state ─────────
+    initDevContextMenu();
+  }
+
+  // ── Tank Context Menu (#535) ─────────────────────────────────────────────
+  // Floating context menu shown on right-click of a tank in dev mode.
+  // Actions: Auto Aim (aim active tank at clicked tank) and Toss (launch tank).
+  function initDevContextMenu() {
+    const menu = document.createElement('div');
+    menu.className = 'dev-ctx-menu';
+    menu.id = 'dev-ctx-menu';
+    menu.style.display = 'none';
+    menu.innerHTML = `
+      <button id="dev-ctx-auto-aim">Auto Aim</button>
+      <button id="dev-ctx-toss">Toss</button>
+    `;
+    document.body.appendChild(menu);
+
+    let _targetResult = null;  // { player, tank, rosterIdx } of right-clicked tank
+
+    function hideMenu() {
+      menu.style.display = 'none';
+      _targetResult = null;
+    }
+
+    // Show menu at cursor position when right-clicking a tank in AIM state
+    G.canvas.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      if (G.state !== 'AIM') { hideMenu(); return; }
+
+      const rect = G.canvas.getBoundingClientRect();
+      const mx = (e.clientX - rect.left) * (G.canvas.width / rect.width);
+      const my = (e.clientY - rect.top) * (G.canvas.height / rect.height);
+
+      const result = findTankAt(mx, my, 30);
+      if (!result) { hideMenu(); return; }
+
+      _targetResult = result;
+
+      // Position menu at cursor — keep it inside the viewport
+      const menuW = 150, menuH = 70;
+      let left = e.clientX + 4;
+      let top  = e.clientY + 4;
+      if (left + menuW > window.innerWidth)  left = e.clientX - menuW - 4;
+      if (top  + menuH > window.innerHeight) top  = e.clientY - menuH - 4;
+      menu.style.left    = left + 'px';
+      menu.style.top     = top  + 'px';
+      menu.style.display = 'block';
+    });
+
+    // Dismiss on click outside
+    document.addEventListener('mousedown', e => {
+      if (!menu.contains(e.target)) hideMenu();
+    });
+
+    // Dismiss on ESC
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && menu.style.display !== 'none') {
+        e.stopPropagation();
+        hideMenu();
+      }
+    }, true);  // capture phase so it fires before the game's own ESC handler
+
+    // ── Auto Aim ──────────────────────────────────────────────────────────
+    document.getElementById('dev-ctx-auto-aim').addEventListener('click', () => {
+      hideMenu();
+      if (!_targetResult) return;
+
+      const targetTank = _targetResult.tank;
+      const activePlayer = G.players[G.activeIdx];
+      if (!activePlayer || activePlayer.aiType) return;
+
+      const shooter = activePlayer.tankRoster[activePlayer.activeTankIdx];
+      if (!shooter || !shooter.alive) return;
+
+      // Scan angle × power grid for best firing solution
+      const ANGLE_STEP = 5;
+      const POWER_STEP = 10;
+      let bestAngle = 90, bestPower = 50, bestDist = Infinity;
+
+      for (let angleDeg = 10; angleDeg <= 170; angleDeg += ANGLE_STEP) {
+        for (let power = 10; power <= 100; power += POWER_STEP) {
+          let landX = shooter.x, landY = shooter.y;
+          Physics.simulate({
+            x: shooter.x, y: shooter.y,
+            angleDeg, power,
+            wind: G.wind, gravity: G.gravity,
+            canvasWidth: G.canvas.width, canvasHeight: G.canvas.height,
+            onStep(px, py) {
+              landX = px; landY = py;
+              if (px < 0 || px > G.canvas.width) return false;
+              if (py > G.canvas.height + 50) return false;
+              if (py >= Terrain.groundAt(px)) return false;  // hit terrain
+              // Check proximity to target
+              const d = Math.hypot(px - targetTank.x, py - targetTank.y);
+              if (d < 25) { landX = px; landY = py; return false; }
+            }
+          });
+
+          const dist = Math.hypot(landX - targetTank.x, landY - targetTank.y);
+          if (dist < bestDist) {
+            bestDist  = dist;
+            bestAngle = angleDeg;
+            bestPower = power;
+          }
+        }
+      }
+
+      // Apply solution
+      G.aimInternal = bestAngle;
+      shooter.angle = bestAngle;
+      shooter.power = bestPower;
+
+      const powerEl = document.getElementById('power');
+      if (powerEl) { powerEl.value = bestPower; document.getElementById('power-value').textContent = bestPower; }
+      updateAimDisplay();
+      updatePowerCap(activePlayer);
+      redraw();
+
+      // Show brief toast if no close solution found
+      const TOLERANCE_PX = 50;
+      if (bestDist > TOLERANCE_PX) {
+        const dist = Math.round(bestDist);
+        G.floatingMessages.push({
+          text: `Best solution: Δ${dist}px`,
+          x: G.canvas.width / 2, y: 80,
+          age: 0, maxAge: 150, colour: '#c9a227',
+        });
+      }
+    });
+
+    // ── Toss ──────────────────────────────────────────────────────────────
+    document.getElementById('dev-ctx-toss').addEventListener('click', () => {
+      if (!_targetResult) { hideMenu(); return; }
+      const result = _targetResult;
+      hideMenu();
+
+      const tank = result.tank;
+      if (!tank || !tank.alive || tank.hp <= 0) return;
+
+      playSound('tank-toss');
+
+      // Pixel-space toss simulation (matches animateTankToss in animations.js).
+      // damageImmune: true — no fall damage for dev toss.
+      const PX_PER_M = G.canvas.width / 1000;
+      const heightM  = 10 + Math.random() * 65;
+      const tiltDeg  = (Math.random() - 0.5) * 30;    // ±15° from vertical
+      const tiltRad  = tiltDeg * Math.PI / 180;
+      const GR_RATE  = G.gravity / 9.8 * 0.25;        // gravity per frame in px
+      const WIND_DRIFT = G.wind * 0.07;                // wind drift per frame in px
+      const initVyPx = -Math.sqrt(2 * GR_RATE * heightM * PX_PER_M);
+      const initVxPx = initVyPx * Math.tan(tiltRad) + WIND_DRIFT * 2;
+
+      let vx = initVxPx;
+      let vy = initVyPx;
+
+      function step() {
+        vx += WIND_DRIFT * 0.1;
+        vy += GR_RATE;
+        tank.x += vx;
+        tank.y += vy;
+
+        tank.x = Math.max(10, Math.min(G.canvas.width - 10, tank.x));
+
+        const groundY = Terrain.groundAt(tank.x) - 8;
+        if (tank.y >= groundY) {
+          tank.y = groundY;
+          // damageImmune: no fall damage applied for dev toss (#535)
+          redraw();
+        } else {
+          redraw();
+          requestAnimationFrame(step);
+        }
+      }
+
+      requestAnimationFrame(step);
+    });
   }
 
   // ── Review Images — single tabbed dialog (#388) ──────────────────────────

@@ -99,6 +99,36 @@ body {
 .dev-menu-btn:hover { background: #333; border-color: #1a5fd4; color: #fff; }
 .dev-measure-active { background: #1a5fd4 !important; border-color: #1a5fd4 !important; color: #fff !important; }
 
+/* ── Tank Context Menu (#535) ───────────────────────────────────────────── */
+.dev-ctx-menu {
+  position: fixed;
+  z-index: 9500;
+  background: rgba(0,0,0,0.92);
+  border: 1px solid #c9a227;
+  border-radius: 5px;
+  padding: 4px 0;
+  min-width: 140px;
+  font-family: monospace;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.6);
+}
+.dev-ctx-menu button {
+  display: block;
+  width: 100%;
+  padding: 7px 14px;
+  background: none;
+  border: none;
+  color: #eee;
+  font-family: monospace;
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+  white-space: nowrap;
+}
+.dev-ctx-menu button:hover {
+  background: rgba(201,162,39,0.18);
+  color: #c9a227;
+}
+
 /* ── Measure tool (#393) ────────────────────────────────────────────────── */
 #dev-measure-overlay {
   position: fixed;
