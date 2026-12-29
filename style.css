@@ -2968,7 +2968,6 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 }
 #dialog-preview-header {
   padding: 14px 20px 10px;
-  border-bottom: 1px solid var(--ui-border, rgba(255,255,255,0.15));
   flex-shrink: 0;
 }
 #dialog-preview-body {

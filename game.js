@@ -2212,8 +2212,9 @@ import {
           <select id="dev-dialog-size-select" class="dev-dialog-sizes-select">
             <option value="420x280">Small (420 × 280)</option>
             <option value="580x480" selected>Medium (580 × 480)</option>
-            <option value="740x620">Large (740 × 620)</option>
-            <option value="920x760">XL (920 × 760)</option>
+            <option value="800x620">Medium-Tall (800 × 620)</option>
+            <option value="800x760">Large-Tall (800 × 760)</option>
+            <option value="1080x760">XL (1080 × 760)</option>
           </select>
           <button class="dev-menu-btn dev-dialog-sizes-show-btn" id="dev-dialog-sizes-show-btn">Show</button>
         </div>
@@ -3155,33 +3156,39 @@ import {
           </div>
         </div>
         <div id="dialog-preview-body">
+          <div class="dp-section-label">Pars Prima</div>
           <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.</p>
           <p>Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
           <div class="dp-field-row">
-            <label class="dp-label" for="dp-text-input">Battle Name</label>
-            <input id="dp-text-input" type="text" class="dp-input" placeholder="Enter a name…">
+            <label class="dp-label" for="dp-text-input">Flibbertigibbet:</label>
+            <input id="dp-text-input" type="text" class="dp-input" placeholder="Narble…">
           </div>
           <div class="dp-field-row">
-            <label class="dp-label" for="dp-select">Environment</label>
+            <label class="dp-label" for="dp-select">Whoozit count:</label>
             <select id="dp-select" class="dp-input">
-              <option>Desert Wasteland</option>
-              <option>Arctic Tundra</option>
-              <option>Jungle Ruins</option>
+              <option>Narble</option>
+              <option>Quux</option>
+              <option>Frobnitz</option>
             </select>
           </div>
           <div class="dp-check-row">
-            <label><input type="checkbox"> Enable Shot Wrap</label>
+            <label><input type="checkbox"> Enable zorping</label>
           </div>
           <div class="dp-check-row">
-            <label><input type="checkbox" checked> Post-Apocalypse terrain</label>
+            <label><input type="checkbox" checked> Auto-narble</label>
           </div>
           <hr class="dp-divider">
-          <div class="dp-section-label">Additional Options</div>
+          <div class="dp-section-label">Pars Secunda</div>
           <p>Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt explicabo.</p>
+          <div class="dp-field-row">
+            <button class="dp-btn">Frobulate</button>
+            <button class="dp-btn">Quibble</button>
+            <button class="dp-btn">Zorp</button>
+          </div>
         </div>
         <div id="dialog-preview-footer">
           <div class="footer-left">
-            <button class="dp-btn" id="dp-help-btn">Help</button>
+            <button class="dp-btn" id="dp-help-btn">Haalp</button>
           </div>
           <div class="footer-right">
             <button class="dp-btn" id="dp-cancel-btn">Cancel</button>
@@ -3193,9 +3200,15 @@ import {
     `;
     document.body.appendChild(overlay);
 
-    // All footer buttons play Whump Whump — no other action
+    // All footer buttons play Whump Whump; Done also closes the preview
     ['dp-help-btn', 'dp-cancel-btn', 'dp-apply-btn', 'dp-done-btn'].forEach(id => {
-      document.getElementById(id).addEventListener('click', () => playWhumpWhump());
+      document.getElementById(id).addEventListener('click', () => {
+        playWhumpWhump();
+        if (id === 'dp-done-btn') {
+          overlay.remove();
+          document.removeEventListener('keydown', onKey);
+        }
+      });
     });
 
     // ESC closes the preview
