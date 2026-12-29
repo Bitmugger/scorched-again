@@ -5128,6 +5128,12 @@ import {
                 row('Human Kills', s.humanKills),
                 row('AI Kills', s.aiKills),
               ])}
+              ${section('Flying Craft', [
+                row('Planes Shot Down', s.planesShot),
+                row('Balloons Shot Down', s.balloonsShot),
+                row('Alien Craft Shot Down', s.aliensShot),
+                row('Banners Shot Down', s.bannersShot),
+              ])}
               ${section('Economy', [
                 row('Kill Earnings', dollar(s.killEarnings||0)),
                 row('Interest Earned', dollar(s.interestEarned||0)),
@@ -6921,6 +6927,7 @@ export {
   playSound,
   checkFallDamage,
   nextTurn,
+  trackStat,
   evolveWind,
   // For ui.js:
   endRound,
