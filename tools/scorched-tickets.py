@@ -56,6 +56,27 @@ from datetime import datetime, timezone
 
 REPO             = "Bitmugger/scorched-again"
 REFRESH_INTERVAL = 30
+
+# ── Build number ──────────────────────────────────────────────────────────────
+# Format: {yy}{mm}{dd}.{HHMM}.{seq}
+#
+#   {yy}{mm}{dd}  — date the change was made (local time), e.g. 261229
+#   {HHMM}        — 24-hour time the change was made, e.g. 1430
+#   {seq}         — integer starting at 100, incremented by 1 on every
+#                   subsequent change to this file regardless of how small
+#
+# Examples:
+#   First build ever:  "261229.1430.100"
+#   Next change:       "261229.1512.101"
+#   Change next day:   "261230.0901.102"
+#
+# Rule: bump BUILD on *every* commit that touches this file — even a one-line
+# tweak.  The seq keeps builds strictly ordered even when two changes land on
+# the same day at the same minute.
+#
+# Template line to copy when bumping:
+#   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
+BUILD = "261229.1815.100"   # bump on every change to this file
 HEADER_ROWS      = 4    # title + status + divider + column-header
 MIN_ISSUES       = 5
 MAX_ISSUES       = 100
@@ -253,7 +274,7 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap):
             pass
 
     # ── Row 0: title bar ──
-    bar = f" Scorched Again — Issue Monitor   {REPO} ".ljust(width)
+    bar = f" Scorched Again — Issue Monitor   {REPO}   build {BUILD} ".ljust(width)
     safe_addstr(0, 0, bar[:width], C_HEADER | curses.A_BOLD)
 
     # ── Row 1: status line or filter input ──
