@@ -808,8 +808,8 @@ button:active { opacity: 0.7; }
 #shop-panel {
   background: var(--ui-bg);
   border: 1px solid var(--ui-border);
-  width: var(--dlg-w-lt);    /* #461 Large-Tall */
-  height: var(--dlg-h-lt);
+  width: var(--dlg-w-xl);    /* #486 XL — extra width reduces list truncation */
+  height: var(--dlg-h-xl);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -830,9 +830,9 @@ button:active { opacity: 0.7; }
   background: var(--ui-bg);
   border: 1px solid var(--ui-border);
   padding: var(--lobby-dialog-padding);
-  width: var(--dlg-w-md);    /* #480 Medium */
-  height: var(--dlg-h-md);
-  overflow-y: auto;
+  width: var(--dlg-w-xl);    /* #486 XL — fits all lobby content without scrolling */
+  height: var(--dlg-h-xl);
+  overflow: hidden;           /* #486 — dialog itself never scrolls */
   font-size: 1.05rem;
 }
 
@@ -1764,14 +1764,37 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   z-index: 20;
 }
 
+/* #486 — Settings Dialog: Large-Tall, proper header/content/footer structure */
 #settings-panel {
   background: var(--ui-bg);
   border: 1px solid var(--ui-border);
-  padding: 28px 36px;
-  width: var(--dlg-w-mdt);    /* #461 Medium-Tall */
-  height: var(--dlg-h-mdt);
-  overflow-y: auto;
+  width: var(--dlg-w-lt);     /* #486 step up to Large-Tall to fit without scrolling */
+  height: var(--dlg-h-lt);
+  overflow: hidden;            /* dialog itself never scrolls */
+  display: flex;
+  flex-direction: column;
   font-size: 1.05rem;
+}
+/* Fixed header (#486) */
+#settings-header {
+  flex-shrink: 0;
+  padding: 0 36px;
+}
+/* Scrollable content area (#486) */
+#settings-content {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 20px 36px;
+}
+/* Fixed footer — #settings-actions is the footer (#486) */
+#settings-actions {
+  flex-shrink: 0;
+  margin-top: 0;
+  padding: 14px 36px;
+  border-top: 1px solid var(--ui-border);
+  display: flex;
+  justify-content: flex-end;
 }
 
 #settings-player-rows {
@@ -1827,7 +1850,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   width: 90px;
 }
 
-#settings-actions { margin-top: 20px; display: flex; justify-content: flex-end; }
+/* #settings-actions styles now defined in the restructured block above (#486) */
 #settings-apply-btn { padding: 9px 24px; font-size: 1em; }
 #settings-btn { font-size: 0.85em; opacity: 0.8; }
 
@@ -1884,22 +1907,42 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 }
 #advanced-opts.hidden { display: none; }
 
+/* #486 — Advanced Settings: proper header/content/footer structure */
 .advanced-opts-panel {
   background: var(--ui-bg);
   border: 1px solid var(--ui-border);
   border-radius: 8px;
-  padding: var(--lobby-dialog-padding);
   width: var(--dlg-w-lt);     /* #461 Large-Tall */
   height: var(--dlg-h-lt);
+  overflow: hidden;            /* dialog itself never scrolls */
+  display: flex;
+  flex-direction: column;
+}
+/* Fixed header: title + tabs (#486) */
+#advanced-header {
+  flex-shrink: 0;
+  padding: 20px 36px 12px;
+  border-bottom: 1px solid var(--ui-border);
+}
+#advanced-header h3 {
+  margin-top: 0;
+  margin-bottom: 10px;
+}
+/* Scrollable content area (#486) */
+#advanced-content {
+  flex: 1;
   overflow-y: auto;
+  overflow-x: hidden;
+  padding: 10px 36px 16px;
 }
 
+/* #486 — fixed footer, never scrolls */
 #advanced-footer {
+  flex-shrink: 0;
   display: flex;
   justify-content: space-between;
-  padding-top: 12px;
+  padding: 12px 36px 14px;
   border-top: 1px solid var(--ui-border);
-  margin-top: 4px;
 }
 
 #advanced-opts-fields {
@@ -2325,7 +2368,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 
 #equipment-footer {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;  /* #486 — Help on left, Done on right */
   align-items: center;
   margin-top: 20px;
   padding-top: 14px;
@@ -2643,9 +2686,8 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 #advanced-tabs {
   display: flex;
   gap: 4px;
-  margin-bottom: 10px;
-  border-bottom: 1px solid rgba(255,255,255,0.15);
-  padding-bottom: 6px;
+  margin-bottom: 0;  /* #486 — border-bottom now on #advanced-header, not tabs */
+  padding-bottom: 0;
 }
 .adv-tab {
   background: transparent;
@@ -2687,8 +2729,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   display: flex;
   flex-direction: column;
   gap: 4px;
-  overflow-y: auto;
-  max-height: 340px;
+  /* #486 — overflow handled by #advanced-content; no nested scroll */
   padding: 4px 0;
 }
 .adv-weapon-category {
