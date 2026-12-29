@@ -1417,7 +1417,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   align-items: center;
   justify-content: center;
   background: rgba(0,0,0,0.78);
-  z-index: 300;
+  z-index: 600;
 }
 #preset-save-panel,
 #preset-edit-panel {
@@ -1877,12 +1877,14 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   letter-spacing: 0.08em;
   opacity: 0.55;
   margin: 4px 0 2px;
+  flex-basis: 100%;
 }
 .adv-section-hr {
   border: none;
   border-top: 1px solid rgba(255,255,255,0.1);
   margin: 10px 0 6px;
   width: 100%;
+  flex-basis: 100%;
 }
 
 #advanced-opts-fields-conditions {
