@@ -928,9 +928,9 @@ function drawWindsock() {
 
   const kmh = Physics.windKmh(G.wind);
   const dir = G.wind >= 0 ? 1 : -1;
-  // Quantise to 10 states (0 = calm, 9 = full gale)
-  const st  = Math.min(9, Math.floor(kmh / 10));
-  const t   = st / 9;
+  // #524: continuous sqrt curve — more deflection at low speeds, full horizontal at 90 km/h
+  // sqrt(kmh/90): 10 km/h → t≈0.33 (30°), 30 km/h → t≈0.58 (52°), 90 km/h → t=1 (90°)
+  const t = Math.min(1, Math.sqrt(kmh / 90));
 
   const px     = W / 2;
   const topY   = H * 0.12;
