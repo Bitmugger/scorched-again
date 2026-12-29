@@ -508,6 +508,43 @@ import {
     if (envEl) { envEl.value = 'classic'; applyEnvironmentPreset('classic'); }
   }
 
+  // ── Gravity label helper (#457) ────────────────────────────────────────
+  function gravityLabel(ms2) {
+    const v = parseFloat(ms2);
+    if (isNaN(v)) return '—';
+    if (v === 0.3) return 'Ceres';
+    if (v === 0.6) return 'Pluto';
+    if (v === 1.6 || v === 1.62) return 'Moon';
+    if (v === 3.7) return 'Mars';
+    if (v === 8.9) return 'Venus';
+    if (v === 9.8) return 'Earth';
+    if (v === 10.4) return 'Saturn';
+    if (v === 11.2) return 'Neptune';
+    if (v === 24.8) return 'Jupiter';
+    if (v === 274.0) return 'Sun';
+    if (v === 0.0) return 'Asteroid-like';
+    if (v <= 0.2) return 'Ceres-like';
+    if (v <= 0.5) return 'Pluto-like';
+    if (v <= 0.9) return 'Pluto-like';
+    if (v <= 1.5) return 'Moon-like';
+    if (v <= 2.4) return 'Moon-like';
+    if (v <= 3.6) return 'Mars-like';
+    if (v <= 5.9) return 'Mars-like';
+    if (v <= 8.8) return 'Venus-like';
+    if (v <= 9.2) return 'Venus-like';
+    if (v <= 10.0) return 'Earth-like';
+    if (v <= 10.3) return 'Saturn-like';
+    if (v <= 10.7) return 'Saturn-like';
+    if (v <= 11.1) return 'Neptune-like';
+    if (v <= 17.9) return 'Neptune-like';
+    if (v <= 24.7) return 'Jupiter-like';
+    if (v <= 34.9) return 'Jupiter-like';
+    if (v <= 74.9) return 'Super-Jovian';
+    if (v <= 224.9) return 'Extreme Planetary';
+    if (v <= 273.9) return 'Sun-like';
+    return 'Sun';
+  }
+
   // ── Settings summary panel (#336) ──────────────────────────────────────
   function updateSettingsSummary() {
     const el = document.getElementById('settings-summary');
@@ -521,9 +558,10 @@ import {
                          : get('opt-wind-preset');
     const clouds     = get('opt-cloud-density');
     const postApoc   = get('opt-post-apocalypse');
-    const gravity    = get('opt-gravity') === 'custom'
-                         ? `${get('opt-gravity-ms2')} m/s²`
-                         : get('opt-gravity');
+    const gravMs2    = get('opt-gravity') === 'custom'
+                         ? parseFloat(get('opt-gravity-ms2'))
+                         : parseFloat(get('opt-gravity'));
+    const gravity    = gravityLabel(gravMs2);
     const flying     = get('opt-flying-craft');
     const balloonWind = get('opt-balloon-wind');
     const dropOrder  = get('opt-drop-order');
