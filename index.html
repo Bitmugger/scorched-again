@@ -19,7 +19,7 @@
       "./shop.js":        "./shop.js?v=86",
       "./state.js":       "./state.js?v=89",
       "./terrain.js":     "./terrain.js?v=82",
-      "./ui.js":          "./ui.js?v=100",
+      "./ui.js":          "./ui.js?v=101",
       "./weapon-info.js": "./weapon-info.js?v=82",
       "./weapons.js":     "./weapons.js?v=86"
     }
@@ -356,10 +356,10 @@
           <div class="dialog-title-line" id="log-subtitle">Scoreboard</div>
         </div>
       </div>
-      <div id="log-tabs">
-        <button class="log-tab active" data-tab="scoreboard">Scoreboard</button>
-        <button class="log-tab" data-tab="statistics">Statistics</button>
-        <button class="log-tab" data-tab="log">Battle Log</button>
+      <div id="log-tabs" class="ts-tabs ts-underline">
+        <button class="ts-tab ts-tab-active" data-tab="scoreboard">Scoreboard</button>
+        <button class="ts-tab" data-tab="statistics">Statistics</button>
+        <button class="ts-tab" data-tab="log">Battle Log</button>
       </div>
       <div id="log-content"></div>
       <div id="log-export" class="hidden">
@@ -463,11 +463,11 @@
         <!-- Fixed header: title + tabs (#486) -->
         <div id="advanced-header">
           <h3>Advanced Settings</h3>
-          <div id="advanced-tabs">
-            <button class="adv-tab active" data-adv-tab="environment">World</button>
-            <button class="adv-tab" data-adv-tab="battle-conditions">Battle Conditions</button>
-            <button class="adv-tab" data-adv-tab="weapons">Weapons &amp; Equipment</button>
-            <button class="adv-tab" data-adv-tab="audio">Audio</button>
+          <div id="advanced-tabs" class="ts-tabs ts-underline">
+            <button class="ts-tab ts-tab-active" data-adv-tab="environment">World</button>
+            <button class="ts-tab" data-adv-tab="battle-conditions">Battle Conditions</button>
+            <button class="ts-tab" data-adv-tab="weapons">Weapons &amp; Equipment</button>
+            <button class="ts-tab" data-adv-tab="audio">Audio</button>
           </div>
         </div>
         <!-- Scrollable content area (#486) -->
@@ -723,16 +723,16 @@
         <div class="dialog-title-line">Help</div>
       </div>
       <div id="help-body">
-        <div id="help-tabs">
-          <button class="help-tab active" data-tab="overview">Overview</button>
-          <button class="help-tab" data-tab="controls">Controls</button>
-          <button class="help-tab" data-tab="environments">Worlds</button>
-          <button class="help-tab" data-tab="scoring">Scoring</button>
-          <button class="help-tab" data-tab="economy">Economy</button>
-          <button class="help-tab" data-tab="weapons">Weapons</button>
-          <button class="help-tab" data-tab="equipment">Equipment</button>
-          <button class="help-tab" data-tab="computers">Computers</button>
-          <button class="help-tab" data-tab="history">History</button>
+        <div id="help-tabs" class="sg-vtabs sg-vtabs-border">
+          <button class="sg-vt sg-vt-border active" data-tab="overview">Overview</button>
+          <button class="sg-vt sg-vt-border" data-tab="controls">Controls</button>
+          <button class="sg-vt sg-vt-border" data-tab="environments">Worlds</button>
+          <button class="sg-vt sg-vt-border" data-tab="scoring">Scoring</button>
+          <button class="sg-vt sg-vt-border" data-tab="economy">Economy</button>
+          <button class="sg-vt sg-vt-border" data-tab="weapons">Weapons</button>
+          <button class="sg-vt sg-vt-border" data-tab="equipment">Equipment</button>
+          <button class="sg-vt sg-vt-border" data-tab="computers">Computers</button>
+          <button class="sg-vt sg-vt-border" data-tab="history">History</button>
         </div>
         <div id="help-content"></div>
       </div>
