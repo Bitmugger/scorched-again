@@ -4323,7 +4323,7 @@ import {
     'Edward','Frederick','Albert','Walter','Harold','Leonard','Ernest','Alfred','Cecil','Percy',
     'Robert','Richard','Charles','David','Michael','John','Daniel','Matthew','Andrew','Patrick',
     'Samuel','Benjamin','Nathan','Ethan','Caleb','Luke','Aaron','Adam','Dylan','Evan',
-    'Logan','Ryan','Blake','Brody','Cole','Drew','Grant','Hayes','Knox','Lane',
+    'Logan','Ryan','Blake','Brody','Cole','Drew','Grant','Hayes','Knox','Lancelot',
     'Miles','Nash','Owen','Quinn','Reid','Scott','Wade','Zane','Brett','Clint',
     // North American / British — female
     'Emma','Charlotte','Olivia','Amelia','Grace','Rose','Alice','Eleanor','Beatrice','Clara',
