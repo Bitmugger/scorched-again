@@ -512,36 +512,73 @@ import {
   function updateSettingsSummary() {
     const el = document.getElementById('settings-summary');
     if (!el) return;
-    const get  = id => document.getElementById(id)?.value ?? '';
-    const env  = get('opt-environment') || 'custom';
-    const terrain   = get('opt-terrain');
-    const sky       = get('opt-background');
-    const wind      = get('opt-wind-preset') === 'custom'
-                        ? `${get('opt-wind-min')}–${get('opt-wind-max')} km/h`
-                        : get('opt-wind-preset');
-    const gravity   = get('opt-gravity') === 'custom'
-                        ? `${get('opt-gravity-ms2')} m/s²`
-                        : get('opt-gravity');
-    const clouds    = get('opt-cloud-density');
-    const shotWrap  = get('opt-shot-wrap');
-    const postApoc  = get('opt-post-apocalypse');
-    const flying    = get('opt-flying-craft');
+    const get = id => document.getElementById(id)?.value ?? '';
+
+    const terrain    = get('opt-terrain');
+    const sky        = get('opt-background');
+    const wind       = get('opt-wind-preset') === 'custom'
+                         ? `${get('opt-wind-min')}–${get('opt-wind-max')} km/h`
+                         : get('opt-wind-preset');
+    const clouds     = get('opt-cloud-density');
+    const postApoc   = get('opt-post-apocalypse');
+    const gravity    = get('opt-gravity') === 'custom'
+                         ? `${get('opt-gravity-ms2')} m/s²`
+                         : get('opt-gravity');
+    const flying     = get('opt-flying-craft');
+    const balloonWind = get('opt-balloon-wind');
+    const dropOrder  = get('opt-drop-order');
+    const shotWrap   = get('opt-shot-wrap');
+    const tanks      = get('opt-tanks');
+    const maxTanks   = get('opt-max-tanks');
+    const rewards    = get('opt-reward-mode');
+    const interest   = get('opt-interest-rate');
+    const inflation  = get('opt-price-inflation');
 
     const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : '—';
-    const items = [
-      ['Environment', cap(env)],
-      ['Terrain',     cap(terrain)],
-      ['Sky',         cap(sky)],
-      ['Wind',        cap(wind)],
-      ['Gravity',     cap(gravity)],
-      ['Clouds',      cap(clouds)],
-      ['Shot wrap',   cap(shotWrap)],
-      ['Bombardment', cap(postApoc)],
-      ['Flying craft',cap(flying)],
-    ];
-    el.innerHTML = items.map(([label, val]) =>
-      `<span class="settings-summary-item"><span class="ss-label">${label}:</span> <span class="ss-val">${val}</span></span>`
-    ).join('');
+    const item = (label, val) =>
+      `<span class="settings-summary-item"><span class="ss-label">${label}:</span> <span class="ss-val">${val}</span></span>`;
+
+    const group = (label, items) => {
+      const rows = items.filter(Boolean).join('');
+      if (!rows) return '';
+      return `<div class="ss-group"><div class="ss-group-label">${label}</div><div class="ss-group-items">${rows}</div></div>`;
+    };
+
+    const rewardLabel = rewards === 'progressive-kills' ? 'Progressive (kills)'
+                      : rewards === 'progressive-rounds' ? 'Progressive (rounds)'
+                      : 'Fixed ($1,000)';
+    const shotWrapLabel = shotWrap === 'wrap' ? 'Wrap around'
+                        : shotWrap === 'bounce' ? 'Bounce back'
+                        : 'Fall off';
+
+    el.innerHTML = `<div class="ss-title">Today's Battlefield Conditions</div>
+      <div class="ss-groups">
+        ${group('Terrain & Background', [
+          item('Terrain', cap(terrain)),
+          item('Sky', cap(sky)),
+        ])}
+        ${group('Weather', [
+          item('Wind', cap(wind)),
+          item('Clouds', cap(clouds)),
+          postApoc === 'on' ? item('Post Apocalypse', 'On') : '',
+        ])}
+        ${group('Gravity', [
+          item('Gravity', cap(gravity)),
+        ])}
+        ${group('Flying Craft', [
+          item('Flying craft', cap(flying)),
+          flying === 'on' ? item('Balloon max wind', `${balloonWind} km/h`) : '',
+          item('Drop order', cap(dropOrder)),
+        ])}
+        ${group('Battle Conditions', [
+          item('Shot edge', shotWrapLabel),
+          item('Max tanks / team', tanks),
+          item('Max on screen', maxTanks),
+          item('Rewards', rewardLabel),
+          item('Interest rate', `${interest}%`),
+          item('Price inflation', cap(inflation)),
+        ])}
+      </div>`;
   }
 
   // ── Custom Environment Presets (#126) ───────────────────────────────────
@@ -3587,7 +3624,7 @@ import {
       aiRestrictBtn.title = p.type === 'human'
         ? 'Human players always have full purchase access'
         : 'AI purchase restrictions';
-      aiRestrictBtn.textContent = '⚙';
+      aiRestrictBtn.textContent = '$';
       aiRestrictBtn.disabled = (p.type || 'human') === 'human';
       aiRestrictBtn.addEventListener('click', () => openAIRestrictDialog(i));
 
