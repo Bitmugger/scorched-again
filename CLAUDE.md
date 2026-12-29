@@ -72,6 +72,16 @@ All UI decisions (font sizes, dialog dimensions, element spacing, icon sizes) mu
 ### Target audience
 Men aged 50+, often needing reading glasses. Always favour **larger** fonts, icons, and UI elements. When in doubt, go bigger. Never shrink something to save space at the cost of readability.
 
+### Standard button — `.game-btn`
+
+All lobby action buttons and dialog footer buttons must use the `.game-btn` CSS class. This is the standard interactive button for the game — sized for readability and consistent feel.
+
+```css
+.game-btn { padding: 10px 28px; font-size: 1.05em; }
+```
+
+It inherits the base `button` rule (gold text, dark background, border, border-radius). Do **not** override `padding` or `font-size` on individual lobby or dialog buttons — just add the class. HUD controls, tab buttons, and inline icon buttons are exempt.
+
 ### Font tiers
 Four named tiers — always refer to these by name in code comments and tickets:
 

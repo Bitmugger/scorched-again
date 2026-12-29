@@ -59,7 +59,7 @@ body {
 #top-bar-right { display: flex; gap: 6px; align-items: center; }
 .top-bar-btn { font-size: 13px; padding: 4px 10px; min-height: 32px; opacity: 0.85; }
 .top-bar-btn:hover { opacity: 1; }
-.top-bar-quit { color: var(--danger); border-color: var(--danger); }
+/* .top-bar-quit removed (#502) — Options button now uses standard top-bar-btn style */
 .top-bar-dev  { background: #1a5fd4; border-color: #1a5fd4; color: #fff; font-weight: 700; letter-spacing: 0.05em; }
 .top-bar-dev:hover { background: #2470f0; border-color: #2470f0; opacity: 1; }
 
@@ -775,6 +775,15 @@ button {
 button:hover { background: var(--btn-hover); }
 button:active { opacity: 0.7; }
 
+/* ── Standard game button — lobby actions + all dialog footers (#502) ──────
+   Based on the Start button proportions. Apply .game-btn to any lobby action
+   button or dialog footer button. Never override padding or font-size on
+   individual dialog buttons — just add this class. */
+.game-btn {
+  padding: 10px 28px;
+  font-size: 1.05em;
+}
+
 /* ── Overlays (shop, round-end, menu) ── */
 .hidden { display: none !important; }
 .invisible { opacity: 0; pointer-events: none; }
@@ -979,11 +988,6 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   align-items: center;
 }
 
-#shop-done-btn {
-  padding: 10px 36px;
-  font-size: 1.1em;
-  font-weight: bold;
-}
 
 /* ── Dialog chrome: consistent 2-line battle-name + dialog-title header (#196) ── */
 .dialog-chrome {
@@ -1191,7 +1195,6 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 /* Advanced settings — see animated panel styles below */
 
 
-#start-btn      { padding: 10px 28px; font-size: 1.05em; }
 /* Fullscreen icon button — lower-right corner of start screen (#408) */
 #fullscreen-btn {
   position: absolute;
@@ -1942,10 +1945,12 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 #advanced-footer {
   flex-shrink: 0;
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-start;
+  gap: 8px;
   padding: 12px 36px 14px;
   border-top: 1px solid var(--ui-border);
 }
+#advanced-back-btn { margin-left: auto; }
 
 #advanced-opts-fields {
   display: flex;
@@ -2394,13 +2399,14 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 
 #equipment-footer {
   display: flex;
-  justify-content: space-between;  /* #486 — Help on left, Done on right */
+  justify-content: flex-start;
   align-items: center;
   margin-top: 20px;
   padding-top: 14px;
   border-top: 1px solid var(--ui-border);
   gap: 12px;
 }
+#equipment-close-btn { margin-left: auto; }
 
 
 .passive-equip-row {
