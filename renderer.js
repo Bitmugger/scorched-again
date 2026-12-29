@@ -922,7 +922,13 @@ function drawWindsock() {
   if (!ws) return;
   const wc = ws.getContext('2d');
   const W  = ws.width, H = ws.height;
-  wc.clearRect(0, 0, W, H);
+
+  // Sky background — colour matches current battlefield sky (#471)
+  const skyColour = G.bgType === 'stormy' ? '#5a6070'
+                  : G.bgType === 'stars'  ? '#1a1a2e'
+                  :                         '#5b8dd9'; // sunny / default
+  wc.fillStyle = skyColour;
+  wc.fillRect(0, 0, W, H);
 
   const kmh = Physics.windKmh(G.wind);
   const dir = G.wind >= 0 ? 1 : -1;
@@ -1032,6 +1038,14 @@ function drawWindsock() {
     wc.lineWidth = 1.5;
     wc.stroke();
   }
+
+  // Grass strip at base of pole (#471)
+  const grassH = H * 0.12;
+  wc.fillStyle = '#3d7a35';
+  wc.fillRect(0, H - grassH, W, grassH);
+  // Slightly lighter highlight on top edge of grass
+  wc.fillStyle = 'rgba(100,200,80,0.3)';
+  wc.fillRect(0, H - grassH, W, 2);
 }
 
 function getLabelOpacity() {
