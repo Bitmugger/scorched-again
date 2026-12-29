@@ -3844,6 +3844,7 @@ import {
           endRound(living[0] || null);
         }
       }
+      updateAirborneTanks(); // #533: tick airborne tanks every frame
       if (G.state === 'DROPPING') {
         updateDroppers();
         redraw();
@@ -6064,6 +6065,105 @@ import {
     requestAnimationFrame(step);
   }
 
+  // ── Tank airborne mechanic (#533) ─────────────────────────────────────────
+  // Launch a tank upward with the given initial velocity (px/frame, negative = up).
+  // Sets tank.airborne and plays the toss sound.
+  // { damageImmune: true } skips fall damage on landing (dev Toss action).
+  function launchTank(tank, vy, { damageImmune = false } = {}) {
+    tank.airborne = {
+      vy,            // px/frame, negative = upward
+      parachute: false,
+      damageImmune,
+      apexY: tank.y, // track highest point for fall-damage calculation
+    };
+    playSound('tank-toss');
+  }
+
+  // Called each frame from the game loop while any tanks have tank.airborne set.
+  // Applies gravity, moves the tank, deploys parachute on descent, and
+  // handles landing with fall damage.
+  function updateAirborneTanks() {
+    forEachTank((p, tank, ri) => {
+      const ab = tank.airborne;
+      if (!ab) return;
+
+      // 1. Apply gravity
+      ab.vy += G.gravity * 0.02; // scale to per-frame; gravity is in m/s², canvas ~50 px/m
+
+      // 2. Move tank vertically
+      tank.y += ab.vy;
+
+      // 3. Track apex (highest point, for fall-damage height)
+      if (ab.vy < 0) ab.apexY = Math.min(ab.apexY, tank.y);
+
+      // 4. On descent: attempt parachute deployment and cap terminal velocity
+      if (ab.vy > 0 && !ab.parachute) {
+        const chuteId = p.activeChuteId;
+        const chute   = chuteId ? Weapons.get(chuteId) : null;
+        if (chute && (p.inventory[chuteId] > 0)) {
+          // Mirror chuteAlways / chuteOnLethal deployment rules (#533)
+          const PX_PER_M   = G.canvas.width / 1000;
+          const heightSoFar = (Terrain.groundAt(tank.x) - 8 - ab.apexY) / PX_PER_M;
+          const projDamage  = Math.floor(heightSoFar * (G.gravity / 9.8) * 1.5);
+          if (chute.chuteAlways) {
+            ab.parachute = true;
+          } else if (chute.chuteOnLethal && projDamage >= tank.hp) {
+            ab.parachute = true;
+          }
+        }
+      }
+
+      // 5. If parachute deployed, cap descent to equipped chute's terminal velocity
+      if (ab.parachute && ab.vy > 0) {
+        const termV = getEquippedChuteTerminalV(p);
+        if (ab.vy > termV) ab.vy = termV;
+      }
+
+      // 6. Landing check
+      const groundY = Terrain.groundAt(tank.x) - 8;
+      if (tank.y >= groundY) {
+        tank.y = groundY;
+
+        if (!ab.damageImmune && tank.hp > 0) {
+          const PX_PER_M    = G.canvas.width / 1000;
+          const fallHeight_m = (groundY - ab.apexY) / PX_PER_M;
+          const damage       = Math.floor(fallHeight_m * (G.gravity / 9.8) * 1.5);
+          if (damage > 0) {
+            // Temporarily point activeTankIdx at this tank so applyFallDamage works
+            const savedIdx = p.activeTankIdx;
+            p.activeTankIdx = ri;
+            applyFallDamage(p, damage);
+            p.activeTankIdx = savedIdx;
+            tank.hp = Math.max(0, tank.hp);
+            if (tank.hp <= 0) {
+              tank.hp    = 0;
+              tank.alive = false;
+              if (p.lastAttacker !== null && p.lastAttacker !== undefined) {
+                G.killedThisRound.push({ killer: p.lastAttacker, victim: p.id });
+                const killer = G.players.find(k => k.id === p.lastAttacker);
+                if (killer && killer.id !== p.id) {
+                  const reward = G.killReward || 1000;
+                  killer.cash += reward;
+                  if (G.scoreMode === 'money') killer.score += reward;
+                  if (G.scoreMode === 'kills') killer.score += 100;
+                  G.killCount = (G.killCount || 0) + 1;
+                  if (G.rewardMode === 'progressive-kills') {
+                    G.killReward = Math.min(1000 + G.killCount * 100, 5000);
+                  }
+                }
+              }
+              p.killHistory = p.killHistory || [];
+              p.killHistory.push({ killedBy: 'Fall damage', inRound: G.round, inCycle: G.turnCycle });
+            }
+          }
+        }
+
+        // Null out airborne state on landing
+        tank.airborne = null;
+      }
+    });
+  }
+
   // ── Aim phase ─────────────────────────────────────────────────────────────
   function beginAimPhase() {
     G.state = 'AIM';
@@ -7257,6 +7357,7 @@ export {
   checkMineSupport,
   placeRanks,
   applyFallDamage,
+  launchTank,
   playSound,
   checkFallDamage,
   nextTurn,
