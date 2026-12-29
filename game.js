@@ -491,25 +491,34 @@ import {
   }
 
   function resetPrefsToDefaults() {
-    if (!confirm('Reset all preferences to defaults?')) return;
+    // No confirm() — the button click is intentional (#482)
     try {
       localStorage.removeItem(PREFS_KEY);
       localStorage.removeItem(LAST_CONFIG_KEY);
       localStorage.removeItem(WEAPON_AVAIL_KEY); // #445 — clear weapon availability too
     } catch (_) {}
-    // Reset playerDefs and rebuild menu with defaults
+    // Reset playerDefs and rebuild lobby team rows
     playerDefs.length = 0;
     playerDefs.push(
       { name: 'Team 1', type: 'human', colour: TEAM_COLOURS[0].hex },
       { name: 'Team 2', type: 'human', colour: TEAM_COLOURS[1].hex }
     );
     buildMenu();
-    // Reset environment to default
+    // Reset environment dropdown + all advanced env fields (#482)
     const envEl = document.getElementById('opt-environment');
     if (envEl) { envEl.value = 'classic'; applyEnvironmentPreset('classic'); }
-    // Reset economy fields to defaults (#470)
-    const inflEl = document.getElementById('opt-price-inflation');
-    if (inflEl) inflEl.value = 'fixed';
+    // Reset lobby economy / battle-rules fields to their HTML defaults (#482)
+    const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+    setVal('opt-starting-cash',  '1000');
+    setVal('opt-score-mode',     'kills');
+    setVal('opt-weapon-pack',    G.devMode ? 'all' : '500');
+    setVal('opt-reward-mode',    'fixed');
+    setVal('opt-interest-rate',  '5');
+    setVal('opt-price-inflation','on');
+    setVal('opt-tanks',          '3');
+    setVal('opt-max-tanks',      '6');
+    // Refresh summary panel to show updated values
+    updateSettingsSummary();
   }
 
   // ── Weapon availability tab (#445) ────────────────────────────────────
