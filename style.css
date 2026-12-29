@@ -383,7 +383,13 @@ body {
   flex-direction: column;
   gap: 2px;
   margin-left: 12px; /* #506: more space between internal separator and health column */
+  margin-right: 12px; /* #510: match right-side spacing to left */
 }
+/* #510: empty banner spans collapse out of flex flow so their gap doesn't add right-side whitespace */
+#player-cash:empty,
+#player-lives:empty,
+#player-score:empty,
+#turn-cycle-display:empty { display: none; }
 #player-health {
   font-size: 2em;
   font-weight: bold;
@@ -1720,6 +1726,11 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   opacity: 0.35;
   pointer-events: none;
 }
+
+/* ── HUD action buttons — Normal Font (1.0em) per font tier standard (#511) ── */
+#fire-btn,
+#shop-btn,
+#use-equipment-btn { font-size: 1em; }
 
 /* ── Fire button — primary action, green (#203) ── */
 #fire-btn {
