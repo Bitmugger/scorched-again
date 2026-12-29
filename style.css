@@ -300,12 +300,11 @@ body {
 #hud {
   flex-shrink: 0;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   padding: clamp(5px, 0.6vh, 10px) clamp(10px, 1.2vw, 20px);
   background: var(--ui-bg);
   border-top: 1px solid var(--ui-border);
   gap: clamp(8px, 1vw, 18px);
-  flex-wrap: wrap;
   /* Scale all em-based dimensions with the viewport width */
   font-size: clamp(10px, 0.85vw, 15px);
 }
@@ -362,16 +361,16 @@ body {
   font-variant-numeric: tabular-nums;
 }
 #player-healthbar-wrap {
-  height: 5px;
+  height: 9px; /* #438: thicker health bar */
   background: rgba(255,255,255,0.12);
-  border-radius: 2px;
+  border-radius: 4px;
   overflow: hidden;
 }
 #player-healthbar {
   height: 100%;
   width: 100%;
   background: #44cc44;
-  border-radius: 2px;
+  border-radius: 4px; /* #438: match wrap border-radius */
   transition: width 0.3s, background 0.3s;
 }
 
@@ -389,19 +388,31 @@ body {
 }
 
 #hud-right {
-  display: flex;
-  align-items: center;
-  gap: clamp(8px, 1vw, 18px);
-  flex-wrap: wrap;
-  flex: 1;                  /* expand to fill remaining HUD width (#381) */
-  justify-content: flex-end; /* right-align wind + controls within that space */
+  display: contents; /* #438: unwrap so separators and children flow inline in #hud */
+}
+
+/* #438: vertical separator bars between HUD groups */
+.hud-sep {
+  width: 1px;
+  align-self: stretch;
+  background: rgba(255,255,255,0.18);
+  flex-shrink: 0;
+  margin: 0 4px;
+}
+
+/* #438: wind descriptor label below speed value */
+.wind-desc {
+  font-size: 1.3em; /* Medium Font */
+  font-weight: normal;
+  opacity: 0.75;
+  display: block;
+  text-align: center; /* CSS keyword — not a spelling choice */
 }
 
 #aim-controls {
   display: flex;
   gap: 14px;
   align-items: center;
-  flex-wrap: wrap;
 }
 
 #angle-group, #power-group {

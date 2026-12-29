@@ -923,13 +923,21 @@ function drawWindsock() {
   const st  = Math.min(9, Math.floor(kmh / 10));
   const t   = st / 9;
 
+  // #438: Wind intensity gradient band — green (calm) → amber → red (hurricane)
+  const bgGrad = wc.createLinearGradient(0, 0, W, 0);
+  bgGrad.addColorStop(0,   'rgba(40,180,60,0.18)');
+  bgGrad.addColorStop(0.4, 'rgba(220,180,0,0.18)');
+  bgGrad.addColorStop(1,   'rgba(200,40,20,0.18)');
+  wc.fillStyle = bgGrad;
+  wc.fillRect(0, 0, W, H);
+
   const px   = W / 2;
   const topY = H * 0.12;
   const botY = H * 0.95;
 
   // Pole
   wc.strokeStyle = '#999';
-  wc.lineWidth = 2;
+  wc.lineWidth = 3; // #438: thicker pole for visibility
   wc.beginPath();
   wc.moveTo(px, botY);
   wc.lineTo(px, topY);
