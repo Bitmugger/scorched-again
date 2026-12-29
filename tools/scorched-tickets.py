@@ -76,7 +76,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261229.1818.101"   # bump on every change to this file
+BUILD = "261229.1822.102"   # bump on every change to this file
 HEADER_ROWS      = 4    # title + status + divider + column-header
 MIN_ISSUES       = 5
 MAX_ISSUES       = 100
@@ -485,6 +485,9 @@ def main(stdscr):
             # ── Normal mode ──
             if key in (ord('q'), ord('Q'), ord('x'), ord('X')):
                 break
+            elif key == 27:                          # ESC — clear active filter
+                with lock:
+                    state["filter_text"] = ""
             elif key in (ord('f'), ord('F')):
                 with lock:
                     state["filter_mode"] = True
