@@ -161,6 +161,18 @@ function openSettingsPanel() {
 
   document.getElementById('settings-overlay').classList.remove('hidden');
   pauseGame();
+
+  // ESC closes Settings (same as Done — applies current values)
+  function onSettingsEsc(e) {
+    if (e.key === 'Escape') {
+      document.removeEventListener('keydown', onSettingsEsc);
+      applySettings();
+    }
+  }
+  document.addEventListener('keydown', onSettingsEsc);
+  // Also remove handler if closed via the Done button
+  document.getElementById('settings-apply-btn')
+    .addEventListener('click', () => document.removeEventListener('keydown', onSettingsEsc), { once: true });
 }
 
 function applySettings() {
