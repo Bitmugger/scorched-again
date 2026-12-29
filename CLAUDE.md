@@ -80,7 +80,19 @@ All lobby action buttons and dialog footer buttons must use the `.game-btn` CSS 
 .game-btn { padding: 10px 28px; font-size: 1.05em; }
 ```
 
-It inherits the base `button` rule (gold text, dark background, border, border-radius). Do **not** override `padding` or `font-size` on individual lobby or dialog buttons — just add the class. HUD controls, tab buttons, and inline icon buttons are exempt.
+It inherits the base `button` rule (gold text, dark background, border, border-radius). Do **not** override `padding` or `font-size` on individual lobby or dialog buttons — just add the class.
+
+**Use `.game-btn` on:**
+- All Lobby footer buttons (Help, Load, Advanced Settings, Start Game)
+- All dialog footer buttons (Done, Save Preset, Next Battle, Reset to Defaults, etc.)
+
+**Do NOT use `.game-btn` on:**
+- HUD controls (fire button, angle/power controls, weapon selector)
+- Tab buttons (use the tab-specific CSS class instead)
+- Inline content buttons (Buy/Sell in Armoury rows, Activate in Equipment rows, small icon buttons like ↺ or …)
+- Dev menu buttons
+
+When adding any new button to a Lobby footer or dialog footer, the first question is always: does it have `.game-btn`? If not, add it.
 
 ### Font tiers
 Four named tiers — always refer to these by name in code comments and tickets:
