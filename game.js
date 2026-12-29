@@ -2294,7 +2294,7 @@ import {
     devMenu.id = 'dev-menu';
     devMenu.className = 'hidden';
     devMenu.innerHTML = `
-      <div class="dev-menu-title">DEV MENU</div>
+      <div class="dev-menu-title">DEV MENU <button class="dev-menu-close" id="dev-menu-close-btn" title="Close">✕</button></div>
       <div class="dev-menu-info" id="dev-resolution"></div>
       <button class="dev-menu-btn" id="dev-review-images-btn">Review Images</button>
       <button class="dev-menu-btn" id="dev-launch-craft-btn">Launch Craft</button>
@@ -2350,7 +2350,10 @@ import {
       });
     })(devMenu);
 
-    // dev-menu-close-btn (✕) removed — menu closed via DEV button toggle (#447)
+    // ✕ close button — restored (#478)
+    document.getElementById('dev-menu-close-btn').addEventListener('click', () => {
+      devMenu.classList.add('hidden');
+    });
 
     // ── Shared modal helpers (#391) ──────────────────────────────────────────
     // All dev dialogs use a single backdrop element; only one dialog at a time.
@@ -2682,6 +2685,21 @@ import {
               <dt>Lobby</dt>
               <dd>The start configuration screen. Never "Main Menu" or "Setup Screen".</dd>
 
+              <dt>Battle Screen</dt>
+              <dd>The full screen shown once a battle is running.</dd>
+
+              <dt>Battlefield</dt>
+              <dd>The main canvas area — terrain, tanks, projectiles, and effects.</dd>
+
+              <dt>Top Bar</dt>
+              <dd>The status strip across the top during battle — battle name, roster, round counter.</dd>
+
+              <dt>Bottom Bar</dt>
+              <dd>The aim/fire control strip at the bottom — angle, power, weapon selector, fire button.</dd>
+
+              <dt>HUD</dt>
+              <dd>Top Bar + Bottom Bar together — the persistent control and status overlays.</dd>
+
               <dt>Battle</dt>
               <dd>A full game from first drop to last team standing — spans multiple Rounds.</dd>
 
@@ -2702,6 +2720,21 @@ import {
 
               <dt>Armoury</dt>
               <dd>The between-battle shop. Never "Shop" in user-facing text.</dd>
+
+              <dt>Equipment Screen</dt>
+              <dd>The in-battle equipment activation dialog.</dd>
+
+              <dt>Scoreboard</dt>
+              <dd>The scores and stats dialog — available mid-battle and at end of battle.</dd>
+
+              <dt>Help</dt>
+              <dd>The help reference dialog.</dd>
+
+              <dt>Dev Menu</dt>
+              <dd>The developer tools dialog (available in <code>?dev</code> mode).</dd>
+
+              <dt>Demo</dt>
+              <dd>Mini animated weapon or equipment preview shown in the Armoury or Help.</dd>
 
               <dt>Kill Reward</dt>
               <dd>Cash paid to the shooter for each enemy Tank destroyed.</dd>
@@ -2727,25 +2760,6 @@ import {
               <dt>Self-Destruct</dt>
               <dd>Destroys your own Tank; awards no kill or score to any enemy.</dd>
             </dl>
-          </section>
-
-          <section class="sg-section">
-            <h4 class="sg-heading">UI Screens &amp; Zones</h4>
-            <table class="sg-vocab-table">
-              <thead>
-                <tr><th>Term</th><th>Refers to</th></tr>
-              </thead>
-              <tbody>
-                <tr><td>Lobby</td><td>The pre-battle setup screen</td></tr>
-                <tr><td>Battlefield</td><td>The main game canvas area during battle</td></tr>
-                <tr><td>Top Bar</td><td>The status strip across the top during battle</td></tr>
-                <tr><td>Bottom Bar / HUD</td><td>The aim/fire controls at the bottom during battle</td></tr>
-                <tr><td>Armoury</td><td>The shop/buy screen (never "Shop")</td></tr>
-                <tr><td>Equipment Screen</td><td>The equipment use overlay</td></tr>
-                <tr><td>Scoreboard</td><td>The mid-battle stats/log dialog</td></tr>
-                <tr><td>Demo</td><td>The attract-mode demo that plays when idle</td></tr>
-              </tbody>
-            </table>
           </section>
 
           <section class="sg-section">
@@ -4096,7 +4110,6 @@ import {
         </div>
       </div>
       <div class="cp-footer">
-        <button class="cp-btn cp-btn-cancel" id="cp-cancel-btn">Cancel</button>
         <button class="cp-btn cp-btn-choose" id="cp-choose-btn">Done</button>
       </div>
     `;
@@ -4172,10 +4185,9 @@ import {
       });
     }
 
-    // Close / cancel
+    // Close
     function close() { overlay.remove(); }
     dialog.querySelector('#cp-close-btn').addEventListener('click', close);
-    dialog.querySelector('#cp-cancel-btn').addEventListener('click', close);
     overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
     document.addEventListener('keydown', function escHandler(e) {
       if (e.key === 'Escape') { close(); document.removeEventListener('keydown', escHandler); }
