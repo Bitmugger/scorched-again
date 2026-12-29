@@ -533,23 +533,29 @@ body {
 
 #wind-readout {
   display: flex;
-  flex-direction: column;  /* arrow stacked above speed (#474) */
-  align-items: center;
-  gap: 0;
+  flex-direction: row;   /* arrow beside speed (#484) */
+  align-items: flex-start;
+  gap: 4px;
 }
 
 #wind-arrow {
   font-family: 'Segoe UI Symbol', 'Apple Symbols', Arial, sans-serif;
-  font-size: 2em;        /* matches wind-kmh — no more size mismatch */
+  font-size: 2em;
   color: var(--accent);
   line-height: 1;
 }
 
 #wind-kmh {
-  font-size: 2em;
+  display: flex;
+  flex-direction: column;
+}
+
+.wind-speed {
+  font-size: 2em;        /* Big Font */
   font-weight: bold;
   color: var(--accent);
   letter-spacing: 0.03em;
+  line-height: 1;
 }
 
 #aim-controls input[type="range"] {
