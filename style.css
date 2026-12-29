@@ -1839,7 +1839,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 
 #advanced-footer {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
   padding-top: 12px;
   border-top: 1px solid var(--ui-border);
   margin-top: 4px;
