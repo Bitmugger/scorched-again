@@ -385,11 +385,6 @@ body {
   margin-left: 12px; /* #506: more space between internal separator and health column */
   margin-right: 12px; /* #510: match right-side spacing to left */
 }
-/* #510: empty banner spans collapse out of flex flow so their gap doesn't add right-side whitespace */
-#player-cash:empty,
-#player-lives:empty,
-#player-score:empty,
-#turn-cycle-display:empty { display: none; }
 #player-health {
   font-size: 2em;
   font-weight: bold;
