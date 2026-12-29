@@ -3311,13 +3311,14 @@ import {
     ];
     const LABEL_CSS = 'color:#aaa;font-size:12px;margin-bottom:10px;text-transform:uppercase;letter-spacing:.06em;';
 
-    function _spriteRow(cvsMaker, titleText) {
+    function _spriteRow(cvsMaker, titleText, extraEl) {
       const section = document.createElement('div');
       section.style.marginBottom = '0';
       const title = document.createElement('div');
       title.style.cssText = LABEL_CSS;
       title.textContent = titleText;
       section.appendChild(title);
+      if (extraEl) section.appendChild(extraEl);
       const row = document.createElement('div');
       row.className = 'dev-review-sprite-row';
       PREVIEW_SCALES.forEach(({ label, s }) => {
@@ -3414,16 +3415,32 @@ import {
         if (sp.isJet)        attrs.push('jet');
         if (sp.propellerAt)  attrs.push(`prop at (${sp.propellerAt.x},${sp.propellerAt.y})`);
         if (sp.bannerAt)     attrs.push(`banner at (${sp.bannerAt.x},${sp.bannerAt.y})`);
+        // Speed range line (#528)
+        let speedEl = null;
+        if (sp.speedMin != null && sp.speedMax != null) {
+          speedEl = document.createElement('div');
+          speedEl.style.cssText = 'font-size:0.85em;color:rgba(255,255,255,0.55);margin-top:2px;';
+          speedEl.textContent = `Speed: ${sp.speedMin} – ${sp.speedMax} px/frame`;
+        }
         _spriteRow(
           (cvs, s) => renderPlaneSpriteToCanvas(cvs, id, s, 1),
-          `${id}  —  ${sp.name}  (${sp.w}×${sp.h}px${attrs.length ? '  |  ' + attrs.join('  ·  ') : ''})`
+          `${id}  —  ${sp.name}  (${sp.w}×${sp.h}px${attrs.length ? '  |  ' + attrs.join('  ·  ') : ''})`,
+          speedEl
         );
       });
     } else if (tab === 'aliens') {
       Object.entries(ALIEN_SPRITES).forEach(([id, sp]) => {
+        // Speed range line (#528)
+        let speedEl = null;
+        if (sp.speedMin != null && sp.speedMax != null) {
+          speedEl = document.createElement('div');
+          speedEl.style.cssText = 'font-size:0.85em;color:rgba(255,255,255,0.55);margin-top:2px;';
+          speedEl.textContent = `Speed: ${sp.speedMin} – ${sp.speedMax} px/frame`;
+        }
         _spriteRow(
           (cvs, s) => renderAlienSpriteToCanvas(cvs, id, s),
-          `${id}  —  ${sp.name}  (${sp.w}×${sp.h}px, beam at (${sp.beamAt.x},${sp.beamAt.y}))`
+          `${id}  —  ${sp.name}  (${sp.w}×${sp.h}px, beam at (${sp.beamAt.x},${sp.beamAt.y}))`,
+          speedEl
         );
       });
     }
