@@ -688,17 +688,30 @@
     </div>
   </div>
 
-  <!-- Weapon info panel (floats over help / shop) -->
+  <!-- Weapon info panel (floats over help / shop) (#509: tabs + taller canvas) -->
   <div id="weapon-info-panel" class="hidden">
     <div id="weapon-info-inner">
       <div id="weapon-info-header">
         <span id="weapon-info-name"></span>
         <button id="weapon-info-close">✕</button>
       </div>
-      <div id="weapon-info-stats"></div>
-      <p id="weapon-info-desc"></p>
-      <ul id="weapon-info-tips"></ul>
-      <canvas id="weapon-demo-canvas" width="460" height="180"></canvas>
+      <canvas id="weapon-demo-canvas" width="460" height="260"></canvas>
+      <div id="weapon-info-tabs">
+        <button class="wi-tab active" data-tab="description">Description</button>
+        <button class="wi-tab" data-tab="stats">Stats</button>
+        <button class="wi-tab" data-tab="tips">Tips</button>
+      </div>
+      <div id="weapon-info-body">
+        <div id="wi-tab-description" class="wi-tab-panel">
+          <p id="weapon-info-desc"></p>
+        </div>
+        <div id="wi-tab-stats" class="wi-tab-panel hidden">
+          <div id="weapon-info-stats"></div>
+        </div>
+        <div id="wi-tab-tips" class="wi-tab-panel hidden">
+          <ul id="weapon-info-tips"></ul>
+        </div>
+      </div>
     </div>
   </div>
 

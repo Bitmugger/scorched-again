@@ -387,6 +387,27 @@ function doLoadGame(save) {
 // ── Weapon info panel ─────────────────────────────────────────────────────
 let _infoActiveId = null;
 
+// Activate a tab in the weapon info panel (#509)
+function _wiSetTab(tabName) {
+  document.querySelectorAll('.wi-tab').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.tab === tabName);
+  });
+  document.querySelectorAll('.wi-tab-panel').forEach(panel => {
+    panel.classList.toggle('hidden', panel.id !== 'wi-tab-' + tabName);
+  });
+}
+
+// Wire tab buttons once on first use (idempotent via dataset flag)
+function _wiInitTabs() {
+  const container = document.getElementById('weapon-info-tabs');
+  if (!container || container.dataset.tabsWired) return;
+  container.dataset.tabsWired = '1';
+  container.addEventListener('click', e => {
+    const btn = e.target.closest('.wi-tab');
+    if (btn) _wiSetTab(btn.dataset.tab);
+  });
+}
+
 export function showWeaponInfo(weaponId) {
   const panel   = document.getElementById('weapon-info-panel');
   const nameEl  = document.getElementById('weapon-info-name');
@@ -426,6 +447,10 @@ export function showWeaponInfo(weaponId) {
   } else {
     canvas.style.display = 'none';
   }
+
+  // Wire tabs and default to Description (#509)
+  _wiInitTabs();
+  _wiSetTab('description');
 
   // Highlight selected row in help table
   document.querySelectorAll('.help-weapon-row').forEach(r =>
