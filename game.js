@@ -3874,7 +3874,7 @@ import {
     { id: 'stormy', label: 'Stormy Sky' },
   ];
 
-  function _drawColourPreview(canvas, bgId, hexColour, starPositions = null) {
+  function _drawColourPreview(canvas, bgId, hexColour, starPositions = null, showNatural = false) {
     const W = canvas.width, H = canvas.height;
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, W, H);
@@ -3924,7 +3924,8 @@ import {
 
     // Tank — draw at horizontal centre, sitting on ground
     // Apply OKLab contrast adjustment so tank is always legible against the sky
-    const renderColour = computeTankRenderColour(hexColour, bgId);
+    // In dev mode, showNatural bypasses the adjustment to show the raw colour
+    const displayColour = showNatural ? hexColour : computeTankRenderColour(hexColour, bgId);
     const sprite = TANK_SPRITES.tank1;
     const s = Math.min(2.5, W / 100);
     const tx = Math.round(W / 2);
@@ -3933,13 +3934,13 @@ import {
     const ox = tx - (sprite.w / 2) * s;
     const oy = ty - sprite.h * s;
     for (const [col, row, rw, rh, ck] of sprite.rects) {
-      ctx.fillStyle = ck === 'K' ? '#444444' : renderColour;
+      ctx.fillStyle = ck === 'K' ? '#444444' : displayColour;
       ctx.fillRect(ox + col * s, oy + row * s, rw * s, rh * s);
     }
     // Barrel pointing straight up
     const pivotX = ox + (sprite.pivotCol + 0.5) * s;
     const pivotY = oy + (sprite.pivotRow + 0.5) * s;
-    ctx.fillStyle = renderColour;
+    ctx.fillStyle = displayColour;
     ctx.save();
     ctx.translate(pivotX, pivotY);
     ctx.beginPath();
@@ -3956,6 +3957,7 @@ import {
   function openColourPicker({ teamName, currentHex, usedHexes, onChoose }) {
     let selectedHex = currentHex;
     let bgIdx = 0;
+    let showNatural = false;
 
     // Random star positions for Night Sky preview — stable per session, not per repaint
     const cpStarPositions = Array.from({ length: 60 }, () => ({
@@ -3981,6 +3983,7 @@ import {
         <div class="cp-left">
           <div class="cp-preview-wrap">
             <canvas id="cp-preview" width="300" height="170"></canvas>
+            ${G.devMode ? '<div id="cp-dev-toggle-label" class="cp-dev-label">Adjusted</div>' : ''}
             <div class="cp-bg-controls">
               <button class="cp-bg-btn" id="cp-bg-prev">\u25c4</button>
               <span class="cp-bg-label" id="cp-bg-label">${CP_BACKGROUNDS[0].label}</span>
@@ -4022,22 +4025,56 @@ import {
         item.classList.add('cp-swatch-selected');
         dialog.querySelector('#cp-selected-swatch').style.background = hex;
         dialog.querySelector('#cp-selected-name').textContent = name;
-        _drawColourPreview(dialog.querySelector('#cp-preview'), CP_BACKGROUNDS[bgIdx].id, hex, cpStarPositions);
+        _drawColourPreview(dialog.querySelector('#cp-preview'), CP_BACKGROUNDS[bgIdx].id, hex, cpStarPositions, G.devMode ? showNatural : false);
       });
       grid.appendChild(item);
     });
 
     // Draw initial preview
-    _drawColourPreview(dialog.querySelector('#cp-preview'), CP_BACKGROUNDS[bgIdx].id, selectedHex, cpStarPositions);
+    _drawColourPreview(dialog.querySelector('#cp-preview'), CP_BACKGROUNDS[bgIdx].id, selectedHex, cpStarPositions, G.devMode ? showNatural : false);
 
     // Background controls
     function updateBg(dir) {
       bgIdx = (bgIdx + dir + CP_BACKGROUNDS.length) % CP_BACKGROUNDS.length;
       dialog.querySelector('#cp-bg-label').textContent = CP_BACKGROUNDS[bgIdx].label;
-      _drawColourPreview(dialog.querySelector('#cp-preview'), CP_BACKGROUNDS[bgIdx].id, selectedHex, cpStarPositions);
+      _drawColourPreview(dialog.querySelector('#cp-preview'), CP_BACKGROUNDS[bgIdx].id, selectedHex, cpStarPositions, G.devMode ? showNatural : false);
     }
     dialog.querySelector('#cp-bg-prev').addEventListener('click', () => updateBg(-1));
     dialog.querySelector('#cp-bg-next').addEventListener('click', () => updateBg(1));
+
+    // Dev-mode enhancements — toggle natural/adjusted + hover contrast ratios (#454)
+    if (G.devMode) {
+      const canvas = dialog.querySelector('#cp-preview');
+
+      // Click to toggle between Natural and Adjusted rendering
+      canvas.addEventListener('click', () => {
+        showNatural = !showNatural;
+        document.getElementById('cp-dev-toggle-label').textContent = showNatural ? 'Natural' : 'Adjusted';
+        _drawColourPreview(canvas, CP_BACKGROUNDS[bgIdx].id, selectedHex, cpStarPositions, showNatural);
+      });
+      canvas.style.cursor = 'pointer';
+
+      // Hover to show contrast ratios
+      const contrastTip = document.createElement('div');
+      contrastTip.className = 'cp-dev-contrast-tip hidden';
+      dialog.querySelector('.cp-preview-wrap').appendChild(contrastTip);
+
+      canvas.addEventListener('mouseenter', () => {
+        const bgId          = CP_BACKGROUNDS[bgIdx].id;
+        const skyHex        = skyColourAt(bgId, 0.75);
+        const naturalContrast  = _wcagContrast(selectedHex, skyHex).toFixed(2);
+        const adjustedHex      = computeTankRenderColour(selectedHex, bgId, 0.75);
+        const adjustedContrast = _wcagContrast(adjustedHex, skyHex).toFixed(2);
+        const wasAdjusted      = adjustedHex !== selectedHex;
+        contrastTip.innerHTML  = wasAdjusted
+          ? `Contrast: ${adjustedContrast} : 1 (adjusted)<br>Natural: ${naturalContrast} : 1`
+          : `Contrast: ${naturalContrast} : 1 (natural \u2014 no adjustment needed)`;
+        contrastTip.classList.remove('hidden');
+      });
+      canvas.addEventListener('mouseleave', () => {
+        contrastTip.classList.add('hidden');
+      });
+    }
 
     // Close / cancel
     function close() { overlay.remove(); }
