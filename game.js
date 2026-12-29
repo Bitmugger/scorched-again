@@ -3238,6 +3238,92 @@ import {
         G.dev_randomHealth = e.target.checked;
       });
     })();
+
+    // ── Sound Effects browser — Audio tab (#527) ─────────────────────────────
+    // Injected dynamically into the Audio tab — only present when G.devMode is true.
+    (function initSoundBrowser() {
+      // Sound catalogue: id → description
+      const SFX_CATALOGUE = [
+        { id: 'fire',        desc: 'Cannon crack — played when a tank fires' },
+        { id: 'explosion',   desc: 'Standard explosion — scales with weapon blast radius' },
+        { id: 'explosion-sm',desc: 'Small explosion — mines and small warheads' },
+        { id: 'ricochet',    desc: 'Metallic twang — projectile bounces off a surface' },
+        { id: 'dirt',        desc: 'Muffled earth thud — terrain impact (non-explosive)' },
+        { id: 'sweep',       desc: 'Rising whoosh — played when teleporter activates' },
+        { id: 'ui-click',    desc: 'Soft click — menu and dialog button presses' },
+        { id: 'balloon',     desc: 'Pop + air hiss — balloon or aircraft shot down' },
+        { id: 'buy',         desc: 'Rising tone — weapon purchased in Armoury' },
+        { id: 'tick',        desc: 'Minimal click — angle/power slider movement' },
+        { id: 'boing',       desc: 'Springy bounce — projectile bounces off a wall (shot wrap)' },
+        { id: 'dud',         desc: 'Soft metallic thunk — dud round that failed to explode' },
+        { id: 'mirv-split',  desc: 'Sharp pop — MIRV warhead breaks into sub-warheads' },
+        { id: 'pour',        desc: 'Liquid gurgle — Dirty Dan terrain deposit' },
+        { id: 'crackle',     desc: 'Fire crackling — napalm burning on terrain' },
+        { id: 'digger',      desc: 'Deep underground explosion — Gopher Hole burrowing' },
+        { id: 'gopher',      desc: 'Rapid scratching — Gopher chewing through dirt' },
+        { id: 'shield-up',   desc: 'Rising hum — shield activated (pitch varies by shield type)' },
+        { id: 'nuke-sm',     desc: 'Small nuclear boom — tactical nuke variant' },
+        { id: 'nuke',        desc: 'Standard nuclear boom' },
+        { id: 'nuke-xl',     desc: 'Massive nuclear boom — largest nuke variant' },
+        { id: 'whump-whump', desc: 'Two low thumps — repair kit used on a full-health tank' },
+        { id: 'plane-motor', desc: 'Continuous tone — managed by motor start/stop; not previewable', continuous: true },
+      ];
+
+      const audioFields = document.getElementById('adv-audio-fields');
+      if (!audioFields) return;
+
+      // Section divider
+      const hr = document.createElement('hr');
+      hr.className = 'adv-section-hr';
+      audioFields.appendChild(hr);
+
+      const label = document.createElement('div');
+      label.className = 'adv-sfx-section-label';
+      label.textContent = 'Sound Effects (Dev)';
+      audioFields.appendChild(label);
+
+      const list = document.createElement('div');
+      list.className = 'adv-sfx-list';
+
+      SFX_CATALOGUE.forEach(({ id, desc, continuous }) => {
+        const row = document.createElement('div');
+        row.className = 'adv-sfx-row';
+
+        const idSpan = document.createElement('span');
+        idSpan.className = 'adv-sfx-id';
+        idSpan.textContent = id;
+
+        const descSpan = document.createElement('span');
+        descSpan.className = 'adv-sfx-desc';
+        descSpan.textContent = desc;
+
+        const btn = document.createElement('button');
+        btn.className = 'adv-sfx-play-btn';
+
+        if (continuous) {
+          btn.textContent = '—';
+          btn.disabled = true;
+          btn.title = 'Continuous tone — not previewable';
+        } else {
+          btn.textContent = '▶';
+          btn.addEventListener('click', () => {
+            // shield-up expects a scale/id argument for pitch variation — pass a fixed dummy
+            if (id === 'shield-up') {
+              playSound(id, 'dev-preview');
+            } else {
+              playSound(id);
+            }
+          });
+        }
+
+        row.appendChild(idSpan);
+        row.appendChild(descSpan);
+        row.appendChild(btn);
+        list.appendChild(row);
+      });
+
+      audioFields.appendChild(list);
+    })();
   }
 
   // ── Review Images — single tabbed dialog (#388) ──────────────────────────

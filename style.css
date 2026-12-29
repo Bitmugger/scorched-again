@@ -3467,6 +3467,58 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   background: rgba(224,80,80,0.18);
 }
 
+/* ── Sound browser — dev-mode only, Audio tab (#527) ── */
+.adv-sfx-section-label {
+  font-size: 0.75em;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(255,255,255,0.45);
+  margin: 12px 0 4px;
+  flex-basis: 100%;
+}
+.adv-sfx-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+}
+.adv-sfx-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 3px 2px;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+}
+.adv-sfx-row:last-child {
+  border-bottom: none;
+}
+.adv-sfx-id {
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 0.75em;
+  color: rgba(255,255,255,0.65);
+  min-width: 110px;
+  flex-shrink: 0;
+}
+.adv-sfx-desc {
+  font-size: 1.0em;
+  color: rgba(255,255,255,0.85);
+  flex: 1;
+}
+.adv-sfx-play-btn {
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.22);
+  border-radius: 4px;
+  color: #fff;
+  cursor: pointer;
+  font-size: 0.85em;
+  padding: 2px 8px;
+  flex-shrink: 0;
+  transition: background 0.15s;
+}
+.adv-sfx-play-btn:hover {
+  background: rgba(255,255,255,0.18);
+}
+
 /* ── Narrow-screen HUD adjustments (≤1366px) ── */
 @media (max-width: 1366px) {
   /* #513: hide tank name and motto — the internal separator goes with them */
