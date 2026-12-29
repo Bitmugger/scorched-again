@@ -3152,7 +3152,7 @@ import {
       { label: '0.75×', s: 0.75 },
       { label: '1×',    s: 1.0  },
       { label: '1.5×',  s: 1.5  },
-      { label: '3×',    s: 3.0  },
+      { label: '2×',    s: 2.0  },
     ];
     const SPRITE_LABEL_CSS = 'color:#aaa;font-size:12px;margin-bottom:10px;text-transform:uppercase;letter-spacing:.06em;';
 
@@ -3212,7 +3212,7 @@ import {
       { label: '0.75×', s: 0.75 },
       { label: '1×',    s: 1.0  },
       { label: '1.5×',  s: 1.5  },
-      { label: '3×',    s: 3.0  },
+      { label: '2×',    s: 2.0  },
     ];
     const LABEL_CSS = 'color:#aaa;font-size:12px;margin-bottom:10px;text-transform:uppercase;letter-spacing:.06em;';
 
