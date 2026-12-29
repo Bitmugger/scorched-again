@@ -930,14 +930,6 @@ function drawWindsock() {
   const st  = Math.min(9, Math.floor(kmh / 10));
   const t   = st / 9;
 
-  // #438: Wind intensity gradient band — green (calm) → amber → red (hurricane)
-  const bgGrad = wc.createLinearGradient(0, 0, W, 0);
-  bgGrad.addColorStop(0,   'rgba(40,180,60,0.18)');
-  bgGrad.addColorStop(0.4, 'rgba(220,180,0,0.18)');
-  bgGrad.addColorStop(1,   'rgba(200,40,20,0.18)');
-  wc.fillStyle = bgGrad;
-  wc.fillRect(0, 0, W, H);
-
   const px   = W / 2;
   const topY = H * 0.12;
   const botY = H * 0.95;
@@ -971,14 +963,14 @@ function drawWindsock() {
   const ax   = px, ay = topY;
 
   // Animated wobble: tail oscillates perpendicular to sock axis (#437)
-  // Below 5 km/h: completely stationary; 5–90+ km/h: cycle 3000ms → 300ms
+  // Below 5 km/h: completely stationary; 5–90+ km/h: cycle 1500ms → 150ms
   const wobbleAmp = H * 0.28 * t;                           // zero at calm, 28% canvas height at gale
   let wobble;
   if (kmh < 5) {
     wobble = 0;                                              // truly stationary — no Math.sin, no phase ticking
   } else {
     const tSpeed     = Math.min(1, (kmh - 5) / 85);         // 0 at 5 km/h, 1 at 90 km/h
-    const wobbleFreq = 3000 - tSpeed * 2700;                 // 3000ms slow → 300ms fast
+    const wobbleFreq = 1500 - tSpeed * 1350;                 // 1500ms slow → 150ms fast
     wobble = Math.sin(Date.now() / wobbleFreq) * wobbleAmp;
   }
 
