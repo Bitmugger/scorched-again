@@ -20,6 +20,7 @@ import {
   startRound, startGameLoop, randomInitialWind, updateWindDisplay,
   checkMineProximity, updateAimDisplay, updatePowerCap, playSound,
   pauseGame, resumeGame, applyFallDamage, openColourPicker,
+  computeTankRenderColour,
 } from './game.js';
 
 // ── Surrender logic ───────────────────────────────────────────────────────
@@ -128,8 +129,10 @@ function openSettingsPanel() {
         usedHexes,
         onChoose: hex => {
           G.players[i].colour = hex;
+          G.players[i].tankRenderColour = computeTankRenderColour(hex, G.bgType);
           swatchBtn.style.background = hex;
           label.style.color = hex;
+          redraw();
         }
       });
     });

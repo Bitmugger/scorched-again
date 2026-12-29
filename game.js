@@ -6234,4 +6234,5 @@ export {
   resumeGame,
   skipTurn,
   openColourPicker,
+  computeTankRenderColour,
 };
