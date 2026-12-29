@@ -2600,6 +2600,65 @@ import {
             </table>
           </section>
 
+          <section class="sg-section">
+            <h4 class="sg-heading">Vertical Tab Layouts</h4>
+            <p class="sg-note">Click tabs to test feel. Candidate styles for the Help system redesign.</p>
+            <div class="sg-vtab-row">
+
+              <div class="sg-vtab-demo">
+                <div class="sg-vtab-label">Style A — Pill / Filled</div>
+                <div class="sg-vtab-shell">
+                  <div class="sg-vtabs sg-vtabs-pill" data-style="pill">
+                    <button class="sg-vt sg-vt-pill active" data-tab="p1">Overview</button>
+                    <button class="sg-vt sg-vt-pill" data-tab="p2">Weapons</button>
+                    <button class="sg-vt sg-vt-pill" data-tab="p3">Equipment</button>
+                    <button class="sg-vt sg-vt-pill" data-tab="p4">Environments</button>
+                    <button class="sg-vt sg-vt-pill" data-tab="p5">Economy</button>
+                    <button class="sg-vt sg-vt-pill" data-tab="p6">Tips</button>
+                  </div>
+                  <div class="sg-vtab-content">
+                    <span class="sg-vtab-active-label" id="sg-pill-active">Overview</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sg-vtab-demo">
+                <div class="sg-vtab-label">Style B — Bordered / Outline</div>
+                <div class="sg-vtab-shell">
+                  <div class="sg-vtabs sg-vtabs-border" data-style="border">
+                    <button class="sg-vt sg-vt-border active" data-tab="b1">Overview</button>
+                    <button class="sg-vt sg-vt-border" data-tab="b2">Weapons</button>
+                    <button class="sg-vt sg-vt-border" data-tab="b3">Equipment</button>
+                    <button class="sg-vt sg-vt-border" data-tab="b4">Environments</button>
+                    <button class="sg-vt sg-vt-border" data-tab="b5">Economy</button>
+                    <button class="sg-vt sg-vt-border" data-tab="b6">Tips</button>
+                  </div>
+                  <div class="sg-vtab-content">
+                    <span class="sg-vtab-active-label" id="sg-border-active">Overview</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sg-vtab-demo">
+                <div class="sg-vtab-label">Style C — Minimal / Underline</div>
+                <div class="sg-vtab-shell">
+                  <div class="sg-vtabs sg-vtabs-line" data-style="line">
+                    <button class="sg-vt sg-vt-line active" data-tab="l1">Overview</button>
+                    <button class="sg-vt sg-vt-line" data-tab="l2">Weapons</button>
+                    <button class="sg-vt sg-vt-line" data-tab="l3">Equipment</button>
+                    <button class="sg-vt sg-vt-line" data-tab="l4">Environments</button>
+                    <button class="sg-vt sg-vt-line" data-tab="l5">Economy</button>
+                    <button class="sg-vt sg-vt-line" data-tab="l6">Tips</button>
+                  </div>
+                  <div class="sg-vtab-content">
+                    <span class="sg-vtab-active-label" id="sg-line-active">Overview</span>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </section>
+
         </div>
         <div class="dev-dialog-footer">
           <button class="dev-menu-btn" id="dev-style-guide-close-btn">Close</button>
@@ -2609,6 +2668,19 @@ import {
 
       btn.addEventListener('click', () => _devModalOpen(dialog));
       dialog.querySelector('#dev-style-guide-close-btn').addEventListener('click', () => _devModalClose(dialog));
+
+      // Vertical tab interactivity
+      ['pill', 'border', 'line'].forEach(style => {
+        const group = dialog.querySelector(`.sg-vtabs-${style}`);
+        const activeLabel = dialog.querySelector(`#sg-${style}-active`);
+        group.querySelectorAll('.sg-vt').forEach(tab => {
+          tab.addEventListener('click', () => {
+            group.querySelectorAll('.sg-vt').forEach(t => t.classList.remove('active'));
+            tab.classList.add('active');
+            activeLabel.textContent = tab.textContent;
+          });
+        });
+      });
     })();
 
     // ── Dialog Size Preview (#435) ───────────────────────────────────────────
