@@ -3760,13 +3760,7 @@ import {
     return (TEAM_COLOURS.find(c => !usedHexes.includes(c.hex)) ?? TEAM_COLOURS[0]).hex;
   }
 
-  // ── OKLab contrast adjustment for tank sprites (#440) ─────────────────────
-  // Sky midpoint colours by background type (approximate RGB at battlefield centre).
-  const SKY_MIDPOINT_HEX = {
-    'stars':  '#0a0a1a',
-    'stormy': '#1a1a2a',
-    'sunny':  '#4a90d9',
-  };
+  // ── OKLab contrast adjustment for tank sprites (#440, #469) ──────────────
 
   function _wcagContrast(hex1, hex2) {
     const lum = hex => {
@@ -3813,13 +3807,44 @@ import {
   }
 
   /**
-   * Checks WCAG contrast between hexColour and the sky midpoint for backgroundId.
+   * Returns the approximate sky hex colour at a given canvas Y fraction (0=top, 1=bottom).
+   * Uses the same gradient stops as the renderer's sky backgrounds (#469).
+   */
+  function skyColourAt(backgroundId, yFrac) {
+    // Clamp yFrac to sky region (0–0.82 since ground starts at ~82%)
+    const t = Math.max(0, Math.min(1, yFrac / 0.82));
+    function lerp(c1, c2, f) {
+      const r1 = (c1 >> 16) & 255, g1 = (c1 >> 8) & 255, b1 = c1 & 255;
+      const r2 = (c2 >> 16) & 255, g2 = (c2 >> 8) & 255, b2 = c2 & 255;
+      return '#' + [
+        Math.round(r1 + (r2 - r1) * f),
+        Math.round(g1 + (g2 - g1) * f),
+        Math.round(b1 + (b2 - b1) * f),
+      ].map(v => v.toString(16).padStart(2, '0')).join('');
+    }
+    if (backgroundId === 'stars') {
+      // gradient: #0a0a1a → #1a1a3a (top → bottom)
+      return lerp(0x0a0a1a, 0x1a1a3a, t);
+    } else if (backgroundId === 'stormy') {
+      // gradient: #2a3540 → #3a4550 (top → mid) → #4a5560 (mid → bottom)
+      if (t < 0.5) return lerp(0x2a3540, 0x3a4550, t / 0.5);
+      return lerp(0x3a4550, 0x4a5560, (t - 0.5) / 0.5);
+    } else {
+      // sunny: #1a4a90 → #3a7ac0 (top → mid) → #70b0e0 (mid → bottom)
+      if (t < 0.5) return lerp(0x1a4a90, 0x3a7ac0, t / 0.5);
+      return lerp(0x3a7ac0, 0x70b0e0, (t - 0.5) / 0.5);
+    }
+  }
+
+  /**
+   * Checks WCAG contrast between hexColour and the sky at the given Y fraction for backgroundId.
    * If contrast < 2.5, adjusts OKLab L channel (binary search, tries lighter and
    * darker, picks direction with smaller delta) until contrast reaches 2.5.
    * Returns the adjusted hex, or the original if already sufficient.
+   * yFrac = tank.y / canvas.height (0=top, 1=bottom); defaults to 0.75 (lower sky fallback).
    */
-  function computeTankRenderColour(hexColour, backgroundId) {
-    const skyHex = SKY_MIDPOINT_HEX[backgroundId] ?? SKY_MIDPOINT_HEX['stars'];
+  function computeTankRenderColour(hexColour, backgroundId, yFrac = 0.75) {
+    const skyHex = skyColourAt(backgroundId, yFrac);
     if (_wcagContrast(hexColour, skyHex) >= 2.5) return hexColour;
 
     const [origL, a, b] = _hexToOklab(hexColour);
@@ -4329,10 +4354,11 @@ import {
       p.tankSpriteId = spriteIds[Math.floor(Math.random() * spriteIds.length)];
     });
 
-    // Compute OKLab-adjusted render colour per player for the resolved sky (#440).
+    // Compute OKLab-adjusted render colour per player for the resolved sky (#440, #469).
     // generateBackground() has already set G.bgType at this point.
+    // Tanks are not yet placed, so use the conservative lower-sky fallback yFrac = 0.75.
     G.players.forEach(p => {
-      p.tankRenderColour = computeTankRenderColour(p.colour, G.bgType);
+      p.tankRenderColour = computeTankRenderColour(p.colour, G.bgType, 0.75);
     });
 
     G.round = 1;
@@ -4699,6 +4725,13 @@ import {
     G.terrain_charred = new Uint8Array(G.canvas.width);
     G.diedThisTurn = [];
     placeRanks();
+
+    // Recompute render colours with the actual tank Y positions now that tanks are placed (#469).
+    G.players.forEach(p => {
+      const tank = p.tankRoster.find(t => t.alive);
+      const yFrac = tank ? tank.y / (G.canvas?.height || 600) : 0.75;
+      p.tankRenderColour = computeTankRenderColour(p.colour, G.bgType, yFrac);
+    });
 
     redraw();
 
