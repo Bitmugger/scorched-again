@@ -938,9 +938,16 @@ function drawWindsock() {
   const grassH = H * 0.30;
   const botY   = H - grassH / 2; // pole base at vertical centre of grass
 
-  // Pole
-  wc.strokeStyle = '#999';
-  wc.lineWidth = 3; // #438: thicker pole for visibility
+  // Pole — dark outline pass first, then bright pole on top for contrast against grass
+  wc.lineCap = 'round';
+  wc.strokeStyle = 'rgba(0,0,0,0.65)';
+  wc.lineWidth = 6;
+  wc.beginPath();
+  wc.moveTo(px, botY);
+  wc.lineTo(px, topY);
+  wc.stroke();
+  wc.strokeStyle = '#e8e0c8';  // warm off-white — readable on both grass and dark HUD
+  wc.lineWidth = 3;
   wc.beginPath();
   wc.moveTo(px, botY);
   wc.lineTo(px, topY);

@@ -2954,10 +2954,8 @@ import {
       const sizesSel = document.getElementById('dev-dialog-size-select');
 
       showBtn.addEventListener('click', () => {
-        const val = sizesSel.value;                   // e.g. "580x480"
-        const [w, h] = val.split('x').map(Number);
-        const label  = sizesSel.options[sizesSel.selectedIndex].text;
-        openDialogSizePreview(w, h, label);
+        const idx = sizesSel.selectedIndex;
+        openDialogSizePreview(idx);
       });
     })();
 
@@ -3168,13 +3166,13 @@ import {
           <div class="adv-dev-row">
             <label class="adv-dev-label" for="adv-dev-taper-width">Taper Width</label>
             <input type="range" id="adv-dev-taper-width" class="adv-dev-slider" min="0" max="40" step="1" value="${G.dev_taperWidth}">
-            <span class="adv-dev-readout" id="adv-dev-taper-width-val">${G.dev_taperWidth}</span>
+            <span class="adv-dev-readout" id="adv-dev-taper-width-val">${G.dev_taperWidth} px</span>
           </div>
 
           <div class="adv-dev-row">
             <label class="adv-dev-label" for="adv-dev-pad-half-width">Pad Half-Width</label>
             <input type="range" id="adv-dev-pad-half-width" class="adv-dev-slider" min="4" max="60" step="1" value="${G.dev_padHalfWidth}">
-            <span class="adv-dev-readout" id="adv-dev-pad-half-width-val">${G.dev_padHalfWidth}</span>
+            <span class="adv-dev-readout" id="adv-dev-pad-half-width-val">${G.dev_padHalfWidth} px</span>
           </div>
 
           <hr class="adv-section-hr">
@@ -3183,7 +3181,7 @@ import {
           <div class="adv-dev-row">
             <label class="adv-dev-label" for="adv-dev-apoc-strikes">Apocalypse Strikes</label>
             <input type="range" id="adv-dev-apoc-strikes" class="adv-dev-slider" min="1" max="50" step="1" value="${G.dev_apocStrikes}">
-            <span class="adv-dev-readout" id="adv-dev-apoc-strikes-val">${G.dev_apocStrikes}</span>
+            <span class="adv-dev-readout" id="adv-dev-apoc-strikes-val">${G.dev_apocStrikes} bombs</span>
           </div>
 
           <div class="adv-dev-row">
@@ -3197,7 +3195,7 @@ import {
           <div class="adv-dev-row">
             <label class="adv-dev-label" for="adv-dev-chute-terminal">Parachute Fall Speed</label>
             <input type="range" id="adv-dev-chute-terminal" class="adv-dev-slider" min="0.5" max="10" step="0.1" value="${G.dev_chuteTerminalV}">
-            <span class="adv-dev-readout" id="adv-dev-chute-terminal-val">${G.dev_chuteTerminalV}</span>
+            <span class="adv-dev-readout" id="adv-dev-chute-terminal-val">${G.dev_chuteTerminalV.toFixed(1)} px/fr</span>
           </div>
         </div>
       `;
@@ -3212,24 +3210,24 @@ import {
       });
 
       // Live slider readout updates + write-through to G.*
-      function wireSlider(sliderId, readoutId, key) {
+      function wireSlider(sliderId, readoutId, key, unit = '') {
         const slider  = document.getElementById(sliderId);
         const readout = document.getElementById(readoutId);
         slider.addEventListener('input', () => {
           const v = parseInt(slider.value, 10);
-          readout.textContent = v;
+          readout.textContent = unit ? `${v} ${unit}` : v;
           G[key] = v;
         });
       }
-      wireSlider('adv-dev-taper-width',    'adv-dev-taper-width-val',    'dev_taperWidth');
-      wireSlider('adv-dev-pad-half-width', 'adv-dev-pad-half-width-val', 'dev_padHalfWidth');
-      wireSlider('adv-dev-apoc-strikes',   'adv-dev-apoc-strikes-val',   'dev_apocStrikes');
+      wireSlider('adv-dev-taper-width',    'adv-dev-taper-width-val',    'dev_taperWidth',   'px');
+      wireSlider('adv-dev-pad-half-width', 'adv-dev-pad-half-width-val', 'dev_padHalfWidth', 'px');
+      wireSlider('adv-dev-apoc-strikes',   'adv-dev-apoc-strikes-val',   'dev_apocStrikes',  'bombs');
       // Parachute fall speed uses float — wire manually (#525)
       const chuteSlider  = document.getElementById('adv-dev-chute-terminal');
       const chuteReadout = document.getElementById('adv-dev-chute-terminal-val');
       chuteSlider.addEventListener('input', () => {
         const v = parseFloat(chuteSlider.value);
-        chuteReadout.textContent = v.toFixed(1);
+        chuteReadout.textContent = `${v.toFixed(1)} px/fr`;
         G.dev_chuteTerminalV = v;
       });
 
@@ -3553,11 +3551,47 @@ import {
     whump(150);
   }
 
+  // All dialog sizes in order — mirrors the select options in the Dev menu.
+  const DIALOG_PREVIEW_SIZES = [
+    { w: 420,  h: 280, label: 'Small (420 × 280)' },
+    { w: 580,  h: 480, label: 'Medium (580 × 480)' },
+    { w: 800,  h: 620, label: 'Medium-Tall (800 × 620)' },
+    { w: 880,  h: 620, label: 'Large (880 × 620)' },
+    { w: 880,  h: 760, label: 'Large-Tall (880 × 760)' },
+    { w: 1080, h: 760, label: 'XL (1080 × 760)' },
+  ];
+
   // Opens a mock dialog at exact pixel dimensions for layout testing.
-  function openDialogSizePreview(w, h, label) {
+  function openDialogSizePreview(idx) {
+    const sizes  = DIALOG_PREVIEW_SIZES;
+    const { w, h, label } = sizes[idx];
+    const isSmall = (idx === 0);
+
+    // Sync the select dropdown to whichever size was navigated to
+    const sizesSel = document.getElementById('dev-dialog-size-select');
+    if (sizesSel) sizesSel.selectedIndex = idx;
+
     // Remove any existing preview overlay
     const existing = document.getElementById('dialog-preview-overlay');
     if (existing) existing.remove();
+
+    const footerLeft = isSmall
+      ? ``
+      : `<div class="footer-left"><button class="dp-btn" id="dp-help-btn">Haalp</button></div>`;
+
+    const footerRight = isSmall
+      ? `<div class="footer-right">
+           <button class="dp-btn" id="dp-prev-btn">&lt;&lt;</button>
+           <button class="dp-btn dp-btn-primary" id="dp-done-btn">Done</button>
+           <button class="dp-btn" id="dp-next-btn">&gt;&gt;</button>
+         </div>`
+      : `<div class="footer-right">
+           <button class="dp-btn" id="dp-cancel-btn">Cancel</button>
+           <button class="dp-btn" id="dp-apply-btn">Apply</button>
+           <button class="dp-btn" id="dp-prev-btn">&lt;&lt;</button>
+           <button class="dp-btn dp-btn-primary" id="dp-done-btn">Done</button>
+           <button class="dp-btn" id="dp-next-btn">&gt;&gt;</button>
+         </div>`;
 
     const overlay = document.createElement('div');
     overlay.id = 'dialog-preview-overlay';
@@ -3601,45 +3635,47 @@ import {
           </div>
         </div>
         <div id="dialog-preview-footer">
-          <div class="footer-left">
-            <button class="dp-btn" id="dp-help-btn">Haalp</button>
-          </div>
-          <div class="footer-right">
-            <button class="dp-btn" id="dp-cancel-btn">Cancel</button>
-            <button class="dp-btn" id="dp-apply-btn">Apply</button>
-            <button class="dp-btn dp-btn-primary" id="dp-done-btn">Done</button>
-          </div>
+          ${footerLeft}
+          ${footerRight}
         </div>
       </div>
     `;
     document.body.appendChild(overlay);
 
-    // All footer buttons play Whump Whump; Done also closes the preview
-    ['dp-help-btn', 'dp-cancel-btn', 'dp-apply-btn', 'dp-done-btn'].forEach(id => {
-      document.getElementById(id).addEventListener('click', () => {
-        playWhumpWhump();
-        if (id === 'dp-done-btn') {
-          overlay.remove();
-          document.removeEventListener('keydown', onKey);
-        }
-      });
+    function close() {
+      overlay.remove();
+      document.removeEventListener('keydown', onKey);
+    }
+
+    // Navigation buttons — wrap around at both ends
+    document.getElementById('dp-prev-btn').addEventListener('click', () => {
+      playWhumpWhump();
+      openDialogSizePreview((idx - 1 + sizes.length) % sizes.length);
+    });
+    document.getElementById('dp-next-btn').addEventListener('click', () => {
+      playWhumpWhump();
+      openDialogSizePreview((idx + 1) % sizes.length);
+    });
+
+    // Done closes; Cancel/Apply/Haalp just play whump (non-Small only)
+    document.getElementById('dp-done-btn').addEventListener('click', () => {
+      playWhumpWhump();
+      close();
+    });
+    ['dp-help-btn', 'dp-cancel-btn', 'dp-apply-btn'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('click', () => playWhumpWhump());
     });
 
     // ESC closes the preview
     function onKey(e) {
-      if (e.key === 'Escape') {
-        overlay.remove();
-        document.removeEventListener('keydown', onKey);
-      }
+      if (e.key === 'Escape') close();
     }
     document.addEventListener('keydown', onKey);
 
     // Click outside the panel also closes
     overlay.addEventListener('click', e => {
-      if (e.target === overlay) {
-        overlay.remove();
-        document.removeEventListener('keydown', onKey);
-      }
+      if (e.target === overlay) close();
     });
   }
 
