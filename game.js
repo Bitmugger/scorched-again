@@ -3234,9 +3234,30 @@ import {
           <div class="adv-section-label">Drop Phase</div>
 
           <div class="adv-dev-row">
-            <label class="adv-dev-label" for="adv-dev-chute-terminal">Parachute Fall Speed</label>
+            <label class="adv-dev-label" for="adv-dev-chute-terminal">Opening drop speed</label>
             <input type="range" id="adv-dev-chute-terminal" class="adv-dev-slider" min="0.5" max="10" step="0.1" value="${G.dev_chuteTerminalV}">
             <span class="adv-dev-readout" id="adv-dev-chute-terminal-val">${G.dev_chuteTerminalV.toFixed(1)} px/fr</span>
+          </div>
+
+          <hr class="adv-section-hr">
+          <div class="adv-section-label">Parachutes</div>
+
+          <div class="adv-dev-row">
+            <label class="adv-dev-label" for="adv-dev-chute-std-v">Parachute fall speed</label>
+            <input type="range" id="adv-dev-chute-std-v" class="adv-dev-slider" min="0.5" max="10" step="0.1" value="${G.dev_chuteStdV}">
+            <span class="adv-dev-readout" id="adv-dev-chute-std-v-val">${G.dev_chuteStdV.toFixed(1)} px/fr</span>
+          </div>
+
+          <div class="adv-dev-row">
+            <label class="adv-dev-label" for="adv-dev-chute-deluxe-v">Mark 2 fall speed</label>
+            <input type="range" id="adv-dev-chute-deluxe-v" class="adv-dev-slider" min="0.5" max="10" step="0.1" value="${G.dev_chuteDeluxeV}">
+            <span class="adv-dev-readout" id="adv-dev-chute-deluxe-v-val">${G.dev_chuteDeluxeV.toFixed(1)} px/fr</span>
+          </div>
+
+          <div class="adv-dev-row">
+            <label class="adv-dev-label" for="adv-dev-chute-emerg-v">Emergency fall speed</label>
+            <input type="range" id="adv-dev-chute-emerg-v" class="adv-dev-slider" min="0.5" max="10" step="0.1" value="${G.dev_chuteEmergV}">
+            <span class="adv-dev-readout" id="adv-dev-chute-emerg-v-val">${G.dev_chuteEmergV.toFixed(1)} px/fr</span>
           </div>
         </div>
       `;
@@ -3263,7 +3284,7 @@ import {
       wireSlider('adv-dev-taper-width',    'adv-dev-taper-width-val',    'dev_taperWidth',   'px');
       wireSlider('adv-dev-pad-half-width', 'adv-dev-pad-half-width-val', 'dev_padHalfWidth', 'px');
       wireSlider('adv-dev-apoc-strikes',   'adv-dev-apoc-strikes-val',   'dev_apocStrikes',  'bombs');
-      // Parachute fall speed uses float — wire manually (#525)
+      // Opening drop speed uses float — wire manually (#525)
       const chuteSlider  = document.getElementById('adv-dev-chute-terminal');
       const chuteReadout = document.getElementById('adv-dev-chute-terminal-val');
       chuteSlider.addEventListener('input', () => {
@@ -3271,6 +3292,20 @@ import {
         chuteReadout.textContent = `${v.toFixed(1)} px/fr`;
         G.dev_chuteTerminalV = v;
       });
+
+      // #534: in-battle parachute fall speed sliders — wire manually (float values)
+      function wireChuteSlider(sliderId, readoutId, key) {
+        const slider  = document.getElementById(sliderId);
+        const readout = document.getElementById(readoutId);
+        slider.addEventListener('input', () => {
+          const v = parseFloat(slider.value);
+          readout.textContent = `${v.toFixed(1)} px/fr`;
+          G[key] = v;
+        });
+      }
+      wireChuteSlider('adv-dev-chute-std-v',    'adv-dev-chute-std-v-val',    'dev_chuteStdV');
+      wireChuteSlider('adv-dev-chute-deluxe-v', 'adv-dev-chute-deluxe-v-val', 'dev_chuteDeluxeV');
+      wireChuteSlider('adv-dev-chute-emerg-v',  'adv-dev-chute-emerg-v-val',  'dev_chuteEmergV');
 
       // Checkbox write-through
       document.getElementById('adv-dev-random-health').addEventListener('change', e => {
@@ -5970,6 +6005,9 @@ import {
         if (f.done) return;
         const tank = f.tank || f.p.tankRoster[f.rosterIdx || f.p.activeTankIdx];
         f.vy += 0.15;
+        // #534: cap descent speed to equipped chute's terminalV (Infinity = free fall)
+        const chuteTermV = getEquippedChuteTerminalV(f.p);
+        if (f.vy > chuteTermV) f.vy = chuteTermV;
         tank.y += f.vy;
         // Track apex: update apexY while tank is still moving upward (#224)
         if (f.vy < 0) f.apexY = Math.min(f.apexY, tank.y);
@@ -6257,6 +6295,24 @@ import {
   // ── Equipment overlay ────────────────────────────────────────────────────
 
   // ── Parachute fall damage integration ──────────────────────────────────
+
+  // #534: Returns the in-battle terminal velocity cap (px/frame) for the equipped chute.
+  // Dev-mode overrides take precedence over the weapons.js terminalV values.
+  // Returns Infinity when no chute is equipped (free fall — no cap applied).
+  function getEquippedChuteTerminalV(player) {
+    const chuteId = player.activeChuteId;
+    if (!chuteId || !(player.inventory[chuteId] > 0)) return Infinity;
+    const chute = Weapons.get(chuteId);
+    if (!chute) return Infinity;
+    if (G.devMode) {
+      // Per-chute dev overrides (#534)
+      if (chuteId === 'chute-standard' || chuteId === 'chute-smart') return G.dev_chuteStdV ?? 3.0;
+      if (chuteId === 'chute-deluxe'   || chuteId === 'chute-smart-deluxe') return G.dev_chuteDeluxeV ?? 2.0;
+      if (chuteId === 'chute-emergency') return G.dev_chuteEmergV ?? 3.8;
+    }
+    return chute.terminalV ?? Infinity;
+  }
+
   function applyFallDamage(player, rawDamage) {
     const chuteId = player.activeChuteId;
     const chute = chuteId ? Weapons.get(chuteId) : null;

@@ -354,23 +354,28 @@ const REGISTRY = {
     // ── Parachute variants ──
     'chute-standard': {
       name: 'Parachute', subcategory: 'Parachutes', desc: 'Reduces fall damage by 80% always',
-      cost: 25, utility: true, category: 'defence', density: 1.0, chute: true, chuteAlways: true, chuteReduction: 0.8
+      cost: 25, utility: true, category: 'defence', density: 1.0, chute: true, chuteAlways: true, chuteReduction: 0.8,
+      terminalV: 3.0,  // #534: in-battle fall speed cap (px/frame)
     },
     'chute-deluxe': {
       name: 'Parachute Mark 2', subcategory: 'Parachutes', desc: 'Eliminates all fall damage',
-      cost: 60, utility: true, category: 'defence', density: 1.0, chute: true, chuteAlways: true, chuteReduction: 1
+      cost: 60, utility: true, category: 'defence', density: 1.0, chute: true, chuteAlways: true, chuteReduction: 1,
+      terminalV: 2.0,  // #534: Mark 2 — slower descent
     },
     'chute-emergency': {
       name: 'Emergency Parachute', subcategory: 'Parachutes', desc: 'Deploys only on falls that would be lethal, reduces damage by 50%',
-      cost: 40, utility: true, category: 'defence', density: 1.0, chute: true, chuteOnLethal: true, chuteReduction: 0.5
+      cost: 40, utility: true, category: 'defence', density: 1.0, chute: true, chuteOnLethal: true, chuteReduction: 0.5,
+      terminalV: 3.8,  // #534: emergency chute — faster descent
     },
     'chute-smart': {
       name: 'Smart Parachute', subcategory: 'Parachutes', desc: 'Deploys when damage would be 10 or more. Reduces damage by 80%',
-      cost: 45, utility: true, category: 'defence', density: 1.0, chute: true, chuteThreshold: 0.1, chuteReduction: 0.8
+      cost: 45, utility: true, category: 'defence', density: 1.0, chute: true, chuteThreshold: 0.1, chuteReduction: 0.8,
+      terminalV: 3.0,  // #534: matches standard parachute fall speed
     },
     'chute-smart-deluxe': {
       name: 'Smart Parachute Mark 2', subcategory: 'Parachutes', desc: 'Deploys when damage would be 5 or more. Eliminates fall damage',
-      cost: 80, utility: true, category: 'defence', density: 1.0, chute: true, chuteThreshold: 0.05, chuteReduction: 1
+      cost: 80, utility: true, category: 'defence', density: 1.0, chute: true, chuteThreshold: 0.05, chuteReduction: 1,
+      terminalV: 2.0,  // #534: Mark 2 — slower descent
     },
     // ── Utilities (not fired, applied to self) ──
     'fuel': {

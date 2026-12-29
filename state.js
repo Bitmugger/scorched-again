@@ -158,5 +158,8 @@ export const G = {
   dev_padHalfWidth:     38,   // half-width of the flat pad carved at tank placement (default 38 → 76 px pad)
   dev_apocStrikes:      10,   // number of bombs in Post Apocalypse bombardment (default matches NUM_BOMBS)
   dev_randomHealth:     false, // when true, each tank starts with random HP 10–100 instead of 100
-  dev_chuteTerminalV:   3.5,  // #525: parachute drop-in terminal velocity (px/frame); default 3.5
+  dev_chuteTerminalV:   3.5,  // #525: opening drop-in terminal velocity (px/frame); default 3.5
+  dev_chuteStdV:        3.0,  // #534: in-battle fall speed — chute-standard + chute-smart (px/frame)
+  dev_chuteDeluxeV:     2.0,  // #534: in-battle fall speed — chute-deluxe + chute-smart-deluxe (px/frame)
+  dev_chuteEmergV:      3.8,  // #534: in-battle fall speed — chute-emergency (px/frame)
 };
