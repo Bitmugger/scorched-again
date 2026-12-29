@@ -246,11 +246,24 @@ body {
 .top-player-tile { display: flex; align-items: center; gap: 8px; padding: 5px 12px; font-size: 1em; }
 .tp-name { font-weight: bold; font-size: 16px; }
 .tp-stat { opacity: 0.75; font-size: 14px; }
-/* #240: active team tile — medium font throughout (#412: no box, no pts) */
-.tp-active-team { gap: 14px; padding: 4px 16px; }
-.tp-name-lg { font-size: 17px; font-weight: bold; }
-.tp-tanks-icons { font-size: 16px; letter-spacing: 2px; }
-.tp-stat-lg { font-size: 16px; opacity: 0.85; }
+/* #240: active team tile — Medium Font throughout (#412: no box, no pts; #487: 1.3em) */
+.tp-active-team { gap: 14px; padding: 4px 16px; font-size: 1.3em; }
+.tp-name-lg { font-size: 1em; font-weight: bold; }
+.tp-tanks-icons { font-size: 1em; letter-spacing: 2px; cursor: default; }
+.tp-stat-lg { font-size: 1em; opacity: 0.85; }
+.tp-tank-tip {
+  position: fixed;
+  background: rgba(20,20,20,0.92);
+  color: #eee;
+  font-size: 0.85em;
+  padding: 4px 10px;
+  border-radius: 4px;
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 900;
+  transition: opacity 0.15s;
+}
+.tp-tank-tip.hidden { display: none; }
 
 /* Canvas fills all remaining height above the HUD */
 /* Canvas wrapper — passthrough in menu, letterbox container during battle (#401) */

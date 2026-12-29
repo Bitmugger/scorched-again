@@ -5774,10 +5774,34 @@ import {
     iconsEl.className = 'tp-tanks-icons';
     iconsEl.textContent = tankIcons;
     iconsEl.style.color = p.colour;
+    // Tank count tooltip — 1500 ms delay (#487)
+    var killed = total - alive;
+    var tipText = alive + ' of ' + total + ' tanks alive · ' + killed + ' killed';
+    var _tipEl = null, _tipTimer = null;
+    iconsEl.addEventListener('mouseenter', function() {
+      _tipTimer = setTimeout(function() {
+        _tipEl = document.getElementById('tp-tank-tip');
+        if (!_tipEl) {
+          _tipEl = document.createElement('div');
+          _tipEl.id = 'tp-tank-tip';
+          _tipEl.className = 'tp-tank-tip';
+          document.body.appendChild(_tipEl);
+        }
+        _tipEl.textContent = tipText;
+        _tipEl.classList.remove('hidden');
+        var r = iconsEl.getBoundingClientRect();
+        _tipEl.style.left = r.left + 'px';
+        _tipEl.style.top  = (r.bottom + 6) + 'px';
+      }, 1500);
+    });
+    iconsEl.addEventListener('mouseleave', function() {
+      clearTimeout(_tipTimer);
+      if (_tipEl) _tipEl.classList.add('hidden');
+    });
 
     var cashEl = document.createElement('span');
     cashEl.className = 'tp-stat tp-stat-lg';
-    cashEl.textContent = 'Cash $' + p.cash.toLocaleString();
+    cashEl.textContent = 'Cash On Hand $' + p.cash.toLocaleString();
 
     tile.appendChild(nameEl);
     tile.appendChild(iconsEl);
