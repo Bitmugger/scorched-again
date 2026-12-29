@@ -2336,6 +2336,32 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 #adv-master-volume { accent-color: var(--accent); width: 100%; }
 #adv-master-volume-value { font-size: 0.85em; min-width: 36px; }
 
+/* ── Advanced Settings — Dev Mode tab (#523) ── */
+#adv-dev-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 0 14px;
+}
+.adv-dev-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.adv-dev-label {
+  font-size: 0.95em;
+  min-width: 160px;
+}
+.adv-dev-slider {
+  accent-color: var(--accent);
+  width: 180px;
+}
+.adv-dev-readout {
+  font-size: 0.95em;
+  min-width: 28px;
+  text-align: right;
+}
+
 /* ── Equipment overlay ── */
 #equipment-overlay {
   position: absolute;

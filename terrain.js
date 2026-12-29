@@ -5,6 +5,8 @@
 // draw() is intentionally split into drawGround() — sky is handled by game.js
 // so wind debris can be layered between sky and ground.
 
+import { G } from './state.js'; // Dev Mode tuning values (#523)
+
 let heights = [];   // length === canvas.width
 let width = 0;
 let canvasHeight = 0;
@@ -308,15 +310,20 @@ export function carveTunnel(sx, sy, ex, ey, halfWidth) {
 // Affects ALL columns within halfWidth regardless of whether terrain is above or below.
 // Used for tank landing pads so the tank sits flush with no hovering (#284).
 //
-// A 10 px cosine taper is applied on each side just outside the flat pad (#497).
+// A cosine taper is applied on each side just outside the flat pad (#497).
+// The taper width defaults to TAPER_WIDTH but can be overridden by G.dev_taperWidth (#523).
 // The taper only lowers terrain — it never raises it. If the original terrain at
 // a taper column is already at or below padY, it is left unchanged.
 //
-// Taper index i runs 0…TAPER_WIDTH-1, where i=0 is adjacent to the pad edge:
-//   t = i / TAPER_WIDTH   → 0 at pad edge (blendY = padY), approaches 1 outward
+// Taper index i runs 0…taperW-1, where i=0 is adjacent to the pad edge:
+//   t = i / taperW   → 0 at pad edge (blendY = padY), approaches 1 outward
 //   blendY = padY + (originalY − padY) × (1 − cos(t × π)) / 2
-const TAPER_WIDTH = 10; // px on each side outside the flat pad
+const TAPER_WIDTH = 10; // px on each side outside the flat pad (default; overridable via G.dev_taperWidth)
+
 export function flatPad(cx, baseY, halfWidth) {
+  // Dev Mode (#523): allow taper width and half-width to be tuned at runtime.
+  const taperW = (G.devMode && G.dev_taperWidth != null) ? G.dev_taperWidth : TAPER_WIDTH;
+
   const x0 = Math.max(0, Math.floor(cx - halfWidth));
   const x1 = Math.min(width - 1, Math.ceil(cx + halfWidth));
   const padY = Math.min(canvasHeight - TERRAIN_FLOOR_PX,
@@ -325,9 +332,9 @@ export function flatPad(cx, baseY, halfWidth) {
   // Snapshot original terrain heights in the taper zones before flattening.
   // origLeft[i]  = height at column (x0 - 1 - i), i=0 is adjacent to left pad edge.
   // origRight[i] = height at column (x1 + 1 + i), i=0 is adjacent to right pad edge.
-  const origLeft  = new Float64Array(TAPER_WIDTH);
-  const origRight = new Float64Array(TAPER_WIDTH);
-  for (let i = 0; i < TAPER_WIDTH; i++) {
+  const origLeft  = new Float64Array(taperW);
+  const origRight = new Float64Array(taperW);
+  for (let i = 0; i < taperW; i++) {
     const lx = x0 - 1 - i;
     origLeft[i]  = lx >= 0 ? heights[lx] : padY;
     const rx = x1 + 1 + i;
@@ -339,26 +346,26 @@ export function flatPad(cx, baseY, halfWidth) {
     heights[x] = padY;
   }
 
-  // Apply left cosine taper: columns x0-1 down to x0-TAPER_WIDTH.
-  // i=0 is adjacent to pad (t=0 → padY); i=TAPER_WIDTH-1 is outermost (t→1 → originalY).
-  for (let i = 0; i < TAPER_WIDTH; i++) {
+  // Apply left cosine taper: columns x0-1 down to x0-taperW.
+  // i=0 is adjacent to pad (t=0 → padY); i=taperW-1 is outermost (t→1 → originalY).
+  for (let i = 0; i < taperW; i++) {
     const col = x0 - 1 - i;
     if (col < 0) continue;
     const originalY = origLeft[i];
     if (originalY <= padY) continue; // terrain already at or below pad — leave it
-    const t      = i / TAPER_WIDTH;
+    const t      = taperW > 0 ? i / taperW : 0;
     const blendY = padY + (originalY - padY) * (1 - Math.cos(t * Math.PI)) / 2;
     heights[col] = Math.max(heights[col], blendY); // only lower terrain
   }
 
-  // Apply right cosine taper: columns x1+1 up to x1+TAPER_WIDTH.
-  // i=0 is adjacent to pad (t=0 → padY); i=TAPER_WIDTH-1 is outermost (t→1 → originalY).
-  for (let i = 0; i < TAPER_WIDTH; i++) {
+  // Apply right cosine taper: columns x1+1 up to x1+taperW.
+  // i=0 is adjacent to pad (t=0 → padY); i=taperW-1 is outermost (t→1 → originalY).
+  for (let i = 0; i < taperW; i++) {
     const col = x1 + 1 + i;
     if (col >= width) continue;
     const originalY = origRight[i];
     if (originalY <= padY) continue; // terrain already at or below pad — leave it
-    const t      = i / TAPER_WIDTH;
+    const t      = taperW > 0 ? i / taperW : 0;
     const blendY = padY + (originalY - padY) * (1 - Math.cos(t * Math.PI)) / 2;
     heights[col] = Math.max(heights[col], blendY); // only lower terrain
   }
