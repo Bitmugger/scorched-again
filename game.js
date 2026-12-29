@@ -419,16 +419,16 @@ import {
 
   // ── Lobby & Battle Conditions preference persistence (#411) ─────────────
   // Versioned key — bump version suffix if schema changes (old key silently discarded)
-  const PREFS_KEY      = 'scorched-again-prefs-v1';
-  const LAST_CONFIG_KEY = 'scorched-last-config'; // legacy key (#278) — still read on first load
+  // v2 (#517): dropped players (team names/count always start fresh); dropped legacy key fallback
+  const PREFS_KEY      = 'scorched-again-prefs-v2';
+  const LAST_CONFIG_KEY = 'scorched-last-config'; // legacy key (#278) — kept for removeItem only
 
   function saveLastConfig() {
     try {
       const get = id => document.getElementById(id)?.value;
-      // Save Lobby + Battle Conditions settings only; individual env fields omitted (#411)
+      // Save Lobby + Battle Conditions settings only; players omitted (#517 — always start fresh)
       const prefs = {
-        _v:            1,
-        players:       playerDefs.map(p => ({ ...p })),
+        _v:            2,
         environment:   get('opt-environment'),
         startingCash:  get('opt-starting-cash'),
         weaponPack:    get('opt-weapon-pack'),
@@ -449,22 +449,12 @@ import {
 
   function restoreLastConfig() {
     try {
-      // Try new versioned key first; fall back to legacy key (#278)
-      let raw = localStorage.getItem(PREFS_KEY);
-      if (!raw) raw = localStorage.getItem(LAST_CONFIG_KEY);
+      const raw = localStorage.getItem(PREFS_KEY);
       if (!raw) return;
       const cfg = JSON.parse(raw);
-      // Discard if schema version mismatch (only applies to new key)
-      if (raw === localStorage.getItem(PREFS_KEY) && cfg._v !== 1) return;
+      if (cfg._v !== 2) return;
 
-      // Restore players
-      if (Array.isArray(cfg.players) && cfg.players.length >= 2) {
-        playerDefs.length = 0;
-        cfg.players.forEach(p => playerDefs.push({ ...p }));
-        buildMenu();
-      }
-
-      // Restore form fields
+      // Restore form fields — team names/count always start fresh (#517)
       const setVal = (id, val) => {
         if (val === undefined || val === null) return;
         const el = document.getElementById(id);
