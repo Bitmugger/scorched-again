@@ -2154,6 +2154,18 @@ import {
       <button class="dev-menu-btn" id="dev-measure-btn">Measure</button>
       <button class="dev-menu-btn" id="dev-magnify-btn">Magnify</button>
       <button class="dev-menu-btn" id="dev-style-guide-btn">Style Guide</button>
+      <div class="dev-dialog-sizes-row">
+        <label class="dev-dialog-sizes-label">Preview Dialog Size</label>
+        <div class="dev-dialog-sizes-controls">
+          <select id="dev-dialog-size-select" class="dev-dialog-sizes-select">
+            <option value="420x280">Small (420 × 280)</option>
+            <option value="580x480" selected>Medium (580 × 480)</option>
+            <option value="740x620">Large (740 × 620)</option>
+            <option value="920x760">XL (920 × 760)</option>
+          </select>
+          <button class="dev-menu-btn dev-dialog-sizes-show-btn" id="dev-dialog-sizes-show-btn">Show</button>
+        </div>
+      </div>
       <div class="dev-wind-row">
         <div class="dev-wind-label">Wind <button class="dev-wind-reverse" id="dev-wind-reverse-btn">Reverse</button></div>
         <input type="range" id="dev-wind-slider" min="0" max="100" value="0" class="dev-wind-slider">
@@ -2598,6 +2610,19 @@ import {
       dialog.querySelector('#dev-style-guide-close-btn').addEventListener('click', () => _devModalClose(dialog));
     })();
 
+    // ── Dialog Size Preview (#435) ───────────────────────────────────────────
+    (function initDialogSizePreview() {
+      const showBtn  = document.getElementById('dev-dialog-sizes-show-btn');
+      const sizesSel = document.getElementById('dev-dialog-size-select');
+
+      showBtn.addEventListener('click', () => {
+        const val = sizesSel.value;                   // e.g. "580x480"
+        const [w, h] = val.split('x').map(Number);
+        const label  = sizesSel.options[sizesSel.selectedIndex].text;
+        openDialogSizePreview(w, h, label);
+      });
+    })();
+
     // ── Wind speed slider (#414, simplified #429) ────────────────────────────
     (function initWindSlider() {
       const slider     = document.getElementById('dev-wind-slider');
@@ -2847,6 +2872,105 @@ import {
         );
       });
     }
+  }
+
+  // ── Dialog Size Preview (#435) ──────────────────────────────────────────
+  // Synthesises two ~80 Hz thumps to confirm button presses inside the preview.
+  function playWhumpWhump() {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    function whump(delayMs) {
+      const osc  = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.frequency.value = 80;
+      osc.type = 'sine';
+      const t = ctx.currentTime + delayMs / 1000;
+      gain.gain.setValueAtTime(0.5, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+      osc.start(t);
+      osc.stop(t + 0.13);
+    }
+    whump(0);
+    whump(150);
+  }
+
+  // Opens a mock dialog at exact pixel dimensions for layout testing.
+  function openDialogSizePreview(w, h, label) {
+    // Remove any existing preview overlay
+    const existing = document.getElementById('dialog-preview-overlay');
+    if (existing) existing.remove();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'dialog-preview-overlay';
+    overlay.innerHTML = `
+      <div id="dialog-preview-panel" style="width:${w}px; height:${h}px">
+        <div id="dialog-preview-header">
+          <div class="dialog-chrome">
+            <div class="dialog-title-line">Sample Dialog — ${label}</div>
+            <div class="dialog-subtitle">${w} × ${h}</div>
+          </div>
+        </div>
+        <div id="dialog-preview-body">
+          <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.</p>
+          <p>Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
+          <div class="dp-field-row">
+            <label class="dp-label" for="dp-text-input">Battle Name</label>
+            <input id="dp-text-input" type="text" class="dp-input" placeholder="Enter a name…">
+          </div>
+          <div class="dp-field-row">
+            <label class="dp-label" for="dp-select">Environment</label>
+            <select id="dp-select" class="dp-input">
+              <option>Desert Wasteland</option>
+              <option>Arctic Tundra</option>
+              <option>Jungle Ruins</option>
+            </select>
+          </div>
+          <div class="dp-check-row">
+            <label><input type="checkbox"> Enable Shot Wrap</label>
+          </div>
+          <div class="dp-check-row">
+            <label><input type="checkbox" checked> Post-Apocalypse terrain</label>
+          </div>
+          <hr class="dp-divider">
+          <div class="dp-section-label">Additional Options</div>
+          <p>Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt explicabo.</p>
+        </div>
+        <div id="dialog-preview-footer">
+          <div class="footer-left">
+            <button class="dp-btn" id="dp-help-btn">Help</button>
+          </div>
+          <div class="footer-right">
+            <button class="dp-btn" id="dp-cancel-btn">Cancel</button>
+            <button class="dp-btn" id="dp-apply-btn">Apply</button>
+            <button class="dp-btn dp-btn-primary" id="dp-done-btn">Done</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+
+    // All footer buttons play Whump Whump — no other action
+    ['dp-help-btn', 'dp-cancel-btn', 'dp-apply-btn', 'dp-done-btn'].forEach(id => {
+      document.getElementById(id).addEventListener('click', () => playWhumpWhump());
+    });
+
+    // ESC closes the preview
+    function onKey(e) {
+      if (e.key === 'Escape') {
+        overlay.remove();
+        document.removeEventListener('keydown', onKey);
+      }
+    }
+    document.addEventListener('keydown', onKey);
+
+    // Click outside the panel also closes
+    overlay.addEventListener('click', e => {
+      if (e.target === overlay) {
+        overlay.remove();
+        document.removeEventListener('keydown', onKey);
+      }
+    });
   }
 
   // ── Wind simulation ───────────────────────────────────────────────────────
