@@ -46,7 +46,7 @@ export const G = {
 
   // ── Audio ──
   audioCtx: null,
-  masterVolume: 0.5,
+  masterVolume: 1.0,  // default full volume (#492)
 
   // ── Battle name ──
   battleName: '',

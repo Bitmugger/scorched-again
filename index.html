@@ -334,9 +334,9 @@
         <h3>Volume</h3>
         <div id="settings-volume-row">
           <label>Master Volume
-            <input type="range" id="settings-volume" min="0" max="100" value="50">
+            <input type="range" id="settings-volume" min="0" max="100" value="100">
           </label>
-          <span id="settings-volume-value">50%</span>
+          <span id="settings-volume-value">100%</span>
         </div>
       </div>
 
@@ -467,6 +467,7 @@
             <button class="adv-tab active" data-adv-tab="environment">Environment</button>
             <button class="adv-tab" data-adv-tab="battle-conditions">Battle Conditions</button>
             <button class="adv-tab" data-adv-tab="weapons">Weapons &amp; Equipment</button>
+            <button class="adv-tab" data-adv-tab="audio">Audio</button>
           </div>
         </div>
         <!-- Scrollable content area (#486) -->
@@ -618,6 +619,18 @@
           </div>
           <div id="adv-weapons-list">
             <!-- Populated by JS -->
+          </div>
+        </div>
+        <!-- Audio tab (#492) -->
+        <div id="adv-tab-audio" class="adv-tab-panel hidden">
+          <div id="adv-audio-fields">
+            <div class="adv-section-label">Audio</div>
+            <div class="adv-volume-row" id="adv-volume-row">
+              <label title="Controls the overall volume for all game audio">Master Volume
+                <input type="range" id="adv-master-volume" min="0" max="100" value="100">
+              </label>
+              <span id="adv-master-volume-value">100%</span>
+            </div>
           </div>
         </div>
         </div><!-- #advanced-content (#486) -->

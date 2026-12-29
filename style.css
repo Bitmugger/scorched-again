@@ -2292,6 +2292,29 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 #settings-volume { accent-color: var(--accent); width: 140px; }
 #settings-volume-value { font-size: 0.85em; min-width: 36px; }
 
+/* ── Advanced Settings volume row (#492) ── */
+#adv-audio-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 0;
+}
+.adv-volume-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+.adv-volume-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85em;
+}
+#adv-master-volume { accent-color: var(--accent); width: 180px; }
+#adv-master-volume-value { font-size: 0.85em; min-width: 36px; }
+
 /* ── Equipment overlay ── */
 #equipment-overlay {
   position: absolute;
