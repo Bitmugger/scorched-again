@@ -357,7 +357,7 @@ const REGISTRY = {
       cost: 25, utility: true, category: 'defence', density: 1.0, chute: true, chuteAlways: true, chuteReduction: 0.8
     },
     'chute-deluxe': {
-      name: 'Deluxe Parachute', subcategory: 'Parachutes', desc: 'Eliminates all fall damage',
+      name: 'Parachute Mark 2', subcategory: 'Parachutes', desc: 'Eliminates all fall damage',
       cost: 60, utility: true, category: 'defence', density: 1.0, chute: true, chuteAlways: true, chuteReduction: 1
     },
     'chute-emergency': {

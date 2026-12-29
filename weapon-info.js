@@ -190,7 +190,7 @@ const INFO = {
     tips: ["Essential if you're playing in high-gravity environments.", "Always buy at least one parachute — the fall damage reduction can keep you alive.", "Stacks with other defensive items."],
   },
   'chute-deluxe': {
-    narrative: "The Deluxe Parachute eliminates all fall damage on every drop and fall. Never lose Health to a stumble again.",
+    narrative: "The Parachute Mark 2 eliminates all fall damage on every drop and fall. Never lose Health to a stumble again.",
     tips: ["Complete immunity to fall damage — worth the price in mountainous terrain.", "Frees you to take riskier terrain positions without fear of self-damage.", "Best value in heavy-gravity or mountainous settings."],
   },
   'chute-emergency': {

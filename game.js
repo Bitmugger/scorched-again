@@ -3206,13 +3206,13 @@ import {
 
           <div class="adv-dev-row">
             <label class="adv-dev-label" for="adv-dev-taper-width">Taper Width</label>
-            <input type="range" id="adv-dev-taper-width" class="adv-dev-slider" min="0" max="40" step="1" value="${G.dev_taperWidth}">
+            <input type="range" id="adv-dev-taper-width" class="adv-dev-slider" min="0" max="100" step="1" value="${G.dev_taperWidth}">
             <span class="adv-dev-readout" id="adv-dev-taper-width-val">${G.dev_taperWidth} px</span>
           </div>
 
           <div class="adv-dev-row">
             <label class="adv-dev-label" for="adv-dev-pad-half-width">Pad Half-Width</label>
-            <input type="range" id="adv-dev-pad-half-width" class="adv-dev-slider" min="4" max="60" step="1" value="${G.dev_padHalfWidth}">
+            <input type="range" id="adv-dev-pad-half-width" class="adv-dev-slider" min="0" max="100" step="1" value="${G.dev_padHalfWidth}">
             <span class="adv-dev-readout" id="adv-dev-pad-half-width-val">${G.dev_padHalfWidth} px</span>
           </div>
 

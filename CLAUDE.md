@@ -9,6 +9,16 @@ This file is auto-loaded by every Claude Code session and worktree agent. Follow
 ### Ticket-first
 Always create a GitHub issue before writing any code. Even small tweaks get a ticket. If the work maps to an existing open issue, reference it instead of creating a duplicate.
 
+**Ticket title format:** Include the UI area(s) being changed using standard vocabulary (see UI Vocabulary section). This makes tickets searchable by area. Examples:
+- `fix: Bottom Bar — separator height inconsistent`
+- `feat: Tinker Tools — add fog-of-war density slider`
+- `fix: Armoury — ESC does not close dialog`
+- `fix: Lobby, Advanced Settings — ESC handling`
+
+**Idea tickets:** Use the prefix `Idea:` for feature ideas that are not yet ready for implementation. Format: `Idea: <description>` (no area prefix required).
+- **Never make code changes on an `Idea:` ticket.** If asked to work on one, ask the user to first convert it to a `feat:`, `fix:`, or `refactor:` ticket.
+- Idea tickets are open-ended notes — they may be vague, speculative, or incomplete. That is intentional.
+
 When closing a ticket, post the commit SHA(s) as a comment before closing:
 ```
 gh issue comment <N> --repo Bitmugger/scorched-again --body "Implemented in commit <SHA>."
@@ -218,6 +228,8 @@ Use these terms in all code comments, tickets, and communications:
 | **Scoreboard** | Scores/stats dialog |
 | **Help** | Help reference dialog |
 | **Dev Menu** | Developer tools dialog (`?dev` mode) |
+| **Tinker Tools** | Dev-mode tab in Advanced Settings — terrain pad, apocalypse, random health, parachute sliders |
+| **Tank Context Menu** | Dev-mode right-click / context menu on a tank during battle |
 | **Demo** | Mini animated weapon/equipment preview in Armoury or Help |
 
 ---

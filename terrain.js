@@ -318,7 +318,7 @@ export function carveTunnel(sx, sy, ex, ey, halfWidth) {
 // Taper index i runs 0…taperW-1, where i=0 is adjacent to the pad edge:
 //   t = i / taperW   → 0 at pad edge (blendY = padY), approaches 1 outward
 //   blendY = padY + (originalY − padY) × (1 − cos(t × π)) / 2
-const TAPER_WIDTH = 10; // px on each side outside the flat pad (default; overridable via G.dev_taperWidth)
+const TAPER_WIDTH = 40; // px on each side outside the flat pad (default; overridable via G.dev_taperWidth)
 
 export function flatPad(cx, baseY, halfWidth) {
   // Dev Mode (#523): allow taper width and half-width to be tuned at runtime.
