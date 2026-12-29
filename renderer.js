@@ -47,7 +47,7 @@ function generateBackground() {
 
       // Single lit value per cloud — all puffs within a cloud share this brightness
       const lit = isStormy ? 0.60 + Math.random() * 0.30
-                : isNight  ? 0.20 + Math.random() * 0.25
+                : isNight  ? 0.40 + Math.random() * 0.30
                 :            0.85 + Math.random() * 0.15;
 
       // Body row — overlapping circles spread horizontally
@@ -82,7 +82,7 @@ function generateBackground() {
       }
 
       const baseAlpha = isStormy ? 0.70 + Math.random() * 0.20
-                      : isNight  ? 0.30 + Math.random() * 0.15
+                      : isNight  ? 0.40 + Math.random() * 0.20
                       :            0.82 + Math.random() * 0.14;
       const maxR = puffs.reduce((m, p) => Math.max(m, Math.abs(p.dx) + p.r), 0);
       return { x, y, puffs, alpha: baseAlpha, lit, maxR, stormy: isStormy, night: isNight };
@@ -233,7 +233,7 @@ function drawSky() {
       G.ctx.globalAlpha = c.alpha;
       // Uniform colour per cloud — compute once from cloud-level lit value
       const L = c.stormy ? Math.round(c.lit * 110)
-              : c.night  ? Math.round(c.lit * 55)
+              : c.night  ? Math.round(c.lit * 90)
               :             Math.round(c.lit * 245);
       G.ctx.fillStyle = c.stormy
         ? `rgb(${L + 10},${L + 10},${L + 20})`
