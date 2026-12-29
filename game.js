@@ -3495,12 +3495,12 @@ import {
     const player = G.players[G.activeIdx];
     const colour = player ? player.colour : '#4a9eff';
 
-    // Subtle background fill for the hemisphere
+    // Dark grey background fill for the hemisphere (#485)
     ac.beginPath();
     ac.moveTo(cx, cy);
     ac.arc(cx, cy, R, Math.PI, 0, false);
     ac.closePath();
-    ac.fillStyle = 'rgba(0,0,0,0.25)';
+    ac.fillStyle = 'rgba(35,35,35,0.85)';
     ac.fill();
 
     // Background arc (full hemisphere)
