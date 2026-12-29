@@ -3540,8 +3540,6 @@ import {
       const tank = result.tank;
       if (!tank || !tank.alive || tank.hp <= 0) return;
 
-      playSound('tank-toss');
-
       // Pixel-space toss simulation (matches animateTankToss in animations.js).
       // damageImmune: true — no fall damage for dev toss.
       const PX_PER_M = G.canvas.width / 1000;
@@ -3556,6 +3554,21 @@ import {
       let vx = initVxPx;
       let vy = initVyPx;
 
+      // Fix #543: snap tank to ground baseline before launch so the
+      // initial y is a reliable reference for the landing check.
+      const baseGroundY = Terrain.groundAt(tank.x) - 8;
+      tank.y = baseGroundY;
+
+      // Guard: if upward velocity is so small that the first tick would
+      // immediately satisfy the landing condition, skip the toss entirely
+      // and play no sound (#543).
+      if (tank.y + vy + GR_RATE >= baseGroundY) {
+        redraw();
+        return;
+      }
+
+      playSound('tank-toss');
+
       function step() {
         vx += WIND_DRIFT * 0.1;
         vy += GR_RATE;
@@ -3566,6 +3579,7 @@ import {
 
         const groundY = Terrain.groundAt(tank.x) - 8;
         if (tank.y >= groundY) {
+          // Fix #543: snap to ground on landing to prevent floating.
           tank.y = groundY;
           // damageImmune: no fall damage applied for dev toss (#535)
           redraw();
