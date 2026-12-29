@@ -3218,7 +3218,7 @@ import {
 
     function _spriteRow(cvsMaker, titleText) {
       const section = document.createElement('div');
-      section.style.marginBottom = '28px';
+      section.style.marginBottom = '0';
       const title = document.createElement('div');
       title.style.cssText = LABEL_CSS;
       title.textContent = titleText;
@@ -3240,6 +3240,10 @@ import {
       });
       section.appendChild(row);
       content.appendChild(section);
+      // Separator between sprite entries (#519)
+      const sep = document.createElement('hr');
+      sep.style.cssText = 'border: none; border-top: 1px solid rgba(255,255,255,0.12); margin: 0 0 24px 0;';
+      content.appendChild(sep);
     }
 
     if (tab === 'tanks') {
@@ -3247,7 +3251,7 @@ import {
       Object.entries(TANK_SPRITES).forEach(([id, sp]) => {
         // Build a card with canvases on the left and metadata text on the right
         const section = document.createElement('div');
-        section.style.cssText = 'display:flex;align-items:flex-start;gap:24px;margin-bottom:28px;';
+        section.style.cssText = 'display:flex;align-items:flex-start;gap:24px;margin-bottom:0;';
 
         // Canvases column
         const canvasCol = document.createElement('div');
@@ -3297,6 +3301,10 @@ import {
 
         section.appendChild(metaCol);
         content.appendChild(section);
+        // Separator between sprite entries (#519)
+        const sep = document.createElement('hr');
+        sep.style.cssText = 'border: none; border-top: 1px solid rgba(255,255,255,0.12); margin: 0 0 24px 0;';
+        content.appendChild(sep);
       });
     } else if (tab === 'balloons') {
       Object.entries(BALLOON_SPRITES).forEach(([id, sp]) => {
