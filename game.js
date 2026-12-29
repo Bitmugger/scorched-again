@@ -6581,6 +6581,42 @@ import {
         scoresEl.appendChild(row);
       });
 
+    // ── Most kills on each team this round (#489) ────────────────────────────
+    const killStatsEl = document.getElementById('round-kill-stats');
+    if (killStatsEl) {
+      killStatsEl.innerHTML = '';
+      let anyRow = false;
+      G.players.forEach(p => {
+        // Count how many of p's tanks each attacker killed this round
+        const counts = {};
+        G.killedThisRound
+          .filter(e => e.victim === p.id)
+          .forEach(e => { counts[e.killer] = (counts[e.killer] || 0) + 1; });
+        const killerIds = Object.keys(counts);
+        if (killerIds.length === 0) return;
+        // Pick attacker with most kills (ties: first found)
+        const topId = killerIds.reduce((a, b) => counts[a] >= counts[b] ? a : b);
+        const topCount = counts[topId];
+        const topIdNum = parseInt(topId);
+        let killerName;
+        if (topIdNum === p.id) {
+          killerName = 'Yourself';
+        } else if (topIdNum === -1) {
+          killerName = 'The battlefield';
+        } else {
+          const killer = G.players.find(k => k.id === topIdNum);
+          killerName = killer ? killer.name : 'Unknown';
+        }
+        const row = document.createElement('div');
+        row.className = 'score-row kill-stat-row';
+        row.innerHTML = `<span style="color:${p.colour}">${p.name}</span>` +
+                        `<span>Most kills on you: <strong>${killerName}</strong> (${topCount})</span>`;
+        killStatsEl.appendChild(row);
+        anyRow = true;
+      });
+      killStatsEl.classList.toggle('hidden', !anyRow);
+    }
+
     const nextBtn = document.getElementById('next-round-btn');
     if (matchOver) {
       // ── End-of-battle: modal scoreboard flow (#216) ──────────────────────
