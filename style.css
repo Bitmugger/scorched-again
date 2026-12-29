@@ -15,6 +15,13 @@
   --lobby-dialog-width: 600px;
   --lobby-dialog-height: 90vh;
   --lobby-dialog-padding: 28px 36px;
+
+  /* ── Dialog size constants (#461) ── */
+  --dlg-w-sm:   420px;  --dlg-h-sm:   280px;  /* Small        */
+  --dlg-w-md:   580px;  --dlg-h-md:   480px;  /* Medium       */
+  --dlg-w-mdt:  800px;  --dlg-h-mdt:  620px;  /* Medium-Tall  */
+  --dlg-w-lt:   800px;  --dlg-h-lt:   760px;  /* Large-Tall   */
+  --dlg-w-xl:  1080px;  --dlg-h-xl:   760px;  /* XL           */
 }
 
 body {
@@ -606,9 +613,8 @@ body {
   background: var(--ui-bg);
   border: 1px solid var(--ui-border);
   border-radius: 8px;
-  width: 90vw;
-  max-width: 760px;
-  max-height: 80vh;
+  width: var(--dlg-w-xl);    /* #461 XL */
+  height: var(--dlg-h-xl);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -774,10 +780,8 @@ button:active { opacity: 0.7; }
 #shop-panel {
   background: var(--ui-bg);
   border: 1px solid var(--ui-border);
-  width: 90vw;
-  max-width: 860px;
-  min-width: 320px;
-  max-height: 88vh;
+  width: var(--dlg-w-lt);    /* #461 Large-Tall */
+  height: var(--dlg-h-lt);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1255,9 +1259,11 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   border: 1px solid rgba(255,255,255,0.15);
   border-radius: 8px;
   padding: 20px 24px;
-  min-width: 320px;
-  max-width: 480px;
-  width: 90%;
+  width: var(--dlg-w-sm);    /* #461 Small */
+  height: var(--dlg-h-sm);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 #battle-name-dialog-body { margin: 16px 0; }
 #battle-name-dialog-body input {
@@ -1432,8 +1438,8 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   display: flex;
   flex-direction: column;
 }
-#preset-save-panel  { width: clamp(280px, 36vw, 460px); }
-#preset-edit-panel  { width: clamp(300px, 42vw, 520px); max-height: 80vh; }
+#preset-save-panel  { width: var(--dlg-w-md);  height: var(--dlg-h-md);  overflow: hidden; }  /* #461 Medium */
+#preset-edit-panel  { width: var(--dlg-w-mdt); height: var(--dlg-h-mdt); overflow: hidden; }  /* #461 Medium-Tall */
 
 .preset-modal-header {
   display: flex;
@@ -1712,9 +1718,8 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   background: var(--ui-bg);
   border: 1px solid var(--ui-border);
   padding: 28px 36px;
-  min-width: 340px;
-  max-width: 540px;
-  max-height: 80vh;
+  width: var(--dlg-w-mdt);    /* #461 Medium-Tall */
+  height: var(--dlg-h-mdt);
   overflow-y: auto;
   font-size: 1.05rem;
 }
@@ -1834,9 +1839,8 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   border: 1px solid var(--ui-border);
   border-radius: 8px;
   padding: var(--lobby-dialog-padding);
-  max-width: var(--lobby-dialog-width);
-  width: 100%;
-  max-height: var(--lobby-dialog-height);
+  width: var(--dlg-w-lt);     /* #461 Large-Tall */
+  height: var(--dlg-h-lt);
   overflow-y: auto;
 }
 
@@ -1940,12 +1944,13 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 #log-panel {
   background: var(--ui-bg);
   border: 1px solid var(--ui-border);
-  width: clamp(340px, 65vw, 820px);
-  max-height: 80vh;
+  width: var(--dlg-w-xl);     /* #461 XL */
+  height: var(--dlg-h-xl);
   display: flex;
   flex-direction: column;
   border-radius: 6px;
   box-shadow: 0 8px 40px rgba(0,0,0,0.7);
+  overflow: hidden;
 }
 #log-header {
   display: flex;
@@ -2057,9 +2062,8 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   background: var(--ui-bg);
   border: 1px solid var(--ui-border);
   padding: 20px 24px 16px;
-  width: 90vw;
-  max-width: 1050px;
-  height: 85vh;
+  width: var(--dlg-w-lt);     /* #461 Large-Tall */
+  height: var(--dlg-h-lt);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -2210,10 +2214,11 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   background: var(--ui-bg);
   border: 1px solid var(--ui-border);
   padding: 28px 36px;
-  width: 90vw;
-  max-width: 820px;
-  max-height: 80vh;
-  overflow-y: auto;
+  width: var(--dlg-w-lt);     /* #461 Large-Tall */
+  height: var(--dlg-h-lt);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
   font-size: 1.05rem;
 }
 
@@ -2221,6 +2226,8 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   display: flex;
   gap: 24px;
   align-items: flex-start;
+  flex: 1;
+  overflow-y: auto;  /* content scrolls internally */
 }
 
 .equipment-col {
@@ -2475,6 +2482,10 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 .ss-label { color: #999; }
 .ss-val   { color: #eee; font-weight: 500; }
 
+/* ── Dev dialog explicit sizes (#461) ─────────────────── */
+#dev-launch-dialog { width: var(--dlg-w-mdt); height: var(--dlg-h-mdt); overflow: hidden; }  /* Medium-Tall */
+#dev-style-guide   { width: var(--dlg-w-lt);  height: var(--dlg-h-lt);  overflow: hidden; }  /* Large-Tall  */
+
 /* ── Style Guide dev dialog (#413) ───────────────────── */
 .sg-section { margin-bottom: 20px; }
 .sg-heading {
@@ -2686,8 +2697,11 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   border: 1px solid rgba(255,255,255,0.15);
   border-radius: 8px;
   padding: 20px 24px;
-  min-width: 280px;
-  max-width: 360px;
+  width: var(--dlg-w-sm);     /* #461 Small */
+  height: var(--dlg-h-sm);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 #ai-restrict-body { margin: 16px 0; display: flex; flex-direction: column; gap: 10px; }
 .ai-restrict-row { display: flex; align-items: center; gap: 8px; cursor: pointer; }
@@ -2731,8 +2745,9 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   color: #eee;
   display: flex;
   flex-direction: column;
-  max-height: 90vh;
-  width: min(760px, 96vw);
+  width: var(--dlg-w-md);     /* #461 Medium */
+  height: var(--dlg-h-md);
+  overflow: hidden;
   box-shadow: 0 8px 40px rgba(0,0,0,0.8);
 }
 
@@ -3070,7 +3085,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 
 /* ── Tab Style Comparison dialog (#436) ─────────────────────────────────────
    Three interactive tab styles shown side-by-side for design comparison.    */
-#dev-tab-styles { width: 920px; height: 760px; max-height: 760px; max-width: 92vw; }
+#dev-tab-styles { width: var(--dlg-w-xl); height: var(--dlg-h-xl); overflow: hidden; }  /* #461 XL */
 
 /* Shared panel layout */
 .ts-section { margin-bottom: 20px; }
