@@ -923,12 +923,8 @@ function drawWindsock() {
   const wc = ws.getContext('2d');
   const W  = ws.width, H = ws.height;
 
-  // Sky background — colour matches current battlefield sky (#471)
-  const skyColour = G.bgType === 'stormy' ? '#5a6070'
-                  : G.bgType === 'stars'  ? '#1a1a2e'
-                  :                         '#5b8dd9'; // sunny / default
-  wc.fillStyle = skyColour;
-  wc.fillRect(0, 0, W, H);
+  // #519: transparent background — HUD dark panel shows through for contrast
+  wc.clearRect(0, 0, W, H);
 
   const kmh = Physics.windKmh(G.wind);
   const dir = G.wind >= 0 ? 1 : -1;
@@ -936,9 +932,11 @@ function drawWindsock() {
   const st  = Math.min(9, Math.floor(kmh / 10));
   const t   = st / 9;
 
-  const px   = W / 2;
-  const topY = H * 0.12;
-  const botY = H * 0.95;
+  const px     = W / 2;
+  const topY   = H * 0.12;
+  // #519: grass computed first so botY can be planted at mid-grass
+  const grassH = H * 0.30;
+  const botY   = H - grassH / 2; // pole base at vertical centre of grass
 
   // Pole
   wc.strokeStyle = '#999';
@@ -1034,13 +1032,12 @@ function drawWindsock() {
     wc.beginPath();
     wc.moveTo(sx + perpBaseX * sr, sy + perpBaseY * sr);
     wc.lineTo(sx - perpBaseX * sr, sy - perpBaseY * sr);
-    wc.strokeStyle = 'rgba(255,255,255,0.45)';
-    wc.lineWidth = 1.5;
+    wc.strokeStyle = '#ffffff'; // #519: full white for visibility
+    wc.lineWidth = 2;
     wc.stroke();
   }
 
-  // Grass strip at base of pole (#471)
-  const grassH = H * 0.12;
+  // Grass strip — drawn last so it overlaps pole base, giving planted-in-ground look (#519)
   wc.fillStyle = '#3d7a35';
   wc.fillRect(0, H - grassH, W, grassH);
   // Slightly lighter highlight on top edge of grass
