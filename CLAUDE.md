@@ -120,6 +120,23 @@ CSS pattern:
 
 JS pattern: `setTimeout(() => showTip(), 1500)` — clear on mouseleave with no delay.
 
+**Placement:** Tooltips appear **above and slightly to the right** of the triggering element. Standard offsets: `bottom: calc(100% + 6px)` (above), `left: 12px` (shifted right from the element's left edge). Never below, never centred directly above.
+
+CSS pattern for `::after` tooltips:
+```css
+.el { position: relative; }
+.el::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 12px;
+  white-space: nowrap;
+  /* colour, padding, border-radius as per existing tooltip style */
+}
+```
+
+For JS-driven tooltips, position the tooltip element using `getBoundingClientRect()` on the trigger, then set `top` to `rect.top - tipHeight - 6` and `left` to `rect.left + 12`.
+
 ### Dialog design
 All dialogs (game and dev) follow this structure:
 
