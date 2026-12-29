@@ -40,6 +40,8 @@
 //   fsc/fscNoise/fscTries : firing solution computer
 //   selfDestruct : destroys own tank, no enemy score
 //   ejecta      : visual ejecta config { count, maxHeightM, dustFraction }
+//   launchSound : optional sound played on fire (default: 'fire')
+//   hitSound    : optional sound played on impact/detonation (default: 'explosion')
 // ─────────────────────────────────────────────────────────────────────────────
 
 const REGISTRY = {
@@ -98,25 +100,29 @@ const REGISTRY = {
       name: 'Lite Napalm', subcategory: 'Incendiary', desc: 'It only burns a little. Flows downhill after impact',
       cost: 80, category: 'weapons',
       density: 0.7,
-      napalm: true, napalmVolume: 800, napalmDmgPerPx: 4.0, napalmRadiusMPerPx: 4
+      napalm: true, napalmVolume: 800, napalmDmgPerPx: 4.0, napalmRadiusMPerPx: 4,
+      hitSound: 'crackle'  // #536
     },
     'napalm': {
       name: 'Napalm', subcategory: 'Incendiary', desc: 'Burns and flows downhill after impact',
       cost: 150, category: 'weapons',
       density: 0.7,
-      napalm: true, napalmVolume: 1800, napalmDmgPerPx: 6.0, napalmRadiusMPerPx: 5
+      napalm: true, napalmVolume: 1800, napalmDmgPerPx: 6.0, napalmRadiusMPerPx: 5,
+      hitSound: 'crackle'  // #536
     },
     'napalm-l': {
       name: 'Large Napalm', subcategory: 'Incendiary', desc: 'Regular napalm but a lot of it. Flows downhill after impact',
       cost: 280, category: 'weapons',
       density: 0.7,
-      napalm: true, napalmVolume: 3500, napalmDmgPerPx: 9.0, napalmRadiusMPerPx: 6
+      napalm: true, napalmVolume: 3500, napalmDmgPerPx: 9.0, napalmRadiusMPerPx: 6,
+      hitSound: 'crackle'  // #536
     },
     'napalm-inferno': {
       name: 'Inferno', subcategory: 'Incendiary', desc: 'Feel the burn baby. Burns and flows downhill after impact',
       cost: 500, category: 'weapons',
       density: 0.7,
-      napalm: true, napalmVolume: 6000, napalmDmgPerPx: 14.0, napalmRadiusMPerPx: 7
+      napalm: true, napalmVolume: 6000, napalmDmgPerPx: 14.0, napalmRadiusMPerPx: 7,
+      hitSound: 'crackle'  // #536
     },
     'nuke-xl': {
       name: 'Armageddon', subcategory: 'Area Blast', desc: 'Largest single-warhead in the battle. Bring your brown pants.',
@@ -276,18 +282,21 @@ const REGISTRY = {
       cost: 90, category: 'weapons',
       density: 1.0,
       damage: 0, gopher: true, gopherWidth: 32, gopherDepth: 64,
+      hitSound: 'gopher'  // #536
     },
     'gopher-2': {
       name: 'Gopher Hole Mark 2', subcategory: 'Terrain Destroyers', desc: 'Wider, deeper tunnel carved silently at impact angle',
       cost: 200, category: 'weapons',
       density: 1.0,
       damage: 0, gopher: true, gopherWidth: 48, gopherDepth: 72,
+      hitSound: 'gopher'  // #536
     },
     'gopher-3': {
       name: 'Gopher Hole Mark 3', subcategory: 'Terrain Destroyers', desc: 'Largest tunnel — carves the deepest, widest passage at impact angle',
       cost: 400, category: 'weapons',
       density: 1.0,
       damage: 0, gopher: true, gopherWidth: 52, gopherDepth: 96,
+      hitSound: 'gopher'  // #536
     },
     'dirty-dan-1': {
       name: 'Dirty Dan', subcategory: 'Terrain Builders', desc: 'Explosion scatters 10 terrain-raising dirt bombs',
