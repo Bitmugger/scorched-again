@@ -3406,15 +3406,16 @@ import {
 
   // ── Tank Context Menu (#535) ─────────────────────────────────────────────
   // Floating context menu shown on right-click of a tank in dev mode.
-  // Actions: Auto Aim (aim active tank at clicked tank) and Toss (launch tank).
+  // Actions: Aim Here (aim active tank at clicked tank), Toss, and Big Toss (launch tank).
   function initDevContextMenu() {
     const menu = document.createElement('div');
     menu.className = 'dev-ctx-menu';
     menu.id = 'dev-ctx-menu';
     menu.style.display = 'none';
     menu.innerHTML = `
-      <button id="dev-ctx-auto-aim">Auto Aim</button>
+      <button id="dev-ctx-aim-here">Aim Here</button>
       <button id="dev-ctx-toss">Toss</button>
+      <button id="dev-ctx-big-toss">Big Toss</button>
     `;
     document.body.appendChild(menu);
 
@@ -3440,7 +3441,7 @@ import {
       _targetResult = result;
 
       // Position menu at cursor — keep it inside the viewport
-      const menuW = 150, menuH = 70;
+      const menuW = 150, menuH = 100;
       let left = e.clientX + 4;
       let top  = e.clientY + 4;
       if (left + menuW > window.innerWidth)  left = e.clientX - menuW - 4;
@@ -3463,8 +3464,8 @@ import {
       }
     }, true);  // capture phase so it fires before the game's own ESC handler
 
-    // ── Auto Aim ──────────────────────────────────────────────────────────
-    document.getElementById('dev-ctx-auto-aim').addEventListener('click', () => {
+    // ── Aim Here ──────────────────────────────────────────────────────────
+    document.getElementById('dev-ctx-aim-here').addEventListener('click', () => {
       hideMenu();
       if (!_targetResult) return;
 
@@ -3582,6 +3583,62 @@ import {
           // Fix #543: snap to ground on landing to prevent floating.
           tank.y = groundY;
           // damageImmune: no fall damage applied for dev toss (#535)
+          redraw();
+        } else {
+          redraw();
+          requestAnimationFrame(step);
+        }
+      }
+
+      requestAnimationFrame(step);
+    });
+
+    // ── Big Toss ──────────────────────────────────────────────────────────
+    document.getElementById('dev-ctx-big-toss').addEventListener('click', () => {
+      if (!_targetResult) { hideMenu(); return; }
+      const result = _targetResult;
+      hideMenu();
+
+      const tank = result.tank;
+      if (!tank || !tank.alive || tank.hp <= 0) return;
+
+      // Pixel-space toss simulation — Big Toss launches 150–350 px upward.
+      // damageImmune: true — no fall damage for dev toss.
+      const PX_PER_M = G.canvas.width / 1000;
+      const heightM  = 150 + Math.random() * 200;
+      const tiltDeg  = (Math.random() - 0.5) * 30;    // ±15° from vertical
+      const tiltRad  = tiltDeg * Math.PI / 180;
+      const GR_RATE  = G.gravity / 9.8 * 0.25;        // gravity per frame in px
+      const WIND_DRIFT = G.wind * 0.07;                // wind drift per frame in px
+      const initVyPx = -Math.sqrt(2 * GR_RATE * heightM * PX_PER_M);
+      const initVxPx = initVyPx * Math.tan(tiltRad) + WIND_DRIFT * 2;
+
+      let vx = initVxPx;
+      let vy = initVyPx;
+
+      // Snap tank to ground baseline before launch.
+      const baseGroundY = Terrain.groundAt(tank.x) - 8;
+      tank.y = baseGroundY;
+
+      if (tank.y + vy + GR_RATE >= baseGroundY) {
+        redraw();
+        return;
+      }
+
+      playSound('tank-toss');
+
+      function step() {
+        vx += WIND_DRIFT * 0.1;
+        vy += GR_RATE;
+        tank.x += vx;
+        tank.y += vy;
+
+        tank.x = Math.max(10, Math.min(G.canvas.width - 10, tank.x));
+
+        const groundY = Terrain.groundAt(tank.x) - 8;
+        if (tank.y >= groundY) {
+          tank.y = groundY;
+          // damageImmune: no fall damage applied for dev big toss (#535)
           redraw();
         } else {
           redraw();
