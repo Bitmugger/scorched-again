@@ -54,7 +54,7 @@
 
   <!-- HUD (visible during AIM state) -->
   <div id="hud" class="invisible">
-    <div id="player-banner">
+    <div id="player-banner" title="Tank name and current health">
       <span class="hud-shift-label">Tank &amp; Health</span>
       <div id="player-info">
         <span id="player-name"></span>
@@ -68,8 +68,9 @@
       <span id="player-score"></span>
       <span id="turn-cycle-display"></span>
     </div>
-    <div id="hud-right">
-    <div id="wind-display">
+    <div class="hud-sep"></div><!-- #438: separator 1 — banner / wind -->
+    <div id="hud-right"><!-- #438: display:contents — children flow inline in #hud -->
+    <div id="wind-display" title="Current wind speed and direction">
       <span class="hud-shift-label">Wind Speed</span>
       <canvas id="windsock-canvas" width="70" height="50"></canvas>
       <div id="wind-readout">
@@ -77,8 +78,9 @@
         <span id="wind-kmh">calm</span>
       </div>
     </div>
+    <div class="hud-sep"></div><!-- #438: separator 2 — wind / angle -->
     <div id="aim-controls">
-      <div id="angle-group">
+      <div id="angle-group" title="Aim angle — click readout to flip direction">
         <span class="hud-shift-label">Angle</span>
         <div id="angle-row">
           <canvas id="angle-arc" width="88" height="46" title="Aim angle guide"></canvas>
@@ -92,21 +94,23 @@
           </div>
         </div>
       </div>
-      <div id="power-group">
+      <div class="hud-sep"></div><!-- #438: separator 3 — angle / power -->
+      <div id="power-group" title="Shot power">
         <span class="hud-shift-label">Power</span>
         <div id="power-indicator">
           <span id="power-value">50</span>
         </div>
         <input type="range" id="power" min="1" max="100" value="50">
       </div>
+      <div class="hud-sep"></div><!-- #438: separator 4 — power / weapon+fire -->
       <select id="weapon-select" style="display:none"></select>
       <div class="weapon-btn-wrap">
         <span class="hud-shift-label">Weapon</span>
         <button id="weapon-name-btn" class="weapon-name-btn" title="Open weapon picker [W]">Baby Missile</button>
       </div>
-      <button id="use-equipment-btn">Equipment [E]</button>
-      <button id="shop-btn">Armoury [A]</button>
-      <button id="fire-btn">Fire [Space]</button>
+      <button id="use-equipment-btn" title="Activate carried equipment [E]">Equipment [E]</button>
+      <button id="shop-btn" title="Open the Armoury to buy weapons and equipment [A]">Armoury [A]</button>
+      <button id="fire-btn" title="Fire current weapon [Space]">Fire [Space]</button>
     </div>
     </div><!-- #hud-right -->
   </div>
