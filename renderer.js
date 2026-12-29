@@ -4862,7 +4862,7 @@ const BALLOON_SPRITES = {
 
 const AIRPLANE_SPRITES = {
   'cessna-172-sky-blue': {
-    w:48, h:24, isJet:false, propellerAt:{x:47,y:10}, bannerAt:{x:0,y:12},
+    w:48, h:24, isJet:false, propellerAt:{x:47,y:10}, bannerAt:{x:0,y:12}, speedMin:1.8, speedMax:2.2,
     name:"Cessna 172 Skyhawk \u2013 Sky Blue", description:"A classic high-wing civilian aircraft in a blue-and-white paint scheme.", category:"general_aviation", era:"Modern classic",
     rects:[
       [5, 1, 4, 1, '#293A4B'], [5, 2, 3, 1, '#286EAE'], [8, 2, 1, 1, '#F1EBDD'], [9, 2, 1, 2, '#293A4B'],
@@ -4898,7 +4898,7 @@ const AIRPLANE_SPRITES = {
     ],
   },
   'cessna-172-scarlet': {
-    w:48, h:24, isJet:false, propellerAt:{x:47,y:10}, bannerAt:{x:0,y:12},
+    w:48, h:24, isJet:false, propellerAt:{x:47,y:10}, bannerAt:{x:0,y:12}, speedMin:1.8, speedMax:2.2,
     name:"Cessna 172 Skyhawk \u2013 Scarlet", description:"The familiar high-wing trainer in a red-and-cream paint scheme.", category:"general_aviation", era:"Modern classic",
     rects:[
       [5, 1, 4, 1, '#51383A'], [5, 2, 3, 1, '#B83833'], [8, 2, 1, 1, '#F8E7D0'], [9, 2, 1, 2, '#51383A'],
@@ -4934,7 +4934,7 @@ const AIRPLANE_SPRITES = {
     ],
   },
   'piper-j3-cub': {
-    w:48, h:23, isJet:false, propellerAt:{x:47,y:10}, bannerAt:{x:0,y:11},
+    w:48, h:23, isJet:false, propellerAt:{x:47,y:10}, bannerAt:{x:0,y:11}, speedMin:1.5, speedMax:1.9,
     name:"Piper J-3 Cub", description:"Iconic yellow fabric-covered taildragger with braced high wings.", category:"general_aviation", era:"1930s classic",
     rects:[
       [6, 1, 2, 1, '#57442E'], [6, 2, 1, 3, '#57442E'], [7, 2, 1, 1, '#F6CB48'], [8, 2, 3, 1, '#57442E'],
@@ -4975,7 +4975,7 @@ const AIRPLANE_SPRITES = {
     ],
   },
   'piper-pa18-super-cub': {
-    w:48, h:23, isJet:false, propellerAt:{x:47,y:10}, bannerAt:{x:0,y:11},
+    w:48, h:23, isJet:false, propellerAt:{x:47,y:10}, bannerAt:{x:0,y:11}, speedMin:1.7, speedMax:2.1,
     name:"Piper PA-18 Super Cub", description:"A versatile light utility and banner-towing aircraft in red and cream.", category:"general_aviation", era:"Postwar classic",
     rects:[
       [6, 1, 2, 1, '#4E3535'], [6, 2, 4, 1, '#C64643'], [10, 2, 1, 1, '#4E3535'], [23, 2, 14, 1, '#4E3535'],
@@ -5014,7 +5014,7 @@ const AIRPLANE_SPRITES = {
     ],
   },
   'boeing-stearman': {
-    w:48, h:25, isJet:false, propellerAt:{x:47,y:12}, bannerAt:{x:0,y:14},
+    w:48, h:25, isJet:false, propellerAt:{x:47,y:12}, bannerAt:{x:0,y:14}, speedMin:1.3, speedMax:1.7,
     name:"Boeing-Stearman Model 75", description:"A classic two-seat biplane in blue and yellow trainer colours.", category:"biplane", era:"WWII / classic",
     rects:[
       [10, 1, 28, 1, '#33394B'], [8, 2, 2, 1, '#33394B'], [10, 2, 2, 1, '#F3C346'], [12, 2, 24, 1, '#5B8BB9'],
@@ -5050,7 +5050,7 @@ const AIRPLANE_SPRITES = {
     ],
   },
   'de-havilland-tiger-moth': {
-    w:48, h:26, isJet:false, propellerAt:{x:47,y:13}, bannerAt:null,
+    w:48, h:26, isJet:false, propellerAt:{x:47,y:13}, bannerAt:null, speedMin:1.2, speedMax:1.6,
     name:"de Havilland DH.82 Tiger Moth", description:"A distinctive early training biplane with a narrow in-line engine cowling.", category:"biplane", era:"1930s classic",
     rects:[
       [25, 1, 13, 1, '#554035'], [14, 2, 11, 1, '#554035'], [25, 2, 10, 1, '#DBC495'], [35, 2, 3, 1, '#8D383D'],
@@ -5089,7 +5089,7 @@ const AIRPLANE_SPRITES = {
     ],
   },
   'pitts-special': {
-    w:48, h:26, isJet:false, propellerAt:{x:47,y:13}, bannerAt:null,
+    w:48, h:26, isJet:false, propellerAt:{x:47,y:13}, bannerAt:null, speedMin:1.5, speedMax:2.0,
     name:"Pitts Special", description:"Compact aerobatic biplane in red and white sporting colours.", category:"biplane", era:"Postwar / modern",
     rects:[
       [22, 1, 14, 1, '#4C2836'], [10, 2, 12, 1, '#4C2836'], [22, 2, 14, 1, '#F1E8D8'], [36, 2, 3, 1, '#4C2836'],
@@ -5125,7 +5125,7 @@ const AIRPLANE_SPRITES = {
     ],
   },
   'supermarine-spitfire': {
-    w:48, h:22, isJet:false, propellerAt:{x:47,y:10}, bannerAt:null,
+    w:48, h:22, isJet:false, propellerAt:{x:47,y:10}, bannerAt:null, speedMin:2.6, speedMax:3.2,
     name:"Supermarine Spitfire", description:"British WWII fighter with an elliptical wing and earth-green camouflage.", category:"propeller_fighter", era:"WWII",
     rects:[
       [7, 1, 2, 1, '#333E3A'], [5, 2, 2, 1, '#333E3A'], [7, 2, 2, 1, '#637C59'], [9, 2, 1, 1, '#333E3A'],
@@ -5167,7 +5167,7 @@ const AIRPLANE_SPRITES = {
     ],
   },
   'p51-mustang': {
-    w:48, h:22, isJet:false, propellerAt:{x:47,y:10}, bannerAt:null,
+    w:48, h:22, isJet:false, propellerAt:{x:47,y:10}, bannerAt:null, speedMin:2.8, speedMax:3.4,
     name:"North American P-51 Mustang", description:"American WWII fighter in a silver finish with a red nose.", category:"propeller_fighter", era:"WWII",
     rects:[
       [6, 1, 2, 1, '#43505E'], [4, 2, 2, 1, '#43505E'], [6, 2, 2, 1, '#AFC0C9'], [8, 2, 1, 1, '#43505E'],
@@ -5203,7 +5203,7 @@ const AIRPLANE_SPRITES = {
     ],
   },
   'f4u-corsair': {
-    w:48, h:21, isJet:false, propellerAt:{x:47,y:9}, bannerAt:null,
+    w:48, h:21, isJet:false, propellerAt:{x:47,y:9}, bannerAt:null, speedMin:2.6, speedMax:3.2,
     name:"Vought F4U Corsair", description:"WWII naval fighter with a dark blue finish and distinctive gull wing.", category:"propeller_fighter", era:"WWII",
     rects:[
       [5, 1, 6, 1, '#23334D'], [5, 2, 1, 3, '#23334D'], [6, 2, 1, 1, '#3A5780'], [7, 2, 1, 1, '#6689AD'],
@@ -5244,7 +5244,7 @@ const AIRPLANE_SPRITES = {
     ],
   },
   'f86-sabre': {
-    w:48, h:23, isJet:true, propellerAt:null, bannerAt:null,
+    w:48, h:23, isJet:true, propellerAt:null, bannerAt:null, speedMin:3.8, speedMax:4.5,
     name:"North American F-86 Sabre", description:"Early swept-wing jet fighter in a silver-and-yellow livery.", category:"jet_fighter", era:"Cold War",
     rects:[
       [7, 1, 5, 1, '#444951'], [7, 2, 4, 1, '#E4B841'], [11, 2, 1, 1, '#B7C0C7'], [12, 2, 1, 2, '#444951'],
@@ -5280,7 +5280,7 @@ const AIRPLANE_SPRITES = {
     ],
   },
   'mig15': {
-    w:48, h:24, isJet:true, propellerAt:null, bannerAt:null,
+    w:48, h:24, isJet:true, propellerAt:null, bannerAt:null, speedMin:3.8, speedMax:4.5,
     name:"Mikoyan-Gurevich MiG-15", description:"Early swept-wing jet with an elevated tailplane and red markings.", category:"jet_fighter", era:"Cold War",
     rects:[
       [7, 1, 5, 1, '#414B51'], [7, 2, 1, 2, '#414B51'], [8, 2, 4, 1, '#AEBCC2'], [12, 2, 1, 1, '#414B51'],
@@ -5320,7 +5320,7 @@ const AIRPLANE_SPRITES = {
     ],
   },
   'f4-phantom-ii': {
-    w:48, h:24, isJet:true, propellerAt:null, bannerAt:null,
+    w:48, h:24, isJet:true, propellerAt:null, bannerAt:null, speedMin:4.2, speedMax:5.0,
     name:"McDonnell Douglas F-4 Phantom II", description:"Classic twin-engine jet fighter with a two-seat canopy.", category:"jet_fighter", era:"Cold War",
     rects:[
       [6, 1, 5, 1, '#363C40'], [6, 2, 5, 1, '#7A866D'], [11, 2, 1, 1, '#363C40'], [6, 3, 6, 1, '#7A866D'],
@@ -5363,7 +5363,7 @@ const AIRPLANE_SPRITES = {
     ],
   },
   'f16-fighting-falcon': {
-    w:48, h:24, isJet:true, propellerAt:null, bannerAt:null,
+    w:48, h:24, isJet:true, propellerAt:null, bannerAt:null, speedMin:4.5, speedMax:5.5,
     name:"General Dynamics F-16 Fighting Falcon", description:"Light modern jet fighter with a bubble canopy and undernose intake.", category:"jet_fighter", era:"Modern",
     rects:[
       [6, 1, 5, 1, '#333E49'], [6, 2, 1, 4, '#333E49'], [7, 2, 1, 1, '#A6AFB9'], [8, 2, 1, 1, '#D1D9DB'],
@@ -5403,7 +5403,7 @@ const AIRPLANE_SPRITES = {
     ],
   },
   'learjet-35': {
-    w:48, h:23, isJet:true, propellerAt:null, bannerAt:null,
+    w:48, h:23, isJet:true, propellerAt:null, bannerAt:null, speedMin:4.0, speedMax:4.6,
     name:"Learjet 35", description:"Classic small business jet with a T-tail and rear-mounted engines.", category:"business_jet", era:"Modern classic",
     rects:[
       [6, 1, 6, 1, '#3E4854'], [3, 2, 3, 1, '#3E4854'], [6, 2, 6, 1, '#F3F0E4'], [12, 2, 4, 1, '#3E4854'],
@@ -5440,7 +5440,7 @@ const AIRPLANE_SPRITES = {
     ],
   },
   'boeing-737': {
-    w:48, h:24, isJet:true, propellerAt:null, bannerAt:null,
+    w:48, h:24, isJet:true, propellerAt:null, bannerAt:null, speedMin:4.0, speedMax:4.6,
     name:"Boeing 737", description:"Short-haul passenger jet with a white-and-teal airline-style livery.", category:"airliner", era:"Modern classic",
     rects:[
       [6, 1, 5, 1, '#414E58'], [6, 2, 4, 1, '#218B91'], [10, 2, 1, 1, '#F0EFE7'], [11, 2, 1, 1, '#414E58'],
@@ -5482,7 +5482,7 @@ const AIRPLANE_SPRITES = {
     ],
   },
   'a10-thunderbolt-ii': {
-    w:48, h:23, isJet:true, propellerAt:null, bannerAt:null,
+    w:48, h:23, isJet:true, propellerAt:null, bannerAt:null, speedMin:3.0, speedMax:3.6,
     name:"Fairchild Republic A-10 Thunderbolt II", description:"Distinctive American close-support jet with straight wings, twin high-mounted engines and twin tail fins.", category:"attack_jet", era:"Modern",
     rects:[
       [4, 1, 4, 1, '#3D4548'], [3, 2, 3, 1, '#3D4548'], [6, 2, 2, 1, '#6E787C'], [8, 2, 1, 1, '#3D4548'],
@@ -5527,7 +5527,7 @@ const AIRPLANE_SPRITES = {
     ],
   },
   'fa18-hornet': {
-    w:48, h:23, isJet:true, propellerAt:null, bannerAt:null,
+    w:48, h:23, isJet:true, propellerAt:null, bannerAt:null, speedMin:4.5, speedMax:5.5,
     name:"McDonnell Douglas F/A-18 Hornet", description:"Carrier-capable multirole fighter with swept wings, twin engines and canted tail fins.", category:"jet_fighter", era:"Modern",
     rects:[
       [12, 1, 4, 1, '#37434E'], [12, 2, 1, 2, '#37434E'], [13, 2, 3, 1, '#8496A4'], [16, 2, 1, 1, '#37434E'],
@@ -5575,7 +5575,7 @@ const AIRPLANE_SPRITES = {
     ],
   },
   'saab-35-draken': {
-    w:48, h:23, isJet:true, propellerAt:null, bannerAt:null,
+    w:48, h:23, isJet:true, propellerAt:null, bannerAt:null, speedMin:4.2, speedMax:5.0,
     name:"Saab 35 Draken", description:"Swedish Cold War fighter with a distinctive double-delta wing and muted camouflage.", category:"jet_fighter", era:"Cold War",
     rects:[
       [5, 1, 5, 1, '#36433E'], [5, 2, 1, 1, '#485666'], [6, 2, 4, 1, '#A3AD8B'], [10, 2, 2, 1, '#36433E'],
@@ -5617,7 +5617,7 @@ const AIRPLANE_SPRITES = {
 
 const ALIEN_SPRITES = {
   'glint-saucer': {
-    w:48, h:30, beamAt:{x:23,y:28},
+    w:48, h:30, beamAt:{x:23,y:28}, speedMin:1.8, speedMax:2.2,
     name:"Glint Saucer", description:"Polished silver scouting disc with a cyan canopy and an alien pilot.", category:"flying_saucer",
     rects:[
       [19, 1, 10, 1, '#263B4D'], [16, 2, 3, 1, '#263B4D'], [19, 2, 10, 1, '#356D88'], [29, 2, 3, 1, '#263B4D'],
@@ -5665,7 +5665,7 @@ const ALIEN_SPRITES = {
     ],
   },
   'gloop-hopper': {
-    w:48, h:30, beamAt:{x:23,y:28},
+    w:48, h:30, beamAt:{x:23,y:28}, speedMin:1.3, speedMax:1.7,
     name:"Gloop Hopper", description:"A gold-and-plum cartoon saucer with a curious purple alien peering from its bubble canopy.", category:"flying_saucer",
     rects:[
       [21, 1, 6, 1, '#4B354D'], [18, 2, 3, 1, '#4B354D'], [21, 2, 6, 1, '#587898'], [27, 2, 3, 1, '#4B354D'],
@@ -5715,7 +5715,7 @@ const ALIEN_SPRITES = {
     ],
   },
   'vanta-razor': {
-    w:48, h:23, beamAt:{x:27,y:21},
+    w:48, h:23, beamAt:{x:27,y:21}, speedMin:3.5, speedMax:5.5,
     name:"Vanta Razor", description:"A low obsidian wedge with violet running lights and a sharply swept bow.", category:"stealth_skimmer",
     rects:[
       [15, 1, 7, 1, '#202238'], [13, 2, 2, 1, '#202238'], [15, 2, 1, 1, '#676887'], [16, 2, 5, 1, '#202238'],
@@ -5754,7 +5754,7 @@ const ALIEN_SPRITES = {
     ],
   },
   'nacre-ray': {
-    w:48, h:25, beamAt:{x:23,y:23},
+    w:48, h:25, beamAt:{x:23,y:23}, speedMin:3.5, speedMax:5.5,
     name:"Nacre Ray", description:"A teal ray-shaped organic vessel with wing-like fins and a central glowing canopy.", category:"organic_glider",
     rects:[
       [18, 1, 12, 1, '#183B49'], [15, 2, 3, 1, '#183B49'], [18, 2, 12, 1, '#3E9B9D'], [30, 2, 3, 1, '#183B49'],
@@ -5797,7 +5797,7 @@ const ALIEN_SPRITES = {
     ],
   },
   'khex-sentinel': {
-    w:48, h:27, beamAt:{x:23,y:25},
+    w:48, h:27, beamAt:{x:23,y:25}, speedMin:3.5, speedMax:5.5,
     name:"Khex Sentinel", description:"An armoured hexagonal drone with two lateral drive pods and amber reactor lights.", category:"armoured_drone",
     rects:[
       [17, 1, 14, 1, '#2E343D'], [16, 2, 1, 2, '#2E343D'], [17, 2, 14, 1, '#677A80'], [31, 2, 1, 2, '#2E343D'],
@@ -5856,7 +5856,7 @@ const ALIEN_SPRITES = {
     ],
   },
   'orryx-crown': {
-    w:48, h:31, beamAt:{x:23,y:29},
+    w:48, h:31, beamAt:{x:23,y:29}, speedMin:3.5, speedMax:5.5,
     name:"Orryx Crown", description:"A regal angular crown ship made of golden plates and purple crystal-like panels.", category:"crown_ship",
     rects:[
       [20, 1, 1, 1, '#53384C'], [27, 1, 1, 1, '#53384C'], [18, 2, 2, 1, '#53384C'], [20, 2, 1, 1, '#D5A24B'],
@@ -5923,7 +5923,7 @@ const ALIEN_SPRITES = {
     ],
   },
   'mycel-sporebell': {
-    w:48, h:31, beamAt:{x:23,y:29},
+    w:48, h:31, beamAt:{x:23,y:29}, speedMin:3.5, speedMax:5.5,
     name:"Mycel Sporebell", description:"A scalloped biomechanical vessel with a glowing central eye and luminous bead-like ports.", category:"biomechanical",
     rects:[
       [17, 1, 13, 1, '#3E3557'], [13, 2, 4, 1, '#3E3557'], [17, 2, 7, 1, '#9A7BB2'], [24, 2, 1, 1, '#C2A5CF'],
@@ -5988,7 +5988,7 @@ const ALIEN_SPRITES = {
     ],
   },
   'vekk-halo': {
-    w:48, h:28, beamAt:{x:23,y:26},
+    w:48, h:28, beamAt:{x:23,y:26}, speedMin:3.5, speedMax:5.5,
     name:"Vekk Halo", description:"An annular starship with two visible open ring sections and a suspended blue command capsule.", category:"ring_ship",
     rects:[
       [22, 1, 4, 1, '#2D4654'], [20, 2, 2, 1, '#2D4654'], [22, 2, 4, 1, '#6C8B9F'], [26, 2, 2, 1, '#2D4654'],

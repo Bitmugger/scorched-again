@@ -271,8 +271,8 @@ function maybeSpawnCraft() {
     const planeSpriteId = _pKeys[Math.floor(Math.random() * _pKeys.length)];
     const _ps = AIRPLANE_SPRITES[planeSpriteId];
     const isJet = _ps.isJet;
-    // Jets fly faster; only prop planes with bannerAt can tow banners
-    const baseSpeed = isJet ? 3.2 + Math.random() * 1.0 : 1.8 + Math.random() * 0.6;
+    // Per-sprite speed ranges; isJet retained for banner eligibility check only
+    const baseSpeed = _ps.speedMin + Math.random() * (_ps.speedMax - _ps.speedMin);
     const hasBanner = !isJet && !!_ps.bannerAt && Math.random() >= 0.10;
     G.balloons.push({
       type: 'plane', x: spawnX, y: safeY,
@@ -294,7 +294,8 @@ function maybeSpawnCraft() {
     const alienSpriteId = _aKeys[Math.floor(Math.random() * _aKeys.length)];
     G.balloons.push({
       type: 'alien', x: spawnX, y: safeY,
-      vy: 0, state: 'float', dir, speed: 2.4 + Math.random() * 0.8,
+      vy: 0, state: 'float', dir,
+      speed: ((_as) => _as.speedMin + Math.random() * (_as.speedMax - _as.speedMin))(ALIEN_SPRITES[alienSpriteId]),
       sinePhase: Math.random() * Math.PI * 2, baseY: safeY,
       laserTimer: 0, laserActive: false, laserY: 0, thrumTimer: 0,
       spriteId: alienSpriteId,
@@ -803,7 +804,8 @@ function spawnCraftNow(type, spriteId, withBanner) {
     const safeY   = _safeCraftY(G.canvas.height * 0.08, G.canvas.height * 0.26);
     const palette = PLANE_PALETTES[Math.floor(Math.random() * PLANE_PALETTES.length)];
     const banner  = generateBannerText();
-    const baseSpeed = isJet ? 3.2 + Math.random() * 1.0 : 1.8 + Math.random() * 0.6;
+    // Per-sprite speed ranges; isJet retained for banner eligibility check only
+    const baseSpeed = _ps.speedMin + Math.random() * (_ps.speedMax - _ps.speedMin);
     const hasBanner = !isJet && !!_ps.bannerAt && withBanner;
     const DROP_WEAPONS = ['baby-missile', 'roller-s', 'dirt-ball-s', 'mud-bomb-s', 'dirty-dan-1'];
     const dropWeapon = DROP_WEAPONS[Math.floor(Math.random() * DROP_WEAPONS.length)];
@@ -823,11 +825,13 @@ function spawnCraftNow(type, spriteId, withBanner) {
 
   } else if (type === 'alien') {
     const id     = spriteId || Object.keys(ALIEN_SPRITES)[Math.floor(Math.random() * Object.keys(ALIEN_SPRITES).length)];
+    const _as    = ALIEN_SPRITES[id];
     const spawnX = dir > 0 ? -50 : G.canvas.width + 50;
     const safeY  = _safeCraftY(G.canvas.height * 0.06, G.canvas.height * 0.22);
     G.balloons.push({
       type: 'alien', x: spawnX, y: safeY,
-      vy: 0, state: 'float', dir, speed: 2.4 + Math.random() * 0.8,
+      vy: 0, state: 'float', dir,
+      speed: _as.speedMin + Math.random() * (_as.speedMax - _as.speedMin),
       sinePhase: Math.random() * Math.PI * 2, baseY: safeY,
       laserTimer: 0, laserActive: false, laserY: 0, thrumTimer: 0,
       spriteId: id,
