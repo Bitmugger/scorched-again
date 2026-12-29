@@ -2318,8 +2318,9 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   flex-direction: column;
   gap: 4px;
   font-size: 0.85em;
+  flex: 1;             /* label expands in the outer row; input fills label width */
 }
-#adv-master-volume { accent-color: var(--accent); flex: 1; min-width: 120px; }
+#adv-master-volume { accent-color: var(--accent); width: 100%; }
 #adv-master-volume-value { font-size: 0.85em; min-width: 36px; }
 
 /* ── Equipment overlay ── */
