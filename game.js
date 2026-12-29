@@ -1770,7 +1770,6 @@ import {
     document.getElementById('preset-save-btn').addEventListener('click', openSavePresetModal);
     document.getElementById('preset-edit-btn').addEventListener('click', openEditPresetsModal);
     // Save modal controls
-    document.getElementById('preset-save-close-btn').addEventListener('click', closeSavePresetModal);
     document.getElementById('preset-save-cancel-btn').addEventListener('click', closeSavePresetModal);
     document.getElementById('preset-save-confirm-btn').addEventListener('click', commitSavePreset);
     document.getElementById('preset-save-name').addEventListener('keydown', e => {
@@ -1778,7 +1777,7 @@ import {
       if (e.key === 'Escape') closeSavePresetModal();
     });
     // Edit modal controls
-    document.getElementById('preset-edit-close-btn').addEventListener('click', closeEditPresetsModal);
+    document.getElementById('preset-edit-done-btn').addEventListener('click', closeEditPresetsModal);
 
     // AI purchase restrictions dialog (#417)
     document.getElementById('ai-restrict-done-btn').addEventListener('click', () => closeAIRestrictDialog(true));
@@ -1877,7 +1876,7 @@ import {
     document.getElementById('surrender-btn')?.addEventListener('click', openOptionsModal);
 
     // ── Options modal ─────────────────────────────────────────────────────────
-    document.getElementById('options-close-btn').addEventListener('click', closeOptionsModal);
+    document.getElementById('options-done-btn').addEventListener('click', closeOptionsModal);
     document.getElementById('opt-skip-turn').addEventListener('click', () => {
       closeOptionsModal();
       skipTurn();
@@ -1927,7 +1926,6 @@ import {
       document.getElementById('log-overlay').classList.add('hidden');
       resumeGame();
     };
-    document.getElementById('log-close-btn').addEventListener('click', _logClose);
     document.getElementById('log-footer-close-btn').addEventListener('click', _logClose);
     document.querySelectorAll('.log-tab').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -2199,7 +2197,7 @@ import {
     devMenu.id = 'dev-menu';
     devMenu.className = 'hidden';
     devMenu.innerHTML = `
-      <div class="dev-menu-title">DEV MENU<button class="dev-menu-close" id="dev-menu-close-btn">✕</button></div>
+      <div class="dev-menu-title">DEV MENU</div>
       <div class="dev-menu-info" id="dev-resolution"></div>
       <button class="dev-menu-btn" id="dev-review-images-btn">Review Images</button>
       <button class="dev-menu-btn" id="dev-launch-craft-btn">Launch Craft</button>
@@ -2255,10 +2253,7 @@ import {
       });
     })(devMenu);
 
-    document.getElementById('dev-menu-close-btn').addEventListener('click', e => {
-      e.stopPropagation(); // don't trigger the drag handle
-      devMenu.classList.add('hidden');
-    });
+    // dev-menu-close-btn (✕) removed — menu closed via DEV button toggle (#447)
 
     // ── Shared modal helpers (#391) ──────────────────────────────────────────
     // All dev dialogs use a single backdrop element; only one dialog at a time.
@@ -2306,7 +2301,7 @@ import {
       </div>
       <div class="dev-dialog-footer">
         <button class="dev-menu-btn" id="dev-launch-btn">Launch</button>
-        <button class="dev-menu-btn" id="dev-launch-cancel-btn">Close</button>
+        <button class="dev-menu-btn" id="dev-launch-cancel-btn">Done</button>
       </div>
     `;
     document.body.appendChild(launchDialog);
@@ -2717,7 +2712,7 @@ import {
 
         </div>
         <div class="dev-dialog-footer">
-          <button class="dev-menu-btn" id="dev-style-guide-close-btn">Close</button>
+          <button class="dev-menu-btn" id="dev-style-guide-close-btn">Done</button>
         </div>
       `;
       document.body.appendChild(dialog);
@@ -4000,7 +3995,7 @@ import {
       </div>
       <div class="cp-footer">
         <button class="cp-btn cp-btn-cancel" id="cp-cancel-btn">Cancel</button>
-        <button class="cp-btn cp-btn-choose" id="cp-choose-btn">Choose</button>
+        <button class="cp-btn cp-btn-choose" id="cp-choose-btn">Done</button>
       </div>
     `;
 
