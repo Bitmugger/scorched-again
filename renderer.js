@@ -197,23 +197,30 @@ function drawSky() {
 
   // Crescent moon (starry night) — 120 px diameter, upper-right
   // Tilted 24° to reflect Earth's axial tilt (#269)
+  // Uses an offscreen canvas so destination-out doesn't punch through the main scene (#460)
   if (G.bgType === 'stars') {
     const mx = G.canvas.width * 0.78;
     const my = G.canvas.height * 0.13;
     const mr = 60;
+    const oc = mr * 2;                       // moon centre in offscreen canvas coords
+    const offCanvas = document.createElement('canvas');
+    offCanvas.width  = mr * 4;
+    offCanvas.height = mr * 4;
+    const offCtx = offCanvas.getContext('2d');
+    offCtx.fillStyle = '#e8e0c0';
+    offCtx.beginPath();
+    offCtx.arc(oc, oc, mr, 0, Math.PI * 2);
+    offCtx.fill();
+    // Cut-out circle — 25% larger radius than before (mr*0.82 → mr*1.025)
+    offCtx.globalCompositeOperation = 'destination-out';
+    offCtx.beginPath();
+    offCtx.arc(oc + mr * 0.55, oc - mr * 0.1, mr * 1.025, 0, Math.PI * 2);
+    offCtx.fill();
+    // Stamp the crescent onto the main canvas at the correct position and tilt
     G.ctx.save();
     G.ctx.translate(mx, my);
-    G.ctx.rotate(-24 * Math.PI / 180);   // 24° counter-clockwise tilt
-    G.ctx.fillStyle = '#e8e0c0';
-    G.ctx.beginPath();
-    G.ctx.arc(0, 0, mr, 0, Math.PI * 2);
-    G.ctx.fill();
-    // Cut-out circle to form crescent (offset determines crescent direction)
-    G.ctx.globalCompositeOperation = 'destination-out';
-    G.ctx.beginPath();
-    G.ctx.arc(mr * 0.55, -mr * 0.1, mr * 0.82, 0, Math.PI * 2);
-    G.ctx.fill();
-    G.ctx.globalCompositeOperation = 'source-over';
+    G.ctx.rotate(-24 * Math.PI / 180);       // 24° counter-clockwise tilt
+    G.ctx.drawImage(offCanvas, -oc, -oc);
     G.ctx.restore();
   }
 
