@@ -3929,6 +3929,36 @@ import {
   }
 
   /**
+   * Converts OKLab (L, a, b) to hex with gamut mapping by chroma reduction (#493).
+   * When the colour falls outside sRGB, scales `a` and `b` toward 0 together
+   * (binary search) until the result is in-gamut. This preserves hue at the
+   * cost of saturation, which is perceptually correct — avoids the hue shift
+   * (blue → green) that per-channel clamping produces.
+   * For colours already in gamut, delegates directly to _oklabToHex.
+   */
+  function _oklabToHexGamutMapped(L, a, b) {
+    function inGamut(L, a, b) {
+      const l = Math.pow(L + 0.3963377774 * a + 0.2158037573 * b, 3);
+      const m = Math.pow(L - 0.1055613458 * a - 0.0638541728 * b, 3);
+      const s = Math.pow(L - 0.0894841775 * a + 1.2914855480 * b, 3);
+      const r  =  4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s;
+      const g  = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s;
+      const bv = -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s;
+      return r >= -0.0001 && r <= 1.0001 && g >= -0.0001 && g <= 1.0001 && bv >= -0.0001 && bv <= 1.0001;
+    }
+
+    if (inGamut(L, a, b)) return _oklabToHex(L, a, b);
+
+    // Binary search: reduce chroma until in-gamut
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 30; i++) {
+      const mid = (lo + hi) / 2;
+      if (inGamut(L, a * mid, b * mid)) lo = mid; else hi = mid;
+    }
+    return _oklabToHex(L, a * lo, b * lo);
+  }
+
+  /**
    * Returns the approximate sky hex colour at a given canvas Y fraction (0=top, 1=bottom).
    * Uses the same gradient stops as the renderer's sky backgrounds (#469).
    */
@@ -3989,7 +4019,9 @@ import {
     const lighterL = binarySearch(+1);
     const darkerL  = binarySearch(-1);
     const chosenL  = Math.abs(lighterL - origL) <= Math.abs(darkerL - origL) ? lighterL : darkerL;
-    return _oklabToHex(chosenL, a, b);
+    // Use gamut-mapped conversion so chroma is reduced rather than channels
+    // clamped independently — prevents hue shifts (e.g. blue → green). #493
+    return _oklabToHexGamutMapped(chosenL, a, b);
   }
 
   const CP_BACKGROUNDS = [
