@@ -76,7 +76,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261229.1815.100"   # bump on every change to this file
+BUILD = "261229.1818.101"   # bump on every change to this file
 HEADER_ROWS      = 4    # title + status + divider + column-header
 MIN_ISSUES       = 5
 MAX_ISSUES       = 100
@@ -292,14 +292,12 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap):
         status = f" ⚠  {error}"
         safe_addstr(1, 0, status, C_OPEN)
     else:
-        ago     = int(time.time() - last_refresh_t)
-        nxt     = max(0, REFRESH_INTERVAL - ago)
         cleaned = snap.get("cleaned", [])
         clean_note   = f"  │  cleaned {len(cleaned)} stale claimed" if cleaned else ""
         filter_note  = f'  \u2502  filter: \u201c{filter_text}\u201d' if filter_text else ""
         filter_hint  = "F filter" if not filter_text else "F edit filter"
         status = (
-            f" Updated {ago}s ago  │  next in {nxt}s  │  [{mode_label}]  │  "
+            f" [{mode_label}]  │  "
             f"TAB → {next_label}  │  SPACE refresh  │  {filter_hint}  │  Q/X quit"
             f"{filter_note}{clean_note}"
         )
