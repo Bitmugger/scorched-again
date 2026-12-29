@@ -5802,10 +5802,7 @@ import {
     const hpColour = hpPct >= 60 ? '#44cc44' : hpPct >= 30 ? '#ccaa00' : '#cc3333';
     const hpBarEl = document.getElementById('player-healthbar');
     if (hpBarEl) { hpBarEl.style.width = hpPct + '%'; hpBarEl.style.background = hpColour; }
-    document.getElementById('player-cash').textContent   = '';
-    document.getElementById('player-score').textContent  = '';
-    document.getElementById('turn-cycle-display').textContent = '';
-    document.getElementById('player-lives').innerHTML = '';
+
 
     // Show/hide shop and equipment buttons based on AI status
     const shopBtn = document.getElementById('shop-btn');
