@@ -3824,7 +3824,7 @@ import {
     // Build colour grid
     const grid = dialog.querySelector('#cp-grid');
     TEAM_COLOURS.forEach(({ hex, name }) => {
-      const isUsed = usedHexes.includes(hex);
+      const isUsed = usedHexes.includes(hex) && hex !== currentHex;
       const item = document.createElement('button');
       item.className = 'cp-swatch' + (isUsed ? ' cp-swatch-used' : '') + (hex === selectedHex ? ' cp-swatch-selected' : '');
       item.disabled = isUsed;
