@@ -53,7 +53,8 @@ body {
   min-height: 50px;
   gap: 10px;
 }
-#top-bar-left { display: flex; gap: 22px; white-space: nowrap; }
+#top-bar-left { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+.top-bar-sep { width: 1px; align-self: stretch; background: rgba(255,255,255,0.25); flex-shrink: 0; margin: 2px 0; }
 #top-bar-centre { display: flex; gap: 6px; flex-wrap: wrap; }
 #top-bar-right { display: flex; gap: 6px; align-items: center; }
 .top-bar-btn { font-size: 13px; padding: 4px 10px; min-height: 32px; opacity: 0.85; }
