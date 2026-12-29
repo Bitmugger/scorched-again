@@ -6365,6 +6365,12 @@ function drawTanks() {
         drawParachute(x, y, p.colour, 24, 14, sway);
       }
 
+      // #533: Draw parachute while tank is in toss/airborne state with chute deployed
+      if (tank.airborne?.parachute) {
+        const sway = Math.sin(Date.now() * 0.005) * 4;
+        drawParachute(x, y, p.colour, 24, 14, sway);
+      }
+
       drawTankBody(x, y, p.tankRenderColour || p.colour, angle, p);
 
       // Draw burning flames
