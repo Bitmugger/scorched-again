@@ -3631,13 +3631,21 @@ import {
       return;
     }
 
-    // ── ESC: close topmost open overlay (#286) ────────────────────────────
+    // ── ESC: close topmost open overlay (#286, #505) ─────────────────────
     // Handled before state guard so it works in any game state.
+    // Checks innermost/topmost dialogs first so nested modals close correctly.
+    // vis() returns false for elements not in the DOM (fixes null?.classList bug).
     if (e.key === 'Escape') {
-      const vis = id => !document.getElementById(id)?.classList.contains('hidden');
+      const vis = id => { const el = document.getElementById(id); return el !== null && !el.classList.contains('hidden'); };
       const reviewIds = ['dev-tank-review','dev-balloon-review','dev-plane-review','dev-alien-review'];
       const openReview = reviewIds.find(id => vis(id));
       if (openReview) { e.preventDefault(); document.getElementById(openReview).classList.add('hidden'); return; }
+      // Colour picker is appended/removed from DOM (no hidden class) — check presence directly
+      if (document.getElementById('cp-overlay')) { e.preventDefault(); document.getElementById('cp-overlay').remove(); return; }
+      // Sub-modals that open on top of advanced-opts — must be checked before it
+      if (vis('preset-save-modal')) { e.preventDefault(); closeSavePresetModal(); return; }
+      if (vis('preset-edit-modal')) { e.preventDefault(); document.getElementById('preset-edit-modal').classList.add('hidden'); return; }
+      if (vis('ai-restrict-dialog')) { e.preventDefault(); document.getElementById('ai-restrict-cancel-btn').click(); return; }
       if (vis('advanced-opts')) {
         e.preventDefault();
         document.getElementById('advanced-back-btn').click();
