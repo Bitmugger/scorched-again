@@ -1870,6 +1870,37 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   border: none;
   border-top: 1px solid rgba(255,255,255,0.1);
   margin: 10px 0 6px;
+  width: 100%;
+}
+
+#advanced-opts-fields-conditions {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 10px 0 14px;
+}
+#advanced-opts-fields-conditions label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.95em;
+}
+#advanced-opts-fields-conditions input,
+#advanced-opts-fields-conditions select {
+  background: var(--btn-bg);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-border);
+  padding: 4px 8px;
+  font-family: inherit;
+  border-radius: 3px;
+  min-width: 90px;
+  width: auto;
+}
+.adv-helper-text {
+  width: 100%;
+  font-size: 0.78em;
+  opacity: 0.6;
+  margin: 2px 0 4px;
 }
 
 /* ── Life icons in HUD ── */

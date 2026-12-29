@@ -443,7 +443,7 @@
         <h3>Advanced Settings</h3>
         <div id="advanced-tabs">
           <button class="adv-tab active" data-adv-tab="environment">Environment</button>
-          <button class="adv-tab" data-adv-tab="battle-rules">Battle Rules</button>
+          <button class="adv-tab" data-adv-tab="battle-conditions">Battle Conditions</button>
         </div>
         <!-- Environment tab -->
         <div id="adv-tab-environment" class="adv-tab-panel">
@@ -525,12 +525,6 @@
             <label title="Maximum wind speed before balloons are grounded">Balloon max wind (km/h)
               <input type="number" id="opt-balloon-wind" min="0" max="100" value="20">
             </label>
-            <label title="Order in which tanks drop onto the battlefield at round start">Drop Order
-              <select id="opt-drop-order">
-                <option value="grouped" selected>Grouped</option>
-                <option value="random">Random</option>
-              </select>
-            </label>
 
             <div class="preset-btn-row">
               <button id="preset-save-btn" class="preset-btn">Save as Preset</button>
@@ -538,34 +532,44 @@
             </div>
           </div>
         </div>
-        <!-- Battle Rules tab -->
-        <div id="adv-tab-battle-rules" class="adv-tab-panel hidden">
-          <div id="advanced-opts-fields-rules">
-            <label>Shot edge
+        <!-- Battle Conditions tab -->
+        <div id="adv-tab-battle-conditions" class="adv-tab-panel hidden">
+          <div id="advanced-opts-fields-conditions">
+            <div class="adv-section-label">Battlefield</div>
+            <label title="What happens when a projectile reaches the edge of the battlefield">Shot edge
               <select id="opt-shot-wrap">
                 <option value="off" selected>Fall off (disappear)</option>
                 <option value="wrap">Wrap around</option>
                 <option value="bounce">Bounce back</option>
               </select>
             </label>
-            <label>Max tanks per team
+            <label title="Maximum number of tanks each team can field">Max tanks per team
               <input type="number" id="opt-tanks" min="1" max="12" value="3">
             </label>
-            <label>Max tanks on screen
+            <label title="Maximum total tanks on the battlefield at once (all teams combined)">Max tanks on screen
               <input type="number" id="opt-max-tanks" min="2" max="40" value="6">
             </label>
-            <p style="width:100%;font-size:0.78em;opacity:0.6;margin:2px 0 4px">Battlefield cap: 12 tanks total at once.</p>
-            <label>Rewards
+            <p class="adv-helper-text">Battlefield cap: 12 tanks total at once.</p>
+            <label title="Order in which tanks drop onto the battlefield at round start">Drop Order
+              <select id="opt-drop-order">
+                <option value="grouped" selected>Grouped</option>
+                <option value="random">Random</option>
+              </select>
+            </label>
+
+            <hr class="adv-section-hr">
+            <div class="adv-section-label">Economy</div>
+            <label title="How kill rewards are calculated and distributed">Rewards
               <select id="opt-reward-mode">
                 <option value="fixed" selected>Fixed ($1,000)</option>
                 <option value="progressive-kills">Progressive (kills)</option>
                 <option value="progressive-rounds">Progressive (rounds)</option>
               </select>
             </label>
-            <label>Interest rate (%)
+            <label title="Interest earned on cash held between rounds">Interest rate (%)
               <input type="number" id="opt-interest-rate" min="0" max="20" value="5">
             </label>
-            <label>Equipment Price Inflation
+            <label title="Equipment prices increase each round when enabled">Equipment Price Inflation
               <select id="opt-price-inflation">
                 <option value="off">Off</option>
                 <option value="on" selected>On</option>

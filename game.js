@@ -417,7 +417,7 @@ import {
     // 'custom' — leave all controls as the user set them
   }
 
-  // ── Lobby & Battle Rules preference persistence (#411) ─────────────────
+  // ── Lobby & Battle Conditions preference persistence (#411) ─────────────
   // Versioned key — bump version suffix if schema changes (old key silently discarded)
   const PREFS_KEY      = 'scorched-again-prefs-v1';
   const LAST_CONFIG_KEY = 'scorched-last-config'; // legacy key (#278) — still read on first load
@@ -425,7 +425,7 @@ import {
   function saveLastConfig() {
     try {
       const get = id => document.getElementById(id)?.value;
-      // Save Lobby + Battle Rules settings only; individual env fields omitted (#411)
+      // Save Lobby + Battle Conditions settings only; individual env fields omitted (#411)
       const prefs = {
         _v:            1,
         players:       playerDefs.map(p => ({ ...p })),
@@ -434,7 +434,7 @@ import {
         weaponPack:    get('opt-weapon-pack'),
         scoreMode:     get('opt-score-mode'),
         rounds:        get('opt-rounds'),
-        // Battle Rules
+        // Battle Conditions
         shotWrap:      get('opt-shot-wrap'),
         dropOrder:     get('opt-drop-order'),
         tanks:         get('opt-tanks'),
