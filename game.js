@@ -1939,10 +1939,6 @@ import {
       document.getElementById('equipment-overlay').classList.add('hidden');
       openHelp('controls');
     });
-    document.getElementById('passive-equip-close-btn')?.addEventListener('click', () => {
-      document.getElementById('passive-equip-overlay').classList.add('hidden');
-      resumeGame();
-    });
     document.getElementById('shop-btn').addEventListener('click', () => {
       if (G.state !== 'AIM') return;
       const player = G.players[G.activeIdx];
@@ -1978,7 +1974,7 @@ import {
       // Execute quit (same logic as old quit-confirm)
       document.getElementById('top-bar').classList.add('invisible');
       document.getElementById('hud').classList.add('invisible');
-      ['round-end-overlay','shop-overlay','equipment-overlay','passive-equip-overlay',
+      ['round-end-overlay','shop-overlay','equipment-overlay',
        'settings-overlay'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
       G.state = 'MENU';
       G.players = [];
@@ -2048,7 +2044,6 @@ import {
       document.getElementById('round-end-overlay').classList.add('hidden');
       document.getElementById('shop-overlay').classList.add('hidden');
       document.getElementById('equipment-overlay').classList.add('hidden');
-      document.getElementById('passive-equip-overlay').classList.add('hidden');
       document.getElementById('settings-overlay').classList.add('hidden');
       G.state = 'MENU';
       G.players = [];
@@ -3649,7 +3644,7 @@ import {
     // Block letter shortcuts when typing in an input or when a modal overlay is open
     const isTyping = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
     const isOverlayOpen = ['settings-overlay', 'surrender-dialog', 'shop-overlay',
-      'equipment-overlay', 'help-overlay', 'passive-equip-overlay', 'weapon-info-panel',
+      'equipment-overlay', 'help-overlay', 'weapon-info-panel',
       'options-modal']
       .some(id => !document.getElementById(id)?.classList.contains('hidden'));
 
