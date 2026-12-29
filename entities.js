@@ -210,7 +210,7 @@ function generateBannerText() {
 function maybeSpawnCraft() {
   if (!G.flyingCraftEnabled) return;
   if (G.state === 'DROPPING' || G.state === 'BOMBING') return;
-  // Never overlap: no plane or alien already on screen or waiting to return (#254)
+  // Never overlap: no plane or alien already on screen (#254, #515)
   if (G.balloons.some(b => b.type === 'plane' || b.type === 'alien')) return;
   // 1–3 minute spawn interval (#254)
   if (Date.now() < G.nextCraftSpawnAt) return;
@@ -315,49 +315,6 @@ function updateBalloons() {
   const driftX = G.wind * 0.07;
 
   G.balloons.forEach(b => {
-    // Stop plane motor if the plane is no longer floating (shot down, waiting, etc.)
-    if (b.type === 'plane' && b._motorNodes && b.state !== 'float') _planeMotorStop(b);
-
-    // Process waiting state first — must come before the 'float' guard below.
-    if (b.state === 'waiting') {
-      if (Date.now() > b.waitUntil) {
-        b.state = 'float';
-        // Re-enter from an edge
-        if (b.type === 'plane' || b.type === 'alien') {
-          const reverseChance = b.type === 'alien' ? 0.4 : 0.2;
-          if (Math.random() < reverseChance) b.dir = -b.dir;
-          b.x = b.dir > 0 ? -80 : G.canvas.width + 80;
-          // Re-enter at safe altitude (#259)
-          if (b.type === 'plane') {
-            b.y = _safeCraftY(G.canvas.height * 0.08, G.canvas.height * 0.26);
-            const banner = generateBannerText();
-            b.hasBanner = Math.random() >= 0.10;
-            b.bannerText = b.hasBanner ? banner.text : '';
-            b.bannerTargetId = b.hasBanner ? banner.targetId : null;
-            b.palette = PLANE_PALETTES[Math.floor(Math.random() * PLANE_PALETTES.length)];
-            b.propAngle = 0;
-            b.pitchAngle = 0; b.pitchTarget = 0;
-            b.targetY = b.y; b.nextAltChangeAt = Date.now() + 6000 + Math.random() * 8000;
-            const DROP_WEAPONS = ['baby-missile', 'roller-s', 'dirt-ball-s', 'mud-bomb-s', 'dirty-dan-1'];
-            b.dropWeapon = b.hasBanner ? null : DROP_WEAPONS[Math.floor(Math.random() * DROP_WEAPONS.length)];
-            b.dropX = b.hasBanner ? null : G.canvas.width * (0.2 + Math.random() * 0.6);
-            b.dropped = false;
-          } else {
-            b.y = _safeCraftY(G.canvas.height * 0.06, G.canvas.height * 0.22);
-            b.baseY = b.y;
-          }
-        } else {
-          // Balloon re-enters from the stored dir edge (calm-safe — no reliance on G.wind sign)
-          const balloonDir = b.dir || (G.wind >= 0 ? 1 : -1);
-          if (Math.random() < 0.15) b.dir = -balloonDir; // occasional direction flip
-          else b.dir = balloonDir;
-          b.x = b.dir > 0 ? -60 : G.canvas.width + 60;
-        }
-      }
-      return;
-    }
-
-    if (b.state !== 'float') return;
 
     if (b.type === 'balloon' || !b.type) {
       // Drift with wind; minimum speed so balloon always crosses in calm weather
@@ -380,10 +337,11 @@ function updateBalloons() {
       b.y  += b.vy;
       b.y   = Math.max(G.canvas.height * 0.04, Math.min(G.canvas.height * 0.47, b.y));
 
-      // Off-screen pause
+      // Off-screen: remove immediately and set 2–5 min cooldown (#515) // FIX #515
       if (b.x < -60 || b.x > G.canvas.width + 60) {
-        b.state = 'waiting';
-        b.waitUntil = Date.now() + 2000 + Math.random() * 3000;
+        G.balloons.splice(G.balloons.indexOf(b), 1);
+        G.nextCraftSpawnAt = Date.now() + 120_000 + Math.random() * 180_000; // 2–5 min
+        return;
       }
     } else if (b.type === 'plane') {
       // Start continuous motor sound as soon as audio context is available (no-op if already running)
@@ -442,12 +400,12 @@ function updateBalloons() {
       if (b.y > groundY - 60) b.y = groundY - 60;
       b.y = Math.max(G.canvas.height * 0.04, Math.min(G.canvas.height * 0.42, b.y));
 
-      // Off-screen pause — at least 10 s before returning (#248)
+      // Off-screen: remove immediately and set 2–5 min cooldown (#515) // FIX #515
       if ((b.dir > 0 && b.x > G.canvas.width + 80) || (b.dir < 0 && b.x < -80)) {
         _planeMotorStop(b);
-        b.state = 'waiting';
-        b.waitUntil = Date.now() + 10000 + Math.random() * 8000;
-        G.nextCraftSpawnAt = Date.now() + 60000 + Math.random() * 120000; // 1–3 min from exit (#273)
+        G.balloons.splice(G.balloons.indexOf(b), 1);
+        G.nextCraftSpawnAt = Date.now() + 120_000 + Math.random() * 180_000; // 2–5 min
+        return;
       }
     } else if (b.type === 'alien') {
       b.sinePhase += 0.03;
@@ -526,11 +484,11 @@ function updateBalloons() {
         b.laserTimer = 0;
       }
 
-      // Off-screen pause — at least 10 s before returning (#248)
+      // Off-screen: remove immediately and set 2–5 min cooldown (#515) // FIX #515
       if ((b.dir > 0 && b.x > G.canvas.width + 50) || (b.dir < 0 && b.x < -50)) {
-        b.state = 'waiting';
-        b.waitUntil = Date.now() + 10000 + Math.random() * 8000;
-        G.nextCraftSpawnAt = Date.now() + 60000 + Math.random() * 120000; // 1–3 min from exit (#273)
+        G.balloons.splice(G.balloons.indexOf(b), 1);
+        G.nextCraftSpawnAt = Date.now() + 120_000 + Math.random() * 180_000; // 2–5 min
+        return;
       }
     }
   });
