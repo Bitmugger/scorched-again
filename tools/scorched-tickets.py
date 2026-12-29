@@ -77,7 +77,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261229.1902.103"   # bump on every change to this file
+BUILD = "261229.1904.104"   # bump on every change to this file
 HEADER_ROWS      = 4    # title + status + divider + column-header
 FOOTER_ROWS      = 2    # divider + message area
 MIN_ISSUES       = 5
@@ -319,7 +319,7 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap):
     max_title = age_col - TITLE_COL - 1
 
     # ── Row 3: column headers ──
-    safe_addstr(3, 2,          f"{'#':>5}",              C_LABEL | curses.A_BOLD)
+    safe_addstr(3, 2,          f"{'#':>6}",              C_LABEL | curses.A_BOLD)
     safe_addstr(3, 9,          f"{'Status':<{STATUS_W}}", C_LABEL | curses.A_BOLD)
     safe_addstr(3, TITLE_COL,  "Title",                   C_LABEL | curses.A_BOLD)
     safe_addstr(3, age_col,    f"{'Age':>{AGE_W}}",       C_LABEL | curses.A_BOLD)
