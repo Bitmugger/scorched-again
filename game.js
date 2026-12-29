@@ -506,6 +506,9 @@ import {
     // Reset environment to default
     const envEl = document.getElementById('opt-environment');
     if (envEl) { envEl.value = 'classic'; applyEnvironmentPreset('classic'); }
+    // Reset economy fields to defaults (#470)
+    const inflEl = document.getElementById('opt-price-inflation');
+    if (inflEl) inflEl.value = 'fixed';
   }
 
   // ── Gravity label helper (#457) ────────────────────────────────────────
