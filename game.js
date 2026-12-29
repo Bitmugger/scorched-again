@@ -966,6 +966,66 @@ import {
     updateBtn();
   }
 
+  // ── Scoring mode tooltip (#508) ──────────────────────────────────────────
+  function initScoreTooltip() {
+    const sel = document.getElementById('opt-score-mode');
+    if (!sel) return;
+
+    const SCORE_TIPS = {
+      'kills':  'Score points for each enemy tank destroyed. 100 pts per kill, 25 pts for a hit.',
+      'damage': 'Score points equal to damage dealt. 25 pts per hit, 250 pts for a kill.',
+      'money':  'Your cash balance is your score. Earn money through kill rewards and interest.',
+    };
+
+    // Create a shared tooltip element
+    let tipEl = document.getElementById('score-mode-tip');
+    if (!tipEl) {
+      tipEl = document.createElement('div');
+      tipEl.id = 'score-mode-tip';
+      tipEl.className = 'hidden';
+      document.body.appendChild(tipEl);
+    }
+
+    let hoverTimer = null;
+    let tipVisible = false;
+
+    function showTip() {
+      const text = SCORE_TIPS[sel.value];
+      if (!text) return;
+      tipEl.textContent = text;
+      tipEl.classList.remove('hidden');
+      tipVisible = true;
+      // Position below the select, left-aligned
+      const r = sel.getBoundingClientRect();
+      const tw = tipEl.offsetWidth;
+      const left = Math.min(window.innerWidth - tw - 8, Math.max(4, r.left));
+      tipEl.style.left = left + 'px';
+      tipEl.style.top  = (r.bottom + 6) + 'px';
+    }
+
+    function hideTip() {
+      clearTimeout(hoverTimer);
+      tipEl.classList.add('hidden');
+      tipVisible = false;
+    }
+
+    sel.addEventListener('mouseenter', () => {
+      clearTimeout(hoverTimer);
+      hoverTimer = setTimeout(showTip, 1500);
+    });
+
+    sel.addEventListener('mouseleave', () => {
+      clearTimeout(hoverTimer);
+      hideTip();
+    });
+
+    // If tooltip is already visible and the user changes the selected option,
+    // update the tooltip text immediately (#508)
+    sel.addEventListener('change', () => {
+      if (tipVisible) showTip();
+    });
+  }
+
   // ── Save Preset Modal ────────────────────────────────────────────────────
   function openSavePresetModal() {
     document.getElementById('preset-save-name').value = '';
@@ -1868,6 +1928,7 @@ import {
     // Environment preset selector — factory presets, user presets, and Custom
     refreshEnvDropdown();
     initEnvTooltipDropdown(); // custom dropdown with 1.5 s hover tooltips (#402, unified #427)
+    initScoreTooltip();       // scoring mode tooltip with 1.5 s delay (#508)
     restoreLastConfig(); // pre-fill from last session (#278)
     updateSettingsSummary(); // initial render after restore (#336)
     document.getElementById('opt-environment').addEventListener('change', e => {
