@@ -682,9 +682,11 @@ import {
                         : shotWrap === 'bounce' ? 'Bounce back'
                         : 'Fall off';
 
+    // #495 — GRAVITY merged into World column (first item); separate Gravity column removed
     el.innerHTML = `<div class="ss-title">Today's Battlefield Conditions</div>
       <div class="ss-groups">
-        ${group('Terrain & Background', [
+        ${group('World', [
+          item('Gravity', cap(gravity)),
           item('Terrain', cap(terrain)),
           item('Sky', cap(sky)),
         ])}
@@ -692,9 +694,6 @@ import {
           item('Wind', cap(wind)),
           item('Clouds', cap(clouds)),
           postApoc === 'on' ? item('Post Apocalypse', 'On') : '',
-        ])}
-        ${group('Gravity', [
-          item('Gravity', cap(gravity)),
         ])}
         ${group('Flying Craft', [
           item('Flying craft', cap(flying)),
