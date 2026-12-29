@@ -3464,19 +3464,25 @@ import {
       }
     }, true);  // capture phase so it fires before the game's own ESC handler
 
-    // ── Aim Here ──────────────────────────────────────────────────────────
+    // ── Aim Here (#545) ───────────────────────────────────────────────────
+    // Dev override: aim the active tank at the right-clicked tank.
+    // Works for any player (human or AI) — aiType guard removed so the dev
+    // can override AI aim during their turn.
     document.getElementById('dev-ctx-aim-here').addEventListener('click', () => {
       hideMenu();
       if (!_targetResult) return;
 
       const targetTank = _targetResult.tank;
       const activePlayer = G.players[G.activeIdx];
-      if (!activePlayer || activePlayer.aiType) return;
+      if (!activePlayer) return;
 
       const shooter = activePlayer.tankRoster[activePlayer.activeTankIdx];
       if (!shooter || !shooter.alive) return;
 
-      // Scan angle × power grid for best firing solution
+      // Scan angle × power grid for best firing solution.
+      // bestAngle/bestPower are initialised to sensible defaults so the
+      // "apply closest found" fallback always runs — we never exit without
+      // setting a value (#545).
       const ANGLE_STEP = 5;
       const POWER_STEP = 10;
       let bestAngle = 90, bestPower = 50, bestDist = Infinity;
@@ -3509,15 +3515,21 @@ import {
         }
       }
 
-      // Apply solution
-      G.aimInternal = bestAngle;
-      shooter.angle = bestAngle;
-      shooter.power = bestPower;
-
-      const powerEl = document.getElementById('power');
-      if (powerEl) { powerEl.value = bestPower; document.getElementById('power-value').textContent = bestPower; }
-      updateAimDisplay();
+      // Apply solution — write to G.aimInternal (runtime angle) and the active
+      // tank's stored angle/power, then refresh all HUD readouts (#545).
+      // updatePowerCap must run first so the slider max is correct before we
+      // set the value; otherwise a capped max could silently override bestPower.
+      G.aimInternal  = bestAngle;
+      shooter.angle  = bestAngle;
       updatePowerCap(activePlayer);
+      const powerEl  = document.getElementById('power');
+      if (powerEl) {
+        powerEl.value = bestPower;
+        const effectivePower = parseInt(powerEl.value, 10);  // browser clamps to slider max
+        shooter.power = effectivePower;
+        document.getElementById('power-value').textContent = effectivePower;
+      }
+      updateAimDisplay();
       redraw();
 
       // Show brief toast if no close solution found
