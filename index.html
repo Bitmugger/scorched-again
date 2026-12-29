@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scorched Again</title>
-  <link rel="stylesheet" href="style.css?v=92">
+  <link rel="stylesheet" href="style.css?v=93">
   <!-- importmap: versioning all ES modules so cache is busted with the game version -->
   <script type="importmap">
   {
@@ -13,7 +13,7 @@
       "./animations.js":  "./animations.js?v=87",
       "./demo.js":        "./demo.js?v=81",
       "./entities.js":    "./entities.js?v=88",
-      "./game.js":        "./game.js?v=173",
+      "./game.js":        "./game.js?v=174",
       "./physics.js":     "./physics.js?v=81",
       "./renderer.js":    "./renderer.js?v=103",
       "./shop.js":        "./shop.js?v=84",
@@ -183,7 +183,6 @@
     <div id="options-panel">
       <div id="options-header">
         <h2>Options</h2>
-        <button id="options-close-btn">✕</button>
       </div>
       <div id="options-actions">
         <button id="opt-skip-turn" class="options-action-btn">
@@ -206,6 +205,9 @@
           <span class="opt-label">Quit Game</span>
           <span class="opt-desc">Return to Lobby — battle ends with no winner</span>
         </button>
+      </div>
+      <div id="options-footer">
+        <button id="options-done-btn">Done</button>
       </div>
     </div>
   </div>
@@ -341,7 +343,6 @@
           <div class="dialog-battle-name" id="log-battle-title"></div>
           <div class="dialog-title-line" id="log-subtitle">Scoreboard</div>
         </div>
-        <button id="log-close-btn" class="dialog-close-btn">✕</button>
       </div>
       <div id="log-tabs">
         <button class="log-tab active" data-tab="scoreboard">Scoreboard</button>
@@ -354,7 +355,7 @@
         <button id="log-copy-md">Copy to Clipboard</button>
       </div>
       <div id="log-footer">
-        <button id="log-footer-close-btn">Close</button>
+        <button id="log-footer-close-btn">Done</button>
       </div>
     </div>
   </div>
@@ -606,7 +607,6 @@
     <div id="preset-save-panel">
       <div class="preset-modal-header">
         <h2>Save Environment Preset</h2>
-        <button id="preset-save-close-btn" class="preset-modal-close">✕</button>
       </div>
       <div class="preset-modal-body">
         <label class="preset-name-label">Preset name
@@ -626,13 +626,15 @@
     <div id="preset-edit-panel">
       <div class="preset-modal-header">
         <h2>Edit Saved Presets</h2>
-        <button id="preset-edit-close-btn" class="preset-modal-close">✕</button>
       </div>
       <div class="preset-modal-body" id="preset-edit-body">
         <div class="preset-section-label">Factory Presets</div>
         <div id="preset-factory-list"></div>
         <div class="preset-section-label">My Presets</div>
         <div id="preset-custom-list"></div>
+      </div>
+      <div class="preset-modal-footer">
+        <button id="preset-edit-done-btn" class="preset-confirm-btn">Done</button>
       </div>
     </div>
   </div>
@@ -672,7 +674,7 @@
         </div>
         <div id="help-content"></div>
       </div>
-      <button id="help-close-btn">Close</button>
+      <button id="help-close-btn">Done</button>
     </div>
   </div>
 
@@ -719,6 +721,6 @@
 
 </div>
 
-<script type="module" src="./game.js?v=173"></script>
+<script type="module" src="./game.js?v=174"></script>
 </body>
 </html>
