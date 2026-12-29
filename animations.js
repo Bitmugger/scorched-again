@@ -12,7 +12,7 @@ import { redraw, spawnMushroomCloud, spawnShockwave, spawnDamageNumber, drawTank
 import {
   applySplashDamage, forEachTank, findTankAt, snapTanksToTerrain,
   checkMineBurial, checkMineSupport, placeRanks, applyFallDamage, playSound,
-  checkFallDamage, nextTurn,
+  checkFallDamage, nextTurn, trackStat,
 } from './game.js';
 
 function animateBalloonFall(balloon, done) {
@@ -344,6 +344,7 @@ function onImpact(weapon, impact, shooter, power) {
     plane.hasBanner = false;
     plane.bannerText = '';
     plane.bannerTargetId = null;
+    trackStat(shooter.id, 'bannersShot');   // (#520)
     document.getElementById('player-cash').textContent = `$${shooter.cash}`;
     G.floatingMessages.push({
       text: `Banner shot down! +$${amount.toLocaleString()}!`,
@@ -360,12 +361,15 @@ function onImpact(weapon, impact, shooter, power) {
     if (craft.type === 'alien') {
       amount = 3000 + Math.floor(Math.random() * 5) * 1000;
       label = 'alien ship';
+      trackStat(shooter.id, 'aliensShot');   // (#520)
     } else if (craft.type === 'plane') {
       amount = (1 + Math.floor(Math.random() * 5)) * 1000;
       label = 'airplane';
+      trackStat(shooter.id, 'planesShot');   // (#520)
     } else {
       amount = (1 + Math.floor(Math.random() * 5)) * 1000;
       label = 'balloon';
+      trackStat(shooter.id, 'balloonsShot'); // (#520)
     }
     shooter.cash += amount;
     if (G.scoreMode === 'kills' || G.scoreMode === 'damage') shooter.score += 250;
