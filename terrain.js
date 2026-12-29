@@ -352,7 +352,7 @@ export function flatPad(cx, baseY, halfWidth) {
     const col = x0 - 1 - i;
     if (col < 0) continue;
     const originalY = origLeft[i];
-    if (originalY <= padY) continue; // terrain already at or below pad — leave it
+    if (originalY >= padY) continue; // terrain already at or below pad level — no step to blend
     const t      = taperW > 0 ? i / taperW : 0;
     const blendY = padY + (originalY - padY) * (1 - Math.cos(t * Math.PI)) / 2;
     heights[col] = Math.max(heights[col], blendY); // only lower terrain
@@ -364,7 +364,7 @@ export function flatPad(cx, baseY, halfWidth) {
     const col = x1 + 1 + i;
     if (col >= width) continue;
     const originalY = origRight[i];
-    if (originalY <= padY) continue; // terrain already at or below pad — leave it
+    if (originalY >= padY) continue; // terrain already at or below pad level — no step to blend
     const t      = taperW > 0 ? i / taperW : 0;
     const blendY = padY + (originalY - padY) * (1 - Math.cos(t * Math.PI)) / 2;
     heights[col] = Math.max(heights[col], blendY); // only lower terrain
