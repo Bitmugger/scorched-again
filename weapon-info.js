@@ -414,8 +414,35 @@ export function getStatSummary(weapon) {
   }
 
   if (weapon.spike) {
-    stats.push({ label: 'Effect', value: 'Terrain spike' });
-    stats.push({ label: 'Spike Height', value: (weapon.spikeHeight || 16) + ' px' });
+    stats.push({ label: 'Spike Height', value: (weapon.spikeHeight || 16) + ' units' });
+  }
+
+  // ── Effect category (#509) ────────────────────────────────────────────
+  // Derived from weapon properties — reflects the primary battlefield effect.
+  {
+    let effect;
+    if (weapon.spike) {
+      effect = 'Adds Terrain';
+    } else if (weapon.mudFlow) {
+      effect = 'Adds Terrain';
+    } else if (weapon.napalmVolume) {
+      effect = 'Burns';
+    } else if (weapon.roller) {
+      effect = 'Blast';                        // rolls then explodes
+    } else if (weapon.mineField) {
+      effect = 'Special';                      // proximity mine
+    } else if (weapon.utility) {
+      effect = 'Special';
+    } else if (weapon.tracer) {
+      effect = 'Special';
+    } else if (weapon.fsc) {
+      effect = 'Blast';                        // FSC fires a warhead
+    } else if (weapon.damage || weapon.radius) {
+      effect = 'Blast';
+    } else {
+      effect = 'Special';
+    }
+    stats.push({ label: 'Effect', value: effect });
   }
 
   return stats;

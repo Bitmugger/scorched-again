@@ -6130,6 +6130,7 @@ import {
 
   function closeWeaponPicker() {
     document.getElementById('weapon-picker-overlay')?.classList.add('hidden');
+    closeWeaponInfo(); // #509: stop demo animation when picker closes
   }
 
   // (#367) Use canonical qualitative labels from weapons.js
