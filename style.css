@@ -1741,6 +1741,8 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 
 /* ── Round-end scores ── */
 #round-scores { margin: 16px 0; }
+#round-kill-stats { margin: 0 0 16px; border-top: 1px solid var(--ui-border); padding-top: 8px; }
+#round-kill-stats.hidden { display: none; }
 
 .score-row {
   display: flex;
