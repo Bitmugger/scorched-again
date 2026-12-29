@@ -513,7 +513,7 @@ import {
     setVal('opt-score-mode',     'kills');
     setVal('opt-weapon-pack',    G.devMode ? 'all' : '500');
     setVal('opt-reward-mode',    'fixed');
-    setVal('opt-interest-rate',  '5');
+    setVal('opt-interest-rate',  '10');
     setVal('opt-price-inflation','on');
     setVal('opt-tanks',          '3');
     setVal('opt-max-tanks',      '6');
