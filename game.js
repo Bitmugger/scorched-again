@@ -988,6 +988,13 @@ import {
     updateBtn();
   }
 
+  // Scoring mode item tips — passed to initCustomDropdown (#580)
+  const SCORE_ITEM_TIPS = {
+    'kills':  '+100 per enemy tank destroyed, −100 for destroying your own. The player with the most kills wins.',
+    'damage': '+1 point per HP of damage dealt to enemies, −100 for self-kill. Precision and persistence both count.',
+    'money':  'Score equals total kill-reward cash earned. Destroying your own tank deducts what that kill would have paid.',
+  };
+
   // Weapons Pack item tips — passed to initCustomDropdown (#575)
   const WP_ITEM_TIPS = {
     '0':    'No starter weapons. Players spend their own cash in the Armoury.',
@@ -1999,7 +2006,7 @@ import {
     initCustomDropdown(document.getElementById('opt-environment'), { itemTips: ENV_ITEM_TIPS });
 
     // Main Lobby selects
-    initCustomDropdown(document.getElementById('opt-score-mode'),    { tipText: 'How the winner is determined at the end of each battle' });
+    initCustomDropdown(document.getElementById('opt-score-mode'),    { itemTips: SCORE_ITEM_TIPS });
     initCustomDropdown(document.getElementById('opt-starting-cash'), { tipText: 'Amount of money each player starts the battle with' });
     initCustomDropdown(document.getElementById('opt-weapon-pack'),   { itemTips: WP_ITEM_TIPS });
 
