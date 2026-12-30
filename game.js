@@ -3271,7 +3271,10 @@ import {
 
           <div class="adv-dev-row">
             <label class="adv-dev-label" for="adv-dev-random-health">Random Starting Health</label>
-            <input type="checkbox" id="adv-dev-random-health" ${G.dev_randomHealth ? 'checked' : ''}>
+            <select id="adv-dev-random-health" class="adv-dev-select">
+              <option value="no" ${!G.dev_randomHealth ? 'selected' : ''}>No</option>
+              <option value="yes" ${G.dev_randomHealth  ? 'selected' : ''}>Yes</option>
+            </select>
           </div>
 
           <hr class="adv-section-hr">
@@ -3351,9 +3354,9 @@ import {
       wireChuteSlider('adv-dev-chute-deluxe-v', 'adv-dev-chute-deluxe-v-val', 'dev_chuteDeluxeV');
       wireChuteSlider('adv-dev-chute-emerg-v',  'adv-dev-chute-emerg-v-val',  'dev_chuteEmergV');
 
-      // Checkbox write-through
-      document.getElementById('adv-dev-random-health').addEventListener('change', e => {
-        G.dev_randomHealth = e.target.checked;
+      // Dropdown write-through
+      document.getElementById('adv-dev-random-health').addEventListener('change', function() {
+        G.dev_randomHealth = this.value === 'yes';
       });
     })();
 
