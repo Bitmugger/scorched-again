@@ -888,11 +888,32 @@ button:active { opacity: 0.7; }
 #menu-panel {
   background: var(--ui-bg);
   border: 1px solid var(--ui-border);
-  padding: var(--lobby-dialog-padding);
   width: var(--dlg-w-xl);    /* #486 XL — fits all lobby content without scrolling */
   height: var(--dlg-h-xl);
-  overflow: hidden;           /* #486 — dialog itself never scrolls */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;           /* #609 — dialog itself never scrolls */
   font-size: 1.05rem;
+}
+
+/* ── Lobby header / content / footer (#609) ── */
+/* #lobby-header also carries class="dialog-chrome"; override padding for Lobby scale */
+#lobby-header {
+  flex-shrink: 0;
+  padding: 20px 36px 14px;
+  margin-bottom: 0;           /* dialog-chrome has margin-bottom: 14px — reset for flex layout */
+  border-bottom: 1px solid var(--ui-border);
+}
+#lobby-content {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 36px;
+}
+#lobby-footer {
+  flex-shrink: 0;
+  padding: 14px 36px 20px;
+  border-top: 1px solid var(--ui-border);
 }
 
 h1 { color: var(--accent); font-size: 2.2em; margin-bottom: 4px; }
@@ -1395,7 +1416,6 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 #menu-actions {
   display: flex;
   gap: 10px;
-  margin-top: 16px;
   flex-wrap: nowrap;
   justify-content: flex-start;
   align-items: center;
