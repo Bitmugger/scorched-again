@@ -3128,25 +3128,6 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   box-shadow: 0 8px 40px rgba(0,0,0,0.8);
 }
 
-/* Header */
-.cp-header {
-  display: flex;
-  flex-direction: column;
-  padding: 14px 20px 10px;
-  border-bottom: 1px solid #333;
-}
-.cp-title {
-  font-size: 1.1em;
-  font-weight: bold;
-  color: #fff;             /* #594 standard heading colour — not cyan */
-  letter-spacing: 0.05em;
-  margin: 0;
-}
-.cp-subtitle {
-  font-size: 0.85em;
-  opacity: 0.7;
-  margin: 2px 0 0;
-}
 /* Body: left=preview, right=grid */
 .cp-body {
   display: flex;

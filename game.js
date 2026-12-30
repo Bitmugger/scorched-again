@@ -5040,9 +5040,9 @@ import {
     dialog.className = 'cp-dialog';
 
     dialog.innerHTML = `
-      <div class="cp-header">
-        <h2 class="cp-title">Choose Tank Colour</h2>
-        <p class="cp-subtitle">${teamName}</p>
+      <div class="dialog-chrome">
+        <div class="dialog-title-line">Choose Tank Colour</div>
+        <div class="dialog-battle-name">${teamName}</div>
       </div>
       <div class="cp-body">
         <div class="cp-left">
