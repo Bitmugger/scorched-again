@@ -773,7 +773,7 @@ body {
   text-align: left;
   padding: 0;
 }
-.wp-name-btn:hover { text-decoration: underline; color: var(--accent); }
+.wp-name-btn:hover { color: var(--accent); }
 .wp-select-btn {
   background: var(--accent);
   border: none;

@@ -7414,12 +7414,16 @@ import {
       closeWeaponPicker();
     });
 
-    // Weapon name (clickable → weapon info)
+    // Weapon name (clickable → select and close)
     const nameTd = document.createElement('td');
     const nameBtn = document.createElement('button');
     nameBtn.className = 'wp-name-btn';
     nameBtn.textContent = w.name;
-    nameBtn.addEventListener('click', () => showWeaponInfo(id));
+    nameBtn.addEventListener('click', () => {
+      document.getElementById('weapon-select').value = id;
+      updateWeaponNameBtn();
+      closeWeaponPicker();
+    });
     nameTd.appendChild(nameBtn);
     tr.appendChild(nameTd);
 
