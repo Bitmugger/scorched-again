@@ -3290,26 +3290,6 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 }
 .cp-footer-right { display: flex; gap: 10px; }
 
-/* ── Colour Picker — dev mode enhancements (#454) ───────────────────────── */
-.cp-dev-label {
-  font-size: 0.75em;
-  color: rgba(255,255,255,0.5);
-  text-align: center;
-  margin-top: 4px;
-}
-.cp-dev-contrast-tip {
-  font-size: 0.75em;
-  color: #ccc;
-  background: rgba(0,0,0,0.75);
-  border: 1px solid rgba(255,255,255,0.2);
-  border-radius: 4px;
-  padding: 5px 8px;
-  margin-top: 4px;
-  line-height: 1.6;
-  white-space: nowrap;
-}
-.cp-dev-contrast-tip.hidden { display: none; }
-
 /* ── Dialog Size Preview — dev menu row (#435) ──────────────────────────── */
 .dev-window-sizes-row {
   margin-bottom: 8px;
