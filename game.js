@@ -1049,6 +1049,15 @@ import {
     'all':  'Dev mode only. Every player receives 10 of every weapon and equipment item.',
   };
 
+  // Terrain type item tips — passed to initCustomDropdown (#635)
+  const TERRAIN_ITEM_TIPS = {
+    'hilly':     'Smooth, gently undulating hills and valleys.',
+    'mountains': 'Towering peaks, steep slopes and deep valleys.',
+    'plains':    'Broad, relatively flat terrain with minor elevation changes.',
+    'canyon':    'Deep ravines surrounded by steep cliffs and elevated plateaus.',
+    'chaos':     'Irregular, jagged terrain with sharp peaks and unpredictable elevation changes.',
+  };
+
   // Environment-preset item tips — passed to initCustomDropdown (#402)
   const ENV_ITEM_TIPS = {
     'random':          'Let fate decide — a fresh environment every battle.',
@@ -2056,7 +2065,7 @@ import {
     initCustomDropdown(document.getElementById('opt-weapon-pack'),   { itemTips: WP_ITEM_TIPS });
 
     // Advanced Settings — Environment tab
-    initCustomDropdown(document.getElementById('opt-terrain'),        { tipText: 'Shape of the battlefield terrain' });
+    initCustomDropdown(document.getElementById('opt-terrain'),        { itemTips: TERRAIN_ITEM_TIPS });
     initCustomDropdown(document.getElementById('opt-background'),     { tipText: 'Sky/background colour and atmosphere' });
     initCustomDropdown(document.getElementById('opt-gravity'),        { tipText: 'Gravitational pull affects projectile arc' });
     initCustomDropdown(document.getElementById('opt-wind-preset'),    { tipText: 'Wind strength affects projectile trajectory' });
