@@ -1881,6 +1881,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 }
 
 /* #486 — Settings Dialog: Large-Tall, proper header/content/footer structure */
+/* #585 — Tabbed layout: keep Large-Tall, tabs in header */
 #settings-panel {
   background: var(--ui-bg);
   border: 1px solid var(--ui-border);
@@ -1891,10 +1892,14 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   flex-direction: column;
   font-size: 1.05rem;
 }
-/* Fixed header (#486) */
+/* Fixed header (#486, tabs added #585) */
 #settings-header {
   flex-shrink: 0;
   padding: 0 36px;
+}
+/* Tab bar in header (#585) */
+#settings-tabs {
+  margin-top: 4px;
 }
 /* Scrollable content area (#486) */
 #settings-content {
@@ -1903,15 +1908,21 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   overflow-x: hidden;
   padding: 20px 36px;
 }
-/* Fixed footer — #settings-actions is the footer (#486) */
+/* Tab panels — only the active one is visible (#585) */
+.settings-tab-panel { display: block; }
+.settings-tab-panel.hidden { display: none; }
+/* Fixed footer — Help left, Done right (#585) */
 #settings-actions {
   flex-shrink: 0;
   margin-top: 0;
   padding: 14px 36px;
   border-top: 1px solid var(--ui-border);
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
+  align-items: center;
 }
+.settings-footer-left  { display: flex; gap: 8px; }
+.settings-footer-right { display: flex; gap: 8px; }
 
 #settings-player-rows {
   display: flex;
@@ -2386,17 +2397,20 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   display: flex;
   gap: 12px;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   margin-bottom: 4px;
 }
-#settings-volume-row label {
+/* Label + slider take all available width; value badge sits to the right (#585) */
+#settings-volume-label {
   display: flex;
   flex-direction: column;
   gap: 4px;
   font-size: 0.85em;
+  flex: 1;
+  min-width: 0;
 }
-#settings-volume { accent-color: var(--accent); width: 140px; }
-#settings-volume-value { font-size: 0.85em; min-width: 36px; }
+#settings-volume { accent-color: var(--accent); width: 100%; }
+#settings-volume-value { font-size: 0.85em; min-width: 36px; white-space: nowrap; }
 
 /* ── Advanced Settings volume row (#492) ── */
 #adv-audio-fields {
