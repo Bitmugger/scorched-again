@@ -1087,6 +1087,46 @@ test('fallback: returns null when only expired chute entries remain', () => {
   assert.strictEqual(result, null);
 });
 
+// ── Auto-select best parachute at round start (#618) ────────────────────────
+console.log('\nAuto-select best parachute (#618):');
+
+// Mirrors the selectBestChute() logic in game.js
+function selectBestChute(player) {
+  const CHUTE_PRIORITY_ORDER = [
+    'chute-smart-deluxe',
+    'chute-deluxe',
+    'chute-smart',
+    'chute-standard',
+    'chute-emergency',
+  ];
+  return CHUTE_PRIORITY_ORDER.find(id => player.inventory[id] > 0) ?? null;
+}
+
+test('auto-select: returns best available chute when multiple are present', () => {
+  const player = { inventory: { 'chute-standard': 2, 'chute-deluxe': 1, 'chute-emergency': 3 } };
+  assert.strictEqual(selectBestChute(player), 'chute-deluxe');
+});
+
+test('auto-select: returns smart-deluxe when it is in inventory', () => {
+  const player = { inventory: { 'chute-emergency': 1, 'chute-smart-deluxe': 2, 'chute-standard': 1 } };
+  assert.strictEqual(selectBestChute(player), 'chute-smart-deluxe');
+});
+
+test('auto-select: returns null when inventory has no chutes', () => {
+  const player = { inventory: {} };
+  assert.strictEqual(selectBestChute(player), null);
+});
+
+test('auto-select: skips chutes with qty 0', () => {
+  const player = { inventory: { 'chute-smart-deluxe': 0, 'chute-standard': 1 } };
+  assert.strictEqual(selectBestChute(player), 'chute-standard');
+});
+
+test('auto-select: returns null when all chute qtys are 0', () => {
+  const player = { inventory: { 'chute-smart-deluxe': 0, 'chute-deluxe': 0, 'chute-emergency': 0 } };
+  assert.strictEqual(selectBestChute(player), null);
+});
+
 // ── Results ─────────────────────────────────────────────────────────────────
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

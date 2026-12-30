@@ -6591,6 +6591,21 @@ import {
     });
   }
 
+  // ── Parachute priority order — best first (#618, #616) ──────────────────────
+  const CHUTE_PRIORITY_ORDER = [
+    'chute-smart-deluxe',
+    'chute-deluxe',
+    'chute-smart',
+    'chute-standard',
+    'chute-emergency',
+  ];
+
+  // Returns the ID of the best available parachute in the player's inventory,
+  // or null if none are available (#618).
+  function selectBestChute(player) {
+    return CHUTE_PRIORITY_ORDER.find(id => player.inventory[id] > 0) ?? null;
+  }
+
   // ── Parachute drop-in phase ───────────────────────────────────────────────
   const DROP_FLAVOUR = [
     'LET THE GAMES BEGIN!',
@@ -6842,16 +6857,7 @@ import {
             trackStat(p.id, 'parachutesDeployed'); // (#544)
             // If active chute is now exhausted, fall back to the best remaining (#616)
             if (!(p.inventory[chuteId] > 0)) {
-              const CHUTE_FALLBACK_ORDER = [
-                'chute-smart-deluxe',
-                'chute-deluxe',
-                'chute-smart',
-                'chute-standard',
-                'chute-emergency',
-              ];
-              p.activeChuteId = CHUTE_FALLBACK_ORDER.find(
-                id => p.inventory[id] > 0
-              ) ?? null;
+              p.activeChuteId = selectBestChute(p);
               // Refresh Equipment Screen if it is open (#616)
               const overlay = document.getElementById('equipment-overlay');
               if (overlay && !overlay.classList.contains('hidden')) {
@@ -6976,6 +6982,8 @@ import {
     const player = G.players[G.activeIdx];
     if (!player) return;  // #611: guard — should not happen, but don't lock the HUD if it does
     player.chuteUsedThisTurn = false;
+    // Auto-select best available parachute at the start of each turn (#618)
+    player.activeChuteId = selectBestChute(player);
     G.fscUsedThisTurn    = false;
     G.fscPicking         = false;
     G.fscWeaponId        = null;
