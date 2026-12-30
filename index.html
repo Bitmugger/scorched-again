@@ -828,20 +828,20 @@
         <div class="dialog-title-line">AI Restrictions</div>
       </div>
       <div id="ai-restrict-body">
-        <label class="ai-restrict-row">
-          Allow weapon purchases
-          <select id="ai-restrict-weapons">
-            <option value="yes" selected>Yes</option>
-            <option value="no">No</option>
-          </select>
-        </label>
-        <label class="ai-restrict-row">
-          Allow equipment purchases
-          <select id="ai-restrict-equip">
-            <option value="yes" selected>Yes</option>
-            <option value="no">No</option>
-          </select>
-        </label>
+        <div class="ai-restrict-row">
+          <label class="avail-toggle" id="ai-restrict-weapons-wrap">
+            <input type="checkbox" id="ai-restrict-weapons" checked>
+            <span class="avail-toggle-track"></span>
+          </label>
+          <span>Allow weapon purchases</span>
+        </div>
+        <div class="ai-restrict-row">
+          <label class="avail-toggle" id="ai-restrict-equip-wrap">
+            <input type="checkbox" id="ai-restrict-equip" checked>
+            <span class="avail-toggle-track"></span>
+          </label>
+          <span>Allow equipment purchases</span>
+        </div>
       </div>
       <div id="ai-restrict-footer">
         <button id="ai-restrict-cancel-btn" class="game-btn">Cancel</button>
