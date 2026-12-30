@@ -162,9 +162,9 @@ All values displayed to the user must be in metric units (m, km/h, m/s²). Never
 
 ### Target screen size
 - **Design target:** 1920 × 1080 px
-- **Minimum supported:** 1366 × 768 px
+- **Minimum supported:** 1280 × 699 px
 
-All UI decisions (font sizes, dialog dimensions, element spacing, icon sizes) must look correct at both sizes. If the user asks for something that would be too small to read or use at 1366 × 768, or that would overflow/clip at 1920 × 1080, **warn them before proceeding**.
+All UI decisions (font sizes, dialog dimensions, element spacing, icon sizes) must look correct at both sizes. If the user asks for something that would be too small to read or use at 1280 × 699, or that would overflow/clip at 1920 × 1080, **warn them before proceeding**.
 
 ### Target audience
 Men aged 50+, often needing reading glasses. Always favour **larger** fonts, icons, and UI elements. When in doubt, go bigger. Never shrink something to save space at the cost of readability.
