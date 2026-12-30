@@ -438,16 +438,19 @@ function onImpact(weapon, impact, shooter, power) {
       nextTurn();
       return;
     }
-    // Travel along impact trajectory for gopherDepth pixels
-    const PX_PER_M_G = G.canvas.width / 1000;
-    const depthPx    = weapon.gopherDepth;   // already in px per spec
-    const totalVel   = Math.hypot(impact.vx || 1, impact.vy || 1);
-    const normVx     = (impact.vx || 0) / totalVel;
-    const normVy     = (impact.vy || 1) / totalVel;
+    // Travel along impact trajectory for gopherDepth pixels.
+    // impact.vx/vy are physics-space m/s where positive vy = upward.
+    // Canvas Y increases downward, so negate vy to get canvas-space direction (#604).
+    const depthPx = weapon.gopherDepth;   // already in px per spec
+    const cvx     = impact.vx || 0;
+    const cvy     = -(impact.vy ?? -1);  // flip sign: physics-up → canvas-down; default digs straight down
+    const totalVel = Math.hypot(cvx, cvy) || 1;
+    const normVx   = cvx / totalVel;
+    const normVy   = cvy / totalVel;    // positive = downward in canvas (into terrain)
 
-    // Tunnel end point — clamp to terrain floor
+    // Tunnel end point — no clamp; always travel depthPx along impact direction (#604)
     const endX = ix + normVx * depthPx;
-    const endY = Math.min(iy + normVy * depthPx, Terrain.groundAt(endX) + depthPx * 0.5);
+    const endY = iy + normVy * depthPx;
 
     animateGopherBurrow(ix, iy, endX, endY, weapon, shooter);
     return;
