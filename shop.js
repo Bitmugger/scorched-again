@@ -197,10 +197,10 @@ export function setWeaponAvailability(avail) {
     const overlay  = document.getElementById('shop-overlay');
     const searchEl = document.getElementById('shop-search');
 
-    overlay.querySelectorAll('.shop-tab').forEach(btn => {
+    overlay.querySelectorAll('.ts-tab').forEach(btn => {
       btn.addEventListener('click', () => {
         _shopTab = btn.dataset.tab;
-        overlay.querySelectorAll('.shop-tab').forEach(b => b.classList.toggle('active', b === btn));
+        overlay.querySelectorAll('.ts-tab').forEach(b => b.classList.toggle('ts-tab-active', b === btn));
         searchEl.value = '';
         // Clear any displayed item help (#288, #598: also stop demo animation)
         document.getElementById('weapon-info-panel')?.classList.add('hidden');
@@ -225,8 +225,8 @@ export function setWeaponAvailability(avail) {
       // Reset to defaults for next open
       _shopTab  = 'weapons';
       _shopMode = 'buy';
-      overlay.querySelectorAll('.shop-tab').forEach(b =>
-        b.classList.toggle('active', b.dataset.tab === 'weapons'));
+      overlay.querySelectorAll('.ts-tab').forEach(b =>
+        b.classList.toggle('ts-tab-active', b.dataset.tab === 'weapons'));
       overlay.querySelectorAll('.shop-mode-btn').forEach(b =>
         b.classList.toggle('active', b.dataset.mode === 'buy'));
       // Notify that shop closed (ui.js listens to close weapon info panel)
@@ -254,15 +254,15 @@ export function open(player, onDone, onTransaction) {
     // Per-player buy restrictions (#337): hide disallowed tabs
     const canWeapons = player.canBuyWeapons !== false;
     const canEquip   = player.canBuyEquipment !== false;
-    document.querySelectorAll('.shop-tab').forEach(btn => {
+    document.querySelectorAll('#shop-tabs .ts-tab').forEach(btn => {
       const tab = btn.dataset.tab;
       if (tab === 'weapons') btn.classList.toggle('hidden', !canWeapons);
       if (tab === 'equipment') btn.classList.toggle('hidden', !canEquip);
     });
     // If current active tab is hidden, switch to the other one
-    const activeTab = document.querySelector('.shop-tab.active');
+    const activeTab = document.querySelector('#shop-tabs .ts-tab.ts-tab-active');
     if (activeTab && activeTab.classList.contains('hidden')) {
-      const visibleTab = document.querySelector('.shop-tab:not(.hidden)');
+      const visibleTab = document.querySelector('#shop-tabs .ts-tab:not(.hidden)');
       if (visibleTab) visibleTab.click();
     }
 
