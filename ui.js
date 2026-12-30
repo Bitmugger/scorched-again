@@ -12,7 +12,7 @@ import * as Physics from './physics.js';
 import * as WeaponInfo from './weapon-info.js';
 import * as Demo from './demo.js';
 import { G } from './state.js';
-import { redraw, drawWindsock, generateBackground, showTargetingBanner, hideTargetingBanner } from './renderer.js';
+import { redraw, drawWindsock, generateBackground, showTargetingBanner, hideTargetingBanner, spawnDamageNumber } from './renderer.js';
 import { drawExplosion, animateTeleporterSwap } from './animations.js';
 import {
   snapTanksToTerrain, findTankAt,
@@ -22,6 +22,7 @@ import {
   pauseGame, resumeGame, applyFallDamage, openColourPicker,
   computeTankRenderColour,
   enterLetterboxMode, initRestoredPlayers,
+  refreshHpHUD,
 } from './game.js';
 
 // ── Surrender logic ───────────────────────────────────────────────────────
@@ -1369,7 +1370,17 @@ function handleFuelMove(player, direction) {
       if (dropPx > 20 * PX_PER_M) {
         const dropM = dropPx / PX_PER_M;
         const damage = Math.floor(dropM * (G.gravity / 9.8) * 1.5);
-        if (damage > 0 && player.hp > 0) applyFallDamage(player, damage);
+        if (damage > 0 && player.hp > 0) {
+          const hpBefore = player.hp;
+          applyFallDamage(player, damage);
+          player.hp = Math.max(0, player.hp);
+          // #607: floating damage number + HUD refresh
+          const actualFallDmg = hpBefore - player.hp;
+          if (actualFallDmg > 0) {
+            spawnDamageNumber(player.x, player.y - 20, actualFallDmg, false);
+            refreshHpHUD(player.hp);
+          }
+        }
       }
 
       _fuelMoveFinished(player);
