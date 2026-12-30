@@ -1335,6 +1335,88 @@ test('normal push: non-anchor moves away from anchor (#619)', () => {
   assert.strictEqual(newY, 400, 'non-anchor y must not change when centres share the same y');
 });
 
+// ── Practice Target turn-advance guard (#621) ───────────────────────────────
+// advanceToLivingPlayer (inside game.js IIFE) — test equivalent pure logic.
+console.log('\nPractice Target turn-advance guard (#621):');
+
+// Pure equivalent of the fixed advanceToLivingPlayer logic.
+// Returns { activeIdx, endRoundCalled, endRoundWinner }.
+function simulateAdvanceToLiving(players, startIdx) {
+  let activeIdx = startIdx;
+  let endRoundCalled = false;
+  let endRoundWinner = undefined;
+
+  let tries = 0;
+  while (
+    tries < players.length &&
+    (!players[activeIdx].alive ||
+     players[activeIdx].lives <= 0 ||
+     players[activeIdx].type === 'practice-target')
+  ) {
+    activeIdx = (activeIdx + 1) % players.length;
+    tries++;
+  }
+
+  const p = players[activeIdx];
+  if (p && p.type === 'practice-target') {
+    // All living players are practice targets — end the round.
+    const winner = players.find(pl => pl.alive && pl.lives > 0 && pl.type !== 'practice-target') || null;
+    endRoundCalled = true;
+    endRoundWinner = winner;
+  }
+
+  return { activeIdx, endRoundCalled, endRoundWinner };
+}
+
+function makePlayer(overrides) {
+  return Object.assign({ alive: true, lives: 1, type: null }, overrides);
+}
+
+test('skips practice-target and selects next non-practice player (#621)', () => {
+  const players = [
+    makePlayer({ type: 'practice-target', name: 'Target' }),
+    makePlayer({ type: null, name: 'Human' }),
+  ];
+  // Start at index 0 (practice-target); should advance to index 1 (human).
+  const { activeIdx, endRoundCalled } = simulateAdvanceToLiving(players, 0);
+  assert.strictEqual(activeIdx, 1, 'should skip practice-target and land on human player');
+  assert.strictEqual(endRoundCalled, false, 'endRound must not be called when a human player exists');
+});
+
+test('wraps around correctly to find non-practice player (#621)', () => {
+  const players = [
+    makePlayer({ type: null, name: 'Human' }),
+    makePlayer({ type: 'practice-target', name: 'Target 1' }),
+    makePlayer({ type: 'practice-target', name: 'Target 2' }),
+  ];
+  // Start at index 1 (practice-target); should wrap and land on index 0 (human).
+  const { activeIdx, endRoundCalled } = simulateAdvanceToLiving(players, 1);
+  assert.strictEqual(activeIdx, 0, 'should wrap around and find the human player');
+  assert.strictEqual(endRoundCalled, false, 'endRound must not be called when human player exists');
+});
+
+test('calls endRound when all living players are practice-target (#621)', () => {
+  const players = [
+    makePlayer({ type: 'practice-target', name: 'Target 1' }),
+    makePlayer({ type: 'practice-target', name: 'Target 2' }),
+  ];
+  const { endRoundCalled, endRoundWinner } = simulateAdvanceToLiving(players, 0);
+  assert.strictEqual(endRoundCalled, true, 'endRound must be called when only practice-targets remain');
+  assert.strictEqual(endRoundWinner, null, 'winner must be null — no non-practice player survived');
+});
+
+test('skips dead players and practice-targets together (#621)', () => {
+  const players = [
+    makePlayer({ alive: false, lives: 0, type: null, name: 'Dead Human' }),
+    makePlayer({ type: 'practice-target', name: 'Target' }),
+    makePlayer({ type: null, name: 'Living Human' }),
+  ];
+  // Start at index 0; should skip dead human and practice-target, land on index 2.
+  const { activeIdx, endRoundCalled } = simulateAdvanceToLiving(players, 0);
+  assert.strictEqual(activeIdx, 2, 'should skip dead player and practice-target, land on living human');
+  assert.strictEqual(endRoundCalled, false, 'endRound must not be called');
+});
+
 // ── Results ─────────────────────────────────────────────────────────────────
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
