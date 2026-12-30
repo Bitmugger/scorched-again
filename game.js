@@ -4362,6 +4362,7 @@ import {
         }
       }
       updateAirborneTanks(); // #533: tick airborne tanks every frame
+      resolveCollisions();   // #619: push overlapping tanks apart during AIM state
       if (G.state === 'DROPPING') {
         updateDroppers();
         redraw();
@@ -8238,6 +8239,205 @@ import {
       }
       return true;
     });
+  }
+
+  // ── Tank collision resolution (#619) ──────────────────────────────────────
+  // Called each frame during AIM state.
+  // Detects overlapping tank bounding boxes, designates an Anchor tank per
+  // touching group, pushes non-anchor tanks 1 px away, applies minor damage,
+  // then launches any tank now above terrain via the shared airborne path.
+  // Repeats until no overlap remains or the pass limit is reached.
+
+  // Returns the rendered bounding box for a tank: { left, right, top, bottom }.
+  // Coordinates match tank.x (horizontal centre) and tank.y (ground level).
+  function tankBBox(tank, player) {
+    const TANK_REF_W = 32; // matches TANK_SPRITES.tank1.w in renderer.js
+    const spriteId   = player?.tankSpriteId ?? 'tank1';
+    const sprite     = TANK_SPRITES[spriteId] ?? TANK_SPRITES.tank1;
+    const scale      = Math.min(1.25, G.canvas.width / 1000) * (TANK_REF_W / sprite.w);
+    const rw = sprite.w * scale;
+    const rh = sprite.h * scale;
+    return {
+      left:   tank.x - rw / 2,
+      right:  tank.x + rw / 2,
+      top:    tank.y - rh,
+      bottom: tank.y,
+    };
+  }
+
+  // Returns true if two bounding boxes overlap (strict — touching edges do not count).
+  function bboxOverlaps(a, b) {
+    return a.left < b.right && a.right > b.left &&
+           a.top  < b.bottom && a.bottom > b.top;
+  }
+
+  // Collects all living, non-airborne tanks into a flat list.
+  function collectLivingTanks() {
+    const list = [];
+    G.players.forEach(p => {
+      if (!p.alive) return;
+      p.tankRoster.forEach((tank, ri) => {
+        if (!tank.alive || tank.hp <= 0) return;
+        if (tank.airborne) return; // airborne tanks are handled by updateAirborneTanks
+        list.push({ p, tank, ri });
+      });
+    });
+    return list;
+  }
+
+  // Returns the entry that should be the Anchor for a touching pair (a, b).
+  // activeTank is the { p, tank } for the currently active player.
+  function pickAnchor(entA, entB, activeTank) {
+    const yA = entA.tank.y;
+    const yB = entB.tank.y;
+
+    // Rule 1: lower Y value = higher on canvas = Anchor.
+    if (yA < yB) return entA;
+    if (yB < yA) return entB;
+
+    // Tie-break: same Y.
+    // Rule 2a: active tank is NOT the Anchor.
+    const aIsActive = entA.tank === activeTank;
+    const bIsActive = entB.tank === activeTank;
+    if (aIsActive && !bIsActive) return entB;
+    if (bIsActive && !aIsActive) return entA;
+
+    // Rule 2b: tank belonging to current player is NOT the Anchor.
+    const activePlayer = G.players[G.activeIdx];
+    const aIsActivePlayer = entA.p === activePlayer;
+    const bIsActivePlayer = entB.p === activePlayer;
+    if (aIsActivePlayer && !bIsActivePlayer) return entB;
+    if (bIsActivePlayer && !aIsActivePlayer) return entA;
+
+    // Rule 2c: rightmost (highest X) is the Anchor.
+    if (entA.tank.x > entB.tank.x) return entA;
+    if (entB.tank.x > entA.tank.x) return entB;
+
+    // Rule 2d: random pick.
+    return Math.random() < 0.5 ? entA : entB;
+  }
+
+  function resolveCollisions() {
+    if (G.state !== 'AIM') return;
+
+    const tanks = collectLivingTanks();
+    if (tanks.length < 2) return;
+
+    const activePlayer = G.players[G.activeIdx];
+    const activeTank   = activePlayer?.tankRoster[activePlayer?.activeTankIdx] ?? null;
+
+    const PASS_LIMIT = 50;
+
+    for (let pass = 0; pass < PASS_LIMIT; pass++) {
+      // Build list of overlapping pairs for this pass.
+      const overlaps = [];
+      for (let i = 0; i < tanks.length; i++) {
+        for (let j = i + 1; j < tanks.length; j++) {
+          const entA = tanks[i];
+          const entB = tanks[j];
+          if (!entA.tank.alive || entB.tank.hp <= 0) continue;
+          if (!entB.tank.alive || entA.tank.hp <= 0) continue;
+          const bA = tankBBox(entA.tank, entA.p);
+          const bB = tankBBox(entB.tank, entB.p);
+          if (bboxOverlaps(bA, bB)) {
+            overlaps.push({ entA, entB, bA, bB });
+          }
+        }
+      }
+
+      if (overlaps.length === 0) break; // no more collisions — done
+
+      // Resolve each overlapping pair.
+      for (const { entA, entB, bA, bB } of overlaps) {
+        const anchor    = pickAnchor(entA, entB, activeTank);
+        const nonAnchor = anchor === entA ? entB : entA;
+        const anchorB   = anchor === entA ? bA : bB;
+        const nonAnchorB = anchor === entA ? bB : bA;
+
+        const aCx = (anchorB.left + anchorB.right) / 2;
+        const aCy = (anchorB.top  + anchorB.bottom) / 2;
+        const nCx = (nonAnchorB.left + nonAnchorB.right) / 2;
+        const nCy = (nonAnchorB.top  + nonAnchorB.bottom) / 2;
+
+        const dx = nCx - aCx;
+        const dy = nCy - aCy;
+
+        const perfectlyAligned = Math.abs(dx) < 0.5; // centres share the same X
+
+        if (perfectlyAligned) {
+          // Special case: damage both tanks; move non-anchor randomly left or right.
+          const anchorTank = anchor.tank;
+          const nonTank    = nonAnchor.tank;
+          const hpBefore_a  = anchorTank.hp;
+          const hpBefore_n  = nonTank.hp;
+          anchorTank.hp    = Math.max(0, anchorTank.hp - 20);
+          nonTank.hp       = Math.max(0, nonTank.hp    - 10);
+          nonTank.x       += Math.random() < 0.5 ? -1 : 1;
+
+          // Damage numbers + HUD refresh for anchor.
+          const aDmg = hpBefore_a - anchorTank.hp;
+          if (aDmg > 0) {
+            spawnDamageNumber(anchorTank.x, anchorTank.y - 20, aDmg, false);
+            if (anchor.p === activePlayer) refreshHpHUD(anchorTank.hp);
+            if (anchorTank.hp <= 0) { anchorTank.hp = 0; anchorTank.alive = false; }
+          }
+          // Damage numbers + HUD refresh for non-anchor.
+          const nDmg = hpBefore_n - nonTank.hp;
+          if (nDmg > 0) {
+            spawnDamageNumber(nonTank.x, nonTank.y - 20, nDmg, false);
+            if (nonAnchor.p === activePlayer) refreshHpHUD(nonTank.hp);
+            if (nonTank.hp <= 0) { nonTank.hp = 0; nonTank.alive = false; }
+          }
+        } else {
+          // Normal case: push non-anchor 1 px away; apply 1–2 damage to non-anchor.
+          const len = Math.hypot(dx, dy);
+          const nx = dx / len;
+          const ny = dy / len;
+          // Round to nearest whole pixel per spec.
+          const moveX = Math.round(nx);
+          const moveY = Math.round(ny);
+          nonAnchor.tank.x += moveX;
+          nonAnchor.tank.y += moveY;
+
+          const dmg = 1 + Math.floor(Math.random() * 2); // 1 or 2
+          const hpBefore = nonAnchor.tank.hp;
+          nonAnchor.tank.hp = Math.max(0, nonAnchor.tank.hp - dmg);
+          const actualDmg = hpBefore - nonAnchor.tank.hp;
+          if (actualDmg > 0) {
+            spawnDamageNumber(nonAnchor.tank.x, nonAnchor.tank.y - 20, actualDmg, false);
+            if (nonAnchor.p === activePlayer) refreshHpHUD(nonAnchor.tank.hp);
+            if (nonAnchor.tank.hp <= 0) {
+              nonAnchor.tank.hp    = 0;
+              nonAnchor.tank.alive = false;
+            }
+          }
+        }
+      }
+
+      // Post-pass: launch any living tank that is now above terrain.
+      // Reuse the same logic as snapTanksToTerrainExcludingFallers (#613).
+      tanks.forEach(ent => {
+        const tank = ent.tank;
+        if (!tank.alive || tank.hp <= 0 || tank.airborne) return;
+        const groundY = Terrain.groundAt(tank.x);
+        if (tank.y < groundY - 2) {
+          tank.airborne = {
+            vy:           0,
+            parachute:    false,
+            damageImmune: false,
+            apexY:        tank.y,
+            fromExplosion: false,
+          };
+        }
+      });
+
+      // Remove tanks now marked airborne from the living set for further passes.
+      for (let i = tanks.length - 1; i >= 0; i--) {
+        if (!tanks[i].tank.alive || tanks[i].tank.hp <= 0 || tanks[i].tank.airborne) {
+          tanks.splice(i, 1);
+        }
+      }
+    }
   }
 
 window.addEventListener('load', init);

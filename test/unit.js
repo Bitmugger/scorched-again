@@ -1223,6 +1223,118 @@ test('already-airborne fromExplosion tank is not re-launched (#613)', () => {
   assert.strictEqual(tank.airborne.vy, 5, 'vy must not be reset — tank was already falling');
 });
 
+// ── Tank collision helpers (#619) ───────────────────────────────────────────
+console.log('\nTank collision (#619):');
+
+// Minimal tankBBox: uses tank1 reference sprite (w=32, h=18) at canvas width 1000.
+function tankBBoxTest(tank) {
+  const SPRITE_W = 32, SPRITE_H = 18, CANVAS_W = 1000;
+  const scale = Math.min(1.25, CANVAS_W / 1000); // 1.0 at 1000 px wide
+  const rw = SPRITE_W * scale; // 32
+  const rh = SPRITE_H * scale; // 18
+  return {
+    left:   tank.x - rw / 2,
+    right:  tank.x + rw / 2,
+    top:    tank.y - rh,
+    bottom: tank.y,
+  };
+}
+
+function bboxOverlapsTest(a, b) {
+  return a.left < b.right && a.right > b.left &&
+         a.top  < b.bottom && a.bottom > b.top;
+}
+
+test('bboxOverlaps: touching tanks overlap (#619)', () => {
+  // Two tanks 10 px apart — well within the 32 px sprite width.
+  const tankA = { x: 100, y: 400 };
+  const tankB = { x: 110, y: 400 };
+  const bA = tankBBoxTest(tankA);
+  const bB = tankBBoxTest(tankB);
+  assert.ok(bboxOverlapsTest(bA, bB), 'tanks 10 px apart must overlap');
+});
+
+test('bboxOverlaps: separated tanks do not overlap (#619)', () => {
+  // Two tanks 100 px apart — well outside the 32 px sprite width.
+  const tankA = { x: 100, y: 400 };
+  const tankB = { x: 200, y: 400 };
+  const bA = tankBBoxTest(tankA);
+  const bB = tankBBoxTest(tankB);
+  assert.ok(!bboxOverlapsTest(bA, bB), 'tanks 100 px apart must not overlap');
+});
+
+test('anchor selection: lower tank (higher on canvas) wins (#619)', () => {
+  // entA has lower y (higher on canvas) → it is the Anchor.
+  const entA = { tank: { x: 100, y: 300 }, p: {} };
+  const entB = { tank: { x: 100, y: 400 }, p: {} };
+  const activeTank = entB.tank; // active tank is entB — should not affect clear y-rule
+  const activePlayer = entB.p;
+
+  // Reproduce pickAnchor logic inline.
+  function pickAnchorTest(a, b, active, activeP) {
+    if (a.tank.y < b.tank.y) return a;
+    if (b.tank.y < a.tank.y) return b;
+    const aIsActive = a.tank === active;
+    const bIsActive = b.tank === active;
+    if (aIsActive && !bIsActive) return b;
+    if (bIsActive && !aIsActive) return a;
+    const aIsAP = a.p === activeP;
+    const bIsAP = b.p === activeP;
+    if (aIsAP && !bIsAP) return b;
+    if (bIsAP && !aIsAP) return a;
+    if (a.tank.x > b.tank.x) return a;
+    if (b.tank.x > a.tank.x) return b;
+    return a; // deterministic fallback for test
+  }
+
+  const anchor = pickAnchorTest(entA, entB, activeTank, activePlayer);
+  assert.strictEqual(anchor, entA, 'tank with lower y (higher on canvas) must be Anchor');
+});
+
+test('anchor selection: active player tank is not Anchor on y-tie (#619)', () => {
+  // Both tanks at same y; entA belongs to active player → entA must NOT be Anchor.
+  const activeP = { id: 'p1' };
+  const otherP  = { id: 'p2' };
+  const entA = { tank: { x: 100, y: 400 }, p: activeP };
+  const entB = { tank: { x: 100, y: 400 }, p: otherP };
+  const activeTank = entA.tank;
+
+  function pickAnchorTest(a, b, active, activePlayer) {
+    if (a.tank.y < b.tank.y) return a;
+    if (b.tank.y < a.tank.y) return b;
+    const aIsActive = a.tank === active;
+    const bIsActive = b.tank === active;
+    if (aIsActive && !bIsActive) return b;
+    if (bIsActive && !aIsActive) return a;
+    const aIsAP = a.p === activePlayer;
+    const bIsAP = b.p === activePlayer;
+    if (aIsAP && !bIsAP) return b;
+    if (bIsAP && !aIsAP) return a;
+    if (a.tank.x > b.tank.x) return a;
+    if (b.tank.x > a.tank.x) return b;
+    return a;
+  }
+
+  const anchor = pickAnchorTest(entA, entB, activeTank, activeP);
+  assert.strictEqual(anchor, entB, 'active player tank must not be Anchor on y-tie');
+});
+
+test('normal push: non-anchor moves away from anchor (#619)', () => {
+  // Anchor at (100, 400), non-anchor at (110, 400).
+  // Push vector: dx=10, dy=0 → normalised (1, 0) → move (+1, 0).
+  const anchor    = { x: 100, y: 400 };
+  const nonAnchor = { x: 110, y: 400 };
+  const dx = nonAnchor.x - anchor.x;
+  const dy = nonAnchor.y - anchor.y;
+  const len = Math.hypot(dx, dy);
+  const moveX = Math.round(dx / len);
+  const moveY = Math.round(dy / len);
+  const newX = nonAnchor.x + moveX;
+  const newY = nonAnchor.y + moveY;
+  assert.strictEqual(newX, 111, 'non-anchor must move 1 px to the right (away from anchor)');
+  assert.strictEqual(newY, 400, 'non-anchor y must not change when centres share the same y');
+});
+
 // ── Results ─────────────────────────────────────────────────────────────────
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
