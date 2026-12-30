@@ -20,6 +20,7 @@ import {
   startRound, startGameLoop, randomInitialWind, updateWindDisplay,
   checkMineProximity, updateAimDisplay, updatePowerCap, playSound,
   pauseGame, resumeGame, applyFallDamage, openColourPicker,
+  _drawCpPreview,
   enterLetterboxMode, initRestoredPlayers,
   refreshHpHUD,
 } from './game.js';
@@ -78,9 +79,9 @@ function onSurrender() {
   pauseGame();
 }
 
-// ── In-battle variant colour picker (#633) ────────────────────────────────
-// Shows 4 swatches (primary + 3 alternates) for the player's assigned primary.
-// Includes a miniature background preview with environment cycling.
+// ── In-battle variant colour picker (#640) ────────────────────────────────
+// Shows 4 swatches (primary + 3 variants) for the player's assigned primary.
+// Fixed 720×450 dialog; design matches the lobby picker.
 // Does NOT allow changing the primary — use the lobby picker for that.
 const VP_BACKGROUNDS = [
   { id: 'current', label: 'Current' },
@@ -89,94 +90,16 @@ const VP_BACKGROUNDS = [
   { id: 'stars',   label: 'Stars'   },
 ];
 
-function _drawVariantPreview(canvas, bgId, hexColour, tankSpriteId, starPositions) {
-  const W = canvas.width, H = canvas.height;
-  const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, W, H);
-
-  // Resolve 'current' to the actual battle background type
-  const resolvedBg = bgId === 'current' ? (G.bgType || 'stars') : bgId;
-
-  // Sky gradient
-  const sky = ctx.createLinearGradient(0, 0, 0, H);
-  if (resolvedBg === 'stars') {
-    sky.addColorStop(0, '#0a0a1a');
-    sky.addColorStop(1, '#1a1a3a');
-  } else if (resolvedBg === 'stormy') {
-    sky.addColorStop(0,   '#2a3540');
-    sky.addColorStop(0.5, '#3a4550');
-    sky.addColorStop(1,   '#4a5560');
-  } else {
-    sky.addColorStop(0,   '#1a4a90');
-    sky.addColorStop(0.5, '#3a7ac0');
-    sky.addColorStop(1,   '#70b0e0');
-  }
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, W, H);
-
-  // Stars
-  if (resolvedBg === 'stars') {
-    const positions = starPositions || Array.from({ length: 60 }, (_, n) => ({
-      x: ((n * 137.508) % 1), y: ((n * 97.3) % 1) * 0.75,
-      r: n % 5 === 0 ? 1.2 : 0.7, alpha: 0.4 + (n % 3) * 0.2,
-    }));
-    positions.forEach(({ x, y, r, alpha }) => {
-      ctx.fillStyle = '#ffffff';
-      ctx.globalAlpha = alpha;
-      ctx.beginPath();
-      ctx.arc(x * W, y * H, r, 0, Math.PI * 2);
-      ctx.fill();
-    });
-    ctx.globalAlpha = 1;
-  }
-
-  // Ground strip
-  const groundY = Math.round(H * 0.82);
-  ctx.fillStyle = '#5c3a1e';
-  ctx.fillRect(0, groundY, W, H - groundY);
-  ctx.fillStyle = '#7a5030';
-  ctx.fillRect(0, groundY, W, 3);
-
-  // Tank sprite
-  {
-    const spriteId = tankSpriteId || 'm3-stuart';
-    const sprite   = TANK_SPRITES[spriteId] ?? TANK_SPRITES['m3-stuart'];
-    const s  = Math.min(2.5, W / 100);
-    const tx = Math.round(W / 2);
-    const ty = groundY;
-    const ox = tx - (sprite.w / 2) * s;
-    const oy = ty - sprite.h * s;
-    for (const [col, row, rw, rh, ck] of sprite.rects) {
-      ctx.fillStyle = ck === 'K' ? '#444444' : hexColour;
-      ctx.fillRect(ox + col * s, oy + row * s, rw * s, rh * s);
-    }
-    // Barrel pointing straight up
-    const pivotX = ox + (sprite.pivotCol + 0.5) * s;
-    const pivotY = oy + (sprite.pivotRow + 0.5) * s;
-    ctx.fillStyle = hexColour;
-    ctx.save();
-    ctx.translate(pivotX, pivotY);
-    ctx.beginPath();
-    ctx.moveTo(-1.5 * s, 0);
-    ctx.lineTo( 1.5 * s, 0);
-    ctx.lineTo( 1.0 * s, -20 * s);
-    ctx.lineTo(-1.0 * s, -20 * s);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillRect(-2.5 * s, -20 * s, 5 * s, 3 * s);
-    ctx.restore();
-  }
-}
-
 function openVariantPicker({ player, onChoose }) {
   let selVariant = player.variantIdx ?? 0;
   let bgIdx      = 0;
 
-  const starPositions = Array.from({ length: 60 }, () => ({
+  // Generate ~100 random star positions once at open time (#640)
+  const vpStarPositions = Array.from({ length: 100 }, () => ({
     x:     Math.random(),
-    y:     Math.random() * 0.75,
-    r:     Math.random() < 0.2 ? 1.2 : 0.7,
-    alpha: 0.4 + Math.random() * 0.4,
+    y:     Math.random() * 0.85,
+    r:     0.65 + Math.random() * 0.55,
+    alpha: 0.65,
   }));
 
   const entry    = COLOUR_PALETTE[player.primaryIdx ?? 0];
@@ -187,64 +110,98 @@ function openVariantPicker({ player, onChoose }) {
   overlay.id = 'cp-vp-overlay';
 
   const dialog = document.createElement('div');
-  dialog.className = 'cp-dialog cp-vp-dialog';
+  dialog.className = 'cp-dialog cp-dialog-battle';
+
+  // Swatch layout: 4 circles in one row
+  // cx=90,270,450,630  cy=35 (within SVG), r=24, selection ring r=29
+  const SVG_W = 720, SVG_H = 70;
+  const CXS   = [90, 270, 450, 630];
+  const R     = 24, R_SEL = 29;
+  const LABELS = ['Primary', 'Variant 1', 'Variant 2', 'Variant 3'];
+
+  function buildSwatchSvg() {
+    let inner = '';
+    variants.forEach((hex, vi) => {
+      const cx = CXS[vi];
+      const cy = R_SEL + 2;
+      const labelY = cy + R + 16;
+      inner += `<g class="cp-swatch-hit" data-vi="${vi}">`;
+      if (vi === selVariant) {
+        inner += `<circle cx="${cx}" cy="${cy}" r="${R_SEL}" fill="none" stroke="#BBD7EC" stroke-width="2"/>`;
+      }
+      inner += `<circle class="cp-swatch-circle" cx="${cx}" cy="${cy}" r="${R}" fill="${hex}"/>`;
+      inner += `<text x="${cx}" y="${labelY}" text-anchor="middle" font-family="'Courier New',monospace" font-size="12" fill="#CCCCCC">${LABELS[vi]}</text>`;
+      inner += `</g>`;
+    });
+    return inner;
+  }
 
   dialog.innerHTML = `
-    <div class="dialog-chrome">
-      <div class="dialog-title-line">Choose Colour Variant</div>
-      <div class="dialog-battle-name">${player.name}</div>
+    <div class="cp-header">
+      <div class="cp-title">Select Colour</div>
+      <div class="cp-team-name">${player.name}</div>
     </div>
-    <div class="cp-body cp-vp-body">
-      <div class="cp-preview-wrap">
-        <canvas id="cp-vp-preview" width="300" height="170"></canvas>
-        <div class="cp-bg-controls">
-          <button class="cp-bg-btn" id="cp-vp-bg-prev">&#9668;</button>
-          <span class="cp-bg-label" id="cp-vp-bg-label">${VP_BACKGROUNDS[0].label}</span>
-          <button class="cp-bg-btn" id="cp-vp-bg-next">&#9658;</button>
-        </div>
-      </div>
-      <div class="cp-vp-swatches" id="cp-vp-swatches"></div>
+    <div class="cp-preview-area">
+      <canvas class="cp-preview-canvas" id="cp-vp-preview" width="720" height="220"></canvas>
+      <button class="cp-nav-btn cp-nav-btn-prev" id="cp-vp-nav-prev" title="Previous environment">
+        <svg width="44" height="44" viewBox="0 0 44 44"><polyline points="28,12 18,22 28,32" fill="none" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="cp-nav-btn cp-nav-btn-next" id="cp-vp-nav-next" title="Next environment">
+        <svg width="44" height="44" viewBox="0 0 44 44"><polyline points="16,12 26,22 16,32" fill="none" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
     </div>
+    <div class="cp-env-pill-wrap">
+      <div class="cp-env-pill" id="cp-vp-env-pill">${VP_BACKGROUNDS[0].label}</div>
+    </div>
+    <div class="cp-swatches-wrap">
+      <svg class="cp-swatches-svg" id="cp-vp-swatches-svg" width="${SVG_W}" height="${SVG_H}" viewBox="0 0 ${SVG_W} ${SVG_H}">
+        ${buildSwatchSvg()}
+      </svg>
+    </div>
+    <div class="cp-sep"></div>
     <div class="cp-footer">
-      <div class="cp-footer-right">
-        <button class="game-btn" id="cp-vp-done-btn">Done</button>
-      </div>
+      <button class="cp-done-btn" id="cp-vp-done-btn">Done</button>
     </div>
   `;
 
   overlay.appendChild(dialog);
   document.body.appendChild(overlay);
 
-  function buildSwatches() {
-    const container = dialog.querySelector('#cp-vp-swatches');
-    container.innerHTML = '';
-    variants.forEach((hex, vi) => {
-      const btn = document.createElement('button');
-      btn.className = 'cp-vp-swatch' + (vi === selVariant ? ' cp-vp-swatch-selected' : '');
-      btn.style.background = hex;
-      btn.title = vi === 0 ? entry.name + ' (primary)' : `Variant ${vi}`;
-      btn.addEventListener('click', () => {
-        selVariant = vi;
-        buildSwatches();
-        _drawVariantPreview(dialog.querySelector('#cp-vp-preview'),
-          VP_BACKGROUNDS[bgIdx].id, variants[selVariant], player.tankSpriteId, starPositions);
+  function refreshSwatches() {
+    dialog.querySelector('#cp-vp-swatches-svg').innerHTML = buildSwatchSvg();
+    attachSwatchEvents();
+  }
+
+  function attachSwatchEvents() {
+    dialog.querySelectorAll('.cp-swatch-hit').forEach(g => {
+      g.addEventListener('click', () => {
+        selVariant = parseInt(g.dataset.vi, 10);
+        refreshSwatches();
+        redrawPreview();
       });
-      container.appendChild(btn);
     });
   }
 
-  buildSwatches();
-  _drawVariantPreview(dialog.querySelector('#cp-vp-preview'),
-    VP_BACKGROUNDS[bgIdx].id, variants[selVariant], player.tankSpriteId, starPositions);
+  function redrawPreview() {
+    _drawCpPreview(
+      dialog.querySelector('#cp-vp-preview'),
+      VP_BACKGROUNDS[bgIdx].id,
+      variants[selVariant],
+      player.tankSpriteId,
+      vpStarPositions
+    );
+  }
+
+  attachSwatchEvents();
+  redrawPreview();
 
   function updateBg(dir) {
     bgIdx = (bgIdx + dir + VP_BACKGROUNDS.length) % VP_BACKGROUNDS.length;
-    dialog.querySelector('#cp-vp-bg-label').textContent = VP_BACKGROUNDS[bgIdx].label;
-    _drawVariantPreview(dialog.querySelector('#cp-vp-preview'),
-      VP_BACKGROUNDS[bgIdx].id, variants[selVariant], player.tankSpriteId, starPositions);
+    dialog.querySelector('#cp-vp-env-pill').textContent = VP_BACKGROUNDS[bgIdx].label;
+    redrawPreview();
   }
-  dialog.querySelector('#cp-vp-bg-prev').addEventListener('click', () => updateBg(-1));
-  dialog.querySelector('#cp-vp-bg-next').addEventListener('click', () => updateBg(1));
+  dialog.querySelector('#cp-vp-nav-prev').addEventListener('click', () => updateBg(-1));
+  dialog.querySelector('#cp-vp-nav-next').addEventListener('click', () => updateBg(1));
 
   function close() { overlay.remove(); }
   overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
