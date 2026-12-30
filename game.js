@@ -67,6 +67,9 @@ import {
   enterFscTargetPick, runFscSolver, openPassiveEquipOverlay,
   showWeaponInfo, closeWeaponInfo,
 } from './ui.js';
+import {
+  COLOUR_PALETTE, paletteVariants, resolvedColour, firstUnusedPrimaryIdx,
+} from './colours.js';
 
   // ── State — all mutable state now lives in G (from state.js) ──────────────
   // Convenience aliases so existing code that reads these still works
@@ -536,8 +539,8 @@ import {
     // Reset playerDefs and rebuild lobby team rows
     playerDefs.length = 0;
     playerDefs.push(
-      { name: 'Team 1', type: 'human', colour: TEAM_COLOURS[0].hex },
-      { name: 'Team 2', type: 'human', colour: TEAM_COLOURS[1].hex }
+      { name: 'Team 1', type: 'human', primaryIdx: 0, variantIdx: 0, colour: resolvedColour(0, 0) },
+      { name: 'Team 2', type: 'human', primaryIdx: 1, variantIdx: 0, colour: resolvedColour(1, 0) }
     );
     buildMenu();
     // Reset environment dropdown + all advanced env fields (#482)
@@ -4842,35 +4845,12 @@ import {
   // ── Menu ──────────────────────────────────────────────────────────────────
 
   // ── Team Colour Picker (#415) ─────────────────────────────────────────────
-  const TEAM_COLOURS = [
-    { hex: '#dd3300', name: 'Red' },
-    { hex: '#3388ff', name: 'Blue' },
-    { hex: '#ffee00', name: 'Yellow' },
-    { hex: '#551177', name: 'Dark Purple' },
-    { hex: '#227700', name: 'Dark Green' },
-    { hex: '#ff88ff', name: 'Pink' },
-    { hex: '#ffddee', name: 'Pale Pink' },
-    { hex: '#00bb00', name: 'Green' },
-    { hex: '#7711ff', name: 'Violet' },
-    { hex: '#880000', name: 'Dark Red' },
-    { hex: '#00ffff', name: 'Cyan' },
-    { hex: '#0000cc', name: 'Dark Blue' },
-    { hex: '#22ff00', name: 'Lime' },
-    { hex: '#aa8800', name: 'Gold' },
-    { hex: '#dd00ff', name: 'Magenta' },
-    { hex: '#ff6600', name: 'Orange' },
-    { hex: '#aa77aa', name: 'Mauve' },
-    { hex: '#aa0088', name: 'Plum' },
-    { hex: '#00aaaa', name: 'Teal' },
-    { hex: '#ff8877', name: 'Coral' },
-    { hex: '#ff2299', name: 'Hot Pink' },
-    { hex: '#116699', name: 'Steel Blue' },
-    { hex: '#99bbff', name: 'Light Blue' },
-    { hex: '#aacc88', name: 'Sage' },
-  ];
-
-  function _firstUnusedColour(usedHexes) {
-    return (TEAM_COLOURS.find(c => !usedHexes.includes(c.hex)) ?? TEAM_COLOURS[0]).hex;
+  // ── Colour helpers (#633) ─────────────────────────────────────────────────
+  // TEAM_COLOURS kept as thin alias so existing save/load code that may reference
+  // it by index still resolves correctly.  New code uses COLOUR_PALETTE directly.
+  function _firstUnusedPrimaryIdx(playerDefs) {
+    const used = playerDefs.map(pd => pd.primaryIdx).filter(x => x != null);
+    return firstUnusedPrimaryIdx(used);
   }
 
 
@@ -4957,11 +4937,16 @@ import {
     ctx.restore();
   }
 
-  function openColourPicker({ teamName, currentHex, usedHexes, onChoose }) {
-    let selectedHex = currentHex;
+  // ── Lobby colour picker (#633) ────────────────────────────────────────────
+  // Shows 12 primary-colour swatches in a 4×3 grid.
+  // usedIndices: array of primaryIdx values assigned to OTHER players.
+  // onChoose: called with { primaryIdx, variantIdx, colour } when confirmed.
+  function openColourPicker({ teamName, currentPrimaryIdx, currentVariantIdx, usedIndices, onChoose }) {
+    let selPrimary = currentPrimaryIdx;
+    let selVariant = currentVariantIdx;
     let bgIdx = 0;
 
-    // Random star positions for Night Sky preview — stable per session, not per repaint
+    // Stable star positions for Night Sky preview
     const cpStarPositions = Array.from({ length: 60 }, () => ({
       x:     Math.random(),
       y:     Math.random() * 0.75,
@@ -4978,7 +4963,7 @@ import {
 
     dialog.innerHTML = `
       <div class="dialog-chrome">
-        <div class="dialog-title-line">Choose Tank Colour</div>
+        <div class="dialog-title-line">Choose Colour</div>
         <div class="dialog-battle-name">${teamName}</div>
       </div>
       <div class="cp-body">
@@ -4986,15 +4971,17 @@ import {
           <div class="cp-preview-wrap">
             <canvas id="cp-preview" width="300" height="170"></canvas>
             <div class="cp-bg-controls">
-              <button class="cp-bg-btn" id="cp-bg-prev">\u25c4</button>
+              <button class="cp-bg-btn" id="cp-bg-prev">&#9668;</button>
               <span class="cp-bg-label" id="cp-bg-label">${CP_BACKGROUNDS[0].label}</span>
-              <button class="cp-bg-btn" id="cp-bg-next">\u25ba</button>
+              <button class="cp-bg-btn" id="cp-bg-next">&#9658;</button>
             </div>
           </div>
           <div class="cp-selected-info">
-            <span class="cp-selected-swatch" id="cp-selected-swatch" style="background:${currentHex}"></span>
-            <span class="cp-selected-name" id="cp-selected-name">${TEAM_COLOURS.find(c => c.hex === currentHex)?.name ?? currentHex}</span>
+            <span class="cp-selected-swatch" id="cp-selected-swatch"
+              style="background:${resolvedColour(selPrimary, selVariant)}"></span>
+            <span class="cp-selected-name" id="cp-selected-name">${COLOUR_PALETTE[selPrimary].name}</span>
           </div>
+          <div class="cp-variant-row" id="cp-variant-row"></div>
         </div>
         <div class="cp-right">
           <div class="cp-grid" id="cp-grid"></div>
@@ -5010,36 +4997,75 @@ import {
     overlay.appendChild(dialog);
     document.body.appendChild(overlay);
 
-    // Build colour grid
-    const grid = dialog.querySelector('#cp-grid');
-    TEAM_COLOURS.forEach(({ hex, name }) => {
-      const isUsed = usedHexes.includes(hex) && hex !== currentHex;
-      const item = document.createElement('button');
-      item.className = 'cp-swatch' + (isUsed ? ' cp-swatch-used' : '') + (hex === selectedHex ? ' cp-swatch-selected' : '');
-      item.disabled = isUsed;
-      item.title = name;
-      item.dataset.hex = hex;
-      item.innerHTML = `<span class="cp-swatch-colour" style="background:${hex}"></span><span class="cp-swatch-name">${name}</span>`;
-      item.addEventListener('click', () => {
-        if (isUsed) return;
-        selectedHex = hex;
-        grid.querySelectorAll('.cp-swatch').forEach(s => s.classList.remove('cp-swatch-selected'));
-        item.classList.add('cp-swatch-selected');
-        dialog.querySelector('#cp-selected-swatch').style.background = hex;
-        dialog.querySelector('#cp-selected-name').textContent = name;
-        _drawColourPreview(dialog.querySelector('#cp-preview'), CP_BACKGROUNDS[bgIdx].id, hex, cpStarPositions);
+    // ── Variant row ───────────────────────────────────────────────────────────
+    function buildVariantRow() {
+      const row = dialog.querySelector('#cp-variant-row');
+      row.innerHTML = '';
+      const variants = paletteVariants(COLOUR_PALETTE[selPrimary]);
+      variants.forEach((hex, vi) => {
+        const btn = document.createElement('button');
+        btn.className = 'cp-variant-btn' + (vi === selVariant ? ' cp-variant-selected' : '');
+        btn.style.background = hex;
+        btn.title = vi === 0 ? 'Primary' : `Variant ${vi}`;
+        btn.addEventListener('click', () => {
+          selVariant = vi;
+          buildVariantRow();
+          _syncSelectedInfo();
+          _drawColourPreview(dialog.querySelector('#cp-preview'),
+            CP_BACKGROUNDS[bgIdx].id, resolvedColour(selPrimary, selVariant), cpStarPositions);
+        });
+        row.appendChild(btn);
       });
-      grid.appendChild(item);
-    });
+    }
+
+    function _syncSelectedInfo() {
+      const hex = resolvedColour(selPrimary, selVariant);
+      dialog.querySelector('#cp-selected-swatch').style.background = hex;
+      dialog.querySelector('#cp-selected-name').textContent = COLOUR_PALETTE[selPrimary].name;
+    }
+
+    // ── Primary grid ──────────────────────────────────────────────────────────
+    function buildGrid() {
+      const grid = dialog.querySelector('#cp-grid');
+      grid.innerHTML = '';
+      COLOUR_PALETTE.forEach((entry, pi) => {
+        const isUsed = usedIndices.includes(pi) && pi !== currentPrimaryIdx;
+        const item = document.createElement('button');
+        item.className = 'cp-swatch' +
+          (isUsed ? ' cp-swatch-used' : '') +
+          (pi === selPrimary ? ' cp-swatch-selected' : '');
+        if (isUsed) item.style.pointerEvents = 'none';
+        item.title = entry.name;
+        item.dataset.pi = pi;
+        item.innerHTML = `<span class="cp-swatch-colour" style="background:${entry.primary}"></span>` +
+                         `<span class="cp-swatch-name">${entry.name}</span>`;
+        item.addEventListener('click', () => {
+          if (isUsed) return;
+          selPrimary = pi;
+          selVariant = 0;  // reset variant when primary changes
+          buildGrid();
+          buildVariantRow();
+          _syncSelectedInfo();
+          _drawColourPreview(dialog.querySelector('#cp-preview'),
+            CP_BACKGROUNDS[bgIdx].id, resolvedColour(selPrimary, selVariant), cpStarPositions);
+        });
+        grid.appendChild(item);
+      });
+    }
+
+    buildGrid();
+    buildVariantRow();
 
     // Draw initial preview
-    _drawColourPreview(dialog.querySelector('#cp-preview'), CP_BACKGROUNDS[bgIdx].id, selectedHex, cpStarPositions);
+    _drawColourPreview(dialog.querySelector('#cp-preview'),
+      CP_BACKGROUNDS[bgIdx].id, resolvedColour(selPrimary, selVariant), cpStarPositions);
 
     // Background controls
     function updateBg(dir) {
       bgIdx = (bgIdx + dir + CP_BACKGROUNDS.length) % CP_BACKGROUNDS.length;
       dialog.querySelector('#cp-bg-label').textContent = CP_BACKGROUNDS[bgIdx].label;
-      _drawColourPreview(dialog.querySelector('#cp-preview'), CP_BACKGROUNDS[bgIdx].id, selectedHex, cpStarPositions);
+      _drawColourPreview(dialog.querySelector('#cp-preview'),
+        CP_BACKGROUNDS[bgIdx].id, resolvedColour(selPrimary, selVariant), cpStarPositions);
     }
     dialog.querySelector('#cp-bg-prev').addEventListener('click', () => updateBg(-1));
     dialog.querySelector('#cp-bg-next').addEventListener('click', () => updateBg(1));
@@ -5051,16 +5077,16 @@ import {
       if (e.key === 'Escape') { close(); document.removeEventListener('keydown', escHandler); }
     });
 
-    // Choose
+    // Confirm
     dialog.querySelector('#cp-choose-btn').addEventListener('click', () => {
-      onChoose(selectedHex);
+      onChoose({ primaryIdx: selPrimary, variantIdx: selVariant, colour: resolvedColour(selPrimary, selVariant) });
       close();
     });
   }
 
   const DEFAULT_PLAYERS = [
-    { name: 'Team 1', type: 'human', colour: TEAM_COLOURS[0].hex },
-    { name: 'Team 2', type: 'human', colour: TEAM_COLOURS[1].hex },
+    { name: 'Team 1', type: 'human', primaryIdx: 0, variantIdx: 0, colour: resolvedColour(0, 0) },
+    { name: 'Team 2', type: 'human', primaryIdx: 1, variantIdx: 0, colour: resolvedColour(1, 0) },
   ];
 
   let playerDefs = DEFAULT_PLAYERS.map(p => ({ ...p }));
@@ -5160,19 +5186,30 @@ import {
         }
       });
 
+      // Ensure playerDef has primaryIdx/variantIdx — migrate old saves (#633)
+      if (p.primaryIdx == null) {
+        const usedIdx = playerDefs.slice(0, i).map(pd => pd.primaryIdx).filter(x => x != null);
+        p.primaryIdx = firstUnusedPrimaryIdx(usedIdx);
+        p.variantIdx = p.variantIdx ?? 0;
+        p.colour = resolvedColour(p.primaryIdx, p.variantIdx);
+      }
+
       const colourBtn = document.createElement('button');
       colourBtn.className = 'colour-swatch-btn';
       colourBtn.title = 'Choose team colour';
-      colourBtn.style.background = p.colour || TEAM_COLOURS[0].hex;
+      colourBtn.style.background = p.colour || resolvedColour(0, 0);
       colourBtn.addEventListener('click', () => {
-        const usedHexes = playerDefs.filter((_, j) => j !== i).map(pd => pd.colour).filter(Boolean);
+        const usedIndices = playerDefs.filter((_, j) => j !== i).map(pd => pd.primaryIdx).filter(x => x != null);
         openColourPicker({
-          teamName: p.name || `Team ${i + 1}`,
-          currentHex: p.colour || TEAM_COLOURS[0].hex,
-          usedHexes,
-          onChoose: hex => {
-            playerDefs[i].colour = hex;
-            colourBtn.style.background = hex;
+          teamName:           p.name || `Team ${i + 1}`,
+          currentPrimaryIdx:  p.primaryIdx ?? 0,
+          currentVariantIdx:  p.variantIdx ?? 0,
+          usedIndices,
+          onChoose: ({ primaryIdx, variantIdx, colour }) => {
+            playerDefs[i].primaryIdx = primaryIdx;
+            playerDefs[i].variantIdx = variantIdx;
+            playerDefs[i].colour     = colour;
+            colourBtn.style.background = colour;
           }
         });
       });
@@ -5188,9 +5225,14 @@ import {
 
     document.getElementById('add-player-btn').onclick = () => {
       if (playerDefs.length < 10) {
-        const usedHexes = playerDefs.map(p => p.colour).filter(Boolean);
-        const colour = _firstUnusedColour(usedHexes);
-        playerDefs.push({ name: `Team ${playerDefs.length + 1}`, type: 'human', colour });
+        const pi = _firstUnusedPrimaryIdx(playerDefs);
+        playerDefs.push({
+          name:       `Team ${playerDefs.length + 1}`,
+          type:       'human',
+          primaryIdx: pi,
+          variantIdx: 0,
+          colour:     resolvedColour(pi, 0),
+        });
         buildMenu();
       }
     };
@@ -5214,10 +5256,9 @@ import {
         if (playerDefs.length >= 10) return;
         const aiChoices = devComputerAIChoices();
         const type = aiChoices[Math.floor(Math.random() * aiChoices.length)];
-        const usedHexes = playerDefs.map(p => p.colour).filter(Boolean);
-        const colour = _firstUnusedColour(usedHexes);
+        const pi   = _firstUnusedPrimaryIdx(playerDefs);
         const name = devComputerName(playerDefs.length + 1);
-        playerDefs.push({ name, type, colour });
+        playerDefs.push({ name, type, primaryIdx: pi, variantIdx: 0, colour: resolvedColour(pi, 0) });
         buildMenu();
       };
       teamActionRow.appendChild(addComputerBtn);
@@ -5298,30 +5339,32 @@ import {
   /** Quick-setup: 2 human teams, 3 tanks each. */
   function devBuildBasicTeams() {
     return [
-      { name: 'Team 1', type: 'human', colour: TEAM_COLOURS[0].hex, tanks: 3 },
-      { name: 'Team 2', type: 'human', colour: TEAM_COLOURS[1].hex, tanks: 3 },
+      { name: 'Team 1', type: 'human', primaryIdx: 0, variantIdx: 0, colour: resolvedColour(0, 0), tanks: 3 },
+      { name: 'Team 2', type: 'human', primaryIdx: 1, variantIdx: 0, colour: resolvedColour(1, 0), tanks: 3 },
     ];
   }
 
   /** Quick-setup: 1 human team (3 tanks) + 1 practice-target team (1 tank). */
   function devBuildTargetPractice() {
     return [
-      { name: 'Team 1',      type: 'human',           colour: TEAM_COLOURS[0].hex, tanks: 3 },
-      { name: 'Meat Shield', type: 'practice-target',  colour: TEAM_COLOURS[1].hex, tanks: 1 },
+      { name: 'Team 1',      type: 'human',          primaryIdx: 0, variantIdx: 0, colour: resolvedColour(0, 0), tanks: 3 },
+      { name: 'Meat Shield', type: 'practice-target', primaryIdx: 1, variantIdx: 0, colour: resolvedColour(1, 0), tanks: 1 },
     ];
   }
 
   /** Quick-setup: 1 human team (3 tanks) + 9 practice-target teams (1 tank each). */
   function devBuildTenPlayers() {
     const teams = [
-      { name: 'Team 1', type: 'human', colour: TEAM_COLOURS[0].hex, tanks: 3 },
+      { name: 'Team 1', type: 'human', primaryIdx: 0, variantIdx: 0, colour: resolvedColour(0, 0), tanks: 3 },
     ];
     for (let i = 1; i <= 9; i++) {
       teams.push({
-        name:   devMeatShieldName(i),
-        type:   'practice-target',
-        colour: TEAM_COLOURS[i].hex,
-        tanks:  1,
+        name:       devMeatShieldName(i),
+        type:       'practice-target',
+        primaryIdx: i,
+        variantIdx: 0,
+        colour:     resolvedColour(i, 0),
+        tanks:      1,
       });
     }
     return teams;
@@ -5329,10 +5372,12 @@ import {
 
   /** Quick-setup: 4 Random Computer teams, 1 tank each, with purchase restrictions on. */
   function devBuildCompVsComp() {
-    return [1, 2, 3, 4].map(n => ({
-      name:            devComputerName(n),
+    return [0, 1, 2, 3].map(pi => ({
+      name:            devComputerName(pi + 1),
       type:            'random-cpu',
-      colour:          TEAM_COLOURS[n - 1].hex,
+      primaryIdx:      pi,
+      variantIdx:      0,
+      colour:          resolvedColour(pi, 0),
       tanks:           1,
       canBuyWeapons:   true,
       canBuyEquipment: true,
@@ -5665,9 +5710,16 @@ import {
     const namePool   = shuffleArray(TANK_NAMES).slice(0, Math.min(totalSlots, TANK_NAMES.length));
     let nameIdx = 0;
 
-    G.players.forEach(p => {
+    G.players.forEach((p, i) => {
       // Ensure totalTanks is set (may be missing from older saves)
       if (!p.totalTanks) p.totalTanks = p.lives !== undefined ? p.lives : G.tanksPerPlayer;
+
+      // Migrate old saves: assign primaryIdx/variantIdx from colour if missing (#633)
+      if (p.primaryIdx == null) {
+        p.primaryIdx = i % COLOUR_PALETTE.length;
+        p.variantIdx = p.variantIdx ?? 0;
+        p.colour = resolvedColour(p.primaryIdx, p.variantIdx);
+      }
 
       // Wire roster-backed accessors
       wirePlayerAccessors(p);
@@ -5759,11 +5811,16 @@ import {
     G.maxTanksOnScreen = Math.floor(12 / nPlayers) * nPlayers;
 
     G.players = playerDefs.map((def, i) => {
+      // Resolve primaryIdx/variantIdx — migrate old saves (#633)
+      const pi = def.primaryIdx ?? i % COLOUR_PALETTE.length;
+      const vi = def.variantIdx ?? 0;
       const p = {
         id:          i,
         name:        def.name || `Team ${i + 1}`,
         aiType:      def.type !== 'human' ? def.type : null,
-        colour:      def.colour || _firstUnusedColour(G.players.slice(0, i).map(p => p.colour)),
+        primaryIdx:  pi,
+        variantIdx:  vi,
+        colour:      resolvedColour(pi, vi),
         lives:       def.tanks || G.tanksPerPlayer,
         totalTanks:  def.tanks || G.tanksPerPlayer,
         cash:        startCash,

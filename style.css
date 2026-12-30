@@ -3290,6 +3290,70 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 }
 .cp-footer-right { display: flex; gap: 10px; }
 
+/* ── Lobby colour picker — variant row (#633) ───────────────────────────── */
+/* 4 small colour buttons showing variants of the selected primary */
+.cp-variant-row {
+  display: flex;
+  gap: 6px;
+  padding: 6px 0 2px;
+}
+.cp-variant-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.25);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.1s, transform 0.1s;
+}
+.cp-variant-btn:hover {
+  border-color: rgba(255,255,255,0.7);
+  transform: scale(1.1);
+}
+.cp-variant-selected {
+  border-color: #1a5fd4 !important;
+  box-shadow: 0 0 0 2px #1a5fd4;
+  transform: scale(1.12);
+}
+
+/* ── In-battle variant picker dialog (#633) ─────────────────────────────── */
+.cp-vp-dialog {
+  width: var(--dlg-w-sm);
+  height: auto;
+  min-height: 340px;
+}
+.cp-vp-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 20px;
+  flex: 1;
+  align-items: center;
+}
+.cp-vp-swatches {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  padding: 4px 0;
+}
+.cp-vp-swatch {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 3px solid rgba(255,255,255,0.25);
+  cursor: pointer;
+  transition: border-color 0.1s, transform 0.1s;
+}
+.cp-vp-swatch:hover {
+  border-color: rgba(255,255,255,0.7);
+  transform: scale(1.1);
+}
+.cp-vp-swatch-selected {
+  border-color: #1a5fd4 !important;
+  box-shadow: 0 0 0 3px #1a5fd4;
+  transform: scale(1.14);
+}
+
 /* ── Dialog Size Preview — dev menu row (#435) ──────────────────────────── */
 .dev-window-sizes-row {
   margin-bottom: 8px;
