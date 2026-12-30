@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261230.1200.112"   # bump on every change to this file
+BUILD = "261230.1230.113"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261230.1200.112"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261230.1230.113", "2026-12-30 12:30", "Seed body cache from list fetch on every refresh — eliminates deep search re-fetch (#639)"),
     ("261230.1200.112", "2026-12-30 12:00", "Fix new-version detection false positive; live-scrape BUILD_HISTORY from disk on Help open; improve BUILD_HISTORY comment (#641)"),
     ("261230.0900.111", "2026-12-30 09:00", "Simplify TAB label in status bar and Controls help text (uncommitted local edit, retroactively recorded)"),
     ("261229.2300.110", "2026-12-29 23:00", "Anchor BUILD regex to line start (re.MULTILINE) so new-version banner shows real build number, not template string (#573)"),
@@ -766,6 +767,14 @@ def main(stdscr):
                                 l for l in issue.get("labels", [])
                                 if l["name"] != "claimed"
                             ]
+                # #639: seed body cache from list results so deep search never
+                # needs to re-fetch bodies that were already delivered by the
+                # list API. Only write entries not already cached (preserves
+                # any individually-fetched bodies from a previous deep search).
+                for issue in issues:
+                    num = issue.get("number")
+                    if num is not None and num not in _body_cache:
+                        _body_cache[num] = issue.get("body") or ""
                 with lock:
                     state["issues"]         = issues
                     state["error"]          = err
