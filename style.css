@@ -15,13 +15,12 @@
   --lobby-dialog-height: 90vh;
   --lobby-dialog-padding: 28px 36px;
 
-  /* ── Dialog size constants (#461, #521) ── */
+  /* ── Dialog size constants (#461, #521, #648) ── */
   --dlg-w-sm:   420px;  --dlg-h-sm:   280px;  /* Small        */
   --dlg-w-md:   580px;  --dlg-h-md:   480px;  /* Medium       */
   --dlg-w-mdt:  800px;  --dlg-h-mdt:  620px;  /* Medium-Tall  */
-  --dlg-w-lg:   880px;  --dlg-h-lg:   620px;  /* Large (#521) */
-  --dlg-w-lt:   880px;  --dlg-h-lt:   760px;  /* Large-Tall (#521 widened from 800px) */
-  --dlg-w-xl:  1080px;  --dlg-h-xl:   760px;  /* XL           */
+  --dlg-w-lg:   880px;  --dlg-h-lg:   699px;  /* Large (#648 was Large-Tall) */
+  --dlg-w-xl:  1080px;  --dlg-h-xl:   699px;  /* XL (#648 height reduced from 760) */
 }
 
 body {
@@ -879,8 +878,8 @@ button:active { opacity: 0.7; }
   background: var(--ui-bg);
   border: 1px solid var(--ui-border);
   padding: var(--lobby-dialog-padding);
-  width: var(--dlg-w-lt);    /* #480 Large-Tall */
-  height: var(--dlg-h-lt);
+  width: var(--dlg-w-lg);    /* #480 Large */
+  height: var(--dlg-h-lg);
   overflow-y: auto;
   font-size: 1.05rem;
 }
@@ -1921,13 +1920,13 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   z-index: 20;
 }
 
-/* #486 — Settings Dialog: Large-Tall, proper header/content/footer structure */
-/* #585 — Tabbed layout: keep Large-Tall, tabs in header */
+/* #486 — Settings Dialog: Large, proper header/content/footer structure */
+/* #585 — Tabbed layout: keep Large, tabs in header */
 #settings-panel {
   background: var(--ui-bg);
   border: 1px solid var(--ui-border);
-  width: var(--dlg-w-lt);     /* #486 step up to Large-Tall to fit without scrolling */
-  height: var(--dlg-h-lt);
+  width: var(--dlg-w-lg);     /* #486 step up to Large to fit without scrolling */
+  height: var(--dlg-h-lg);
   overflow: hidden;            /* dialog itself never scrolls */
   display: flex;
   flex-direction: column;
@@ -2080,8 +2079,8 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   background: var(--ui-bg);
   border: 1px solid var(--ui-border);
   border-radius: 8px;
-  width: var(--dlg-w-lt);     /* #461 Large-Tall */
-  height: var(--dlg-h-lt);
+  width: var(--dlg-w-lg);     /* #461 Large */
+  height: var(--dlg-h-lg);
   overflow: hidden;            /* dialog itself never scrolls */
   display: flex;
   flex-direction: column;
@@ -2349,8 +2348,8 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   background: var(--ui-bg);
   border: 1px solid var(--ui-border);
   padding: 20px 24px 16px;
-  width: var(--dlg-w-lt);     /* #461 Large-Tall */
-  height: var(--dlg-h-lt);
+  width: var(--dlg-w-lg);     /* #461 Large */
+  height: var(--dlg-h-lg);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -2548,8 +2547,8 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   background: var(--ui-bg);
   border: 1px solid var(--ui-border);
   padding: 28px 36px;
-  width: var(--dlg-w-lt);     /* #461 Large-Tall */
-  height: var(--dlg-h-lt);
+  width: var(--dlg-w-lg);     /* #461 Large */
+  height: var(--dlg-h-lg);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -2817,7 +2816,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 
 /* ── Dev dialog explicit sizes (#461) ─────────────────── */
 #dev-launch-dialog { width: var(--dlg-w-mdt); height: var(--dlg-h-mdt); overflow: hidden; }  /* Medium-Tall */
-#dev-style-guide   { width: var(--dlg-w-lt);  height: var(--dlg-h-lt);  overflow: hidden; }  /* Large-Tall  */
+#dev-style-guide   { width: var(--dlg-w-lg);  height: var(--dlg-h-lg);  overflow: hidden; }  /* Large  */
 
 /* ── Style Guide dev dialog (#413) ───────────────────── */
 .sg-section { margin-bottom: 20px; }
@@ -3294,7 +3293,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 }
 .cp-done-btn:hover { background: #5a450f; }
 
-/* ── Dialog Size Preview — dev menu row (#435) ──────────────────────────── */
+/* ── Dev menu window size row (#435) ──────────────────────────────────────── */
 .dev-window-sizes-row {
   margin-bottom: 8px;
 }
@@ -3310,138 +3309,6 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   font-size: 11px;
   letter-spacing: 0.03em;
 }
-.dev-dialog-sizes-row {
-  margin-bottom: 8px;
-}
-.dev-dialog-sizes-label {
-  display: block;
-  font-size: 11px;
-  color: #888;
-  letter-spacing: 0.04em;
-  margin-bottom: 4px;
-}
-.dev-dialog-sizes-controls {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-.dev-dialog-sizes-select {
-  flex: 1;
-  background: #1e1e2e;
-  border: 1px solid #444;
-  color: #ddd;
-  font-size: 12px;
-  padding: 3px 6px;
-  border-radius: 4px;
-  font-family: 'Courier New', monospace;
-}
-.dev-dialog-sizes-show-btn {
-  width: auto !important;
-  margin-bottom: 0 !important;
-  padding: 4px 10px !important;
-  font-size: 12px !important;
-}
-
-/* ── Dialog Size Preview — floating mock dialog (#435) ─────────────────── */
-#dialog-preview-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0,0,0,0.6);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 9000;
-}
-#dialog-preview-overlay.hidden { display: none; }
-#dialog-preview-panel {
-  background: var(--panel-bg, #1a1a2a);
-  border: 1px solid var(--ui-border, rgba(255,255,255,0.15));
-  border-radius: 8px;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-#dialog-preview-header {
-  padding: 14px 20px 10px;
-  flex-shrink: 0;
-}
-#dialog-preview-body {
-  flex: 1;
-  overflow-y: auto;
-  padding: 16px 20px;
-  color: #ccc;
-  font-size: 1.0em;
-  line-height: 1.5;
-}
-#dialog-preview-body p { margin: 0 0 12px; }
-.dp-field-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 10px;
-}
-.dp-label {
-  font-size: 0.9em;
-  color: #aaa;
-  min-width: 110px;
-  flex-shrink: 0;
-}
-.dp-input {
-  flex: 1;
-  background: #111;
-  border: 1px solid #444;
-  color: #ddd;
-  padding: 5px 8px;
-  border-radius: 4px;
-  font-family: 'Courier New', monospace;
-  font-size: 0.9em;
-}
-.dp-check-row {
-  margin-bottom: 8px;
-  font-size: 0.95em;
-  color: #ccc;
-}
-.dp-check-row label { cursor: pointer; }
-.dp-divider {
-  border: none;
-  border-top: 1px solid rgba(255,255,255,0.1);
-  margin: 14px 0 10px;
-}
-.dp-section-label {
-  font-size: 0.75em;
-  color: #888;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  margin-bottom: 8px;
-}
-#dialog-preview-footer {
-  padding: 12px 20px;
-  border-top: 1px solid var(--ui-border, rgba(255,255,255,0.15));
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  flex-shrink: 0;
-  align-items: center;
-}
-#dialog-preview-footer .footer-right { display: flex; gap: 8px; }
-.dp-btn {
-  background: #222;
-  border: 1px solid #555;
-  color: #ccc;
-  padding: 7px 18px;
-  border-radius: 5px;
-  cursor: pointer;
-  font-family: 'Courier New', monospace;
-  font-size: 0.95em;
-}
-.dp-btn:hover { background: #333; color: #fff; border-color: #888; }
-.dp-btn-primary {
-  background: #1a5fd4;
-  border-color: #1a5fd4;
-  color: #fff;
-  font-weight: bold;
-}
-.dp-btn-primary:hover { background: #2470f0; border-color: #2470f0; }
 
 /* ── Tab Style Comparison dialog (#436) ─────────────────────────────────────
    Three interactive tab styles shown side-by-side for design comparison.    */

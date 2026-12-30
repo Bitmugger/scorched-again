@@ -2603,20 +2603,6 @@ import {
       <button class="dev-menu-btn" id="dev-measure-btn">Measure</button>
       <button class="dev-menu-btn" id="dev-magnify-btn">Magnify</button>
       <button class="dev-menu-btn" id="dev-style-guide-btn">Style Guide</button>
-      <div class="dev-dialog-sizes-row">
-        <label class="dev-dialog-sizes-label">Preview Dialog Size</label>
-        <div class="dev-dialog-sizes-controls">
-          <select id="dev-dialog-size-select" class="dev-dialog-sizes-select">
-            <option value="420x280">Small (420 × 280)</option>
-            <option value="580x480" selected>Medium (580 × 480)</option>
-            <option value="800x620">Medium-Tall (800 × 620)</option>
-            <option value="880x620">Large (880 × 620)</option>
-            <option value="880x760">Large-Tall (880 × 760)</option>
-            <option value="1080x760">XL (1080 × 760)</option>
-          </select>
-          <button class="dev-menu-btn dev-dialog-sizes-show-btn" id="dev-dialog-sizes-show-btn">Show</button>
-        </div>
-      </div>
       <button class="dev-menu-btn" id="dev-tab-styles-btn">Tab Styles</button>
       <div class="dev-window-sizes-row">
         <span class="dev-window-sizes-label">Open in window</span>
@@ -3160,17 +3146,6 @@ import {
             activeLabel.textContent = tab.textContent;
           });
         });
-      });
-    })();
-
-    // ── Dialog Size Preview (#435) ───────────────────────────────────────────
-    (function initDialogSizePreview() {
-      const showBtn  = document.getElementById('dev-dialog-sizes-show-btn');
-      const sizesSel = document.getElementById('dev-dialog-size-select');
-
-      showBtn.addEventListener('click', () => {
-        const idx = sizesSel.selectedIndex;
-        openDialogSizePreview(idx);
       });
     })();
 
@@ -4142,155 +4117,6 @@ import {
         );
       });
     }
-  }
-
-  // ── Dialog Size Preview (#435) ──────────────────────────────────────────
-  // Synthesises two ~80 Hz thumps to confirm button presses inside the preview.
-  function playWhumpWhump() {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    function whump(delayMs) {
-      const osc  = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.frequency.value = 80;
-      osc.type = 'sine';
-      const t = ctx.currentTime + delayMs / 1000;
-      gain.gain.setValueAtTime(0.5, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-      osc.start(t);
-      osc.stop(t + 0.13);
-    }
-    whump(0);
-    whump(150);
-  }
-
-  // All dialog sizes in order — mirrors the select options in the Dev menu.
-  const DIALOG_PREVIEW_SIZES = [
-    { w: 420,  h: 280, label: 'Small (420 × 280)' },
-    { w: 580,  h: 480, label: 'Medium (580 × 480)' },
-    { w: 800,  h: 620, label: 'Medium-Tall (800 × 620)' },
-    { w: 880,  h: 620, label: 'Large (880 × 620)' },
-    { w: 880,  h: 760, label: 'Large-Tall (880 × 760)' },
-    { w: 1080, h: 760, label: 'XL (1080 × 760)' },
-  ];
-
-  // Opens a mock dialog at exact pixel dimensions for layout testing.
-  function openDialogSizePreview(idx) {
-    const sizes  = DIALOG_PREVIEW_SIZES;
-    const { w, h, label } = sizes[idx];
-    const isSmall = (idx === 0);
-
-    // Sync the select dropdown to whichever size was navigated to
-    const sizesSel = document.getElementById('dev-dialog-size-select');
-    if (sizesSel) sizesSel.selectedIndex = idx;
-
-    // Remove any existing preview overlay
-    const existing = document.getElementById('dialog-preview-overlay');
-    if (existing) existing.remove();
-
-    const footerLeft = isSmall
-      ? ``
-      : `<div class="footer-left"><button class="dp-btn" id="dp-help-btn">Haalp</button></div>`;
-
-    const footerRight = isSmall
-      ? `<div class="footer-right">
-           <button class="dp-btn" id="dp-prev-btn">&lt;&lt;</button>
-           <button class="dp-btn dp-btn-primary" id="dp-done-btn">Done</button>
-           <button class="dp-btn" id="dp-next-btn">&gt;&gt;</button>
-         </div>`
-      : `<div class="footer-right">
-           <button class="dp-btn" id="dp-cancel-btn">Cancel</button>
-           <button class="dp-btn" id="dp-apply-btn">Apply</button>
-           <button class="dp-btn" id="dp-prev-btn">&lt;&lt;</button>
-           <button class="dp-btn dp-btn-primary" id="dp-done-btn">Done</button>
-           <button class="dp-btn" id="dp-next-btn">&gt;&gt;</button>
-         </div>`;
-
-    const overlay = document.createElement('div');
-    overlay.id = 'dialog-preview-overlay';
-    overlay.innerHTML = `
-      <div id="dialog-preview-panel" style="width:${w}px; height:${h}px">
-        <div id="dialog-preview-header">
-          <div class="dialog-chrome">
-            <div class="dialog-title-line">Sample Dialog — ${label}</div>
-            <div class="dialog-subtitle">${w} × ${h}</div>
-          </div>
-        </div>
-        <div id="dialog-preview-body">
-          <div class="dp-section-label">Pars Prima</div>
-          <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.</p>
-          <p>Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
-          <div class="dp-field-row">
-            <label class="dp-label" for="dp-text-input">Flibbertigibbet:</label>
-            <input id="dp-text-input" type="text" class="dp-input" placeholder="Narble…">
-          </div>
-          <div class="dp-field-row">
-            <label class="dp-label" for="dp-select">Whoozit count:</label>
-            <select id="dp-select" class="dp-input">
-              <option>Narble</option>
-              <option>Quux</option>
-              <option>Frobnitz</option>
-            </select>
-          </div>
-          <div class="dp-check-row">
-            <label><input type="checkbox"> Enable zorping</label>
-          </div>
-          <div class="dp-check-row">
-            <label><input type="checkbox" checked> Auto-narble</label>
-          </div>
-          <hr class="dp-divider">
-          <div class="dp-section-label">Pars Secunda</div>
-          <p>Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt explicabo.</p>
-          <div class="dp-field-row">
-            <button class="dp-btn">Frobulate</button>
-            <button class="dp-btn">Quibble</button>
-            <button class="dp-btn">Zorp</button>
-          </div>
-        </div>
-        <div id="dialog-preview-footer">
-          ${footerLeft}
-          ${footerRight}
-        </div>
-      </div>
-    `;
-    document.body.appendChild(overlay);
-
-    function close() {
-      overlay.remove();
-      document.removeEventListener('keydown', onKey);
-    }
-
-    // Navigation buttons — wrap around at both ends
-    document.getElementById('dp-prev-btn').addEventListener('click', () => {
-      playWhumpWhump();
-      openDialogSizePreview((idx - 1 + sizes.length) % sizes.length);
-    });
-    document.getElementById('dp-next-btn').addEventListener('click', () => {
-      playWhumpWhump();
-      openDialogSizePreview((idx + 1) % sizes.length);
-    });
-
-    // Done closes; Cancel/Apply/Haalp just play whump (non-Small only)
-    document.getElementById('dp-done-btn').addEventListener('click', () => {
-      playWhumpWhump();
-      close();
-    });
-    ['dp-help-btn', 'dp-cancel-btn', 'dp-apply-btn'].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.addEventListener('click', () => playWhumpWhump());
-    });
-
-    // ESC closes the preview
-    function onKey(e) {
-      if (e.key === 'Escape') close();
-    }
-    document.addEventListener('keydown', onKey);
-
-    // Click outside the panel also closes
-    overlay.addEventListener('click', e => {
-      if (e.target === overlay) close();
-    });
   }
 
   // ── Wind simulation ───────────────────────────────────────────────────────
