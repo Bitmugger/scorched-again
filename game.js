@@ -4873,147 +4873,6 @@ import {
     return (TEAM_COLOURS.find(c => !usedHexes.includes(c.hex)) ?? TEAM_COLOURS[0]).hex;
   }
 
-  // ── OKLab contrast adjustment for tank sprites (#440, #469) ──────────────
-
-  function _wcagContrast(hex1, hex2) {
-    const lum = hex => {
-      const rgb = parseInt(hex.slice(1), 16);
-      const r = ((rgb >> 16) & 255) / 255;
-      const g = ((rgb >> 8)  & 255) / 255;
-      const b = (rgb & 255)         / 255;
-      const lin = c => c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-      return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-    };
-    const l1 = lum(hex1), l2 = lum(hex2);
-    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-  }
-
-  function _hexToOklab(hex) {
-    const rgb = parseInt(hex.slice(1), 16);
-    let r = ((rgb >> 16) & 255) / 255;
-    let g = ((rgb >> 8)  & 255) / 255;
-    let b = (rgb & 255)         / 255;
-    r = r > 0.04045 ? Math.pow((r + 0.055) / 1.055, 2.4) : r / 12.92;
-    g = g > 0.04045 ? Math.pow((g + 0.055) / 1.055, 2.4) : g / 12.92;
-    b = b > 0.04045 ? Math.pow((b + 0.055) / 1.055, 2.4) : b / 12.92;
-    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
-    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
-    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
-    return [
-      0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
-      1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
-      0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s,
-    ];
-  }
-
-  function _oklabToHex(L, a, b) {
-    const l = Math.pow(L + 0.3963377774 * a + 0.2158037573 * b, 3);
-    const m = Math.pow(L - 0.1055613458 * a - 0.0638541728 * b, 3);
-    const s = Math.pow(L - 0.0894841775 * a + 1.2914855480 * b, 3);
-    const r  =  4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s;
-    const g  = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s;
-    const bv = -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s;
-    const toHex = c => Math.round(Math.min(255, Math.max(0,
-      (c > 0.0031308 ? 1.055 * Math.pow(c, 1 / 2.4) - 0.055 : 12.92 * c) * 255
-    ))).toString(16).padStart(2, '0');
-    return '#' + toHex(r) + toHex(g) + toHex(bv);
-  }
-
-  /**
-   * Converts OKLab (L, a, b) to hex with gamut mapping by chroma reduction (#493).
-   * When the colour falls outside sRGB, scales `a` and `b` toward 0 together
-   * (binary search) until the result is in-gamut. This preserves hue at the
-   * cost of saturation, which is perceptually correct — avoids the hue shift
-   * (blue → green) that per-channel clamping produces.
-   * For colours already in gamut, delegates directly to _oklabToHex.
-   */
-  function _oklabToHexGamutMapped(L, a, b) {
-    function inGamut(L, a, b) {
-      const l = Math.pow(L + 0.3963377774 * a + 0.2158037573 * b, 3);
-      const m = Math.pow(L - 0.1055613458 * a - 0.0638541728 * b, 3);
-      const s = Math.pow(L - 0.0894841775 * a + 1.2914855480 * b, 3);
-      const r  =  4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s;
-      const g  = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s;
-      const bv = -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s;
-      return r >= -0.0001 && r <= 1.0001 && g >= -0.0001 && g <= 1.0001 && bv >= -0.0001 && bv <= 1.0001;
-    }
-
-    if (inGamut(L, a, b)) return _oklabToHex(L, a, b);
-
-    // Binary search: reduce chroma until in-gamut
-    let lo = 0, hi = 1;
-    for (let i = 0; i < 30; i++) {
-      const mid = (lo + hi) / 2;
-      if (inGamut(L, a * mid, b * mid)) lo = mid; else hi = mid;
-    }
-    return _oklabToHex(L, a * lo, b * lo);
-  }
-
-  /**
-   * Returns the approximate sky hex colour at a given canvas Y fraction (0=top, 1=bottom).
-   * Uses the same gradient stops as the renderer's sky backgrounds (#469).
-   */
-  function skyColourAt(backgroundId, yFrac) {
-    // Clamp yFrac to sky region (0–0.82 since ground starts at ~82%)
-    const t = Math.max(0, Math.min(1, yFrac / 0.82));
-    function lerp(c1, c2, f) {
-      const r1 = (c1 >> 16) & 255, g1 = (c1 >> 8) & 255, b1 = c1 & 255;
-      const r2 = (c2 >> 16) & 255, g2 = (c2 >> 8) & 255, b2 = c2 & 255;
-      return '#' + [
-        Math.round(r1 + (r2 - r1) * f),
-        Math.round(g1 + (g2 - g1) * f),
-        Math.round(b1 + (b2 - b1) * f),
-      ].map(v => v.toString(16).padStart(2, '0')).join('');
-    }
-    if (backgroundId === 'stars') {
-      // gradient: #0a0a1a → #1a1a3a (top → bottom)
-      return lerp(0x0a0a1a, 0x1a1a3a, t);
-    } else if (backgroundId === 'stormy') {
-      // gradient: #2a3540 → #3a4550 (top → mid) → #4a5560 (mid → bottom)
-      if (t < 0.5) return lerp(0x2a3540, 0x3a4550, t / 0.5);
-      return lerp(0x3a4550, 0x4a5560, (t - 0.5) / 0.5);
-    } else {
-      // sunny: #1a4a90 → #3a7ac0 (top → mid) → #70b0e0 (mid → bottom)
-      if (t < 0.5) return lerp(0x1a4a90, 0x3a7ac0, t / 0.5);
-      return lerp(0x3a7ac0, 0x70b0e0, (t - 0.5) / 0.5);
-    }
-  }
-
-  /**
-   * Checks WCAG contrast between hexColour and the sky at the given Y fraction for backgroundId.
-   * If contrast < 1.5, adjusts OKLab L channel (binary search, tries lighter and
-   * darker, picks direction with smaller delta) until contrast reaches 1.5.
-   * Returns the adjusted hex, or the original if already sufficient.
-   * yFrac = tank.y / canvas.height (0=top, 1=bottom); defaults to 0.75 (lower sky fallback).
-   */
-  function computeTankRenderColour(hexColour, backgroundId, yFrac = 0.75) {
-    const skyHex = skyColourAt(backgroundId, yFrac);
-    if (_wcagContrast(hexColour, skyHex) >= 1.5) return hexColour;
-
-    const [origL, a, b] = _hexToOklab(hexColour);
-    const TARGET = 1.5;
-
-    // Try binary search in both directions; pick the one with smaller |ΔL|.
-    function binarySearch(direction) {
-      // direction: +1 = lighter (L → 1.0), -1 = darker (L → 0.0)
-      let lo = origL, hi = direction > 0 ? 1.0 : 0.0;
-      let best = origL;
-      for (let i = 0; i < 40; i++) {
-        const mid = (lo + hi) / 2;
-        const hex = _oklabToHex(mid, a, b);
-        const cr  = _wcagContrast(hex, skyHex);
-        if (cr >= TARGET) { best = mid; hi = mid; } else { lo = mid; }
-      }
-      return best;
-    }
-
-    const lighterL = binarySearch(+1);
-    const darkerL  = binarySearch(-1);
-    const chosenL  = Math.abs(lighterL - origL) <= Math.abs(darkerL - origL) ? lighterL : darkerL;
-    // Use gamut-mapped conversion so chroma is reduced rather than channels
-    // clamped independently — prevents hue shifts (e.g. blue → green). #493
-    return _oklabToHexGamutMapped(chosenL, a, b);
-  }
 
   const CP_BACKGROUNDS = [
     { id: 'stars',  label: 'Night Sky' },
@@ -5021,7 +4880,7 @@ import {
     { id: 'stormy', label: 'Stormy Sky' },
   ];
 
-  function _drawColourPreview(canvas, bgId, hexColour, starPositions = null, showNatural = false) {
+  function _drawColourPreview(canvas, bgId, hexColour, starPositions = null) {
     const W = canvas.width, H = canvas.height;
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, W, H);
@@ -5070,9 +4929,6 @@ import {
     ctx.fillRect(0, groundY, W, 3);
 
     // Tank — draw at horizontal centre, sitting on ground
-    // Apply OKLab contrast adjustment so tank is always legible against the sky
-    // In dev mode, showNatural bypasses the adjustment to show the raw colour
-    const displayColour = showNatural ? hexColour : computeTankRenderColour(hexColour, bgId);
     const sprite = TANK_SPRITES['m3-stuart'];  // tank1 commented out (#630)
     const s = Math.min(2.5, W / 100);
     const tx = Math.round(W / 2);
@@ -5081,13 +4937,13 @@ import {
     const ox = tx - (sprite.w / 2) * s;
     const oy = ty - sprite.h * s;
     for (const [col, row, rw, rh, ck] of sprite.rects) {
-      ctx.fillStyle = ck === 'K' ? '#444444' : displayColour;
+      ctx.fillStyle = ck === 'K' ? '#444444' : hexColour;
       ctx.fillRect(ox + col * s, oy + row * s, rw * s, rh * s);
     }
     // Barrel pointing straight up
     const pivotX = ox + (sprite.pivotCol + 0.5) * s;
     const pivotY = oy + (sprite.pivotRow + 0.5) * s;
-    ctx.fillStyle = displayColour;
+    ctx.fillStyle = hexColour;
     ctx.save();
     ctx.translate(pivotX, pivotY);
     ctx.beginPath();
@@ -5104,7 +4960,6 @@ import {
   function openColourPicker({ teamName, currentHex, usedHexes, onChoose }) {
     let selectedHex = currentHex;
     let bgIdx = 0;
-    let showNatural = false;
 
     // Random star positions for Night Sky preview — stable per session, not per repaint
     const cpStarPositions = Array.from({ length: 60 }, () => ({
@@ -5130,7 +4985,6 @@ import {
         <div class="cp-left">
           <div class="cp-preview-wrap">
             <canvas id="cp-preview" width="300" height="170"></canvas>
-            ${G.devMode ? '<div id="cp-dev-toggle-label" class="cp-dev-label">Adjusted</div>' : ''}
             <div class="cp-bg-controls">
               <button class="cp-bg-btn" id="cp-bg-prev">\u25c4</button>
               <span class="cp-bg-label" id="cp-bg-label">${CP_BACKGROUNDS[0].label}</span>
@@ -5173,56 +5027,22 @@ import {
         item.classList.add('cp-swatch-selected');
         dialog.querySelector('#cp-selected-swatch').style.background = hex;
         dialog.querySelector('#cp-selected-name').textContent = name;
-        _drawColourPreview(dialog.querySelector('#cp-preview'), CP_BACKGROUNDS[bgIdx].id, hex, cpStarPositions, G.devMode ? showNatural : false);
+        _drawColourPreview(dialog.querySelector('#cp-preview'), CP_BACKGROUNDS[bgIdx].id, hex, cpStarPositions);
       });
       grid.appendChild(item);
     });
 
     // Draw initial preview
-    _drawColourPreview(dialog.querySelector('#cp-preview'), CP_BACKGROUNDS[bgIdx].id, selectedHex, cpStarPositions, G.devMode ? showNatural : false);
+    _drawColourPreview(dialog.querySelector('#cp-preview'), CP_BACKGROUNDS[bgIdx].id, selectedHex, cpStarPositions);
 
     // Background controls
     function updateBg(dir) {
       bgIdx = (bgIdx + dir + CP_BACKGROUNDS.length) % CP_BACKGROUNDS.length;
       dialog.querySelector('#cp-bg-label').textContent = CP_BACKGROUNDS[bgIdx].label;
-      _drawColourPreview(dialog.querySelector('#cp-preview'), CP_BACKGROUNDS[bgIdx].id, selectedHex, cpStarPositions, G.devMode ? showNatural : false);
+      _drawColourPreview(dialog.querySelector('#cp-preview'), CP_BACKGROUNDS[bgIdx].id, selectedHex, cpStarPositions);
     }
     dialog.querySelector('#cp-bg-prev').addEventListener('click', () => updateBg(-1));
     dialog.querySelector('#cp-bg-next').addEventListener('click', () => updateBg(1));
-
-    // Dev-mode enhancements — toggle natural/adjusted + hover contrast ratios (#454)
-    if (G.devMode) {
-      const canvas = dialog.querySelector('#cp-preview');
-
-      // Click to toggle between Natural and Adjusted rendering
-      canvas.addEventListener('click', () => {
-        showNatural = !showNatural;
-        document.getElementById('cp-dev-toggle-label').textContent = showNatural ? 'Natural' : 'Adjusted';
-        _drawColourPreview(canvas, CP_BACKGROUNDS[bgIdx].id, selectedHex, cpStarPositions, showNatural);
-      });
-      canvas.style.cursor = 'pointer';
-
-      // Hover to show contrast ratios
-      const contrastTip = document.createElement('div');
-      contrastTip.className = 'cp-dev-contrast-tip hidden';
-      dialog.querySelector('.cp-preview-wrap').appendChild(contrastTip);
-
-      canvas.addEventListener('mouseenter', () => {
-        const bgId          = CP_BACKGROUNDS[bgIdx].id;
-        const skyHex        = skyColourAt(bgId, 0.75);
-        const naturalContrast  = _wcagContrast(selectedHex, skyHex).toFixed(2);
-        const adjustedHex      = computeTankRenderColour(selectedHex, bgId, 0.75);
-        const adjustedContrast = _wcagContrast(adjustedHex, skyHex).toFixed(2);
-        const wasAdjusted      = adjustedHex !== selectedHex;
-        contrastTip.innerHTML  = wasAdjusted
-          ? `Contrast: ${adjustedContrast} : 1 (adjusted)<br>Natural: ${naturalContrast} : 1`
-          : `Contrast: ${naturalContrast} : 1 (natural \u2014 no adjustment needed)`;
-        contrastTip.classList.remove('hidden');
-      });
-      canvas.addEventListener('mouseleave', () => {
-        contrastTip.classList.add('hidden');
-      });
-    }
 
     // Close — ESC or clicking the backdrop; no × button (#587)
     function close() { overlay.remove(); }
@@ -5834,7 +5654,6 @@ import {
   //   - totalTanks
   //   - tankNames  (fresh random pool)
   //   - tankSpriteId
-  //   - tankRenderColour
   //   - G.maxTanksOnScreen
   //   - G.battleStats reset
   function initRestoredPlayers() {
@@ -5861,9 +5680,6 @@ import {
       if (!p.tankSpriteId) {
         p.tankSpriteId = spriteIds[Math.floor(Math.random() * spriteIds.length)];
       }
-
-      // Compute OKLab render colour; generateBackground() has already set G.bgType
-      p.tankRenderColour = computeTankRenderColour(p.colour, G.bgType, 0.75);
     });
 
     // Reset battle stats so the loaded game starts clean (#559)
@@ -5991,13 +5807,6 @@ import {
     const spriteIds = Object.keys(TANK_SPRITES);
     G.players.forEach(p => {
       p.tankSpriteId = spriteIds[Math.floor(Math.random() * spriteIds.length)];
-    });
-
-    // Compute OKLab-adjusted render colour per player for the resolved sky (#440, #469).
-    // generateBackground() has already set G.bgType at this point.
-    // Tanks are not yet placed, so use the conservative lower-sky fallback yFrac = 0.75.
-    G.players.forEach(p => {
-      p.tankRenderColour = computeTankRenderColour(p.colour, G.bgType, 0.75);
     });
 
     G.round = 1;
@@ -6372,13 +6181,6 @@ import {
     G.terrain_charred = new Uint8Array(G.canvas.width);
     G.diedThisTurn = [];
     placeRanks();
-
-    // Recompute render colours with the actual tank Y positions now that tanks are placed (#469).
-    G.players.forEach(p => {
-      const tank = p.tankRoster.find(t => t.alive);
-      const yFrac = tank ? tank.y / (G.canvas?.height || 600) : 0.75;
-      p.tankRenderColour = computeTankRenderColour(p.colour, G.bgType, yFrac);
-    });
 
     redraw();
 
@@ -8548,7 +8350,6 @@ export {
   resumeGame,
   skipTurn,
   openColourPicker,
-  computeTankRenderColour,
   enterLetterboxMode,
   wirePlayerAccessors,
   initRestoredPlayers,

@@ -6514,7 +6514,7 @@ function drawTanks() {
         drawParachute(x, y, p.colour, 24 * sc, 14 * sc, sway);
       }
 
-      drawTankBody(x, y, p.tankRenderColour || p.colour, angle, p);
+      drawTankBody(x, y, p.colour, angle, p);
 
       // Draw burning flames
       if (p.burning && ti === p.activeTankIdx) {
