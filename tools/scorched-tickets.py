@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261230.1400.114"   # bump on every change to this file
+BUILD = "261230.1430.115"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261230.1400.114"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261230.1430.115", "2026-12-30 14:30", "Distinct status labels and colours for Disc: (Discuss/amber), Blocked: (red bold), Idea: (magenta dim); case-insensitive prefix matching (#645)"),
     ("261230.1400.114", "2026-12-30 14:00", "C key copies visible ticket list to clipboard as CSV; fix Help overlay flash (#643, #644)"),
     ("261230.1230.113", "2026-12-30 12:30", "Seed body cache from list fetch on every refresh — eliminates deep search re-fetch (#639)"),
     ("261230.1200.112", "2026-12-30 12:00", "Fix new-version detection false positive; live-scrape BUILD_HISTORY from disk on Help open; improve BUILD_HISTORY comment (#641)"),
@@ -157,9 +158,21 @@ def desired_count():
     return max(MIN_ISSUES, min(MAX_ISSUES, height - HEADER_ROWS - FOOTER_ROWS))
 
 
+def _title_prefix(issue):
+    """Return the lowercased title of the issue for prefix matching."""
+    return issue.get("title", "").lower()
+
 def is_idea(issue):
-    """Return True if this issue is an Idea: ticket."""
-    return issue.get("title", "").startswith("Idea:")
+    """Return True if this issue is an Idea: ticket (case-insensitive)."""
+    return _title_prefix(issue).startswith("idea:")
+
+def is_disc(issue):
+    """Return True if this issue is a Disc: (discussion) ticket (case-insensitive)."""
+    return _title_prefix(issue).startswith("disc:")
+
+def is_blocked(issue):
+    """Return True if this issue is a Blocked: ticket (case-insensitive)."""
+    return _title_prefix(issue).startswith("blocked:")
 
 
 # ── GitHub fetch (runs in background thread) ─────────────────────────────────
@@ -246,11 +259,14 @@ def apply_filter(issues, filter_text):
 
 
 def sort_issues(issues):
-    """Sort issues so Idea: tickets always appear at the bottom.
-    Preserves original order within each group."""
-    non_ideas = [i for i in issues if not is_idea(i)]
-    ideas     = [i for i in issues if is_idea(i)]
-    return non_ideas + ideas
+    """Sort issues into groups, preserving original order within each group.
+
+    Order: normal open/closed → Disc:/Blocked: → Idea:
+    """
+    normal      = [i for i in issues if not is_idea(i) and not is_disc(i) and not is_blocked(i)]
+    disc_blocked = [i for i in issues if is_disc(i) or is_blocked(i)]
+    ideas       = [i for i in issues if is_idea(i)]
+    return normal + disc_blocked + ideas
 
 
 # ── Deep search parser ────────────────────────────────────────────────────────
@@ -535,6 +551,8 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     C_CLAIMED   = curses.color_pair(6)   # magenta bold — "Claimed" status
     C_HIGHLIGHT = curses.color_pair(7)   # cyan bold — filter match in title
     C_IDEA      = curses.color_pair(8)   # magenta dim — Idea: tickets
+    C_DISCUSS   = curses.color_pair(9)   # amber — Disc: tickets
+    C_BLOCKED   = curses.color_pair(10)  # red bold — Blocked: tickets
     C_NORMAL    = curses.color_pair(0)   # default terminal colours
     C_NOTICE    = curses.color_pair(1)   # amber / terminal yellow — footer notices
 
@@ -653,6 +671,14 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
                 status_text   = "Done"
                 status_colour = C_DONE
                 title_colour  = C_DONE
+            elif is_blocked(issue):
+                status_text   = "Blocked"
+                status_colour = C_BLOCKED | curses.A_BOLD
+                title_colour  = C_BLOCKED | curses.A_BOLD
+            elif is_disc(issue):
+                status_text   = "Discuss"
+                status_colour = C_DISCUSS
+                title_colour  = C_DISCUSS
             elif is_idea(issue):
                 status_text   = "Idea"
                 status_colour = C_IDEA
@@ -711,6 +737,8 @@ def main(stdscr):
     curses.init_pair(6, curses.COLOR_MAGENTA, -1)  # Claimed status (bold in use)
     curses.init_pair(7, curses.COLOR_CYAN,    -1)  # filter match highlight
     curses.init_pair(8, curses.COLOR_MAGENTA, -1)  # Idea tickets (no bold — dimmer than Claimed)
+    curses.init_pair(9, curses.COLOR_YELLOW,  -1)  # Discuss (Disc:) tickets — amber, no bold
+    curses.init_pair(10, curses.COLOR_RED,    -1)  # Blocked: tickets — red bold
 
     curses.curs_set(0)
     stdscr.nodelay(True)  # non-blocking getch
