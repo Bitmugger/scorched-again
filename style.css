@@ -2136,6 +2136,36 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   margin: 2px 0 4px;
 }
 
+/* ── Custom number input spinner (#582) ── */
+/* Hide native browser spinners inside wrapped inputs */
+.num-input-wrap input[type="number"]::-webkit-inner-spin-button,
+.num-input-wrap input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+}
+.num-input-wrap input[type="number"] {
+  -moz-appearance: textfield;
+  text-align: center;
+}
+.num-input-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.num-btn {
+  width: 28px;
+  height: 28px;
+  font-size: 1.1em;
+  line-height: 1;
+  background: #2a2a2a;
+  color: var(--accent);
+  border: 1px solid #555;
+  border-radius: 4px;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+}
+.num-btn:hover { background: #3a3a3a; }
+
 /* ── Life icons in HUD ── */
 .life-icon { font-size: 0.9em; cursor: default; }
 .life-icon.alive { color: var(--accent); margin: 0 1px; }

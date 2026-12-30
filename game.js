@@ -2108,6 +2108,21 @@ import {
         document.getElementById('opt-environment').value = 'custom';
       });
     });
+
+    // Custom +/− spinner buttons (#582) — delegated listener covers all .num-btn clicks
+    document.addEventListener('click', e => {
+      const btn = e.target.closest('.num-btn');
+      if (!btn) return;
+      const wrap = btn.closest('.num-input-wrap');
+      if (!wrap) return;
+      const inp = wrap.querySelector('input[type="number"]');
+      if (!inp) return;
+      if (btn.classList.contains('num-inc')) inp.stepUp();
+      else inp.stepDown();
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      inp.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
     document.getElementById('fire-btn').addEventListener('click', onFire);
     document.getElementById('use-equipment-btn').addEventListener('click', () => {
       if (G.state !== 'AIM') return;
