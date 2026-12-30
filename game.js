@@ -6729,9 +6729,16 @@ import {
             // Temporarily point activeTankIdx at the falling tank so applyFallDamage works
             const savedIdx = f.p.activeTankIdx;
             if (f.rosterIdx !== undefined) f.p.activeTankIdx = f.rosterIdx;
+            const hpBefore = tank.hp;
             f.chuteDeployed = applyFallDamage(f.p, damage);
             f.p.activeTankIdx = savedIdx;
             tank.hp = Math.max(0, tank.hp);
+            // #607: floating damage number + HUD refresh
+            const actualFallDmg = hpBefore - tank.hp;
+            if (actualFallDmg > 0) {
+              spawnDamageNumber(tank.x, tank.y - 20, actualFallDmg, false);
+              if (f.p === G.players[G.activeIdx]) refreshHpHUD(tank.hp);
+            }
             if (tank.hp <= 0) {
               tank.hp = 0;
               tank.alive = false;
@@ -6841,9 +6848,16 @@ import {
             // Temporarily point activeTankIdx at this tank so applyFallDamage works
             const savedIdx = p.activeTankIdx;
             p.activeTankIdx = ri;
+            const hpBefore = tank.hp;
             applyFallDamage(p, damage);
             p.activeTankIdx = savedIdx;
             tank.hp = Math.max(0, tank.hp);
+            // #607: floating damage number + HUD refresh
+            const actualFallDmg = hpBefore - tank.hp;
+            if (actualFallDmg > 0) {
+              spawnDamageNumber(tank.x, tank.y - 20, actualFallDmg, false);
+              if (p === G.players[G.activeIdx]) refreshHpHUD(tank.hp);
+            }
             if (tank.hp <= 0) {
               tank.hp    = 0;
               tank.alive = false;
@@ -7129,6 +7143,17 @@ import {
   // ── Equipment overlay ────────────────────────────────────────────────────
 
   // ── Parachute fall damage integration ──────────────────────────────────
+
+  // #607: Refresh the Bottom Bar HP readout and health bar for the given hp value.
+  // Call after any fall-damage application so the HUD stays in sync.
+  function refreshHpHUD(hp) {
+    const hpEl = document.getElementById('player-health');
+    if (hpEl) hpEl.textContent = `Health ${hp}`;
+    const hpPct    = Math.max(0, Math.min(100, hp));
+    const hpColour = hpPct >= 60 ? '#44cc44' : hpPct >= 30 ? '#ccaa00' : '#cc3333';
+    const hpBarEl  = document.getElementById('player-healthbar');
+    if (hpBarEl) { hpBarEl.style.width = hpPct + '%'; hpBarEl.style.background = hpColour; }
+  }
 
   // #534: Returns the in-battle terminal velocity cap (px/frame) for the equipped chute.
   // Dev-mode overrides take precedence over the weapons.js terminalV values.
@@ -8119,4 +8144,5 @@ export {
   enterLetterboxMode,
   wirePlayerAccessors,
   initRestoredPlayers,
+  refreshHpHUD,
 };
