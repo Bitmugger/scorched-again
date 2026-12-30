@@ -568,6 +568,7 @@ function openHelp(tab) {
     btn.addEventListener('click', () => {
       document.querySelectorAll('#help-tabs .sg-vt').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
+      closeWeaponInfo(); // #598: dismiss Demo when switching Help tabs
       renderHelpTab(btn.dataset.tab);
     });
   });

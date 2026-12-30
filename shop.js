@@ -8,6 +8,7 @@
 
 import * as Weapons from './weapons.js';
 import { getStatSummary } from './weapon-info.js';
+import * as Demo from './demo.js';
 
 const DEFAULT_INTEREST_RATE = 0.05;   // 5% per round
 
@@ -201,8 +202,9 @@ export function setWeaponAvailability(avail) {
         _shopTab = btn.dataset.tab;
         overlay.querySelectorAll('.shop-tab').forEach(b => b.classList.toggle('active', b === btn));
         searchEl.value = '';
-        // Clear any displayed item help (#288)
+        // Clear any displayed item help (#288, #598: also stop demo animation)
         document.getElementById('weapon-info-panel')?.classList.add('hidden');
+        Demo.stop();
         _shopRefresh();
       });
     });
