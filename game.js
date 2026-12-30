@@ -4971,7 +4971,8 @@ import {
 
     dialog.innerHTML = `
       <div class="cp-header">
-        <span class="cp-title">Choose Colour \u2014 ${teamName}</span>
+        <h2 class="cp-title">Choose Tank Colour</h2>
+        <p class="cp-subtitle">${teamName}</p>
       </div>
       <div class="cp-body">
         <div class="cp-left">
@@ -4994,11 +4995,8 @@ import {
         </div>
       </div>
       <div class="cp-footer">
-        <div class="cp-footer-left">
-          <button class="game-btn" disabled>Help</button>
-        </div>
         <div class="cp-footer-right">
-          <button class="cp-btn cp-btn-choose game-btn" id="cp-choose-btn">Done</button>
+          <button class="game-btn" id="cp-choose-btn">Done</button>
         </div>
       </div>
     `;
