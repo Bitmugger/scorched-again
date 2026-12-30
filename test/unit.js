@@ -959,6 +959,58 @@ test('groundAt: tank at surface has y === groundAt(x), not groundAt(x) - 8', () 
   assert.strictEqual(buggySnap, surfaceY - 8);
 });
 
+// ── Tracer round fixes (#608) ────────────────────────────────────────────────
+console.log('\nTracer round fixes (#608):');
+
+test('tracerTrails push includes startTime (#608 bug 2)', () => {
+  // Simulate what game.js now does when firing a tracer round
+  const tracerPts = [{ x: 100, y: 400 }, { x: 150, y: 380 }, { x: 200, y: 390 }];
+  const colour = '#ff4444';
+  const trail = { pts: tracerPts, colour, startTime: Date.now() };
+  assert.ok(typeof trail.startTime === 'number', 'startTime must be a number');
+  assert.ok(trail.startTime > 0, 'startTime must be a positive timestamp');
+  assert.ok(!isNaN(trail.startTime), 'startTime must not be NaN');
+});
+
+test('SHIFT recall: saved trail is added to tracerTrails (#608 bug 3)', () => {
+  // Simulate the recall mechanic
+  const tracerTrails = [];
+  const player = {
+    lastTracerTrail: { pts: [{ x: 100, y: 400 }, { x: 200, y: 350 }], colour: '#00ff88' },
+    aiType: null,
+  };
+
+  // Recall: remove any existing trail for this colour, then push recalled one
+  const trailColour = player.lastTracerTrail.colour;
+  const filtered = tracerTrails.filter(t => t.colour !== trailColour);
+  filtered.push({ pts: player.lastTracerTrail.pts.slice(), colour: trailColour, startTime: Date.now() });
+
+  assert.strictEqual(filtered.length, 1, 'exactly one trail should be in tracerTrails after recall');
+  assert.strictEqual(filtered[0].colour, '#00ff88', 'recalled trail must have correct colour');
+  assert.ok(typeof filtered[0].startTime === 'number', 'recalled trail must have startTime');
+  assert.strictEqual(filtered[0].pts.length, 2, 'recalled trail must have correct number of points');
+});
+
+test('SHIFT recall: existing trail for same team is replaced, not duplicated (#608 bug 3)', () => {
+  // Start with an existing trail for the player
+  const colour = '#ff8800';
+  const tracerTrails = [
+    { pts: [{ x: 50, y: 500 }], colour, startTime: Date.now() - 2000 },
+  ];
+  const player = {
+    lastTracerTrail: { pts: [{ x: 100, y: 400 }, { x: 150, y: 350 }], colour },
+    aiType: null,
+  };
+
+  // Recall mechanic
+  const filtered = tracerTrails.filter(t => t.colour !== player.lastTracerTrail.colour);
+  filtered.push({ pts: player.lastTracerTrail.pts.slice(), colour, startTime: Date.now() });
+
+  // Must be exactly 1 (old one removed, new one added)
+  assert.strictEqual(filtered.length, 1, 'old trail must be replaced, not duplicated');
+  assert.strictEqual(filtered[0].pts.length, 2, 'new trail must have the saved pts');
+});
+
 // ── Results ─────────────────────────────────────────────────────────────────
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

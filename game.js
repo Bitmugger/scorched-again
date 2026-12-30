@@ -4486,6 +4486,20 @@ import {
       G.shiftHeld        = true;
       G.shiftReleaseTime = null;
       document.getElementById('hud').classList.add('shift-active');
+      // SHIFT recall: show this team's last tracer trail during AIM (#608)
+      if (G.state === 'AIM') {
+        const player = G.players[G.activeIdx];
+        if (player && !player.aiType && player.lastTracerTrail) {
+          // Remove any existing trail for this player (by colour) — only 1 per team visible
+          const trailColour = player.lastTracerTrail.colour;
+          G.tracerTrails = (G.tracerTrails || []).filter(t => t.colour !== trailColour);
+          G.tracerTrails.push({
+            pts: player.lastTracerTrail.pts.slice(),
+            colour: trailColour,
+            startTime: Date.now(),
+          });
+        }
+      }
       return;
     }
 
@@ -7642,8 +7656,9 @@ import {
     if (weapon.tracer) {
       const colour = player.colour || '#88ffcc';
       const tracerPts = [];
+      // Bug fix #608: use player.y (not player.y - 11) to match animateShot barrel-tip origin
       Physics.simulate({
-        x: player.x, y: player.y - 11,
+        x: player.x, y: player.y,
         angleDeg, power,
         wind: G.wind, gravity: G.gravity,
         canvasWidth: G.canvas.width, canvasHeight: G.canvas.height,
@@ -7654,7 +7669,11 @@ import {
         },
       });
       if (tracerPts.length) {
-        G.tracerTrails.push({ pts: tracerPts, colour, age: 0, maxAge: 900 });
+        // Bug fix #608: include startTime so fade logic in drawTracerTrails() works
+        const trail = { pts: tracerPts, colour, startTime: Date.now() };
+        // Save the trail so this team can recall it with SHIFT (#608)
+        player.lastTracerTrail = { pts: tracerPts.slice(), colour };
+        G.tracerTrails.push(trail);
       }
       // Animate the shot visually (no explosion — tracer has radius=0, damage=0)
       animateShot(player, angleDeg, power, weapon);
