@@ -6677,5 +6677,4 @@ export {
   drawDestroyedHulls,
   drawSupplyCrates,
   drawLootBoxes,
-  spawnPadRings,
 };
