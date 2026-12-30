@@ -1136,23 +1136,11 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 }
 
 /* ── Dev Mode quick-setup buttons (#592) ── */
-.dev-team-btns {
+/* #team-action-row holds "+ Add Team" plus all dev quick-setup buttons in one flex row. */
+#team-action-row {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 8px;
-}
-.dev-team-btns button {
-  font-size: 0.85em;
-  padding: 4px 10px;
-  color: var(--ui-text);
-  border: 1px solid var(--ui-border);
-  background: var(--btn-bg);
-  border-radius: 3px;
-  cursor: pointer;
-}
-.dev-team-btns button:hover {
-  border-color: var(--ui-gold);
 }
 
 /* ── Game options ── */

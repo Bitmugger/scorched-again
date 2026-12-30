@@ -5284,16 +5284,12 @@ import {
     };
 
     // ── Dev Mode quick-setup buttons (#592) ───────────────────────────────────
-    // Visible only when Dev Mode is active. Injected after "+ Add Team" each
-    // time buildMenu() runs so they are always present and in the correct order.
+    // Visible only when Dev Mode is active. Injected into #team-action-row so
+    // all buttons sit in a single flex row beside "+ Add Team".
     if (G.devMode) {
       // Remove any previously injected dev buttons before re-injecting
-      const existing = document.getElementById('dev-team-btns');
-      if (existing) existing.remove();
-
-      const devBtnRow = document.createElement('div');
-      devBtnRow.id = 'dev-team-btns';
-      devBtnRow.className = 'dev-team-btns';
+      const teamActionRow = document.getElementById('team-action-row');
+      teamActionRow.querySelectorAll('.dev-quick-btn').forEach(b => b.remove());
 
       // ── "+ Add Computer" ─────────────────────────────────────────────────
       // Appends one computer team (does NOT replace existing teams).
@@ -5301,6 +5297,7 @@ import {
       const addComputerBtn = document.createElement('button');
       addComputerBtn.textContent = '+ Add Computer';
       addComputerBtn.title = 'Add one computer-controlled team (Dev Mode)';
+      addComputerBtn.className = 'game-btn dev-quick-btn';
       addComputerBtn.onclick = () => {
         if (playerDefs.length >= 10) return;
         const aiChoices = devComputerAIChoices();
@@ -5311,55 +5308,55 @@ import {
         playerDefs.push({ name, type, colour });
         buildMenu();
       };
-      devBtnRow.appendChild(addComputerBtn);
+      teamActionRow.appendChild(addComputerBtn);
 
       // ── "Basic Teams" ─────────────────────────────────────────────────────
       // Replaces team list with 2 human teams, 3 tanks each.
       const basicBtn = document.createElement('button');
       basicBtn.textContent = 'Basic Teams';
       basicBtn.title = '2 Human teams, 3 tanks each (Dev Mode)';
+      basicBtn.className = 'game-btn dev-quick-btn';
       basicBtn.onclick = () => {
         playerDefs = devBuildBasicTeams();
         buildMenu();
       };
-      devBtnRow.appendChild(basicBtn);
+      teamActionRow.appendChild(basicBtn);
 
       // ── "Target Practice" ─────────────────────────────────────────────────
       // Replaces team list with 1 human + 1 practice-target team.
       const targetBtn = document.createElement('button');
       targetBtn.textContent = 'Target Practice';
       targetBtn.title = '1 Human + 1 Practice Target team (Dev Mode)';
+      targetBtn.className = 'game-btn dev-quick-btn';
       targetBtn.onclick = () => {
         playerDefs = devBuildTargetPractice();
         buildMenu();
       };
-      devBtnRow.appendChild(targetBtn);
+      teamActionRow.appendChild(targetBtn);
 
       // ── "10 Players" ──────────────────────────────────────────────────────
       // Replaces team list with 1 human + 9 practice-target teams.
       const tenBtn = document.createElement('button');
       tenBtn.textContent = '10 Players';
       tenBtn.title = '1 Human + 9 Practice Target teams (Dev Mode)';
+      tenBtn.className = 'game-btn dev-quick-btn';
       tenBtn.onclick = () => {
         playerDefs = devBuildTenPlayers();
         buildMenu();
       };
-      devBtnRow.appendChild(tenBtn);
+      teamActionRow.appendChild(tenBtn);
 
       // ── "Comp vs Comp" ───────────────────────────────────────────────────
       // Replaces team list with 4 Random Computer teams, 1 tank each.
       const compBtn = document.createElement('button');
       compBtn.textContent = 'Comp vs Comp';
       compBtn.title = '4 Random Computer teams (Dev Mode)';
+      compBtn.className = 'game-btn dev-quick-btn';
       compBtn.onclick = () => {
         playerDefs = devBuildCompVsComp();
         buildMenu();
       };
-      devBtnRow.appendChild(compBtn);
-
-      // Insert the dev button row after the "+ Add Team" button
-      const addTeamBtn = document.getElementById('add-player-btn');
-      addTeamBtn.insertAdjacentElement('afterend', devBtnRow);
+      teamActionRow.appendChild(compBtn);
     }
   }
 
