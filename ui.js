@@ -1037,10 +1037,23 @@ function openEquipmentOverlay(player) {
   const passiveEl = document.getElementById('passive-equip-items');
   if (passiveEl) {
     passiveEl.innerHTML = '';
-    const chuteTypes = Object.keys(player.inventory).filter(id => {
-      const w = Weapons.get(id);
-      return w && w.chute;
-    });
+    // Fixed display order: worst-to-best (#616)
+    const CHUTE_DISPLAY_ORDER = [
+      'chute-emergency',
+      'chute-standard',
+      'chute-smart',
+      'chute-deluxe',
+      'chute-smart-deluxe',
+    ];
+    const chuteTypes = Object.keys(player.inventory)
+      .filter(id => { const w = Weapons.get(id); return w && w.chute; })
+      .sort((a, b) => {
+        const ai = CHUTE_DISPLAY_ORDER.indexOf(a);
+        const bi = CHUTE_DISPLAY_ORDER.indexOf(b);
+        const aRank = ai === -1 ? CHUTE_DISPLAY_ORDER.length : ai;
+        const bRank = bi === -1 ? CHUTE_DISPLAY_ORDER.length : bi;
+        return aRank - bRank;
+      });
     // "None" option
     const noneRow = document.createElement('div');
     noneRow.className = 'passive-equip-row';
