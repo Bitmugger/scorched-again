@@ -3639,4 +3639,11 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   /* #513: hide tank name and motto — the internal separator goes with them */
   #player-name-col,
   #player-info > .hud-sep { display: none; }
+
+  /* #577: scale Big Font readouts from 2em → 1.6em at minimum supported width */
+  #angle-readout,
+  .dir-arrow,
+  #power-value,
+  .wind-speed,
+  #wind-arrow { font-size: 1.6em; }
 }
