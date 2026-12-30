@@ -3361,6 +3361,21 @@ import {
           </div>
 
           <hr class="adv-section-hr">
+          <div class="adv-section-label">Slope Slide</div>
+
+          <div class="adv-dev-row">
+            <label class="adv-dev-label" for="adv-dev-slide-horiz">Slide horizontal move</label>
+            <input type="range" id="adv-dev-slide-horiz" class="adv-dev-slider" min="1" max="30" step="1" value="${G.dev_slideHorizMove}">
+            <span class="adv-dev-readout" id="adv-dev-slide-horiz-val">${G.dev_slideHorizMove} px</span>
+          </div>
+
+          <div class="adv-dev-row">
+            <label class="adv-dev-label" for="adv-dev-slide-nudge">Slide perpendicular nudge</label>
+            <input type="range" id="adv-dev-slide-nudge" class="adv-dev-slider" min="1" max="10" step="1" value="${G.dev_slideNudge}">
+            <span class="adv-dev-readout" id="adv-dev-slide-nudge-val">${G.dev_slideNudge} px</span>
+          </div>
+
+          <hr class="adv-section-hr">
           <div class="adv-section-label">Parachutes</div>
 
           <div class="adv-dev-row">
@@ -3405,6 +3420,8 @@ import {
       wireSlider('adv-dev-taper-width',    'adv-dev-taper-width-val',    'dev_taperWidth',   'px');
       wireSlider('adv-dev-pad-half-width', 'adv-dev-pad-half-width-val', 'dev_padHalfWidth', 'px');
       wireSlider('adv-dev-apoc-strikes',   'adv-dev-apoc-strikes-val',   'dev_apocStrikes',  'bombs');
+      wireSlider('adv-dev-slide-horiz',    'adv-dev-slide-horiz-val',    'dev_slideHorizMove', 'px');
+      wireSlider('adv-dev-slide-nudge',    'adv-dev-slide-nudge-val',    'dev_slideNudge',     'px');
       // Opening drop speed uses float — wire manually (#525)
       const chuteSlider  = document.getElementById('adv-dev-chute-terminal');
       const chuteReadout = document.getElementById('adv-dev-chute-terminal-val');
@@ -6642,6 +6659,31 @@ import {
 
         // Null out airborne state on landing
         tank.airborne = null;
+
+        // ── Slope slide (#589) ──────────────────────────────────────────────
+        // If the terrain slope at the tank's midpoint exceeds ±30°, nudge the
+        // tank downhill and re-enter the airborne drop so it slides visibly,
+        // one frame at a time, until it reaches a shallower spot.
+        if (tank.alive && tank.hp > 0) {
+          const slopeAngle = Terrain.terrainSlopeAngle(tank.x);
+          if (Math.abs(slopeAngle) > 30) {
+            // Positive slopeAngle → ground rises to the right → downhill is left (negative dir)
+            // Negative slopeAngle → ground rises to the left  → downhill is right (positive dir)
+            const dir = slopeAngle > 0 ? -1 : 1;
+            const horizMove = G.dev_slideHorizMove ?? 2;
+            const nudge     = G.dev_slideNudge     ?? 2;
+            tank.x = Math.max(0, Math.min(G.canvas.width - 1, tank.x + dir * horizMove));
+            tank.y = Terrain.groundAt(tank.x) - nudge;
+            // Re-launch with zero initial velocity — gravity takes over immediately
+            tank.airborne = {
+              vy:          0,
+              parachute:   false,
+              damageImmune: true,  // slide steps don't deal fall damage
+              apexY:       tank.y,
+            };
+          }
+        }
+        // ── End slope slide (#589) ──────────────────────────────────────────
       }
     });
   }
