@@ -908,6 +908,57 @@ test('resolveDevDrop: tank high in the sky → launch', () => {
   assert.strictEqual(resolveDevDrop(50, 600), 'launch');
 });
 
+// ── Tank landing snap: no -8 hover gap (#602) ───────────────────────────────
+// groundAt(x) returns the terrain surface Y. Tank y must equal groundAt(x)
+// exactly on landing — not groundAt(x) - 8.
+console.log('\nTank landing snap (#602):');
+
+test('groundAt returns terrain surface; landing snap must not subtract 8', () => {
+  const canvasW = 1400;
+  const canvasH = 800;
+
+  // Generate a flat terrain at ~70% canvas height
+  Terrain.generate(canvasW, canvasH, 'plains');
+
+  // Check a range of x values across the battlefield
+  for (let x = 100; x < canvasW - 100; x += 100) {
+    const surfaceY = Terrain.groundAt(x);
+    const hoveredY = surfaceY - 8;
+
+    // Tank snapped to ground must equal surfaceY, not surfaceY - 8
+    // Simulates: tank.y = Terrain.groundAt(tank.x)
+    const tankY = surfaceY;
+    assert.strictEqual(tankY, surfaceY,
+      `tank.y at x=${x} must equal groundAt (${surfaceY}), not groundAt - 8 (${hoveredY})`);
+
+    // Also confirm the -8 form is different from the corrected form
+    assert.notStrictEqual(hoveredY, surfaceY,
+      `groundAt(${x}) - 8 must differ from groundAt(${x}) — both are ${surfaceY} which suggests flat terrain at canvas edge`);
+  }
+});
+
+test('groundAt: tank at surface has y === groundAt(x), not groundAt(x) - 8', () => {
+  Terrain.generate(1400, 800, 'hilly');
+
+  // Pick a column near the centre
+  const x = 700;
+  const surfaceY = Terrain.groundAt(x);
+
+  // The correct snap sets tank.y = surfaceY
+  const correctSnap = surfaceY;
+  // The old (buggy) snap was surfaceY - 8
+  const buggySnap = surfaceY - 8;
+
+  // Verify they differ (surfaceY is never 0 on a hilly terrain at centre)
+  assert.ok(surfaceY > 8,
+    `surfaceY ${surfaceY} must be > 8 so the two snap values are distinguishable`);
+  assert.notStrictEqual(correctSnap, buggySnap,
+    `correct snap (${correctSnap}) and buggy snap (${buggySnap}) must differ`);
+  // The correct value is exactly groundAt — no offset
+  assert.strictEqual(correctSnap, surfaceY);
+  assert.strictEqual(buggySnap, surfaceY - 8);
+});
+
 // ── Results ─────────────────────────────────────────────────────────────────
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

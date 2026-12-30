@@ -334,7 +334,7 @@ import {
   function snapTanksToTerrain() {
     forEachTank((p, tank) => {
       if (tank.hp <= 0 || !tank.alive) return;
-      const groundY = Terrain.groundAt(tank.x) - 8;
+      const groundY = Terrain.groundAt(tank.x);
       // Only snap downward — floating tanks settle to the surface.
       // Tanks below the surface (tank.y > groundY) are buried; leave them in place.
       if (tank.y < groundY) tank.y = groundY;
@@ -3618,7 +3618,7 @@ import {
       if (!G.devMode || !G.devDrag || e.button !== 0) return;
 
       const tank    = G.devDrag.tank;
-      const groundY = Terrain.groundAt(tank.x) - 8;
+      const groundY = Terrain.groundAt(tank.x);
 
       if (resolveDevDrop(tank.y, groundY) === 'launch') {
         // Dropped above terrain: apply normal fall physics (parachute + fall damage)
@@ -3778,7 +3778,7 @@ import {
 
       // Fix #543: snap tank to ground baseline before launch so the
       // initial y is a reliable reference for the landing check.
-      const baseGroundY = Terrain.groundAt(tank.x) - 8;
+      const baseGroundY = Terrain.groundAt(tank.x);
       tank.y = baseGroundY;
 
       // Guard: if upward velocity is so small that the first tick would
@@ -3799,7 +3799,7 @@ import {
 
         tank.x = Math.max(10, Math.min(G.canvas.width - 10, tank.x));
 
-        const groundY = Terrain.groundAt(tank.x) - 8;
+        const groundY = Terrain.groundAt(tank.x);
         if (tank.y >= groundY) {
           // Fix #543: snap to ground on landing to prevent floating.
           tank.y = groundY;
@@ -3838,7 +3838,7 @@ import {
       let vy = initVyPx;
 
       // Snap tank to ground baseline before launch.
-      const baseGroundY = Terrain.groundAt(tank.x) - 8;
+      const baseGroundY = Terrain.groundAt(tank.x);
       tank.y = baseGroundY;
 
       if (tank.y + vy + GR_RATE >= baseGroundY) {
@@ -3856,7 +3856,7 @@ import {
 
         tank.x = Math.max(10, Math.min(G.canvas.width - 10, tank.x));
 
-        const groundY = Terrain.groundAt(tank.x) - 8;
+        const groundY = Terrain.groundAt(tank.x);
         if (tank.y >= groundY) {
           tank.y = groundY;
           // damageImmune: no fall damage applied for dev big toss (#535)
@@ -6342,7 +6342,7 @@ import {
       }
       allTanks.forEach((t, i) => {
         t.x = positions[i];
-        t.y = Terrain.groundAt(t.x) - 8;
+        t.y = Terrain.groundAt(t.x);
         t.angle = t.x < G.canvas.width / 2 ? 15 : 165;
       });
       return;
@@ -6362,7 +6362,7 @@ import {
         const spacing = zoneW / (rosterCount + 1);
         const aliveIdx = p.tankRoster.slice(0, ti + 1).filter(tt => tt.alive).length;
         t.x = zoneStart + spacing * aliveIdx;
-        t.y = Terrain.groundAt(t.x) - 8;
+        t.y = Terrain.groundAt(t.x);
         t.angle = t.x < G.canvas.width / 2 ? 15 : 165;
       });
     });
@@ -6658,14 +6658,13 @@ import {
       // Clamp x to canvas so wind doesn't push off-screen
       tank.x = Math.max(20, Math.min(G.canvas.width - 20, tank.x));
 
-      const groundY = Terrain.groundAt(tank.x) - 8;
+      const groundY = Terrain.groundAt(tank.x);
 
       if (d.dropY >= groundY) {
-        // Landed — carve a flat pad; position sprite bottom flush with terrain surface (#284)
-        // tank.y = groundAt (no -8): _drawTankSprite uses y as sprite bottom, so y = terrain surface
+        // Landed — carve a flat pad; position sprite bottom flush with terrain surface (#284, #602)
         const halfW = G.devMode ? (G.dev_padHalfWidth ?? 38) : 38;
-        Terrain.flatPad(tank.x, groundY + 8, halfW); // halfWidth 38 → 76px pad for 32px tank; Dev Mode (#523): tunable
-        const snapY = Terrain.groundAt(tank.x); // sprite bottom = terrain surface (no -8 offset)
+        Terrain.flatPad(tank.x, groundY, halfW); // halfWidth 38 → 76px pad for 32px tank; Dev Mode (#523): tunable
+        const snapY = Terrain.groundAt(tank.x);
         d.dropY = snapY;
         tank.y  = snapY;
         d.done  = true;
@@ -6692,7 +6691,7 @@ import {
     const newFallers = [];
     forEachTank((p, tank, ri) => {
       if (tank.hp <= 0 || !tank.alive) return;
-      const groundY = Terrain.groundAt(tank.x) - 8;
+      const groundY = Terrain.groundAt(tank.x);
       if (tank.y < groundY - 2) {
         // Tank is airborne — ground was carved from beneath
         newFallers.push({ p, tank, rosterIdx: ri, apexY: tank.y, vy: 2, done: false });
@@ -6721,7 +6720,7 @@ import {
         tank.y += f.vy;
         // Track apex: update apexY while tank is still moving upward (#224)
         if (f.vy < 0) f.apexY = Math.min(f.apexY, tank.y);
-        const groundY = Terrain.groundAt(tank.x) - 8;
+        const groundY = Terrain.groundAt(tank.x);
         if (tank.y >= groundY) {
           tank.y = groundY;
           f.done = true;
@@ -6812,7 +6811,7 @@ import {
         if (chute && (p.inventory[chuteId] > 0)) {
           // Mirror chuteAlways / chuteOnLethal / chuteThreshold deployment rules (#544)
           const PX_PER_M   = G.canvas.width / 1000;
-          const heightSoFar = (Terrain.groundAt(tank.x) - 8 - ab.apexY) / PX_PER_M;
+          const heightSoFar = (Terrain.groundAt(tank.x) - ab.apexY) / PX_PER_M;
           const projDamage  = Math.floor(heightSoFar * (G.gravity / 9.8) * 1.5);
           let deploys = false;
           if (chute.chuteAlways) deploys = true;
@@ -6833,7 +6832,7 @@ import {
       }
 
       // 6. Landing check
-      const groundY = Terrain.groundAt(tank.x) - 8;
+      const groundY = Terrain.groundAt(tank.x);
       if (tank.y >= groundY) {
         tank.y = groundY;
 
@@ -7509,7 +7508,7 @@ import {
       const activeTank = player.tankRoster[player.activeTankIdx];
       if (activeTank) {
         activeTank.x = Math.max(10, Math.min(G.canvas.width - 10, shot.targetX));
-        activeTank.y = Terrain.groundAt(activeTank.x) - 8;
+        activeTank.y = Terrain.groundAt(activeTank.x);
         player.x = activeTank.x;
         player.y = activeTank.y;
       }
@@ -7660,12 +7659,10 @@ import {
       return;
     }
 
-    // Guard: if the active tank is buried below terrain, snap it to the surface before firing (#228)
-    // Compare against the raw terrain surface (not surfaceY - 8) so tanks sitting flush on the
-    // ground are not incorrectly snapped up 8px on every shot (#372).
+    // Guard: if the active tank is buried below terrain, snap it to the surface before firing (#228, #602)
     if (activeTank) {
-      const surfaceY = Terrain.groundAt(activeTank.x) - 8;
-      if (activeTank.y > Terrain.groundAt(activeTank.x) + 2) {
+      const surfaceY = Terrain.groundAt(activeTank.x);
+      if (activeTank.y > surfaceY + 2) {
         activeTank.y = surfaceY;
         player.y = activeTank.y;
       }
