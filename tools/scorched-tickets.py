@@ -15,7 +15,7 @@ LAUNCH
 CONTROLS
 --------
   TAB       cycle view mode (also forces immediate refresh):
-              Open & Ready  — open issues, excluding Idea: tickets
+              Open & Ready  — open issues, excluding Idea: and Disc: tickets
               Open          — all open issues including Ideas
               All           — everything including closed issues
   SPACE     force immediate refresh
@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261230.1500.116"   # bump on every change to this file
+BUILD = "261230.2300.117"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261230.1500.116"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261230.2300.117", "2026-12-30 23:00", "Exclude Disc: tickets from Open & Ready view, same as Idea: tickets (#650)"),
     ("261230.1500.116", "2026-12-30 15:00", "Fetching to footer; C copy in hint bar; Id column header left-justified; ticket numbers left-justified (#647)"),
     ("261230.1430.115", "2026-12-30 14:30", "Distinct status labels and colours for Disc: (Discuss/amber), Blocked: (red bold), Idea: (magenta dim); case-insensitive prefix matching (#645)"),
     ("261230.1400.114", "2026-12-30 14:00", "C key copies visible ticket list to clipboard as CSV; fix Help overlay flash (#643, #644)"),
@@ -123,7 +124,7 @@ MIN_ISSUES       = 5
 MAX_ISSUES       = 100
 
 # Tab modes (cycled with TAB key)
-TAB_READY = 0   # Open & Ready — open, excludes Idea: tickets
+TAB_READY = 0   # Open & Ready — open, excludes Idea: and Disc: tickets
 TAB_OPEN  = 1   # Open         — all open including Ideas
 TAB_ALL   = 2   # All          — open + closed
 
@@ -633,10 +634,10 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     safe_addstr(3, age_col,    f"{'Age':>{AGE_W}}",       C_LABEL | curses.A_BOLD)
 
     # ── Rows 4+: issues (filtered, sorted) ──
-    # In Open & Ready mode, exclude Idea: tickets before filtering
+    # In Open & Ready mode, exclude Idea: and Disc: tickets before filtering
     display_issues = issues
     if tab_mode == TAB_READY:
-        display_issues = [i for i in issues if not is_idea(i)]
+        display_issues = [i for i in issues if not is_idea(i) and not is_disc(i)]
 
     # Apply deep search results when active (overrides title filter for display)
     if deep_active and deep_results is not None:
@@ -997,7 +998,7 @@ def main(stdscr):
                 # Reproduce the same filter/sort logic used by draw()
                 visible = list(snap_now["issues"])
                 if snap_now["tab_mode"] == TAB_READY:
-                    visible = [i for i in visible if not is_idea(i)]
+                    visible = [i for i in visible if not is_idea(i) and not is_disc(i)]
                 if snap_now.get("deep_active") and snap_now.get("deep_results") is not None:
                     deep_nums = {i.get("number") for i in snap_now["deep_results"]}
                     visible = [i for i in visible if i.get("number") in deep_nums]
