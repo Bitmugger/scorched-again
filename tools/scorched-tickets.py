@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261229.2230.109"   # bump on every change to this file
+BUILD = "261229.2300.110"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # Prepend a row on EVERY change to this file. Fields: (build, datetime, description)
@@ -91,6 +91,7 @@ BUILD = "261229.2230.109"   # bump on every change to this file
 # Newest entry must always be first. The Help › History tab renders this list.
 BUILD_HISTORY = [
     # Prepend new entries here — newest first
+    ("261229.2300.110", "2026-12-29 23:00", "Anchor BUILD regex to line start (re.MULTILINE) so new-version banner shows real build number, not template string (#573)"),
     ("261229.2230.109", "2026-12-29 22:30", "Remove C/B tab shortcuts from Help dialog — arrow keys and 1/2 still switch tabs (#572)"),
     ("261229.2201.108", "2026-12-29 22:01", "draw_help: erase full screen before drawing to prevent main view bleed-through (#571)"),
     ("261229.2200.107", "2026-12-29 22:00", "Deep search (/) with boolean query across title and body, parallel body fetch, body cache, deep_pause Event"),
@@ -705,7 +706,7 @@ def main(stdscr):
                     try:
                         with open(__file__, "r", encoding="utf-8") as _fh:
                             _src = _fh.read()
-                        _m = re.search(r'BUILD\s*=\s*"([^"]+)"', _src)
+                        _m = re.search(r'^BUILD\s*=\s*"([^"]+)"', _src, re.MULTILINE)
                         if _m:
                             new_build = _m.group(1)
                     except Exception:
