@@ -3754,18 +3754,10 @@ import {
       const shooter = activePlayer.tankRoster[activePlayer.activeTankIdx];
       if (!shooter || !shooter.alive) return;
 
-      // Scan angle × power grid for best firing solution via Physics.findAimSolution.
-      // bestAngle/bestPower always have sensible defaults so the closest-found
-      // fallback always applies — we never exit without setting a value (#545).
-      const { bestAngle, bestPower, bestDist } = Physics.findAimSolution({
-        shooterX: shooter.x, shooterY: shooter.y,
-        targetX: targetTank.x, targetY: targetTank.y,
-        wind:        G.wind,
-        gravity:     G.gravity,
-        canvasWidth:  G.canvas.width,
-        canvasHeight: G.canvas.height,
-        groundAt:    Terrain.groundAt,
-      });
+      // #626 DIAGNOSTIC: skip findAimSolution — set hardcoded angle (90 = straight up)
+      // and power (99) to verify the apply/display path works independently of the solver.
+      const bestAngle = 90;
+      const bestPower = 99;
 
       // Apply solution — write to G.aimInternal (runtime angle) and the active
       // tank's stored angle/power, then refresh all HUD readouts (#545).
@@ -3773,8 +3765,6 @@ import {
       // set the value; otherwise a capped max could silently override bestPower.
       // Remove 'inactive' so the dev can see the updated readouts clearly.
       document.getElementById('hud').classList.remove('inactive');
-      // #620: bestAngle is already in G.aimInternal coords (0=right, 90=up, 180=left) —
-      // same convention as Physics.simulate; no conversion needed.
       G.aimInternal = bestAngle;
       shooter.angle  = bestAngle;
       updatePowerCap(activePlayer);
@@ -3787,17 +3777,6 @@ import {
       }
       updateAimDisplay();
       redraw();
-
-      // Show brief toast if no close solution found
-      const TOLERANCE_PX = 50;
-      if (bestDist > TOLERANCE_PX) {
-        const dist = Math.round(bestDist);
-        G.floatingMessages.push({
-          text: `Best solution: Δ${dist}px`,
-          x: G.canvas.width / 2, y: 80,
-          age: 0, maxAge: 150, colour: '#c9a227',
-        });
-      }
     });
 
     // ── Toss ──────────────────────────────────────────────────────────────
