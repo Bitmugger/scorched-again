@@ -148,6 +148,15 @@ gh issue comment <N> --repo Bitmugger/scorched-again --body "Implemented in comm
 gh issue close <N> --repo Bitmugger/scorched-again
 ```
 
+### Closed tickets
+
+Never comment on a closed ticket. If a closed ticket needs updating:
+- Reopen it first, then edit the body or add a comment.
+- Alternatively, open a new ticket that references the closed one.
+
+A comment on a closed ticket is invisible to the implementing agent. Requirements
+added that way will not be actioned.
+
 ### Worktrees
 All code changes happen in a git worktree — never edit directly on main. Use the `/merge-worktree` skill when finished.
 
