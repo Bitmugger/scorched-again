@@ -82,7 +82,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261229.2130.106"   # bump on every change to this file
+BUILD = "261229.2200.107"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # Prepend a row on EVERY change to this file. Fields: (build, datetime, description)
@@ -93,6 +93,7 @@ BUILD = "261229.2130.106"   # bump on every change to this file
 # Newest entry must always be first. The Help › History tab renders this list.
 BUILD_HISTORY = [
     # Prepend new entries here — newest first
+    ("261229.2200.107", "2026-12-29 22:00", "Deep search (/) with boolean query across title and body, parallel body fetch, body cache, deep_pause Event"),
     ("261229.2130.106", "2026-12-29 21:30", "Help dialog box border, ESC closes, tab renames (C/Controls, B/Builds), pause refresh while Help open"),
     ("261229.2015.105", "2026-12-29 20:15", "H-Help dialog (Controls + History tabs), BUILD_HISTORY array, new-version detection"),
     ("261229.1904.104", "2026-12-29 19:04", "Align issue-number column header"),
@@ -116,6 +117,11 @@ TAB_LABELS = {
     TAB_OPEN:  "Open",
     TAB_ALL:   "All",
 }
+
+# ── Deep search body cache ────────────────────────────────────────────────────
+# Populated on demand; never cleared during session.
+_body_cache: dict = {}   # issue_number (int) → body text (str)
+
 
 # Optional fixed count from command line (None = auto-size to terminal)
 _fixed_count = None
@@ -234,6 +240,58 @@ def sort_issues(issues):
     return non_ideas + ideas
 
 
+# ── Deep search parser ────────────────────────────────────────────────────────
+
+def parse_deep_query(q):
+    """Parse a boolean query string into (required_words, any_of_groups).
+
+    Supports:
+      word              — word must appear
+      word1 word2       — both must appear (implicit AND)
+      word1 AND word2   — explicit AND
+      word1 OR word2    — either must appear
+      word AND (a OR b) — word plus at least one of a/b
+
+    Returns:
+      required  — list of words that must all appear
+      any_of    — list of OR-groups; at least one word per group must appear
+    """
+    q = q.lower()
+    or_groups = re.findall(r'\(([^)]+)\)', q)
+    q = re.sub(r'\([^)]+\)', '', q)
+    required = [t.strip() for t in re.split(r'\band\b|\s+', q) if t.strip()]
+    any_of = []
+    for grp in or_groups:
+        any_of.append([t.strip() for t in re.split(r'\bor\b', grp) if t.strip()])
+    return required, any_of
+
+
+def matches_deep(text, required, any_of):
+    """Return True if text satisfies the parsed query (case-insensitive)."""
+    t = text.lower()
+    if not all(w in t for w in required):
+        return False
+    for group in any_of:
+        if not any(w in t for w in group):
+            return False
+    return True
+
+
+def fetch_body(number):
+    """Fetch the body text for a single issue. Returns empty string on error."""
+    try:
+        result = subprocess.run(
+            ["gh", "api", f"repos/{REPO}/issues/{number}"],
+            capture_output=True, text=True, timeout=15,
+        )
+        if result.returncode != 0:
+            return ""
+        data = json.loads(result.stdout)
+        return data.get("body") or ""
+    except Exception:
+        return ""
+
+
 # ── Curses UI ─────────────────────────────────────────────────────────────────
 
 def draw_title_highlighted(stdscr, row, col, title, pattern, max_w, C_NORMAL, C_HIGHLIGHT):
@@ -282,7 +340,14 @@ HELP_CONTROLS = [
     ("  BACKSPACE",   "Delete one character in filter"),
     ("  ENTER",       "Exit filter mode (keep filter)"),
     ("  ESC",         "Clear filter and exit filter mode"),
-    ("ESC",           "Clear active filter (normal mode); close Help when Help is open"),
+    ("/",             "Enter deep search — query title + body with boolean syntax"),
+    ("  word",        "Word must appear in title or body"),
+    ("  a AND b",     "Both words must appear (space between words is also AND)"),
+    ("  a OR b",      "Either word must appear"),
+    ("  a AND (b OR c)", "a plus at least one of b/c"),
+    ("  ENTER",       "Run deep search (fetches bodies in parallel, max 8 workers)"),
+    ("  ESC",         "Clear deep search and resume auto-refresh"),
+    ("ESC",           "Clear active filter or deep search (normal mode)"),
     ("H",             "Open Help on Controls tab; close Help when Help is open"),
     ("C",             "Open Help on Controls tab; switch to Controls tab if Help is open"),
     ("B",             "Open Help on Builds tab; switch to Builds tab if Help is open"),
@@ -421,9 +486,14 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     C_NORMAL    = curses.color_pair(0)   # default terminal colours
     C_NOTICE    = curses.color_pair(1)   # amber / terminal yellow — footer notices
 
-    filter_text = snap.get("filter_text", "")
-    filter_mode = snap.get("filter_mode", False)
-    tab_mode    = snap.get("tab_mode", TAB_READY)
+    filter_text      = snap.get("filter_text", "")
+    filter_mode      = snap.get("filter_mode", False)
+    tab_mode         = snap.get("tab_mode", TAB_READY)
+    deep_mode        = snap.get("deep_mode", False)
+    deep_text        = snap.get("deep_text", "")
+    deep_active      = snap.get("deep_active", False)
+    deep_results     = snap.get("deep_results", None)   # None = no search yet; list = matches
+    deep_fetching    = snap.get("deep_fetching", "")    # e.g. "Fetching bodies… 3/10"
 
     def safe_addstr(row, col, text, attr=0):
         if not (0 <= row < height and 0 <= col < width):
@@ -444,10 +514,16 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     if help_open:
         status = f" Paused (Help open)  [{mode_label}]"
         safe_addstr(1, 0, status.ljust(width), C_LABEL)
+    elif deep_mode:
+        cursor = "▮"
+        prompt = f" Deep: {deep_text}{cursor}"
+        safe_addstr(1, 0, prompt.ljust(width), C_HIGHLIGHT | curses.A_BOLD)
     elif filter_mode:
         cursor = "▮"
         prompt = f" Filter: {filter_text}{cursor}"
         safe_addstr(1, 0, prompt.ljust(width), C_HIGHLIGHT | curses.A_BOLD)
+    elif deep_fetching:
+        safe_addstr(1, 0, f" {deep_fetching}", C_LABEL)
     elif loading:
         status = f" Fetching…  [{mode_label}]"
         safe_addstr(1, 0, status, C_LABEL)
@@ -459,10 +535,16 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
         clean_note   = f"  │  cleaned {len(cleaned)} stale claimed" if cleaned else ""
         filter_note  = f'  \u2502  filter: \u201c{filter_text}\u201d' if filter_text else ""
         filter_hint  = "F filter" if not filter_text else "F edit filter"
+        if deep_active and deep_results is not None:
+            preview = deep_text[:30] + ("…" if len(deep_text) > 30 else "")
+            n = len(deep_results)
+            deep_note = f'  │  [DEEP] \u201c{preview}\u201d  {n} match{"es" if n != 1 else ""}  ESC to clear'
+        else:
+            deep_note = ""
         status = (
             f" [{mode_label}]  │  "
-            f"TAB → {next_label}  │  SPACE refresh  │  {filter_hint}  │  H help  │  Q/X quit"
-            f"{filter_note}{clean_note}"
+            f"TAB → {next_label}  │  SPACE refresh  │  {filter_hint}  │  / deep  │  H help  │  Q/X quit"
+            f"{filter_note}{deep_note}{clean_note}"
         )
         safe_addstr(1, 0, status, C_LABEL)
 
@@ -487,6 +569,11 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     display_issues = issues
     if tab_mode == TAB_READY:
         display_issues = [i for i in issues if not is_idea(i)]
+
+    # Apply deep search results when active (overrides title filter for display)
+    if deep_active and deep_results is not None:
+        deep_nums = {i.get("number") for i in deep_results}
+        display_issues = [i for i in display_issues if i.get("number") in deep_nums]
 
     display_issues = sort_issues(apply_filter(display_issues, filter_text))
 
@@ -588,6 +675,12 @@ def main(stdscr):
         "filter_text":     "",
         "filter_mode":     False,
         "message":         "",
+        # Deep search state
+        "deep_mode":       False,   # True while user is typing the query
+        "deep_text":       "",      # query being typed / last executed query
+        "deep_active":     False,   # True after a search has been run
+        "deep_results":    None,    # list of matching issues (None = no search yet)
+        "deep_fetching":   "",      # progress string shown in status bar
     }
 
     # Help overlay state (local to main loop — not in shared state)
@@ -595,14 +688,16 @@ def main(stdscr):
     help_tab  = 0   # 0 = Controls, 1 = Builds
 
     trigger          = threading.Event()
-    help_pause       = threading.Event()   # set while Help is open — pauses fetcher
+    help_pause       = threading.Event()   # set = running; clear = paused (Help open)
+    deep_pause       = threading.Event()   # set = running; clear = paused (deep search active)
     already_cleaned  = set()
 
     # Background fetcher — re-reads terminal size each cycle
     def fetcher():
         while True:
-            # Pause while the Help overlay is open.
+            # Pause while the Help overlay or deep search is active.
             help_pause.wait()   # blocks until Help closes (event is set = running)
+            deep_pause.wait()   # blocks while deep search is active
 
             # Keep the notice until restart, even if a later fetch fails.
             try:
@@ -653,8 +748,9 @@ def main(stdscr):
             with lock:
                 state["loading"] = True
 
-    # Allow fetcher to run initially (Help is closed on startup).
+    # Allow fetcher to run initially (Help is closed, no deep search on startup).
     help_pause.set()
+    deep_pause.set()
     threading.Thread(target=fetcher, daemon=True).start()
 
     # Main loop
@@ -667,6 +763,7 @@ def main(stdscr):
         with lock:
             filter_mode = state["filter_mode"]
             filter_text = state["filter_text"]
+            deep_mode   = state["deep_mode"]
 
         if help_open:
             # ── Help overlay mode ──
@@ -680,6 +777,94 @@ def main(stdscr):
                          ord('b'), ord('B')):           # → / 2 / B — Builds tab
                 help_tab = 1
             # Ignore other keys while Help is open
+        elif deep_mode:
+            # ── Deep search input mode ──
+            if key == 27:                              # ESC — clear and exit deep mode
+                with lock:
+                    state["deep_mode"]    = False
+                    state["deep_text"]    = ""
+                    state["deep_active"]  = False
+                    state["deep_results"] = None
+                deep_pause.set()                       # resume auto-refresh
+            elif key in (10, 13, curses.KEY_ENTER):   # ENTER — run the search
+                with lock:
+                    query = state["deep_text"]
+                if not query.strip():
+                    # Empty query — clear and exit
+                    with lock:
+                        state["deep_mode"]    = False
+                        state["deep_active"]  = False
+                        state["deep_results"] = None
+                    deep_pause.set()
+                else:
+                    # Exit typing mode; run search in background thread
+                    with lock:
+                        state["deep_mode"] = False
+                    # Snapshot the current issues list
+                    with lock:
+                        all_issues     = list(state["issues"])
+                        tab_mode_snap  = state["tab_mode"]
+
+                    def run_deep_search(q, issues_snap):
+                        required, any_of = parse_deep_query(q)
+
+                        # Determine which issue numbers need body fetching
+                        with lock:
+                            to_fetch = [
+                                i.get("number") for i in issues_snap
+                                if i.get("number") not in _body_cache
+                            ]
+
+                        total = len(to_fetch)
+                        done  = [0]   # mutable for inner scope
+
+                        def fetch_one(num):
+                            body = fetch_body(num)
+                            _body_cache[num] = body
+                            done[0] += 1
+                            with lock:
+                                state["deep_fetching"] = (
+                                    f"Fetching bodies… {done[0]}/{total}"
+                                )
+
+                        if to_fetch:
+                            with lock:
+                                state["deep_fetching"] = f"Fetching bodies… 0/{total}"
+                            import concurrent.futures
+                            with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+                                list(ex.map(fetch_one, to_fetch))
+
+                        with lock:
+                            state["deep_fetching"] = ""
+
+                        # Apply query to all issues using title + body
+                        matches = []
+                        for issue in issues_snap:
+                            num   = issue.get("number", 0)
+                            title = issue.get("title", "")
+                            body  = _body_cache.get(num, "")
+                            text  = title + " " + body
+                            if matches_deep(text, required, any_of):
+                                matches.append(issue)
+
+                        with lock:
+                            state["deep_active"]  = True
+                            state["deep_results"] = matches
+                            state["deep_text"]    = q
+
+                    threading.Thread(
+                        target=run_deep_search,
+                        args=(query, all_issues),
+                        daemon=True,
+                    ).start()
+
+            elif key in (curses.KEY_BACKSPACE, 127, 8):  # Backspace
+                with lock:
+                    state["deep_text"] = state["deep_text"][:-1]
+            elif 32 <= key <= 126:               # printable ASCII
+                with lock:
+                    state["deep_text"] += chr(key)
+            # Ignore other keys while in deep mode
         elif filter_mode:
             # ── Filter input mode ──
             if key == 27:                        # ESC — clear filter and exit
@@ -700,9 +885,15 @@ def main(stdscr):
             # ── Normal mode ──
             if key in (ord('q'), ord('Q'), ord('x'), ord('X')):
                 break
-            elif key == 27:                          # ESC — clear active filter
+            elif key == 27:                          # ESC — clear active filter or deep search
                 with lock:
-                    state["filter_text"] = ""
+                    if state["deep_active"]:
+                        state["deep_active"]  = False
+                        state["deep_results"] = None
+                        state["deep_text"]    = ""
+                        deep_pause.set()             # resume auto-refresh
+                    else:
+                        state["filter_text"] = ""
             elif key in (ord('h'), ord('H')):        # H — open Help on Controls tab
                 help_open = True
                 help_tab  = 0
@@ -718,6 +909,13 @@ def main(stdscr):
             elif key in (ord('f'), ord('F')):
                 with lock:
                     state["filter_mode"] = True
+            elif key == ord('/'):                    # / — enter deep search mode
+                with lock:
+                    state["deep_mode"]    = True
+                    state["deep_text"]    = ""
+                    state["deep_active"]  = False
+                    state["deep_results"] = None
+                deep_pause.clear()                   # pause auto-refresh while in deep mode
             elif key == ord('\t'):
                 with lock:
                     state["tab_mode"] = (state["tab_mode"] + 1) % 3
