@@ -2582,9 +2582,13 @@ import {
           <span class="dev-launch-label">Type</span>
           <select class="dev-launch-select" id="dev-launch-style"></select>
         </div>
-        <label class="dev-launch-banner hidden" id="dev-launch-banner-row">
-          <input type="checkbox" id="dev-launch-banner-chk"> With banner
-        </label>
+        <div class="dev-launch-banner hidden" id="dev-launch-banner-row">
+          <span class="dev-launch-label">With banner</span>
+          <select id="dev-launch-banner-chk" class="dev-launch-select">
+            <option value="no">No</option>
+            <option value="yes">Yes</option>
+          </select>
+        </div>
       </div>
       <div class="dev-dialog-footer">
         <button class="dev-menu-btn" id="dev-launch-btn">Launch</button>
@@ -3219,7 +3223,7 @@ import {
     document.getElementById('dev-launch-btn').addEventListener('click', () => {
       const type     = document.querySelector('input[name="dev-craft-type"]:checked').value;
       const spriteId = _styleSelect.value || null;
-      const banner   = type === 'plane' && _bannerChk.checked;
+      const banner   = type === 'plane' && _bannerChk.value === 'yes';
       _devModalClose(launchDialog);
       spawnCraftNow(type, spriteId, banner);
     });
