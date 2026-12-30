@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261230.1430.115"   # bump on every change to this file
+BUILD = "261230.1500.116"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261230.1430.115"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261230.1500.116", "2026-12-30 15:00", "Fetching to footer; C copy in hint bar; Id column header left-justified; ticket numbers left-justified (#647)"),
     ("261230.1430.115", "2026-12-30 14:30", "Distinct status labels and colours for Disc: (Discuss/amber), Blocked: (red bold), Idea: (magenta dim); case-insensitive prefix matching (#645)"),
     ("261230.1400.114", "2026-12-30 14:00", "C key copies visible ticket list to clipboard as CSV; fix Help overlay flash (#643, #644)"),
     ("261230.1230.113", "2026-12-30 12:30", "Seed body cache from list fetch on every refresh — eliminates deep search re-fetch (#639)"),
@@ -594,9 +595,6 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
         safe_addstr(1, 0, prompt.ljust(width), C_HIGHLIGHT | curses.A_BOLD)
     elif deep_fetching:
         safe_addstr(1, 0, f" {deep_fetching}", C_LABEL)
-    elif loading:
-        status = f" Fetching…  [{mode_label}]"
-        safe_addstr(1, 0, status, C_LABEL)
     elif error:
         status = f" ⚠  {error}"
         safe_addstr(1, 0, status, C_OPEN)
@@ -613,7 +611,7 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
             deep_note = ""
         status = (
             f" [{mode_label}]  │  "
-            f"TAB change view  │  SPACE refresh  │  {filter_hint}  │  / deep  │  H help  │  Q/X quit"
+            f"TAB change view  │  SPACE refresh  │  {filter_hint}  │  / deep  │  C copy  │  H help  │  Q/X quit"
             f"{filter_note}{deep_note}{clean_note}"
         )
         safe_addstr(1, 0, status, C_LABEL)
@@ -629,7 +627,7 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     max_title = age_col - TITLE_COL - 1
 
     # ── Row 3: column headers ──
-    safe_addstr(3, 2,          f"{'#':>6}",              C_LABEL | curses.A_BOLD)
+    safe_addstr(3, 2,          f"{'Id':<6}",              C_LABEL | curses.A_BOLD)
     safe_addstr(3, 9,          f"{'Status':<{STATUS_W}}", C_LABEL | curses.A_BOLD)
     safe_addstr(3, TITLE_COL,  "Title",                   C_LABEL | curses.A_BOLD)
     safe_addstr(3, age_col,    f"{'Age':>{AGE_W}}",       C_LABEL | curses.A_BOLD)
@@ -695,7 +693,7 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
             if len(title) > max_title:
                 title = title[:max_title - 1] + "…"
 
-            safe_addstr(row, 2,         f"#{num:>5}",                C_NUM)
+            safe_addstr(row, 2,         f"#{num:<5}",                C_NUM)
             safe_addstr(row, 9,         f"{status_text:<{STATUS_W}}", status_colour)
             draw_title_highlighted(
                 stdscr, row, TITLE_COL, title, filter_text,
@@ -717,8 +715,10 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
             pass
 
     # Permanent footer: reserve both rows even when there is no notice.
+    # #647: "Fetching…" moved here so row-1 always shows the help hints.
     safe_addstr(height - FOOTER_ROWS, 0, "─" * width, C_LABEL)
-    safe_addstr(height - 1, 0, snap.get("message", "").ljust(width), C_NOTICE)
+    footer_text = "  Fetching…" if loading else snap.get("message", "")
+    safe_addstr(height - 1, 0, footer_text.ljust(width), C_NOTICE)
 
     stdscr.refresh()
 
