@@ -23,8 +23,6 @@ CONTROLS
               matching characters highlighted in cyan
               BACKSPACE to delete  |  ENTER to exit (keep filter)  |  ESC to clear and exit
   H         open Help dialog on Controls tab  (auto-refresh paused while open)
-  C         open Help dialog on Controls tab (or switch to Controls tab if open)
-  B         open Help dialog on Builds tab   (or switch to Builds tab if open)
               ← → or 1 2  switch tabs  |  ESC or H to close
   Q / X     quit
 
@@ -82,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261229.2201.108"   # bump on every change to this file
+BUILD = "261229.2230.109"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # Prepend a row on EVERY change to this file. Fields: (build, datetime, description)
@@ -93,6 +91,7 @@ BUILD = "261229.2201.108"   # bump on every change to this file
 # Newest entry must always be first. The Help › History tab renders this list.
 BUILD_HISTORY = [
     # Prepend new entries here — newest first
+    ("261229.2230.109", "2026-12-29 22:30", "Remove C/B tab shortcuts from Help dialog — arrow keys and 1/2 still switch tabs (#572)"),
     ("261229.2201.108", "2026-12-29 22:01", "draw_help: erase full screen before drawing to prevent main view bleed-through (#571)"),
     ("261229.2200.107", "2026-12-29 22:00", "Deep search (/) with boolean query across title and body, parallel body fetch, body cache, deep_pause Event"),
     ("261229.2130.106", "2026-12-29 21:30", "Help dialog box border, ESC closes, tab renames (C/Controls, B/Builds), pause refresh while Help open"),
@@ -350,8 +349,6 @@ HELP_CONTROLS = [
     ("  ESC",         "Clear deep search and resume auto-refresh"),
     ("ESC",           "Clear active filter or deep search (normal mode)"),
     ("H",             "Open Help on Controls tab; close Help when Help is open"),
-    ("C",             "Open Help on Controls tab; switch to Controls tab if Help is open"),
-    ("B",             "Open Help on Builds tab; switch to Builds tab if Help is open"),
     ("← → or 1 2",   "Switch tabs while Help is open"),
     ("Q / X",         "Quit"),
 ]
@@ -385,7 +382,7 @@ def draw_help(stdscr, help_tab):
     safe(0, 0, bar[:width], C_HEADER | curses.A_BOLD)
 
     # ── Tab bar ──
-    TAB_NAMES = ["(C) Controls", "(B) Builds"]
+    TAB_NAMES = ["Controls", "Builds"]
     tab_row = 1
     x = 2
     for i, name in enumerate(TAB_NAMES):
@@ -467,7 +464,7 @@ def draw_help(stdscr, help_tab):
             row += 1
 
     # ── Footer hint (inside the box) ──
-    hint = "  ← →  or  1 2  switch tabs     C  Controls     B  Builds     ESC  or  H  close"
+    hint = "  ← →  or  1 2  switch tabs     ESC  or  H  close"
     safe(height - 1, 0, hint.ljust(width), C_LABEL)
 
     stdscr.refresh()
@@ -772,11 +769,9 @@ def main(stdscr):
             if key in (27, ord('h'), ord('H')):        # ESC or H — close
                 help_open = False
                 help_pause.set()                        # resume auto-refresh
-            elif key in (curses.KEY_LEFT, ord('1'),
-                         ord('c'), ord('C')):           # ← / 1 / C — Controls tab
+            elif key in (curses.KEY_LEFT, ord('1')):    # ← / 1 — Controls tab
                 help_tab = 0
-            elif key in (curses.KEY_RIGHT, ord('2'),
-                         ord('b'), ord('B')):           # → / 2 / B — Builds tab
+            elif key in (curses.KEY_RIGHT, ord('2')):   # → / 2 — Builds tab
                 help_tab = 1
             # Ignore other keys while Help is open
         elif deep_mode:
@@ -899,14 +894,6 @@ def main(stdscr):
             elif key in (ord('h'), ord('H')):        # H — open Help on Controls tab
                 help_open = True
                 help_tab  = 0
-                help_pause.clear()                   # pause auto-refresh
-            elif key in (ord('c'), ord('C')):        # C — open Help on Controls tab
-                help_open = True
-                help_tab  = 0
-                help_pause.clear()                   # pause auto-refresh
-            elif key in (ord('b'), ord('B')):        # B — open Help on Builds tab
-                help_open = True
-                help_tab  = 1
                 help_pause.clear()                   # pause auto-refresh
             elif key in (ord('f'), ord('F')):
                 with lock:
