@@ -813,6 +813,17 @@ import {
   // The environment dropdown passes itemTips (one tip per option).
   // All other dropdowns pass tipText (one tip for the whole control).
   //
+  // Close every custom dropdown list except the one passed as `except` (#579)
+  function closeAllCustomDropdowns(except = null) {
+    document.querySelectorAll('.custom-dropdown-list').forEach(list => {
+      if (list !== except && !list.classList.contains('hidden')) {
+        list.classList.add('hidden');
+        const wrapper = list.closest('.custom-dropdown');
+        if (wrapper) wrapper.classList.remove('open');
+      }
+    });
+  }
+
   function initCustomDropdown(selectEl, { itemTips = null, tipText = null } = {}) {
     if (!selectEl) return;
     const id = selectEl.id;
@@ -933,7 +944,9 @@ import {
 
     btn.addEventListener('click', e => {
       e.stopPropagation();
-      list.classList.contains('hidden') ? openList() : closeList();
+      const isOpen = !list.classList.contains('hidden');
+      closeAllCustomDropdowns(isOpen ? null : list); // close all others before opening (#579)
+      isOpen ? closeList() : openList();
     });
 
     // Button-level tooltip (1500 ms delay, 150 ms fade via CSS transition)
