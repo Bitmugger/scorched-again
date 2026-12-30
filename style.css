@@ -3065,7 +3065,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   flex-direction: column;
 }
 #ai-restrict-body { margin: 16px 0; display: flex; flex-direction: column; gap: 10px; }
-.ai-restrict-row { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.ai-restrict-row { display: flex; align-items: center; gap: 8px; }
 #ai-restrict-footer { display: flex; justify-content: flex-end; gap: 8px; }
 
 /* ── Team Colour Picker (#415) ───────────────────────── */

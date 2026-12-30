@@ -5099,10 +5099,10 @@ import {
     const p = playerDefs[playerIdx];
     document.getElementById('ai-restrict-player-name').textContent = p.name || `Team ${playerIdx + 1}`;
 
-    const weaponSel = document.getElementById('ai-restrict-weapons');
-    const equipSel  = document.getElementById('ai-restrict-equip');
-    weaponSel.value = (p.canBuyWeapons !== false) ? 'yes' : 'no';
-    equipSel.value  = (p.canBuyEquipment !== false) ? 'yes' : 'no';
+    const weaponToggle = document.getElementById('ai-restrict-weapons');
+    const equipToggle  = document.getElementById('ai-restrict-equip');
+    weaponToggle.checked = (p.canBuyWeapons !== false);
+    equipToggle.checked  = (p.canBuyEquipment !== false);
 
     document.getElementById('ai-restrict-dialog').dataset.playerIdx = playerIdx;
     document.getElementById('ai-restrict-dialog').classList.remove('hidden');
@@ -5111,8 +5111,8 @@ import {
   function closeAIRestrictDialog(apply) {
     if (apply) {
       const idx = parseInt(document.getElementById('ai-restrict-dialog').dataset.playerIdx, 10);
-      playerDefs[idx].canBuyWeapons   = document.getElementById('ai-restrict-weapons').value === 'yes';
-      playerDefs[idx].canBuyEquipment = document.getElementById('ai-restrict-equip').value === 'yes';
+      playerDefs[idx].canBuyWeapons   = document.getElementById('ai-restrict-weapons').checked;
+      playerDefs[idx].canBuyEquipment = document.getElementById('ai-restrict-equip').checked;
     }
     document.getElementById('ai-restrict-dialog').classList.add('hidden');
   }
