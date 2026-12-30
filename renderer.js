@@ -1594,8 +1594,8 @@ function redraw() {
 export function spawnPadRings(cx, cy, halfWidth) {
   if (!G.padRings) G.padRings = [];
 
-  // Earthy soil tones sampled from the terrain gradient
-  const COLOURS = ['#8b6334', '#7a5225', '#9b7040', '#6b4a1e', '#a07840'];
+  // Dark brown dust tones
+  const COLOURS = ['#4a2a0e', '#3b1f08', '#5c3312', '#2e1606', '#4f2d10'];
   const COUNT   = 10;   // rings per landing
 
   for (let i = 0; i < COUNT; i++) {
