@@ -2882,6 +2882,41 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   cursor: pointer;
   font-size: 0.95em;
 }
+/* ── Weapon availability pill/toggle switch (#555) ──────────────────── */
+.avail-toggle {
+  position: relative;
+  display: inline-block;
+  width: 36px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.avail-toggle input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+.avail-toggle-track {
+  position: absolute;
+  inset: 0;
+  background: #444;
+  border-radius: 20px;
+  transition: background 0.2s;
+  cursor: pointer;
+}
+.avail-toggle-track::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  background: #fff;
+  border-radius: 50%;
+  transition: transform 0.2s;
+}
+.avail-toggle input:checked + .avail-toggle-track            { background: #ffcc44; }
+.avail-toggle input:checked + .avail-toggle-track::after     { transform: translateX(16px); }
 /* Unavailable items in the Armoury (#445) */
 .shop-item-unavailable {
   opacity: 0.4;

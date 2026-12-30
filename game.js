@@ -578,23 +578,18 @@ import {
       listEl.appendChild(header);
 
       items.forEach(w => {
+        const available = saved[w.id] !== false;
+        // Build pill/toggle switch row (#555)
         const row = document.createElement('div');
         row.className = 'adv-weapon-item';
-
-        const cb = document.createElement('input');
-        cb.type = 'checkbox';
-        cb.id = `avail-${w.id}`;
-        cb.dataset.weaponId = w.id;
-        // Default to enabled unless explicitly saved as false
-        cb.checked = saved[w.id] !== false;
-        cb.addEventListener('change', saveWeaponAvailability);
-
-        const lbl = document.createElement('label');
-        lbl.htmlFor = `avail-${w.id}`;
-        lbl.textContent = w.name;
-
-        row.appendChild(cb);
-        row.appendChild(lbl);
+        row.innerHTML =
+          `<label class="avail-toggle">` +
+            `<input type="checkbox" id="avail-${w.id}" data-weapon-id="${w.id}"${available ? ' checked' : ''}>` +
+            `<span class="avail-toggle-track"></span>` +
+          `</label>` +
+          `<label for="avail-${w.id}" class="avail-weapon-name">${w.name}</label>`;
+        // Attach save listener to the hidden checkbox inside the row
+        row.querySelector('input[type=checkbox]').addEventListener('change', saveWeaponAvailability);
         listEl.appendChild(row);
       });
     });
