@@ -934,32 +934,12 @@ function drawWindsock() {
 
   const px     = W / 2;
   const topY   = H * 0.12;
-  // #519: grass computed first so botY can be planted at mid-grass
   const grassH = H * 0.30;
-  const botY   = H - grassH / 2; // pole base at vertical centre of grass
-
-  // Pole — white outline pass first (visible on dark HUD and green grass),
-  // then darker pole interior on top so there's clear contrast between them.
-  wc.lineCap = 'round';
-  wc.strokeStyle = 'rgba(255,255,255,0.85)';  // bright white ring — shows on any background
-  wc.lineWidth = 5;
-  wc.beginPath();
-  wc.moveTo(px, botY);
-  wc.lineTo(px, topY);
-  wc.stroke();
-  wc.strokeStyle = '#6b5a3e';  // warm dark brown — contrasts against the white ring
-  wc.lineWidth = 2;
-  wc.beginPath();
-  wc.moveTo(px, botY);
-  wc.lineTo(px, topY);
-  wc.stroke();
-
-  // Mounting ring
-  wc.beginPath();
-  wc.arc(px, topY, 4, 0, Math.PI * 2);
-  wc.strokeStyle = '#bbb';
-  wc.lineWidth = 1.5;
-  wc.stroke();
+  // #590: pole extends 8 px below the canvas bottom so it looks planted through the grass,
+  // not floating above it. botY was formerly H - grassH/2 (mid-grass), which left the base
+  // visually hovering. Drawing the pole AFTER the grass layer (below) ensures it renders
+  // on top of grass rather than behind it.
+  const botY   = H + 8;
 
   // Sock angle in canvas coords (y+ is down):
   //   t=0 (calm)  → π/2 (sock hangs straight down)
@@ -1045,12 +1025,38 @@ function drawWindsock() {
     wc.stroke();
   }
 
-  // Grass strip — drawn last so it overlaps pole base, giving planted-in-ground look (#519)
+  // Grass strip — drawn before pole (#590 Fix 2: pole must render on top of grass,
+  // not behind it; previously grass was drawn last which buried the pole base).
   wc.fillStyle = '#3d7a35';
   wc.fillRect(0, H - grassH, W, grassH);
   // Slightly lighter highlight on top edge of grass
   wc.fillStyle = 'rgba(100,200,80,0.3)';
   wc.fillRect(0, H - grassH, W, 2);
+
+  // Pole — drawn after grass so it renders on top (#590 Fix 2).
+  // White outline pass first (visible on dark HUD and green grass),
+  // then darker pole interior on top for clear contrast.
+  // botY = H + 8: pole extends 8 px below canvas bottom (#590 Fix 1 — planted look).
+  wc.lineCap = 'round';
+  wc.strokeStyle = 'rgba(255,255,255,0.85)';  // bright white ring — shows on any background
+  wc.lineWidth = 5;
+  wc.beginPath();
+  wc.moveTo(px, botY);
+  wc.lineTo(px, topY);
+  wc.stroke();
+  wc.strokeStyle = '#6b5a3e';  // warm dark brown — contrasts against the white ring
+  wc.lineWidth = 2;
+  wc.beginPath();
+  wc.moveTo(px, botY);
+  wc.lineTo(px, topY);
+  wc.stroke();
+
+  // Mounting ring
+  wc.beginPath();
+  wc.arc(px, topY, 4, 0, Math.PI * 2);
+  wc.strokeStyle = '#bbb';
+  wc.lineWidth = 1.5;
+  wc.stroke();
 }
 
 function getLabelOpacity() {
