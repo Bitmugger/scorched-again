@@ -2513,8 +2513,10 @@ import {
       <button class="dev-menu-btn" id="dev-tab-styles-btn">Tab Styles</button>
       <div class="dev-window-sizes-row">
         <span class="dev-window-sizes-label">Open in window</span>
-        <button class="dev-menu-btn" id="dev-win-min-btn" title="Minimum supported size">1366 × 768</button>
+        <button class="dev-menu-btn" id="dev-win-min-btn" title="Minimum supported size">1280 × 699</button>
+        <span style="opacity:0.5; font-size:0.85em; margin-left:4px; margin-right:12px;">min</span>
         <button class="dev-menu-btn" id="dev-win-target-btn" title="Design target size">1920 × 1080</button>
+        <span style="opacity:0.5; font-size:0.85em; margin-left:4px; margin-right:12px;">target</span>
       </div>
       <div class="dev-wind-row">
         <div class="dev-wind-label">Wind <button class="dev-wind-reverse" id="dev-wind-reverse-btn">Reverse</button></div>
@@ -2561,7 +2563,7 @@ import {
       window.open(location.href, '_blank',
         `width=${w},height=${h},left=0,top=0,menubar=no,toolbar=no,location=no,status=no`);
     }
-    document.getElementById('dev-win-min-btn').addEventListener('click', () => openAtSize(1366, 768));
+    document.getElementById('dev-win-min-btn').addEventListener('click', () => openAtSize(1280, 699));
     document.getElementById('dev-win-target-btn').addEventListener('click', () => openAtSize(1920, 1080));
 
     // ── Shared modal helpers (#391) ──────────────────────────────────────────
