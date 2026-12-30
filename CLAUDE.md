@@ -350,6 +350,24 @@ CSS classes: `sg-vtabs sg-vtabs-border` on the tab list,
 Reference: `style.css` — `.sg-vtabs-border` / `.sg-vt-border` block.
 Already applied: Help dialog `#help-tabs`.
 
+#### Horizontal tab style
+All horizontal dialog tabs use Style B — Underline.
+
+CSS classes: `ts-tabs ts-underline` on the tab bar, `ts-tab` on each button,
+`ts-tab-active` on the active button.
+
+- Container: `flex` row, `border-bottom: 1px solid rgba(255,255,255,0.1)`,
+  `margin-bottom: 12px`
+- Inactive tab: `color: rgba(255,255,255,0.75)`, transparent bottom border
+- Active tab: `color: #ffcc44; border-bottom-color: #ffcc44`
+- Hover: `color: rgba(255,255,255,0.95)`
+- Never use `.game-btn` on tab buttons.
+- Never use Style A (Pill) or Style C (Box) for horizontal layouts.
+
+Reference: `style.css` — `.ts-tabs.ts-underline` block.
+Already applied: Advanced Settings `#advanced-tabs`, Scoreboard `#log-tabs`,
+Settings `#settings-tabs`, Armoury `#shop-tabs`.
+
 ---
 
 ## UI Vocabulary

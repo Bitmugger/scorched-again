@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scorched Again</title>
-  <link rel="stylesheet" href="style.css?v=141">
+  <link rel="stylesheet" href="style.css?v=142">
   <!-- importmap: versioning all ES modules so cache is busted with the game version -->
   <script type="importmap">
   {
@@ -16,7 +16,7 @@
       "./game.js":        "./game.js?v=235",
       "./physics.js":     "./physics.js?v=82",
       "./renderer.js":    "./renderer.js?v=118",
-      "./shop.js":        "./shop.js?v=87",
+      "./shop.js":        "./shop.js?v=88",
       "./state.js":       "./state.js?v=95",
       "./terrain.js":     "./terrain.js?v=87",
       "./ui.js":          "./ui.js?v=106",
@@ -154,9 +154,9 @@
           <div class="dialog-title-line">Armoury — <span id="shop-player-name"></span></div>
         </div>
         <div id="shop-controls">
-          <div id="shop-tabs">
-            <button class="shop-tab active" data-tab="weapons">Weapons</button>
-            <button class="shop-tab" data-tab="equipment">Equipment</button>
+          <div id="shop-tabs" class="ts-tabs ts-underline">
+            <button class="ts-tab ts-tab-active" data-tab="weapons">Weapons</button>
+            <button class="ts-tab" data-tab="equipment">Equipment</button>
           </div>
           <div id="shop-mode-toggle">
             <button class="shop-mode-btn active" data-mode="buy">Buy</button>
