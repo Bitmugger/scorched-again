@@ -56,7 +56,7 @@ function createSandbox() {
 const NAMESPACE_SHIMS = {
   'weapons.js': 'var Weapons = { get, shopList, damageAt, getPrice, setPriceOverride, clearPriceOverrides };',
   'terrain.js': 'var Terrain = { generate, drawGround, carve, fill, groundAt, slopeAt, terrainSlopeAngle, profileNames, deposit };',
-  'physics.js': 'var Physics = { simulate, splitAtApex, windLabel, windKmh, FIELD_WIDTH_M, FIELD_HEIGHT_M };',
+  'physics.js': 'var Physics = { simulate, splitAtApex, windLabel, windKmh, FIELD_WIDTH_M, FIELD_HEIGHT_M, findAimSolution };',
   'ai.js':      'var AI = { choose, list, ARCHETYPES, isCovered, nearestObstacleX };',
   'shop.js':    'var Shop = { applyPayouts, buy, sell, consume, initialInventory, open };',
 };
@@ -221,6 +221,65 @@ test('wind affects trajectory', () => {
 
   assert.ok(landNoWind !== null && landWind !== null, 'both should land');
   assert.ok(landWind > landNoWind, `wind should push projectile right: ${landWind} > ${landNoWind}`);
+});
+
+// ── Physics.findAimSolution tests (#545) ────────────────────────────────────
+console.log('\nPhysics.findAimSolution() (#545):');
+
+// Flat ground helper — returns canvasHeight for all x within bounds
+function flatGround(canvasH) {
+  return (x) => canvasH;
+}
+
+test('findAimSolution: finds a valid solution on flat terrain', () => {
+  const canvasW = 1400;
+  const canvasH = 800;
+  // Shooter at left side, target at right side — same height above flat ground
+  const shooterX = 200, shooterY = 700;
+  const targetX  = 800, targetY  = 700;
+
+  const { bestAngle, bestPower, bestDist } = Physics.findAimSolution({
+    shooterX, shooterY,
+    targetX, targetY,
+    wind: 0, gravity: 9.8,
+    canvasWidth: canvasW, canvasHeight: canvasH,
+    groundAt: flatGround(canvasH),
+  });
+
+  // Should always return a result (never undefined)
+  assert.ok(typeof bestAngle === 'number', 'bestAngle should be a number');
+  assert.ok(typeof bestPower === 'number', 'bestPower should be a number');
+  assert.ok(typeof bestDist  === 'number', 'bestDist should be a number');
+  assert.ok(bestAngle >= 10 && bestAngle <= 170, `bestAngle ${bestAngle} should be in [10, 170]`);
+  assert.ok(bestPower >= 10 && bestPower <= 100, `bestPower ${bestPower} should be in [10, 100]`);
+  // On flat terrain with shooter and target at the same height, a valid solution should exist
+  assert.ok(bestDist < 300, `bestDist ${bestDist.toFixed(0)} should be < 300 px on flat terrain`);
+});
+
+test('findAimSolution: closest-found fallback applies when no exact solution exists', () => {
+  const canvasW = 400;
+  const canvasH = 600;
+  // Very short canvas — target is off-screen, no shot will reach it.
+  // The solver should still return bestAngle/bestPower (the defaults or best found).
+  const shooterX = 200, shooterY = 500;
+  const targetX  = 5000, targetY  = 500;  // well beyond canvas right edge
+
+  const { bestAngle, bestPower, bestDist } = Physics.findAimSolution({
+    shooterX, shooterY,
+    targetX, targetY,
+    wind: 0, gravity: 9.8,
+    canvasWidth: canvasW, canvasHeight: canvasH,
+    groundAt: flatGround(canvasH),
+  });
+
+  // Even with an unreachable target, the function must return defined values
+  assert.ok(typeof bestAngle === 'number', 'bestAngle should be a number even with no solution');
+  assert.ok(typeof bestPower === 'number', 'bestPower should be a number even with no solution');
+  // bestDist will be large but must be finite (not Infinity)
+  assert.ok(isFinite(bestDist), `bestDist should be finite, got ${bestDist}`);
+  // bestAngle and bestPower must be in valid ranges (defaults or improved)
+  assert.ok(bestAngle >= 10 && bestAngle <= 170, `bestAngle ${bestAngle} out of range`);
+  assert.ok(bestPower >= 10 && bestPower <= 100, `bestPower ${bestPower} out of range`);
 });
 
 // ── Terrain tests ───────────────────────────────────────────────────────────

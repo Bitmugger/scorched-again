@@ -158,3 +158,54 @@ export function splitAtApex({ apexX, apexY, numProjectiles, parentVx, parentVy,
     return trails;
   }
 
+  // ── Aim solver (#545) ──────────────────────────────────────────────────────
+  // Scan an angle × power grid and return the (angleDeg, power, dist) triplet
+  // whose trajectory lands closest to (targetX, targetY).
+  //
+  // Parameters — all in canvas-pixel units unless stated:
+  //   shooterX / shooterY  : firing position
+  //   targetX  / targetY   : aim target position
+  //   wind / gravity       : passed straight through to simulate()
+  //   canvasWidth / canvasHeight
+  //   groundAt(x)          : function returning terrain surface canvas-Y at x
+  //
+  // Returns { bestAngle, bestPower, bestDist } where bestDist is in pixels.
+  // bestAngle and bestPower are always set (defaults 90 / 50) so the caller
+  // can apply the closest-found solution even when no shot lands within the
+  // 25 px proximity threshold (#545).
+export function findAimSolution({ shooterX, shooterY, targetX, targetY,
+                                   wind, gravity, canvasWidth, canvasHeight,
+                                   groundAt }) {
+    const ANGLE_STEP = 5;
+    const POWER_STEP = 10;
+    let bestAngle = 90, bestPower = 50, bestDist = Infinity;
+
+    for (let angleDeg = 10; angleDeg <= 170; angleDeg += ANGLE_STEP) {
+      for (let power = 10; power <= 100; power += POWER_STEP) {
+        let landX = shooterX, landY = shooterY;
+
+        simulate({
+          x: shooterX, y: shooterY,
+          angleDeg, power,
+          wind, gravity, canvasWidth, canvasHeight,
+          onStep(px, py) {
+            landX = px; landY = py;
+            if (px < 0 || px > canvasWidth) return false;
+            if (py > canvasHeight + 50)     return false;
+            if (py >= groundAt(px))          return false;  // hit terrain
+            if (Math.hypot(px - targetX, py - targetY) < 25) return false;  // close enough
+          }
+        });
+
+        const dist = Math.hypot(landX - targetX, landY - targetY);
+        if (dist < bestDist) {
+          bestDist  = dist;
+          bestAngle = angleDeg;
+          bestPower = power;
+        }
+      }
+    }
+
+    return { bestAngle, bestPower, bestDist };
+  }
+
