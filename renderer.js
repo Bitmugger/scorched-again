@@ -935,11 +935,11 @@ function drawWindsock() {
   const px     = W / 2;
   const topY   = H * 0.12;
   const grassH = H * 0.30;
-  // #590: pole extends 8 px below the canvas bottom so it looks planted through the grass,
-  // not floating above it. botY was formerly H - grassH/2 (mid-grass), which left the base
-  // visually hovering. Drawing the pole AFTER the grass layer (below) ensures it renders
-  // on top of grass rather than behind it.
-  const botY   = H + 8;
+  // #590: pole extends into the grass so it looks planted. #595: depth capped at the
+  // vertical midpoint of the grass layer — not the full bottom — to avoid over-extension.
+  // Drawing the pole AFTER the grass layer (below) ensures it renders on top of grass.
+  const terrainY = H - grassH;           // surface where pole enters ground
+  const botY     = terrainY + grassH / 2; // #595: midpoint of grass, not full depth
 
   // Sock angle in canvas coords (y+ is down):
   //   t=0 (calm)  → π/2 (sock hangs straight down)
@@ -1033,10 +1033,21 @@ function drawWindsock() {
   wc.fillStyle = 'rgba(100,200,80,0.3)';
   wc.fillRect(0, H - grassH, W, 2);
 
+  // Pole-base ellipse — drawn after grass, before the pole (#595).
+  // Marks the ground entry point; centred horizontally on the pole, centred vertically
+  // at the terrain surface.
+  wc.beginPath();
+  wc.ellipse(px, terrainY, 4, 2.5, 0, 0, Math.PI * 2);
+  wc.fillStyle = '#cccccc';
+  wc.fill();
+  wc.strokeStyle = '#000000';
+  wc.lineWidth = 1;
+  wc.stroke();
+
   // Pole — drawn after grass so it renders on top (#590 Fix 2).
   // White outline pass first (visible on dark HUD and green grass),
   // then darker pole interior on top for clear contrast.
-  // botY = H + 8: pole extends 8 px below canvas bottom (#590 Fix 1 — planted look).
+  // botY = terrainY + grassH/2: pole extends to midpoint of grass layer (#595).
   wc.lineCap = 'round';
   wc.strokeStyle = 'rgba(255,255,255,0.85)';  // bright white ring — shows on any background
   wc.lineWidth = 5;
