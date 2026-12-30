@@ -1499,6 +1499,11 @@ function beginBombardment(done) {
       bomb.bx += bomb.dxS;
       bomb.by += bomb.dyS;
 
+      // Prepend current position to trail; cap at 7 entries (#584)
+      if (!bomb.trail) bomb.trail = [];
+      bomb.trail.unshift({ x: bomb.bx, y: bomb.by });
+      if (bomb.trail.length > 7) bomb.trail.pop();
+
       if (bomb.step < bomb.steps) {
         requestAnimationFrame(animBomb);
         return;
