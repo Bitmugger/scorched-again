@@ -990,6 +990,43 @@ function drawWindsock() {
   grad.addColorStop(0.55, '#ff8844');
   grad.addColorStop(1,    '#ffaa66');
 
+  // Grass strip — drawn first (back) (#590 Fix 2, #595 Fix 3: grass behind everything).
+  wc.fillStyle = '#3d7a35';
+  wc.fillRect(0, H - grassH, W, grassH);
+  // Slightly lighter highlight on top edge of grass
+  wc.fillStyle = 'rgba(100,200,80,0.3)';
+  wc.fillRect(0, H - grassH, W, 2);
+
+  // Pole-base ellipse — drawn after grass, before the pole (#595).
+  // Width 16 px, height 10 px; centred at the bottom pixel of the pole (botY). (#595 Fix 1, Fix 2)
+  const poleBase = { cx: px, cy: botY, rx: 8, ry: 5 };
+  wc.beginPath();
+  wc.ellipse(poleBase.cx, poleBase.cy, poleBase.rx, poleBase.ry, 0, 0, Math.PI * 2);
+  wc.fillStyle = '#cccccc';
+  wc.fill();
+  wc.strokeStyle = '#000000';
+  wc.lineWidth = 1;
+  wc.stroke();
+
+  // Pole — drawn after grass and poleBase ellipse (#590 Fix 2, #595 Fix 3).
+  // White outline pass first (visible on dark HUD and green grass),
+  // then darker pole interior on top for clear contrast.
+  // botY = terrainY + grassH/2: pole extends to midpoint of grass layer (#595).
+  wc.lineCap = 'round';
+  wc.strokeStyle = 'rgba(255,255,255,0.85)';  // bright white ring — shows on any background
+  wc.lineWidth = 5;
+  wc.beginPath();
+  wc.moveTo(px, botY);
+  wc.lineTo(px, topY);
+  wc.stroke();
+  wc.strokeStyle = '#6b5a3e';  // warm dark brown — contrasts against the white ring
+  wc.lineWidth = 2;
+  wc.beginPath();
+  wc.moveTo(px, botY);
+  wc.lineTo(px, topY);
+  wc.stroke();
+
+  // Windsock animation — drawn last (front) so it renders on top of the pole (#595 Fix 3).
   wc.beginPath();
   wc.moveTo(o1x, o1y);
   wc.quadraticCurveTo(
@@ -1024,43 +1061,6 @@ function drawWindsock() {
     wc.lineWidth = 2;
     wc.stroke();
   }
-
-  // Grass strip — drawn before pole (#590 Fix 2: pole must render on top of grass,
-  // not behind it; previously grass was drawn last which buried the pole base).
-  wc.fillStyle = '#3d7a35';
-  wc.fillRect(0, H - grassH, W, grassH);
-  // Slightly lighter highlight on top edge of grass
-  wc.fillStyle = 'rgba(100,200,80,0.3)';
-  wc.fillRect(0, H - grassH, W, 2);
-
-  // Pole-base ellipse — drawn after grass, before the pole (#595).
-  // Marks the ground entry point; centred horizontally on the pole, centred vertically
-  // at the terrain surface.
-  wc.beginPath();
-  wc.ellipse(px, terrainY, 4, 2.5, 0, 0, Math.PI * 2);
-  wc.fillStyle = '#cccccc';
-  wc.fill();
-  wc.strokeStyle = '#000000';
-  wc.lineWidth = 1;
-  wc.stroke();
-
-  // Pole — drawn after grass so it renders on top (#590 Fix 2).
-  // White outline pass first (visible on dark HUD and green grass),
-  // then darker pole interior on top for clear contrast.
-  // botY = terrainY + grassH/2: pole extends to midpoint of grass layer (#595).
-  wc.lineCap = 'round';
-  wc.strokeStyle = 'rgba(255,255,255,0.85)';  // bright white ring — shows on any background
-  wc.lineWidth = 5;
-  wc.beginPath();
-  wc.moveTo(px, botY);
-  wc.lineTo(px, topY);
-  wc.stroke();
-  wc.strokeStyle = '#6b5a3e';  // warm dark brown — contrasts against the white ring
-  wc.lineWidth = 2;
-  wc.beginPath();
-  wc.moveTo(px, botY);
-  wc.lineTo(px, topY);
-  wc.stroke();
 
   // Mounting ring
   wc.beginPath();
