@@ -915,6 +915,12 @@ button:active { opacity: 0.7; }
   padding: 14px 36px 20px;
   border-top: 1px solid var(--ui-border);
 }
+/* Lobby motto — Normal Font, italic (#614) */
+#lobby-header .dialog-title-line {
+  font-size: 1.0em;
+  font-style: italic;
+  font-weight: normal;
+}
 
 h1 { color: var(--accent); font-size: 2.2em; margin-bottom: 4px; }
 h2 { color: var(--accent); font-size: 1.3em; margin-bottom: 12px; }
