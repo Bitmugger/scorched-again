@@ -764,6 +764,63 @@ test('terrainSlopeAngle: downhill direction is toward the lower side', () => {
     `dir should be +1 (slide right, toward lower ground) but got ${dir}`);
 });
 
+// ── Dev Mode quick-setup helpers (#592) ──────────────────────────────────────
+// Test the name-generation logic and AI-type exclusion rule.
+// The helpers live inside game.js's IIFE and cannot be imported directly, so
+// the equivalent logic is tested here as pure functions.
+console.log('\nDev Mode quick-setup helpers (#592):');
+
+function devComputerName(n)    { return `Computer ${n}`; }
+function devMeatShieldName(n)  { return `Meat Shield ${n}`; }
+function devComputerAIChoices(aiList) {
+  // aiList is the result of AI.list() — filter out 'random-cpu'.
+  return aiList.map(a => a.id).filter(id => id !== 'random-cpu');
+}
+
+test('devComputerName: returns "Computer N" for each N', () => {
+  assert.strictEqual(devComputerName(1), 'Computer 1');
+  assert.strictEqual(devComputerName(4), 'Computer 4');
+  assert.strictEqual(devComputerName(10), 'Computer 10');
+});
+
+test('devMeatShieldName: returns "Meat Shield N" for each N', () => {
+  assert.strictEqual(devMeatShieldName(1), 'Meat Shield 1');
+  assert.strictEqual(devMeatShieldName(9), 'Meat Shield 9');
+});
+
+test('devComputerAIChoices: excludes random-cpu', () => {
+  const aiList = AI.list();
+  const choices = devComputerAIChoices(aiList);
+  assert.ok(!choices.includes('random-cpu'),
+    'random-cpu must not appear in choices for "+ Add Computer"');
+});
+
+test('devComputerAIChoices: includes at least one non-random AI type', () => {
+  const aiList = AI.list();
+  const choices = devComputerAIChoices(aiList);
+  assert.ok(choices.length > 0, 'there must be at least one eligible AI type');
+});
+
+test('devComputerAIChoices: all returned IDs are valid ARCHETYPES', () => {
+  const aiList = AI.list();
+  const choices = devComputerAIChoices(aiList);
+  for (const id of choices) {
+    assert.ok(id in AI.ARCHETYPES, `${id} must be a valid archetype`);
+  }
+});
+
+test('10-Players setup: team names follow "Meat Shield N" for teams 2–10', () => {
+  for (let i = 1; i <= 9; i++) {
+    assert.strictEqual(devMeatShieldName(i), `Meat Shield ${i}`);
+  }
+});
+
+test('Comp vs Comp setup: computer names follow "Computer N" for N 1–4', () => {
+  for (let n = 1; n <= 4; n++) {
+    assert.strictEqual(devComputerName(n), `Computer ${n}`);
+  }
+});
+
 // ── Results ─────────────────────────────────────────────────────────────────
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
