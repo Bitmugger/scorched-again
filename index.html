@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scorched Again</title>
-  <link rel="stylesheet" href="style.css?v=145">
+  <link rel="stylesheet" href="style.css?v=146">
   <!-- importmap: versioning all ES modules so cache is busted with the game version -->
   <script type="importmap">
   {
@@ -427,8 +427,13 @@
   <!-- Menu overlay -->
   <div id="menu-overlay">
     <div id="menu-panel">
-      <h1>Scorched Again</h1>
-      <p class="subtitle">The mother of all web games.</p>
+      <!-- Fixed header (#609) -->
+      <div id="lobby-header" class="dialog-chrome">
+        <div class="dialog-battle-name">Scorched Again</div>
+        <div class="dialog-title-line">The mother of all web games.</div>
+      </div>
+      <!-- Scrollable content area (#609) -->
+      <div id="lobby-content">
       <div id="main-opts">
         <div id="player-setup">
           <h3>Teams</h3>
@@ -490,6 +495,10 @@
           </label>
         </div>
         <div id="settings-summary"></div>
+      </div>
+      </div><!-- #lobby-content -->
+      <!-- Fixed footer (#609) -->
+      <div id="lobby-footer">
         <div id="menu-actions">
           <button id="help-btn" class="game-btn">Help</button>
           <button id="load-game-btn" class="game-btn">Load</button>
