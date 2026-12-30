@@ -14,7 +14,7 @@ function loadModule(filename) {
   // Strip ES module syntax for vm compatibility
   code = code.replace(/^export\s+default\s+/gm, '');
   code = code.replace(/^export\s+/gm, '');
-  code = code.replace(/^import\s+.*?from\s+['"][^'"]*['"]\s*;?\s*$/gm, '');
+  code = code.replace(/^import\s+.*?from\s+['"][^'"]*['"]\s*;?.*$/gm, '');
   return code;
 }
 
@@ -46,6 +46,8 @@ function createSandbox() {
     localStorage: { getItem: () => null, setItem: () => {} },
     alert: () => {},
     confirm: () => true,
+    // Stub for G (imported by terrain.js from state.js; import is stripped, so G must be a context global)
+    G: { devMode: false, dev_taperWidth: null, dev_padHalfWidth: null },
   };
   return sandbox;
 }

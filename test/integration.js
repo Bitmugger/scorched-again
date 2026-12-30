@@ -50,6 +50,7 @@ function createMockBrowser(elementValues) {
       style: {},
       dataset: {},
       children: [],
+      options: [],   // for <select> elements: array of <option> children
       parentNode: null,
       disabled: false,
       selected: false,
@@ -78,10 +79,25 @@ function createMockBrowser(elementValues) {
         listeners[el.id][event].push(handler);
       },
       removeEventListener() {},
-      appendChild(child) { el.children.push(child); child.parentNode = el; return child; },
+      appendChild(child) {
+        el.children.push(child);
+        if (child && child.tagName === 'OPTION') el.options.push(child);
+        child.parentNode = el;
+        return child;
+      },
+      insertBefore(child, ref) {
+        const idx = ref ? el.children.indexOf(ref) : -1;
+        if (idx >= 0) el.children.splice(idx, 0, child);
+        else el.children.push(child);
+        if (child && child.tagName === 'OPTION') el.options.push(child);
+        child.parentNode = el;
+        return child;
+      },
       removeChild(child) {
         const idx = el.children.indexOf(child);
         if (idx >= 0) el.children.splice(idx, 1);
+        const oi = el.options.indexOf(child);
+        if (oi >= 0) el.options.splice(oi, 1);
         return child;
       },
       querySelector(sel) {
@@ -100,6 +116,9 @@ function createMockBrowser(elementValues) {
         }
         return [];
       },
+      setAttribute(name, value) { el.dataset[name] = value; },
+      getAttribute(name) { return el.dataset[name] ?? null; },
+      removeAttribute(name) { delete el.dataset[name]; },
       focus() {},
       blur() {},
       click() {
@@ -151,6 +170,8 @@ function createMockBrowser(elementValues) {
       createLinearGradient: () => ({ addColorStop: noop }),
       createRadialGradient: () => ({ addColorStop: noop }),
       ellipse: noop,
+      quadraticCurveTo: noop,
+      bezierCurveTo: noop,
       clip: noop,
       drawImage: noop,
       getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
@@ -306,10 +327,11 @@ function stripModuleSyntax(code) {
   // Strip export { ... } blocks (possibly multi-line)
   code = code.replace(/^export\s*\{[^}]*\}\s*;?\s*$/gms, '');
   code = code.replace(/^export\s+/gm, '');
-  // Strip single-line imports
-  code = code.replace(/^import\s+.*?from\s+['"][^'"]*['"]\s*;?\s*$/gm, '');
+  // Strip single-line imports (allow trailing comments after the semicolon)
+  code = code.replace(/^import\s+.*?from\s+['"][^'"]*['"]\s*;?.*$/gm, '');
   // Strip multi-line imports: import { ... } from '...';
-  code = code.replace(/^import\s*\{[^}]*\}\s*from\s+['"][^'"]*['"]\s*;?\s*$/gms, '');
+  // Note: no 's' flag — keep '.' matching line-only so '.*$' doesn't swallow the entire file.
+  code = code.replace(/^import\s*\{[^}]*\}\s*from\s+['"][^'"]*['"]\s*;?.*$/gm, '');
   return code;
 }
 
@@ -320,7 +342,7 @@ const NAMESPACE_SHIMS = {
   'terrain.js':  'var Terrain = { generate, drawGround, carve, fill, groundAt, profileNames, deposit };',
   'physics.js':  'var Physics = { simulate, splitAtApex, windLabel, windKmh, FIELD_WIDTH_M, FIELD_HEIGHT_M };',
   'ai.js':       'var AI = { choose, list, ARCHETYPES, isCovered, nearestObstacleX };',
-  'shop.js':     'var Shop = { applyPayouts, buy, sell, consume, initialInventory, open };',
+  'shop.js':     'var Shop = { applyPayouts, buy, sell, consume, initialInventory, open, setWeaponAvailability };',
   'renderer.js':    'var Renderer = { generateBackground, drawSky, updateClouds, drawBalloon, drawPlane, drawAlienShip, drawBalloons, drawMessages, drawParticles, drawWindsock, getLabelOpacity, drawShieldBubble, drawFuelIndicator, drawCharredTerrain, drawBurningFlames, drawSweeps, drawMines, drawMud, drawNapalmLayer, spawnMushroomCloud, drawMushrooms, redraw, drawActiveTankMarker, drawTankBody, drawParachute, drawTanks };',
   'animations.js':  '',  // animation functions are already globals in vm context
   'entities.js':    '',  // entity update functions are already globals in vm context
@@ -375,6 +397,9 @@ function loadGame(mockBrowser, rngSeed) {
     Map: Map,
     Set: Set,
     Promise: Promise,
+    // Stub for browser globals used at module load time
+    URLSearchParams: URLSearchParams,
+    location: { search: '', href: 'http://localhost/', pathname: '/' },
   };
 
   // Copy Math methods explicitly
