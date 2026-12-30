@@ -1160,7 +1160,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 #opt-wind-preset-dropdown   { width: 90px; }
 #opt-terrain-dropdown       { width: 110px; }
 #opt-background-dropdown    { width: 90px; }
-#opt-starting-cash-dropdown { width: 160px; }  /* longest: "Megabucks ($50,000)" */
+#opt-starting-cash-dropdown { width: 320px; }  /* longest: "Megabucks ($50,000)" — doubled for readability (#578) */
 #opt-weapon-pack-dropdown   { width: 190px; }  /* longest: "Loaded for Bear" */
 
 /* ── Custom dropdown widget — shared styles (#402, generalised #574) ──────── */
