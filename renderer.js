@@ -6409,6 +6409,19 @@ function drawBombs() {
   if (!G.bombsInFlight.length) return;
   G.ctx.save();
   G.bombsInFlight.forEach(b => {
+    // Draw fading trail behind the projectile (#584)
+    if (b.trail && b.trail.length > 1) {
+      b.trail.forEach((pt, i) => {
+        const alpha = (1 - i / b.trail.length) * 0.7;
+        G.ctx.globalAlpha = alpha;
+        G.ctx.fillStyle = '#ff6600';
+        G.ctx.beginPath();
+        G.ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
+        G.ctx.fill();
+      });
+      G.ctx.globalAlpha = 1;
+    }
+    // Draw the projectile itself
     G.ctx.beginPath();
     G.ctx.arc(b.bx, b.by, 5, 0, Math.PI * 2);
     G.ctx.fillStyle = '#ff4400';
