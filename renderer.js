@@ -1792,35 +1792,36 @@ function drawActiveTankMarker() {
 // colourKey: 'R' = team colour, 'K' = black (treads).
 // Barrel pivot: pivotCol/pivotRow (the green pixel in the source PNG).
 const TANK_SPRITES = {
-  tank1: {
-    w: 32, h: 18,
-    pivotCol: 13, pivotRow: 5,
-    rects: [
-      // ── Red turret + hull ───────────────────────────────────────────────
-      [10,  0,  6,  2, 'R'],   // commander hatch cap (rows 0–1)
-      [10,  2,  8,  1, 'R'],   // step out (row 2)
-      [ 7,  3, 11,  1, 'R'],   // step out (row 3)
-      [ 5,  4, 14,  4, 'R'],   // turret body (rows 4–7)
-      [ 8,  8, 11,  1, 'R'],   // turret base step (row 8)
-      [ 4,  9, 24,  1, 'R'],   // hull (row 9)
-      [ 2, 10, 28,  1, 'R'],   // hull (row 10)
-      [ 1, 11, 30,  1, 'R'],   // hull (row 11)
-      [ 0, 12, 32,  1, 'R'],   // hull full width (row 12)
-      [ 0, 13,  2,  1, 'R'],   // left hull overhang (row 13)
-      [30, 13,  2,  1, 'R'],   // right hull overhang (row 13)
-      // ── Black track ─────────────────────────────────────────────────────
-      [ 2, 13, 28,  1, 'K'],   // track row 13
-      [ 1, 14, 30,  1, 'K'],   // track row 14
-      [ 1, 15,  5,  1, 'K'],   // row 15 — left of wheel gaps
-      [ 9, 15,  3,  1, 'K'],   // row 15 — between gaps
-      [15, 15,  3,  1, 'K'],   // row 15 — between gaps
-      [20, 15,  4,  1, 'K'],   // row 15 — between gaps
-      [26, 15,  5,  1, 'K'],   // row 15 — right of wheel gaps
-      [ 2, 16, 28,  1, 'K'],   // track row 16
-      [ 4, 17, 24,  1, 'K'],   // track row 17
-      // Road wheel gaps (white holes in row 15) are simply undrawn — background shows through.
-    ],
-  },
+  // tank1: commented out (#630) — restore by removing these comment markers
+  // tank1: {
+  //   w: 32, h: 18,
+  //   pivotCol: 13, pivotRow: 5,
+  //   rects: [
+  //     // ── Red turret + hull ───────────────────────────────────────────────
+  //     [10,  0,  6,  2, 'R'],   // commander hatch cap (rows 0–1)
+  //     [10,  2,  8,  1, 'R'],   // step out (row 2)
+  //     [ 7,  3, 11,  1, 'R'],   // step out (row 3)
+  //     [ 5,  4, 14,  4, 'R'],   // turret body (rows 4–7)
+  //     [ 8,  8, 11,  1, 'R'],   // turret base step (row 8)
+  //     [ 4,  9, 24,  1, 'R'],   // hull (row 9)
+  //     [ 2, 10, 28,  1, 'R'],   // hull (row 10)
+  //     [ 1, 11, 30,  1, 'R'],   // hull (row 11)
+  //     [ 0, 12, 32,  1, 'R'],   // hull full width (row 12)
+  //     [ 0, 13,  2,  1, 'R'],   // left hull overhang (row 13)
+  //     [30, 13,  2,  1, 'R'],   // right hull overhang (row 13)
+  //     // ── Black track ─────────────────────────────────────────────────────
+  //     [ 2, 13, 28,  1, 'K'],   // track row 13
+  //     [ 1, 14, 30,  1, 'K'],   // track row 14
+  //     [ 1, 15,  5,  1, 'K'],   // row 15 — left of wheel gaps
+  //     [ 9, 15,  3,  1, 'K'],   // row 15 — between gaps
+  //     [15, 15,  3,  1, 'K'],   // row 15 — between gaps
+  //     [20, 15,  4,  1, 'K'],   // row 15 — between gaps
+  //     [26, 15,  5,  1, 'K'],   // row 15 — right of wheel gaps
+  //     [ 2, 16, 28,  1, 'K'],   // track row 16
+  //     [ 4, 17, 24,  1, 'K'],   // track row 17
+  //     // Road wheel gaps (white holes in row 15) are simply undrawn — background shows through.
+  //   ],
+  // },
   'm3-stuart': {
     w:48, h:27,
     pivotCol:21, pivotRow:9,
@@ -3727,71 +3728,73 @@ const TANK_SPRITES = {
       [4,26,5,1,'K'], [15,26,5,1,'K'], [28,26,5,1,'K'], [39,26,5,1,'K'],  // row 26
     ],
   },
-  'brdm-2': {
-    w:48, h:27,
-    pivotCol:25, pivotRow:8,
-    name:"BRDM-2",
-    description:"Soviet four-wheeled amphibious reconnaissance vehicle.",
-    category:"wheeled_armoured_vehicle",
-    era:"Cold War / modern",
-    rects: [
-      [21,5,8,1,'R'],  // row 5
-      [20,6,10,1,'R'],  // row 6
-      [19,7,12,1,'R'],  // row 7
-      [18,8,7,1,'R'], [26,8,6,1,'R'],  // row 8
-      [18,9,14,1,'R'],  // row 9
-      [19,10,13,1,'R'],  // row 10
-      [15,11,19,1,'R'],  // row 11
-      [5,12,31,1,'R'],  // row 12
-      [4,13,34,1,'R'],  // row 13
-      [3,14,38,1,'R'], [41,14,2,1,'K'],  // row 14
-      [2,15,41,1,'R'], [43,15,1,1,'K'],  // row 15
-      [1,16,43,1,'R'], [44,16,1,1,'K'],  // row 16
-      [0,17,45,1,'R'], [45,17,1,1,'K'],  // row 17
-      [1,18,1,1,'K'], [2,18,45,1,'R'],  // row 18
-      [1,19,3,1,'K'], [4,19,44,1,'R'],  // row 19
-      [1,20,13,1,'K'], [34,20,13,1,'K'],  // row 20
-      [1,21,13,1,'K'], [34,21,13,1,'K'],  // row 21
-      [1,22,13,1,'K'], [34,22,13,1,'K'],  // row 22
-      [2,23,11,1,'K'], [35,23,11,1,'K'],  // row 23
-      [3,24,9,1,'K'], [36,24,9,1,'K'],  // row 24
-      [4,25,7,1,'K'], [37,25,7,1,'K'],  // row 25
-      [5,26,5,1,'K'], [38,26,5,1,'K'],  // row 26
-    ],
-  },
-  'panhard-aml-90': {
-    w:48, h:27,
-    pivotCol:24, pivotRow:9,
-    name:"Panhard AML-90",
-    description:"French compact four-wheeled reconnaissance and fire-support car.",
-    category:"wheeled_armoured_vehicle",
-    era:"Cold War / modern",
-    rects: [
-      [24,4,1,1,'R'],  // row 4
-      [13,5,15,1,'R'],  // row 5
-      [12,6,18,1,'R'],  // row 6
-      [11,7,22,1,'R'],  // row 7
-      [10,8,24,1,'R'],  // row 8
-      [9,9,15,1,'R'], [25,9,10,1,'R'],  // row 9
-      [9,10,26,1,'R'],  // row 10
-      [10,11,26,1,'R'],  // row 11
-      [10,12,27,1,'R'],  // row 12
-      [9,13,26,1,'R'],  // row 13
-      [5,14,33,1,'R'], [38,14,5,1,'K'],  // row 14
-      [4,15,37,1,'R'], [41,15,3,1,'K'],  // row 15
-      [3,16,41,1,'R'], [44,16,1,1,'K'],  // row 16
-      [1,17,44,1,'R'], [45,17,1,1,'K'],  // row 17
-      [0,18,47,1,'R'],  // row 18
-      [1,19,3,1,'K'], [4,19,44,1,'R'],  // row 19
-      [1,20,13,1,'K'], [34,20,13,1,'K'],  // row 20
-      [1,21,13,1,'K'], [34,21,13,1,'K'],  // row 21
-      [1,22,13,1,'K'], [34,22,13,1,'K'],  // row 22
-      [2,23,11,1,'K'], [35,23,11,1,'K'],  // row 23
-      [3,24,9,1,'K'], [36,24,9,1,'K'],  // row 24
-      [4,25,7,1,'K'], [37,25,7,1,'K'],  // row 25
-      [5,26,5,1,'K'], [38,26,5,1,'K'],  // row 26
-    ],
-  },
+  // 'brdm-2': commented out (#630) — restore by removing these comment markers
+  // 'brdm-2': {
+  //   w:48, h:27,
+  //   pivotCol:25, pivotRow:8,
+  //   name:"BRDM-2",
+  //   description:"Soviet four-wheeled amphibious reconnaissance vehicle.",
+  //   category:"wheeled_armoured_vehicle",
+  //   era:"Cold War / modern",
+  //   rects: [
+  //     [21,5,8,1,'R'],  // row 5
+  //     [20,6,10,1,'R'],  // row 6
+  //     [19,7,12,1,'R'],  // row 7
+  //     [18,8,7,1,'R'], [26,8,6,1,'R'],  // row 8
+  //     [18,9,14,1,'R'],  // row 9
+  //     [19,10,13,1,'R'],  // row 10
+  //     [15,11,19,1,'R'],  // row 11
+  //     [5,12,31,1,'R'],  // row 12
+  //     [4,13,34,1,'R'],  // row 13
+  //     [3,14,38,1,'R'], [41,14,2,1,'K'],  // row 14
+  //     [2,15,41,1,'R'], [43,15,1,1,'K'],  // row 15
+  //     [1,16,43,1,'R'], [44,16,1,1,'K'],  // row 16
+  //     [0,17,45,1,'R'], [45,17,1,1,'K'],  // row 17
+  //     [1,18,1,1,'K'], [2,18,45,1,'R'],  // row 18
+  //     [1,19,3,1,'K'], [4,19,44,1,'R'],  // row 19
+  //     [1,20,13,1,'K'], [34,20,13,1,'K'],  // row 20
+  //     [1,21,13,1,'K'], [34,21,13,1,'K'],  // row 21
+  //     [1,22,13,1,'K'], [34,22,13,1,'K'],  // row 22
+  //     [2,23,11,1,'K'], [35,23,11,1,'K'],  // row 23
+  //     [3,24,9,1,'K'], [36,24,9,1,'K'],  // row 24
+  //     [4,25,7,1,'K'], [37,25,7,1,'K'],  // row 25
+  //     [5,26,5,1,'K'], [38,26,5,1,'K'],  // row 26
+  //   ],
+  // },
+  // 'panhard-aml-90': commented out (#630) — restore by removing these comment markers
+  // 'panhard-aml-90': {
+  //   w:48, h:27,
+  //   pivotCol:24, pivotRow:9,
+  //   name:"Panhard AML-90",
+  //   description:"French compact four-wheeled reconnaissance and fire-support car.",
+  //   category:"wheeled_armoured_vehicle",
+  //   era:"Cold War / modern",
+  //   rects: [
+  //     [24,4,1,1,'R'],  // row 4
+  //     [13,5,15,1,'R'],  // row 5
+  //     [12,6,18,1,'R'],  // row 6
+  //     [11,7,22,1,'R'],  // row 7
+  //     [10,8,24,1,'R'],  // row 8
+  //     [9,9,15,1,'R'], [25,9,10,1,'R'],  // row 9
+  //     [9,10,26,1,'R'],  // row 10
+  //     [10,11,26,1,'R'],  // row 11
+  //     [10,12,27,1,'R'],  // row 12
+  //     [9,13,26,1,'R'],  // row 13
+  //     [5,14,33,1,'R'], [38,14,5,1,'K'],  // row 14
+  //     [4,15,37,1,'R'], [41,15,3,1,'K'],  // row 15
+  //     [3,16,41,1,'R'], [44,16,1,1,'K'],  // row 16
+  //     [1,17,44,1,'R'], [45,17,1,1,'K'],  // row 17
+  //     [0,18,47,1,'R'],  // row 18
+  //     [1,19,3,1,'K'], [4,19,44,1,'R'],  // row 19
+  //     [1,20,13,1,'K'], [34,20,13,1,'K'],  // row 20
+  //     [1,21,13,1,'K'], [34,21,13,1,'K'],  // row 21
+  //     [1,22,13,1,'K'], [34,22,13,1,'K'],  // row 22
+  //     [2,23,11,1,'K'], [35,23,11,1,'K'],  // row 23
+  //     [3,24,9,1,'K'], [36,24,9,1,'K'],  // row 24
+  //     [4,25,7,1,'K'], [37,25,7,1,'K'],  // row 25
+  //     [5,26,5,1,'K'], [38,26,5,1,'K'],  // row 26
+  //   ],
+  // },
   'lav-25': {
     w:48, h:27,
     pivotCol:27, pivotRow:9,
@@ -6208,14 +6211,14 @@ function _drawTankSprite(ctx, sprite, x, y, colour, angle, s) {
 }
 
 // Game-facing wrapper — uses G.ctx and auto-scales to canvas width.
-// player is optional; falls back to tank1 if no tankSpriteId assigned.
+// player is optional; falls back to m3-stuart if no tankSpriteId assigned (#630).
 function drawTankBody(x, y, colour, angle, player) {
-  const spriteId = player?.tankSpriteId ?? 'tank1';
-  const sprite   = TANK_SPRITES[spriteId] ?? TANK_SPRITES.tank1;
-  // Normalize all sprites to tank1's reference width (32px at canvas=1000) so that
+  const spriteId = player?.tankSpriteId ?? 'm3-stuart';
+  const sprite   = TANK_SPRITES[spriteId] ?? TANK_SPRITES['m3-stuart'];
+  // Normalize all sprites to the reference width of 32px at canvas=1000 so that
   // sprites with larger native w values don't render proportionally wider on screen.
   // Removing the old Math.max(1.0, …) floor lets size scale down correctly on small canvases.
-  const TANK_REF_W = TANK_SPRITES.tank1.w;  // 32
+  const TANK_REF_W = 32;  // reference width (was tank1.w — tank1 commented out in #630)
   const s = Math.min(1.25, G.canvas.width / 1000) * (TANK_REF_W / sprite.w);
   _drawTankSprite(G.ctx, sprite, x, y, colour, angle, s);
 }
@@ -6223,7 +6226,7 @@ function drawTankBody(x, y, colour, angle, player) {
 // DEV review panel helper — draws one sprite to an arbitrary canvas element.
 // Sets canvas dimensions automatically to fit the sprite + barrel at given scale.
 function renderTankSpriteToCanvas(canvasEl, spriteId, colour, angle, s) {
-  const sprite  = TANK_SPRITES[spriteId] ?? TANK_SPRITES.tank1;
+  const sprite  = TANK_SPRITES[spriteId] ?? TANK_SPRITES['m3-stuart'];
   const barrelH = 24 * s;
   const pad     = 4;
   canvasEl.width  = Math.ceil(sprite.w * s) + pad * 2;
@@ -6578,7 +6581,7 @@ function drawDestroyedHulls() {
   const s = Math.min(1.25, Math.max(1.0, G.canvas.width / 1000));
   const HEIGHT_CRUSH = 0.6;
   for (const dth of G.destroyedHulls) {
-    const sprite = TANK_SPRITES[dth.spriteId] ?? TANK_SPRITES.tank1;
+    const sprite = TANK_SPRITES[dth.spriteId] ?? TANK_SPRITES['m3-stuart'];
     const { w, h, rects } = sprite;
     const x = Math.round(dth.x);
     const y = Math.round(dth.y);

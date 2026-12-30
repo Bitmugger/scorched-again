@@ -116,7 +116,7 @@ import {
       if (tank.activeShieldId && tank.shieldStrength > 0) {
         const shieldWeapon = Weapons.get(tank.activeShieldId);
         if (shieldWeapon) {
-          const sp = TANK_SPRITES[p.tankSpriteId] ?? TANK_SPRITES.tank1;
+          const sp = TANK_SPRITES[p.tankSpriteId] ?? TANK_SPRITES['m3-stuart'];
           const isDirectHit = dist < Math.max(sp.w, sp.h) / 4;  // threshold scales with sprite size (#291)
 
           if (shieldWeapon.oneHitWonder) {
@@ -5073,7 +5073,7 @@ import {
     // Apply OKLab contrast adjustment so tank is always legible against the sky
     // In dev mode, showNatural bypasses the adjustment to show the raw colour
     const displayColour = showNatural ? hexColour : computeTankRenderColour(hexColour, bgId);
-    const sprite = TANK_SPRITES.tank1;
+    const sprite = TANK_SPRITES['m3-stuart'];  // tank1 commented out (#630)
     const s = Math.min(2.5, W / 100);
     const tx = Math.round(W / 2);
     const ty = groundY;
@@ -8324,9 +8324,9 @@ import {
   // Returns the rendered bounding box for a tank: { left, right, top, bottom }.
   // Coordinates match tank.x (horizontal centre) and tank.y (ground level).
   function tankBBox(tank, player) {
-    const TANK_REF_W = 32; // matches TANK_SPRITES.tank1.w in renderer.js
-    const spriteId   = player?.tankSpriteId ?? 'tank1';
-    const sprite     = TANK_SPRITES[spriteId] ?? TANK_SPRITES.tank1;
+    const TANK_REF_W = 32; // reference width — tank1 commented out (#630)
+    const spriteId   = player?.tankSpriteId ?? 'm3-stuart';
+    const sprite     = TANK_SPRITES[spriteId] ?? TANK_SPRITES['m3-stuart'];
     const scale      = Math.min(1.25, G.canvas.width / 1000) * (TANK_REF_W / sprite.w);
     const rw = sprite.w * scale;
     const rh = sprite.h * scale;
