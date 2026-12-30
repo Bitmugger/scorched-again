@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261231.0800.118"   # bump on every change to this file
+BUILD = "261230.1200.119"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261231.0800.118"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261230.1200.119", "2026-12-30 12:00", "New-version notice: hard right-justified, green, independent of Fetching/countdown (#652)"),
     ("261231.0800.118", "2026-12-31 08:00", "Countdown progress bar in footer while waiting between fetches (#651)"),
     ("261230.2300.117", "2026-12-30 23:00", "Exclude Disc: tickets from Open & Ready view, same as Idea: tickets (#650)"),
     ("261230.1500.116", "2026-12-30 15:00", "Fetching to footer; C copy in hint bar; Id column header left-justified; ticket numbers left-justified (#647)"),
@@ -719,18 +720,27 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     # Permanent footer: reserve both rows even when there is no notice.
     # #647: "Fetching…" moved here so row-1 always shows the help hints.
     safe_addstr(height - FOOTER_ROWS, 0, "─" * width, C_LABEL)
+
+    # Left side: Fetching…, clipboard message, or countdown bar
     if loading:
-        footer_text = "  Fetching…"
+        left_text = "  Fetching…"
     elif snap.get("message", ""):
-        footer_text = snap.get("message", "")
+        left_text = snap.get("message", "")
     else:
         # Countdown bar: filled blocks drain left-to-right as time elapses (#651)
         BAR_W   = 20
         elapsed = time.time() - last_refresh_t if last_refresh_t else 0
         filled  = max(0, min(BAR_W, round((REFRESH_INTERVAL - elapsed) / REFRESH_INTERVAL * BAR_W)))
         bar     = "▪" * filled + "▫" * (BAR_W - filled)
-        footer_text = f"  Fetching in: {bar}"
-    safe_addstr(height - 1, 0, footer_text.ljust(width), C_NOTICE)
+        left_text = f"  Fetching in: {bar}"
+    safe_addstr(height - 1, 0, left_text.ljust(width), C_NOTICE)
+
+    # Right side: new-version notice — hard right, green, independent of left (#651)
+    new_version = snap.get("new_version", "")
+    if new_version:
+        notice = f" \u2705 New version available - build {new_version} "
+        notice_col = max(0, width - len(notice))
+        safe_addstr(height - 1, notice_col, notice, C_DONE | curses.A_BOLD)
 
     stdscr.refresh()
 
@@ -767,6 +777,7 @@ def main(stdscr):
         "filter_text":     "",
         "filter_mode":     False,
         "message":         "",
+        "new_version":     "",     # build string of a newer version on disk (empty = none)
         # Deep search state
         "deep_mode":       False,   # True while user is typing the query
         "deep_text":       "",      # query being typed / last executed query
@@ -807,12 +818,8 @@ def main(stdscr):
                     # the running one — prevents false positive when file is
                     # touched without a BUILD bump.
                     if new_build and new_build != BUILD:
-                        build_note = f" (build {new_build})"
                         with lock:
-                            if not state["message"].startswith("  \u27f3"):
-                                state["message"] = (
-                                    f"  \u27f3  New version available{build_note} \u2014 press H to see what changed"
-                                )
+                            state["new_version"] = new_build
             except OSError:
                 pass  # An editor may briefly remove the file while replacing it.
             try:

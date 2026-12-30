@@ -3705,8 +3705,8 @@ import {
       const _ap = G.players[G.activeIdx];
       const _at = _ap?.tankRoster[_ap?.activeTankIdx];
       const _aimLabel = _at?.name
-        ? `Have ${_at.name} Target this tank`
-        : 'Have Tank Target this tank';
+        ? `Have [${_at.name}] target this tank`
+        : 'Have [Tank] target this tank';
       document.getElementById('dev-ctx-aim-here').textContent = _aimLabel;
 
       // Position menu at cursor — keep it inside the viewport
