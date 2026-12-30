@@ -5214,6 +5214,152 @@ import {
         buildMenu();
       }
     };
+
+    // ── Dev Mode quick-setup buttons (#592) ───────────────────────────────────
+    // Visible only when Dev Mode is active. Injected after "+ Add Team" each
+    // time buildMenu() runs so they are always present and in the correct order.
+    if (G.devMode) {
+      // Remove any previously injected dev buttons before re-injecting
+      const existing = document.getElementById('dev-team-btns');
+      if (existing) existing.remove();
+
+      const devBtnRow = document.createElement('div');
+      devBtnRow.id = 'dev-team-btns';
+      devBtnRow.className = 'dev-team-btns';
+
+      // ── "+ Add Computer" ─────────────────────────────────────────────────
+      // Appends one computer team (does NOT replace existing teams).
+      // Picks a random AI type from all types that are not "Random Computer".
+      const addComputerBtn = document.createElement('button');
+      addComputerBtn.textContent = '+ Add Computer';
+      addComputerBtn.title = 'Add one computer-controlled team (Dev Mode)';
+      addComputerBtn.onclick = () => {
+        if (playerDefs.length >= 10) return;
+        const aiChoices = devComputerAIChoices();
+        const type = aiChoices[Math.floor(Math.random() * aiChoices.length)];
+        const usedHexes = playerDefs.map(p => p.colour).filter(Boolean);
+        const colour = _firstUnusedColour(usedHexes);
+        const name = devComputerName(playerDefs.length + 1);
+        playerDefs.push({ name, type, colour });
+        buildMenu();
+      };
+      devBtnRow.appendChild(addComputerBtn);
+
+      // ── "Basic Teams" ─────────────────────────────────────────────────────
+      // Replaces team list with 2 human teams, 3 tanks each.
+      const basicBtn = document.createElement('button');
+      basicBtn.textContent = 'Basic Teams';
+      basicBtn.title = '2 Human teams, 3 tanks each (Dev Mode)';
+      basicBtn.onclick = () => {
+        playerDefs = devBuildBasicTeams();
+        buildMenu();
+      };
+      devBtnRow.appendChild(basicBtn);
+
+      // ── "Target Practice" ─────────────────────────────────────────────────
+      // Replaces team list with 1 human + 1 practice-target team.
+      const targetBtn = document.createElement('button');
+      targetBtn.textContent = 'Target Practice';
+      targetBtn.title = '1 Human + 1 Practice Target team (Dev Mode)';
+      targetBtn.onclick = () => {
+        playerDefs = devBuildTargetPractice();
+        buildMenu();
+      };
+      devBtnRow.appendChild(targetBtn);
+
+      // ── "10 Players" ──────────────────────────────────────────────────────
+      // Replaces team list with 1 human + 9 practice-target teams.
+      const tenBtn = document.createElement('button');
+      tenBtn.textContent = '10 Players';
+      tenBtn.title = '1 Human + 9 Practice Target teams (Dev Mode)';
+      tenBtn.onclick = () => {
+        playerDefs = devBuildTenPlayers();
+        buildMenu();
+      };
+      devBtnRow.appendChild(tenBtn);
+
+      // ── "Comp vs Comp" ───────────────────────────────────────────────────
+      // Replaces team list with 4 Random Computer teams, 1 tank each.
+      const compBtn = document.createElement('button');
+      compBtn.textContent = 'Comp vs Comp';
+      compBtn.title = '4 Random Computer teams (Dev Mode)';
+      compBtn.onclick = () => {
+        playerDefs = devBuildCompVsComp();
+        buildMenu();
+      };
+      devBtnRow.appendChild(compBtn);
+
+      // Insert the dev button row after the "+ Add Team" button
+      const addTeamBtn = document.getElementById('add-player-btn');
+      addTeamBtn.insertAdjacentElement('afterend', devBtnRow);
+    }
+  }
+
+  // ── Dev Mode quick-setup helpers (#592) ───────────────────────────────────
+  // These are plain functions so unit tests can import and test them directly.
+
+  /** Returns the display name for the Nth computer team (1-based). */
+  function devComputerName(n) {
+    return `Computer ${n}`;
+  }
+
+  /** Returns the display name for the Nth Meat Shield team (1-based). */
+  function devMeatShieldName(n) {
+    return `Meat Shield ${n}`;
+  }
+
+  /**
+   * Returns all AI type IDs that are eligible for the "+ Add Computer" button.
+   * Excludes "random-cpu" (Random Computer) per ticket spec.
+   */
+  function devComputerAIChoices() {
+    return AI.list()
+      .map(a => a.id)
+      .filter(id => id !== 'random-cpu');
+  }
+
+  /** Quick-setup: 2 human teams, 3 tanks each. */
+  function devBuildBasicTeams() {
+    return [
+      { name: 'Team 1', type: 'human', colour: TEAM_COLOURS[0].hex, tanks: 3 },
+      { name: 'Team 2', type: 'human', colour: TEAM_COLOURS[1].hex, tanks: 3 },
+    ];
+  }
+
+  /** Quick-setup: 1 human team (3 tanks) + 1 practice-target team (1 tank). */
+  function devBuildTargetPractice() {
+    return [
+      { name: 'Team 1',      type: 'human',           colour: TEAM_COLOURS[0].hex, tanks: 3 },
+      { name: 'Meat Shield', type: 'practice-target',  colour: TEAM_COLOURS[1].hex, tanks: 1 },
+    ];
+  }
+
+  /** Quick-setup: 1 human team (3 tanks) + 9 practice-target teams (1 tank each). */
+  function devBuildTenPlayers() {
+    const teams = [
+      { name: 'Team 1', type: 'human', colour: TEAM_COLOURS[0].hex, tanks: 3 },
+    ];
+    for (let i = 1; i <= 9; i++) {
+      teams.push({
+        name:   devMeatShieldName(i),
+        type:   'practice-target',
+        colour: TEAM_COLOURS[i].hex,
+        tanks:  1,
+      });
+    }
+    return teams;
+  }
+
+  /** Quick-setup: 4 Random Computer teams, 1 tank each, with purchase restrictions on. */
+  function devBuildCompVsComp() {
+    return [1, 2, 3, 4].map(n => ({
+      name:            devComputerName(n),
+      type:            'random-cpu',
+      colour:          TEAM_COLOURS[n - 1].hex,
+      tanks:           1,
+      canBuyWeapons:   true,
+      canBuyEquipment: true,
+    }));
   }
 
   // ── Tank name pool ────────────────────────────────────────────────────────
