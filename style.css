@@ -1155,22 +1155,23 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 
 /* Specific widths where needed */
 #opt-rounds        { width: 68px; }
-#opt-wind-preset   { width: 90px; }
-#opt-terrain       { width: 110px; }
-#opt-background    { width: 90px; }
-#opt-starting-cash { width: 160px; }  /* longest: "Megabucks ($50,000)" */
-#opt-weapon-pack   { width: 190px; }  /* longest: "Loaded for Bear" */
 
-/* ── Environment preset tooltip dropdown (#402) ─────────────────────────── */
-/* Native select is permanently hidden once the custom widget is initialised (#405) */
-.env-select-hidden { display: none !important; }
+/* Width rules for custom dropdown wrappers — applied by ID on the wrapper div (#574) */
+#opt-wind-preset-dropdown   { width: 90px; }
+#opt-terrain-dropdown       { width: 110px; }
+#opt-background-dropdown    { width: 90px; }
+#opt-starting-cash-dropdown { width: 160px; }  /* longest: "Megabucks ($50,000)" */
+#opt-weapon-pack-dropdown   { width: 190px; }  /* longest: "Loaded for Bear" */
 
-#env-dropdown {
+/* ── Custom dropdown widget — shared styles (#402, generalised #574) ──────── */
+/* Native select is permanently hidden once the custom widget is initialised */
+.custom-select-hidden { display: none !important; }
+
+.custom-dropdown {
   position: relative;
   display: inline-block;
 }
-#env-dropdown-btn {
-  /* Match #game-options select exactly */
+.custom-dropdown-btn {
   background: var(--btn-bg);
   color: var(--ui-text);
   border: 1px solid var(--ui-border);
@@ -1188,9 +1189,9 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   -webkit-appearance: none;
   appearance: none;
 }
-#env-dropdown-btn:hover { border-color: var(--accent); }
-#env-dropdown.open #env-dropdown-btn { border-color: var(--accent); }
-#env-dropdown-list {
+.custom-dropdown-btn:hover { border-color: var(--accent); }
+.custom-dropdown.open .custom-dropdown-btn { border-color: var(--accent); }
+.custom-dropdown-list {
   position: absolute;
   top: calc(100% + 2px);
   left: 0;
@@ -1204,17 +1205,17 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   list-style: none;
   box-shadow: 0 4px 14px rgba(0,0,0,0.6);
 }
-#env-dropdown-list.hidden { display: none; }
-.env-dropdown-item {
+.custom-dropdown-list.hidden { display: none; }
+.custom-dropdown-item {
   padding: 5px 10px;
   cursor: pointer;
   color: var(--ui-text);
   font-size: 0.95em;
   white-space: nowrap;
 }
-.env-dropdown-item:hover { background: rgba(232,192,96,0.15); color: #fff; }
-.env-dropdown-item.env-selected { color: var(--accent); font-weight: bold; }
-.env-dropdown-divider {
+.custom-dropdown-item:hover { background: rgba(232,192,96,0.15); color: #fff; }
+.custom-dropdown-item.custom-selected { color: var(--accent); font-weight: bold; }
+.custom-dropdown-divider {
   padding: 3px 10px;
   color: #666;
   font-size: 0.82em;
@@ -1222,24 +1223,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   border-top: 1px solid rgba(255,255,255,0.08);
   margin-top: 2px;
 }
-#env-dropdown-tip {
-  position: fixed;
-  z-index: 9500;
-  max-width: 240px;
-  background: rgba(10,8,4,0.95);
-  color: #d8d0b8;
-  font-size: 13px;
-  line-height: 1.55;
-  padding: 8px 12px;
-  border: 1px solid var(--ui-border);
-  border-radius: 5px;
-  pointer-events: none;
-  box-shadow: 0 2px 12px rgba(0,0,0,0.65);
-}
-#env-dropdown-tip.hidden { display: none; }
-
-/* Scoring mode tooltip (#508) */
-#score-mode-tip {
+.custom-dropdown-tip {
   position: fixed;
   z-index: 9500;
   max-width: 260px;
@@ -1252,10 +1236,13 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   border-radius: 5px;
   pointer-events: none;
   box-shadow: 0 2px 12px rgba(0,0,0,0.65);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.custom-dropdown-tip.tip-visible {
   opacity: 1;
   transition: opacity 0.15s;
 }
-#score-mode-tip.hidden { display: none; }
 
 /* Advanced settings — see animated panel styles below */
 

@@ -804,90 +804,103 @@ import {
     });
   }
 
-  // ── Environment preset tooltip dropdown (#402) ──────────────────────────
-  function initEnvTooltipDropdown() {
-    const sel = document.getElementById('opt-environment');
-    if (!sel || document.getElementById('env-dropdown')) return; // idempotent guard
-
-    const ENV_TIPS = {
-      'random':          'Let fate decide — a fresh environment every battle.',
-      'classic':         'Rolling hills, blue skies, and a gentle breeze. The ideal proving ground.',
-      'mountain-siege':  'Dramatic peaks, howling gales, and storm clouds. Tactical positioning is everything.',
-      'canyon-duel':     'Deep ravines and sunny skies. Find the high ground or die trying.',
-      'night-raid':      'Darkness, stars, and a stiff crosswind. Your enemies are out there somewhere.',
-      'wasteland':       'A scorched, cratered plain under a cold night sky. Someone already had a bad day here.',
-      'chaos':           'Total madness. Violent storms, wrapping shots, and a pre-battle bombardment.',
-      'alien-front':     'Jagged alien mountains, airless sky, and shots that wrap the globe.',
-      'rolling-thunder': 'Rolling hills under a relentless storm. Every shot is a gamble with the wind.',
-      'dead-zone':       'Shattered alien rock, howling magnetic winds, and shots that never stop.',
-      'custom':          'Mix and match terrain, weather, and conditions in Advanced Settings.',
-    };
+  // ── Custom dropdown widget — generalised from initEnvTooltipDropdown (#402, #574) ──
+  //
+  // selectEl  — the native <select> to replace
+  // itemTips  — optional map of option value → tooltip text shown on list item hover
+  // tipText   — optional single tooltip text shown on the button itself (button-level tip)
+  //
+  // The environment dropdown passes itemTips (one tip per option).
+  // All other dropdowns pass tipText (one tip for the whole control).
+  //
+  function initCustomDropdown(selectEl, { itemTips = null, tipText = null } = {}) {
+    if (!selectEl) return;
+    const id = selectEl.id;
+    const wrapperId = id + '-dropdown';
+    if (document.getElementById(wrapperId)) return; // idempotent guard
 
     // Wrapper replaces the native select visually
     const wrapper = document.createElement('div');
-    wrapper.id = 'env-dropdown';
+    wrapper.id = wrapperId;
+    wrapper.className = 'custom-dropdown';
 
     const btn = document.createElement('button');
-    btn.id = 'env-dropdown-btn';
+    btn.id = id + '-dropdown-btn';
+    btn.className = 'custom-dropdown-btn';
     btn.type = 'button';
 
     const list = document.createElement('ul');
-    list.id = 'env-dropdown-list';
-    list.className = 'hidden';
+    list.id = id + '-dropdown-list';
+    list.className = 'custom-dropdown-list hidden';
 
     // Single shared tooltip element, positioned via JS
     const tip = document.createElement('div');
-    tip.id = 'env-dropdown-tip';
-    tip.className = 'hidden';
+    tip.id = id + '-dropdown-tip';
+    tip.className = 'custom-dropdown-tip';
     document.body.appendChild(tip);
 
     let hoverTimer = null;
 
-    function showTip(text, itemEl) {
+    function showItemTip(text, anchorEl) {
       tip.textContent = text;
-      tip.classList.remove('hidden');
-      const iRect = itemEl.getBoundingClientRect();
+      const iRect = anchorEl.getBoundingClientRect();
+      const th = tip.offsetHeight;
       const tw = tip.offsetWidth;
-      // Appear above the item, left-aligned but clamped to viewport
-      const left = Math.min(window.innerWidth - tw - 8, Math.max(4, iRect.left));
-      const bottom = window.innerHeight - iRect.top + 6;
+      // Above the anchor, shifted slightly right — clamped to viewport
+      const left = Math.min(window.innerWidth - tw - 8, Math.max(4, iRect.left + 12));
       tip.style.left   = left + 'px';
-      tip.style.bottom = bottom + 'px';
-      tip.style.top    = 'auto';
+      tip.style.top    = (iRect.top - th - 6) + 'px';
+      tip.style.bottom = 'auto';
+      tip.classList.add('tip-visible');
+    }
+
+    function showBtnTip() {
+      if (!tipText) return;
+      tip.textContent = tipText;
+      const bRect = btn.getBoundingClientRect();
+      const th = tip.offsetHeight;
+      const tw = tip.offsetWidth;
+      const left = Math.min(window.innerWidth - tw - 8, Math.max(4, bRect.left + 12));
+      tip.style.left   = left + 'px';
+      tip.style.top    = (bRect.top - th - 6) + 'px';
+      tip.style.bottom = 'auto';
+      tip.classList.add('tip-visible');
     }
 
     function hideTip() {
       clearTimeout(hoverTimer);
-      tip.classList.add('hidden');
+      tip.classList.remove('tip-visible');
     }
 
     function buildList() {
       list.innerHTML = '';
-      Array.from(sel.options).forEach(opt => {
+      Array.from(selectEl.options).forEach(opt => {
         const li = document.createElement('li');
         if (opt.disabled) {
-          li.className = 'env-dropdown-divider';
+          li.className = 'custom-dropdown-divider';
           li.textContent = opt.textContent;
           list.appendChild(li);
           return;
         }
-        li.className = 'env-dropdown-item';
-        if (opt.value === sel.value) li.classList.add('env-selected');
+        li.className = 'custom-dropdown-item';
+        if (opt.value === selectEl.value) li.classList.add('custom-selected');
         li.textContent = opt.textContent;
         li.dataset.value = opt.value;
 
-        const tipText = ENV_TIPS[opt.value];
-        if (tipText) {
-          li.addEventListener('mouseenter', () => {
-            clearTimeout(hoverTimer);
-            hoverTimer = setTimeout(() => showTip(tipText, li), 1500);
-          });
-          li.addEventListener('mouseleave', hideTip);
+        if (itemTips) {
+          const iText = itemTips[opt.value];
+          if (iText) {
+            li.addEventListener('mouseenter', () => {
+              clearTimeout(hoverTimer);
+              hoverTimer = setTimeout(() => showItemTip(iText, li), 1500);
+            });
+            li.addEventListener('mouseleave', hideTip);
+          }
         }
 
         li.addEventListener('click', () => {
-          sel.value = opt.value;
-          sel.dispatchEvent(new Event('change'));
+          selectEl.value = opt.value;
+          selectEl.dispatchEvent(new Event('change'));
           closeList();
         });
 
@@ -896,16 +909,17 @@ import {
     }
 
     function updateBtn() {
-      const opt = sel.options[sel.selectedIndex];
+      const opt = selectEl.options[selectEl.selectedIndex];
       btn.textContent = opt ? opt.textContent : '';
       // Sync selected highlight
-      list.querySelectorAll('.env-dropdown-item').forEach(li => {
-        li.classList.toggle('env-selected', li.dataset.value === sel.value);
+      list.querySelectorAll('.custom-dropdown-item').forEach(li => {
+        li.classList.toggle('custom-selected', li.dataset.value === selectEl.value);
       });
     }
 
     function openList() {
       buildList();
+      hideTip(); // hide button tip when list opens
       list.classList.remove('hidden');
       wrapper.classList.add('open');
     }
@@ -922,6 +936,15 @@ import {
       list.classList.contains('hidden') ? openList() : closeList();
     });
 
+    // Button-level tooltip (1500 ms delay, 150 ms fade via CSS transition)
+    if (tipText) {
+      btn.addEventListener('mouseenter', () => {
+        clearTimeout(hoverTimer);
+        hoverTimer = setTimeout(showBtnTip, 1500);
+      });
+      btn.addEventListener('mouseleave', hideTip);
+    }
+
     document.addEventListener('click', e => {
       if (!wrapper.contains(e.target)) closeList();
     });
@@ -930,87 +953,42 @@ import {
       if (e.key === 'Escape' && !list.classList.contains('hidden')) closeList();
     });
 
-    // Keep display in sync when sel.value is set programmatically
+    // Keep display in sync when selectEl.value is set programmatically
     const proto = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
-    Object.defineProperty(sel, 'value', {
+    Object.defineProperty(selectEl, 'value', {
       get() { return proto.get.call(this); },
       set(v) { proto.set.call(this, v); updateBtn(); },
       configurable: true,
     });
-    sel.addEventListener('change', updateBtn);
+    selectEl.addEventListener('change', updateBtn);
 
-    // Rebuild when refreshEnvDropdown() adds/removes custom preset options
+    // Rebuild when options change (e.g. refreshEnvDropdown adds/removes custom presets)
     new MutationObserver(() => { if (!list.classList.contains('hidden')) buildList(); updateBtn(); })
-      .observe(sel, { childList: true });
+      .observe(selectEl, { childList: true });
 
     wrapper.appendChild(btn);
     wrapper.appendChild(list);
-    sel.classList.add('env-select-hidden'); // CSS hides it; inline style as belt-and-braces
-    sel.style.display = 'none';
-    sel.parentNode.insertBefore(wrapper, sel.nextSibling);
+    selectEl.classList.add('custom-select-hidden'); // CSS hides it
+    selectEl.style.display = 'none';
+    selectEl.parentNode.insertBefore(wrapper, selectEl.nextSibling);
 
     updateBtn();
   }
 
-  // ── Scoring mode tooltip (#508) ──────────────────────────────────────────
-  function initScoreTooltip() {
-    const sel = document.getElementById('opt-score-mode');
-    if (!sel) return;
-
-    const SCORE_TIPS = {
-      'kills':  'Score points for each enemy tank destroyed. 100 pts per kill, 25 pts for a hit.',
-      'damage': 'Score points equal to damage dealt. 25 pts per hit, 250 pts for a kill.',
-      'money':  'Your cash balance is your score. Earn money through kill rewards and interest.',
-    };
-
-    // Create a shared tooltip element
-    let tipEl = document.getElementById('score-mode-tip');
-    if (!tipEl) {
-      tipEl = document.createElement('div');
-      tipEl.id = 'score-mode-tip';
-      tipEl.className = 'hidden';
-      document.body.appendChild(tipEl);
-    }
-
-    let hoverTimer = null;
-    let tipVisible = false;
-
-    function showTip() {
-      const text = SCORE_TIPS[sel.value];
-      if (!text) return;
-      tipEl.textContent = text;
-      tipEl.classList.remove('hidden');
-      tipVisible = true;
-      // Position below the select, left-aligned
-      const r = sel.getBoundingClientRect();
-      const tw = tipEl.offsetWidth;
-      const left = Math.min(window.innerWidth - tw - 8, Math.max(4, r.left));
-      tipEl.style.left = left + 'px';
-      tipEl.style.top  = (r.bottom + 6) + 'px';
-    }
-
-    function hideTip() {
-      clearTimeout(hoverTimer);
-      tipEl.classList.add('hidden');
-      tipVisible = false;
-    }
-
-    sel.addEventListener('mouseenter', () => {
-      clearTimeout(hoverTimer);
-      hoverTimer = setTimeout(showTip, 1500);
-    });
-
-    sel.addEventListener('mouseleave', () => {
-      clearTimeout(hoverTimer);
-      hideTip();
-    });
-
-    // If tooltip is already visible and the user changes the selected option,
-    // update the tooltip text immediately (#508)
-    sel.addEventListener('change', () => {
-      if (tipVisible) showTip();
-    });
-  }
+  // Environment-preset item tips — passed to initCustomDropdown (#402)
+  const ENV_ITEM_TIPS = {
+    'random':          'Let fate decide — a fresh environment every battle.',
+    'classic':         'Rolling hills, blue skies, and a gentle breeze. The ideal proving ground.',
+    'mountain-siege':  'Dramatic peaks, howling gales, and storm clouds. Tactical positioning is everything.',
+    'canyon-duel':     'Deep ravines and sunny skies. Find the high ground or die trying.',
+    'night-raid':      'Darkness, stars, and a stiff crosswind. Your enemies are out there somewhere.',
+    'wasteland':       'A scorched, cratered plain under a cold night sky. Someone already had a bad day here.',
+    'chaos':           'Total madness. Violent storms, wrapping shots, and a pre-battle bombardment.',
+    'alien-front':     'Jagged alien mountains, airless sky, and shots that wrap the globe.',
+    'rolling-thunder': 'Rolling hills under a relentless storm. Every shot is a gamble with the wind.',
+    'dead-zone':       'Shattered alien rock, howling magnetic winds, and shots that never stop.',
+    'custom':          'Mix and match terrain, weather, and conditions in Advanced Settings.',
+  };
 
   // ── Save Preset Modal ────────────────────────────────────────────────────
   function openSavePresetModal() {
@@ -1993,8 +1971,30 @@ import {
 
     // Environment preset selector — factory presets, user presets, and Custom
     refreshEnvDropdown();
-    initEnvTooltipDropdown(); // custom dropdown with 1.5 s hover tooltips (#402, unified #427)
-    initScoreTooltip();       // scoring mode tooltip with 1.5 s delay (#508)
+
+    // ── Custom dropdowns — Lobby and Advanced Settings (#574) ───────────────
+    // Environment: per-item hover tips (one tip per preset option)
+    initCustomDropdown(document.getElementById('opt-environment'), { itemTips: ENV_ITEM_TIPS });
+
+    // Main Lobby selects
+    initCustomDropdown(document.getElementById('opt-score-mode'),    { tipText: 'How the winner is determined at the end of each battle' });
+    initCustomDropdown(document.getElementById('opt-starting-cash'), { tipText: 'Amount of money each player starts the battle with' });
+    initCustomDropdown(document.getElementById('opt-weapon-pack'),   { tipText: 'Pre-selected set of weapons given to each player at the start' });
+
+    // Advanced Settings — Environment tab
+    initCustomDropdown(document.getElementById('opt-terrain'),        { tipText: 'Shape of the battlefield terrain' });
+    initCustomDropdown(document.getElementById('opt-background'),     { tipText: 'Sky/background colour and atmosphere' });
+    initCustomDropdown(document.getElementById('opt-gravity'),        { tipText: 'Gravitational pull affects projectile arc' });
+    initCustomDropdown(document.getElementById('opt-wind-preset'),    { tipText: 'Wind strength affects projectile trajectory' });
+    initCustomDropdown(document.getElementById('opt-cloud-density'),  { tipText: 'Visual cloud cover — no gameplay effect' });
+    initCustomDropdown(document.getElementById('opt-post-apocalypse'),{ tipText: 'Launches an apocalyptic attack on the battlefield terrain just before tanks are air-dropped in' });
+    initCustomDropdown(document.getElementById('opt-flying-craft'),   { tipText: 'Enable/disable planes and alien craft that cross the battlefield' });
+
+    // Advanced Settings — Battle Conditions tab
+    initCustomDropdown(document.getElementById('opt-shot-wrap'),      { tipText: 'What happens when a projectile reaches the edge of the battlefield' });
+    initCustomDropdown(document.getElementById('opt-drop-order'),     { tipText: 'Order in which tanks drop onto the battlefield at round start' });
+    initCustomDropdown(document.getElementById('opt-reward-mode'),    { tipText: 'How kill rewards are calculated and distributed' });
+    initCustomDropdown(document.getElementById('opt-price-inflation'),{ tipText: 'How item prices change over the course of a battle' });
     restoreLastConfig(); // pre-fill from last session (#278)
     updateSettingsSummary(); // initial render after restore (#336)
     document.getElementById('opt-environment').addEventListener('change', e => {
