@@ -82,7 +82,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261229.2200.107"   # bump on every change to this file
+BUILD = "261229.2201.108"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # Prepend a row on EVERY change to this file. Fields: (build, datetime, description)
@@ -93,6 +93,7 @@ BUILD = "261229.2200.107"   # bump on every change to this file
 # Newest entry must always be first. The Help › History tab renders this list.
 BUILD_HISTORY = [
     # Prepend new entries here — newest first
+    ("261229.2201.108", "2026-12-29 22:01", "draw_help: erase full screen before drawing to prevent main view bleed-through (#571)"),
     ("261229.2200.107", "2026-12-29 22:00", "Deep search (/) with boolean query across title and body, parallel body fetch, body cache, deep_pause Event"),
     ("261229.2130.106", "2026-12-29 21:30", "Help dialog box border, ESC closes, tab renames (C/Controls, B/Builds), pause refresh while Help open"),
     ("261229.2015.105", "2026-12-29 20:15", "H-Help dialog (Controls + History tabs), BUILD_HISTORY array, new-version detection"),
@@ -362,6 +363,7 @@ def draw_help(stdscr, help_tab):
     help_tab: 0 = Controls, 1 = Builds
     Returns the new help_tab (unchanged — caller decides when to close).
     """
+    stdscr.erase()          # clear full screen so main view does not bleed through
     height, width = stdscr.getmaxyx()
 
     C_HEADER    = curses.color_pair(1)   # yellow bold — header bar
