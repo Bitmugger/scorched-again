@@ -3618,46 +3618,25 @@ import {
       const shooter = activePlayer.tankRoster[activePlayer.activeTankIdx];
       if (!shooter || !shooter.alive) return;
 
-      // Scan angle × power grid for best firing solution.
-      // bestAngle/bestPower are initialised to sensible defaults so the
-      // "apply closest found" fallback always runs — we never exit without
-      // setting a value (#545).
-      const ANGLE_STEP = 5;
-      const POWER_STEP = 10;
-      let bestAngle = 90, bestPower = 50, bestDist = Infinity;
-
-      for (let angleDeg = 10; angleDeg <= 170; angleDeg += ANGLE_STEP) {
-        for (let power = 10; power <= 100; power += POWER_STEP) {
-          let landX = shooter.x, landY = shooter.y;
-          Physics.simulate({
-            x: shooter.x, y: shooter.y,
-            angleDeg, power,
-            wind: G.wind, gravity: G.gravity,
-            canvasWidth: G.canvas.width, canvasHeight: G.canvas.height,
-            onStep(px, py) {
-              landX = px; landY = py;
-              if (px < 0 || px > G.canvas.width) return false;
-              if (py > G.canvas.height + 50) return false;
-              if (py >= Terrain.groundAt(px)) return false;  // hit terrain
-              // Check proximity to target
-              const d = Math.hypot(px - targetTank.x, py - targetTank.y);
-              if (d < 25) { landX = px; landY = py; return false; }
-            }
-          });
-
-          const dist = Math.hypot(landX - targetTank.x, landY - targetTank.y);
-          if (dist < bestDist) {
-            bestDist  = dist;
-            bestAngle = angleDeg;
-            bestPower = power;
-          }
-        }
-      }
+      // Scan angle × power grid for best firing solution via Physics.findAimSolution.
+      // bestAngle/bestPower always have sensible defaults so the closest-found
+      // fallback always applies — we never exit without setting a value (#545).
+      const { bestAngle, bestPower, bestDist } = Physics.findAimSolution({
+        shooterX: shooter.x, shooterY: shooter.y,
+        targetX: targetTank.x, targetY: targetTank.y,
+        wind:        G.wind,
+        gravity:     G.gravity,
+        canvasWidth:  G.canvas.width,
+        canvasHeight: G.canvas.height,
+        groundAt:    Terrain.groundAt,
+      });
 
       // Apply solution — write to G.aimInternal (runtime angle) and the active
       // tank's stored angle/power, then refresh all HUD readouts (#545).
       // updatePowerCap must run first so the slider max is correct before we
       // set the value; otherwise a capped max could silently override bestPower.
+      // Remove 'inactive' so the dev can see the updated readouts clearly.
+      document.getElementById('hud').classList.remove('inactive');
       G.aimInternal  = bestAngle;
       shooter.angle  = bestAngle;
       updatePowerCap(activePlayer);
