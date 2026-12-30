@@ -162,4 +162,6 @@ export const G = {
   dev_chuteStdV:        3.0,  // #534: in-battle fall speed — chute-standard + chute-smart (px/frame)
   dev_chuteDeluxeV:     2.0,  // #534: in-battle fall speed — chute-deluxe + chute-smart-deluxe (px/frame)
   dev_chuteEmergV:      3.8,  // #534: in-battle fall speed — chute-emergency (px/frame)
+  dev_slideHorizMove:   2,    // #589: px nudged horizontally per slide step on steep terrain
+  dev_slideNudge:       2,    // #589: px lifted off surface before re-drop on steep terrain
 };

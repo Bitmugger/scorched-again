@@ -438,6 +438,17 @@ export function slopeAt(x) {
     return (h0 - h1) / 2;  // h decreases as ground rises (canvas Y)
   }
 
+// Terrain slope angle at x in degrees from horizontal (#589).
+// Positive = ground rises to the right; negative = ground rises to the left.
+// Uses a 2 px sample window on each side of x.
+export function terrainSlopeAngle(x) {
+    const dx = 2;
+    const y1 = groundAt(x - dx);
+    const y2 = groundAt(x + dx);
+    // y1 - y2: positive when right side is higher in canvas coords (lower Y = higher ground)
+    return Math.atan2(y1 - y2, 2 * dx) * (180 / Math.PI);
+  }
+
   // Raise terrain at column x by heightPx (simulate debris deposit).
   // Spreads to adjacent columns with falloff so the deposit looks natural.
 export function deposit(x, heightPx) {

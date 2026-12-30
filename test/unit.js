@@ -55,7 +55,7 @@ function createSandbox() {
 // Namespace assignments to append after stripping ES module syntax
 const NAMESPACE_SHIMS = {
   'weapons.js': 'var Weapons = { get, shopList, damageAt, getPrice, setPriceOverride, clearPriceOverrides };',
-  'terrain.js': 'var Terrain = { generate, drawGround, carve, fill, groundAt, profileNames, deposit };',
+  'terrain.js': 'var Terrain = { generate, drawGround, carve, fill, groundAt, slopeAt, terrainSlopeAngle, profileNames, deposit };',
   'physics.js': 'var Physics = { simulate, splitAtApex, windLabel, windKmh, FIELD_WIDTH_M, FIELD_HEIGHT_M };',
   'ai.js':      'var AI = { choose, list, ARCHETYPES, isCovered, nearestObstacleX };',
   'shop.js':    'var Shop = { applyPayouts, buy, sell, consume, initialInventory, open };',
@@ -672,6 +672,96 @@ test('sub-warhead animation step matches primary trail step (no visual accelerat
 
   assert.strictEqual(subStep, primaryStep,
     `subIdx step (${subStep}) must equal primary STEP (${primaryStep}) to prevent visual super-acceleration (#346)`);
+});
+
+// ── terrainSlopeAngle tests (#589) ───────────────────────────────────────────
+console.log('\nTerrain.terrainSlopeAngle() (#589):');
+
+// Helper: create an isolated terrain context with a flat heights array.
+// Overrides individual column heights using an in-vm helper function.
+function setupFlatTerrain(canvasW, canvasH, groundY) {
+  const fs      = require('fs');
+  const nodePath = require('path');
+  const vm      = require('vm');
+
+  let code = fs.readFileSync(nodePath.join(ROOT, 'terrain.js'), 'utf8');
+  code = code.replace(/^export\s+/gm, '');
+  code = code.replace(/^import\s+.*?from\s+['"][^'"]*['"]\s*;?.*$/gm, '');
+
+  // Append an in-module helper that lets us seed state from outside
+  code += `
+function _seedFlat(w, h, gy) {
+  width = w;
+  canvasHeight = h;
+  heights = new Float32Array(w).fill(gy);
+}
+function _setHeight(x, y) {
+  heights[Math.round(x)] = y;
+}
+`;
+
+  const sandbox = vm.createContext({
+    Math, Float32Array,
+    G: { devMode: false },
+    console,
+  });
+
+  vm.runInContext(code, sandbox, { filename: 'terrain.js' });
+
+  // Initialise the flat terrain
+  vm.runInContext(`_seedFlat(${canvasW}, ${canvasH}, ${groundY})`, sandbox);
+
+  return {
+    groundAt:          (x) => vm.runInContext(`groundAt(${x})`, sandbox),
+    terrainSlopeAngle: (x) => vm.runInContext(`terrainSlopeAngle(${x})`, sandbox),
+    setHeight:         (x, y) => vm.runInContext(`_setHeight(${Math.round(x)}, ${y})`, sandbox),
+  };
+}
+
+test('terrainSlopeAngle: flat terrain returns 0°', () => {
+  const t = setupFlatTerrain(400, 600, 450);
+  const angle = t.terrainSlopeAngle(200);
+  assert.ok(Math.abs(angle) < 0.01,
+    `flat terrain should give ~0° but got ${angle.toFixed(4)}°`);
+});
+
+test('terrainSlopeAngle: flat terrain slope does not trigger slide (≤ 30°)', () => {
+  const t = setupFlatTerrain(400, 600, 450);
+  const angle = t.terrainSlopeAngle(200);
+  assert.ok(Math.abs(angle) <= 30,
+    `flat terrain angle ${angle.toFixed(2)}° should be ≤ 30°`);
+});
+
+test('terrainSlopeAngle: steep slope right (rising left) triggers slide (> 30°)', () => {
+  // Build a sharp rightward drop: columns 195-205 have a steep drop from y=200 to y=500
+  const t = setupFlatTerrain(400, 600, 350);
+  // Ground drops sharply to the right of x=200: left side high (low Y), right side low (high Y)
+  for (let x = 195; x <= 205; x++) {
+    t.setHeight(x, 200 + (x - 195) * 30); // steep rise in Y = steep drop in elevation
+  }
+  const angle = t.terrainSlopeAngle(200);
+  assert.ok(Math.abs(angle) > 30,
+    `steep slope should give angle > 30° but got ${angle.toFixed(2)}°`);
+});
+
+test('terrainSlopeAngle: downhill direction is toward the lower side', () => {
+  // Right side is lower (higher canvas Y) → ground slopes down to the right
+  // terrainSlopeAngle should be negative (y2 > y1 → y1 - y2 < 0)
+  const t = setupFlatTerrain(400, 600, 350);
+  // Set x=198 high (low Y) and x=202 low (high Y) — slope descends to the right
+  t.setHeight(198, 300);
+  t.setHeight(199, 310);
+  t.setHeight(200, 350);
+  t.setHeight(201, 390);
+  t.setHeight(202, 400);
+  const angle = t.terrainSlopeAngle(200);
+  // Negative angle → ground falls to the right → downhill dir should be +1 (right)
+  assert.ok(angle < 0,
+    `angle should be negative when ground drops to the right, got ${angle.toFixed(2)}°`);
+  // Confirm the direction rule used in game.js: slopeAngle < 0 → dir = +1 (right, downhill)
+  const dir = angle > 0 ? -1 : 1;
+  assert.strictEqual(dir, 1,
+    `dir should be +1 (slide right, toward lower ground) but got ${dir}`);
 });
 
 // ── Results ─────────────────────────────────────────────────────────────────
