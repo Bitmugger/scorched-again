@@ -22,8 +22,10 @@ CONTROLS
   F         enter filter mode — type to filter by title (case-insensitive)
               matching characters highlighted in cyan
               BACKSPACE to delete  |  ENTER to exit (keep filter)  |  ESC to clear and exit
-  H         open Help dialog (Controls + History tabs)
-              ← → or 1 2 switch tabs  |  ESC or H to close
+  H         open Help dialog on Controls tab  (auto-refresh paused while open)
+  C         open Help dialog on Controls tab (or switch to Controls tab if open)
+  B         open Help dialog on Builds tab   (or switch to Builds tab if open)
+              ← → or 1 2  switch tabs  |  ESC or H to close
   Q / X     quit
 
 DISPLAY
@@ -80,7 +82,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261229.2015.105"   # bump on every change to this file
+BUILD = "261229.2130.106"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # Prepend a row on EVERY change to this file. Fields: (build, datetime, description)
@@ -91,6 +93,7 @@ BUILD = "261229.2015.105"   # bump on every change to this file
 # Newest entry must always be first. The Help › History tab renders this list.
 BUILD_HISTORY = [
     # Prepend new entries here — newest first
+    ("261229.2130.106", "2026-12-29 21:30", "Help dialog box border, ESC closes, tab renames (C/Controls, B/Builds), pause refresh while Help open"),
     ("261229.2015.105", "2026-12-29 20:15", "H-Help dialog (Controls + History tabs), BUILD_HISTORY array, new-version detection"),
     ("261229.1904.104", "2026-12-29 19:04", "Align issue-number column header"),
     ("261229.1902.103", "2026-12-29 19:02", "Add persistent notice footer"),
@@ -279,9 +282,11 @@ HELP_CONTROLS = [
     ("  BACKSPACE",   "Delete one character in filter"),
     ("  ENTER",       "Exit filter mode (keep filter)"),
     ("  ESC",         "Clear filter and exit filter mode"),
-    ("ESC",           "Clear active filter (normal mode)"),
-    ("H",             "Open / close this Help dialog"),
-    ("← → or 1 2",   "Switch tabs in this Help dialog"),
+    ("ESC",           "Clear active filter (normal mode); close Help when Help is open"),
+    ("H",             "Open Help on Controls tab; close Help when Help is open"),
+    ("C",             "Open Help on Controls tab; switch to Controls tab if Help is open"),
+    ("B",             "Open Help on Builds tab; switch to Builds tab if Help is open"),
+    ("← → or 1 2",   "Switch tabs while Help is open"),
     ("Q / X",         "Quit"),
 ]
 
@@ -289,7 +294,7 @@ HELP_CONTROLS = [
 def draw_help(stdscr, help_tab):
     """Draw the full-screen Help overlay over the main view.
 
-    help_tab: 0 = Controls, 1 = History
+    help_tab: 0 = Controls, 1 = Builds
     Returns the new help_tab (unchanged — caller decides when to close).
     """
     height, width = stdscr.getmaxyx()
@@ -313,7 +318,7 @@ def draw_help(stdscr, help_tab):
     safe(0, 0, bar[:width], C_HEADER | curses.A_BOLD)
 
     # ── Tab bar ──
-    TAB_NAMES = ["Controls", "History"]
+    TAB_NAMES = ["(C) Controls", "(B) Builds"]
     tab_row = 1
     x = 2
     for i, name in enumerate(TAB_NAMES):
@@ -327,19 +332,43 @@ def draw_help(stdscr, help_tab):
     # ── Divider ──
     safe(2, 0, "─" * width, C_LABEL)
 
+    # ── Box border around content area ──
+    # Box spans rows 2..height-2, columns 0..width-1 (overlaps divider row).
+    box_top    = 2
+    box_bottom = height - 2
+    box_left   = 0
+    box_right  = width - 1
+    C_BOX      = C_HEADER | curses.A_BOLD   # yellow/gold — same as title bar
+
+    # Top edge already drawn as divider; draw bottom edge
+    safe(box_bottom, box_left, "─" * width, C_BOX)
+    # Left and right vertical edges (between dividers)
+    for r in range(box_top + 1, box_bottom):
+        safe(r, box_left,  "│", C_BOX)
+        if box_right < width:
+            safe(r, box_right, "│", C_BOX)
+    # Corners on top edge
+    safe(box_top, box_left,  "┌", C_BOX)
+    if box_right < width:
+        safe(box_top, box_right, "┐", C_BOX)
+    # Corners on bottom edge
+    safe(box_bottom, box_left,  "└", C_BOX)
+    if box_right < width:
+        safe(box_bottom, box_right, "┘", C_BOX)
+
     # ── Content ──
     content_start = 3
-    content_end   = height - 3   # leave room for footer divider + hint
+    content_end   = height - 3   # leave room for footer border + hint
 
     if help_tab == 0:
         # ── Controls tab ──
         KEY_COL    = 4
         ACTION_COL = 24
-        max_action = max(0, width - ACTION_COL - 1)
+        max_action = max(0, width - ACTION_COL - 2)   # -2 for right border
 
         safe(content_start, KEY_COL,    "Key / Chord",   C_LABEL | curses.A_BOLD)
         safe(content_start, ACTION_COL, "Action",        C_LABEL | curses.A_BOLD)
-        safe(content_start + 1, 0, "─" * width,          C_LABEL)
+        safe(content_start + 1, 1, "─" * max(0, width - 2), C_LABEL)
 
         row = content_start + 2
         for key_text, action_text in HELP_CONTROLS:
@@ -350,16 +379,16 @@ def draw_help(stdscr, help_tab):
             row += 1
 
     else:
-        # ── History tab ──
+        # ── Builds tab ──
         BUILD_COL  = 4
         DATE_COL   = 24
         DESC_COL   = 44
-        max_desc   = max(0, width - DESC_COL - 1)
+        max_desc   = max(0, width - DESC_COL - 2)   # -2 for right border
 
         safe(content_start, BUILD_COL, "Build",     C_LABEL | curses.A_BOLD)
         safe(content_start, DATE_COL,  "Date/Time", C_LABEL | curses.A_BOLD)
         safe(content_start, DESC_COL,  "Change",    C_LABEL | curses.A_BOLD)
-        safe(content_start + 1, 0, "─" * width,     C_LABEL)
+        safe(content_start + 1, 1, "─" * max(0, width - 2), C_LABEL)
 
         row = content_start + 2
         for build_str, dt_str, desc in BUILD_HISTORY:
@@ -370,15 +399,14 @@ def draw_help(stdscr, help_tab):
             safe(row, DESC_COL,  desc[:max_desc],                       C_NORMAL)
             row += 1
 
-    # ── Footer ──
-    safe(height - 2, 0, "─" * width, C_LABEL)
-    hint = "  ← →  or  1 2  switch tabs     ESC  or  H  close"
+    # ── Footer hint (inside the box) ──
+    hint = "  ← →  or  1 2  switch tabs     C  Controls     B  Builds     ESC  or  H  close"
     safe(height - 1, 0, hint.ljust(width), C_LABEL)
 
     stdscr.refresh()
 
 
-def draw(stdscr, issues, error, loading, last_refresh_t, snap):
+def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     stdscr.erase()
     height, width = stdscr.getmaxyx()
 
@@ -413,7 +441,10 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap):
     mode_label = TAB_LABELS[tab_mode]
     next_label = TAB_LABELS[(tab_mode + 1) % 3]
 
-    if filter_mode:
+    if help_open:
+        status = f" Paused (Help open)  [{mode_label}]"
+        safe_addstr(1, 0, status.ljust(width), C_LABEL)
+    elif filter_mode:
         cursor = "▮"
         prompt = f" Filter: {filter_text}{cursor}"
         safe_addstr(1, 0, prompt.ljust(width), C_HIGHLIGHT | curses.A_BOLD)
@@ -561,14 +592,18 @@ def main(stdscr):
 
     # Help overlay state (local to main loop — not in shared state)
     help_open = False
-    help_tab  = 0   # 0 = Controls, 1 = History
+    help_tab  = 0   # 0 = Controls, 1 = Builds
 
     trigger          = threading.Event()
+    help_pause       = threading.Event()   # set while Help is open — pauses fetcher
     already_cleaned  = set()
 
     # Background fetcher — re-reads terminal size each cycle
     def fetcher():
         while True:
+            # Pause while the Help overlay is open.
+            help_pause.wait()   # blocks until Help closes (event is set = running)
+
             # Keep the notice until restart, even if a later fetch fails.
             try:
                 if os.path.getmtime(__file__) != startup_mtime:
@@ -618,6 +653,8 @@ def main(stdscr):
             with lock:
                 state["loading"] = True
 
+    # Allow fetcher to run initially (Help is closed on startup).
+    help_pause.set()
     threading.Thread(target=fetcher, daemon=True).start()
 
     # Main loop
@@ -633,11 +670,14 @@ def main(stdscr):
 
         if help_open:
             # ── Help overlay mode ──
-            if key in (27, ord('h'), ord('H')):      # ESC or H — close
+            if key in (27, ord('h'), ord('H')):        # ESC or H — close
                 help_open = False
-            elif key in (curses.KEY_LEFT, ord('1')): # ← or 1 — Controls tab
+                help_pause.set()                        # resume auto-refresh
+            elif key in (curses.KEY_LEFT, ord('1'),
+                         ord('c'), ord('C')):           # ← / 1 / C — Controls tab
                 help_tab = 0
-            elif key in (curses.KEY_RIGHT, ord('2')): # → or 2 — History tab
+            elif key in (curses.KEY_RIGHT, ord('2'),
+                         ord('b'), ord('B')):           # → / 2 / B — Builds tab
                 help_tab = 1
             # Ignore other keys while Help is open
         elif filter_mode:
@@ -663,8 +703,18 @@ def main(stdscr):
             elif key == 27:                          # ESC — clear active filter
                 with lock:
                     state["filter_text"] = ""
-            elif key in (ord('h'), ord('H')):        # H — open Help overlay
+            elif key in (ord('h'), ord('H')):        # H — open Help on Controls tab
                 help_open = True
+                help_tab  = 0
+                help_pause.clear()                   # pause auto-refresh
+            elif key in (ord('c'), ord('C')):        # C — open Help on Controls tab
+                help_open = True
+                help_tab  = 0
+                help_pause.clear()                   # pause auto-refresh
+            elif key in (ord('b'), ord('B')):        # B — open Help on Builds tab
+                help_open = True
+                help_tab  = 1
+                help_pause.clear()                   # pause auto-refresh
             elif key in (ord('f'), ord('F')):
                 with lock:
                     state["filter_mode"] = True
@@ -681,17 +731,19 @@ def main(stdscr):
         with lock:
             snap = dict(state)
 
+        # Always draw the main view first so the status bar stays visible.
+        # draw_help() then overlays the Help panel on top.
+        draw(
+            stdscr,
+            snap["issues"],
+            snap["error"],
+            snap["loading"],
+            snap["last_refresh_t"],
+            snap,
+            help_open=help_open,
+        )
         if help_open:
             draw_help(stdscr, help_tab)
-        else:
-            draw(
-                stdscr,
-                snap["issues"],
-                snap["error"],
-                snap["loading"],
-                snap["last_refresh_t"],
-                snap,
-            )
 
         time.sleep(0.1)   # ~10 fps
 
