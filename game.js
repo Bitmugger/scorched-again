@@ -4925,7 +4925,6 @@ import {
     dialog.innerHTML = `
       <div class="cp-header">
         <span class="cp-title">Choose Colour \u2014 ${teamName}</span>
-        <button class="cp-close-btn" id="cp-close-btn">\u2715</button>
       </div>
       <div class="cp-body">
         <div class="cp-left">
@@ -4948,7 +4947,12 @@ import {
         </div>
       </div>
       <div class="cp-footer">
-        <button class="cp-btn cp-btn-choose" id="cp-choose-btn">Done</button>
+        <div class="cp-footer-left">
+          <button class="game-btn" disabled>Help</button>
+        </div>
+        <div class="cp-footer-right">
+          <button class="cp-btn cp-btn-choose game-btn" id="cp-choose-btn">Done</button>
+        </div>
       </div>
     `;
 
@@ -5023,9 +5027,8 @@ import {
       });
     }
 
-    // Close
+    // Close — ESC or clicking the backdrop; no × button (#587)
     function close() { overlay.remove(); }
-    dialog.querySelector('#cp-close-btn').addEventListener('click', close);
     overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
     document.addEventListener('keydown', function escHandler(e) {
       if (e.key === 'Escape') { close(); document.removeEventListener('keydown', escHandler); }
