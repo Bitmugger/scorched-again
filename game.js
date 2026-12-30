@@ -2620,10 +2620,8 @@ import {
       <button class="dev-menu-btn" id="dev-tab-styles-btn">Tab Styles</button>
       <div class="dev-window-sizes-row">
         <span class="dev-window-sizes-label">Open in window</span>
-        <button class="dev-menu-btn" id="dev-win-min-btn" title="Minimum supported size">1280 × 699</button>
-        <span style="opacity:0.5; font-size:0.85em; margin-left:4px; margin-right:12px;">min</span>
-        <button class="dev-menu-btn" id="dev-win-target-btn" title="Design target size">1920 × 1080</button>
-        <span style="opacity:0.5; font-size:0.85em; margin-left:4px; margin-right:12px;">target</span>
+        <button class="dev-menu-btn" id="dev-win-min-btn" title="Minimum supported size">1280 × 699 (min)</button>
+        <button class="dev-menu-btn" id="dev-win-target-btn" title="Design target size">1920 × 1080 (target)</button>
       </div>
       <div class="dev-wind-row">
         <div class="dev-wind-label">Wind <button class="dev-wind-reverse" id="dev-wind-reverse-btn">Reverse</button></div>
