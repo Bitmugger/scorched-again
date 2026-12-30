@@ -5414,6 +5414,88 @@ import {
     return a;
   }
 
+  // ── Player accessor wiring ────────────────────────────────────────────────
+  // Attaches the roster-backed x/y/hp/alive getters+setters to a player object.
+  // Called by startGame() and by doLoadGame() (via initRestoredPlayers) so that
+  // both code paths produce identically-wired player objects. (#559)
+  function wirePlayerAccessors(p) {
+    Object.defineProperty(p, 'x', {
+      get() { const t = this.tankRoster[this.activeTankIdx]; return t ? t.x : 0; },
+      set(v) { const t = this.tankRoster[this.activeTankIdx]; if (t) t.x = v; },
+      enumerable: true, configurable: true,
+    });
+    Object.defineProperty(p, 'y', {
+      get() { const t = this.tankRoster[this.activeTankIdx]; return t ? t.y : 0; },
+      set(v) { const t = this.tankRoster[this.activeTankIdx]; if (t) t.y = v; },
+      enumerable: true, configurable: true,
+    });
+    Object.defineProperty(p, 'hp', {
+      get() { const t = this.tankRoster[this.activeTankIdx]; return t ? t.hp : 0; },
+      set(v) { const t = this.tankRoster[this.activeTankIdx]; if (t) t.hp = v; },
+      enumerable: true, configurable: true,
+    });
+    Object.defineProperty(p, 'alive', {
+      get() { return this.tankRoster.some(t => t.alive && t.hp > 0); },
+      set(v) {
+        const t = this.tankRoster[this.activeTankIdx];
+        if (t) t.alive = v;
+      },
+      enumerable: true, configurable: true,
+    });
+  }
+
+  // Finish-wiring a restored player array for a loaded game. (#559)
+  // Handles everything startGame() does after building playerDefs that doLoadGame() skips:
+  //   - roster-backed accessors  (wirePlayerAccessors)
+  //   - totalTanks
+  //   - tankNames  (fresh random pool)
+  //   - tankSpriteId
+  //   - tankRenderColour
+  //   - G.maxTanksOnScreen
+  //   - G.battleStats reset
+  function initRestoredPlayers() {
+    const nPlayers = G.players.length;
+    G.maxTanksOnScreen = Math.floor(12 / nPlayers) * nPlayers;  // mirrors startGame() (#559)
+
+    const spriteIds = Object.keys(TANK_SPRITES);
+    const totalSlots = G.players.reduce((s, p) => s + (p.totalTanks || G.tanksPerPlayer), 0);
+    const namePool   = shuffleArray(TANK_NAMES).slice(0, Math.min(totalSlots, TANK_NAMES.length));
+    let nameIdx = 0;
+
+    G.players.forEach(p => {
+      // Ensure totalTanks is set (may be missing from older saves)
+      if (!p.totalTanks) p.totalTanks = p.lives !== undefined ? p.lives : G.tanksPerPlayer;
+
+      // Wire roster-backed accessors
+      wirePlayerAccessors(p);
+
+      // Assign tank names for this battle
+      const slots = p.totalTanks || G.tanksPerPlayer;
+      p.tankNames = Array.from({ length: slots }, () => namePool[nameIdx++ % namePool.length]);
+
+      // Assign a random tank sprite (#310)
+      if (!p.tankSpriteId) {
+        p.tankSpriteId = spriteIds[Math.floor(Math.random() * spriteIds.length)];
+      }
+
+      // Compute OKLab render colour; generateBackground() has already set G.bgType
+      p.tankRenderColour = computeTankRenderColour(p.colour, G.bgType, 0.75);
+    });
+
+    // Reset battle stats so the loaded game starts clean (#559)
+    G.battleStats = G.players.map((p, i) => ({
+      playerId: i,
+      shotsFired: 0, shotsDealtDamage: 0, shotsSelfDamage: 0,
+      totalDamageDealt: 0, totalSelfDamage: 0,
+      highestSingleShot: 0, overkillDamage: 0,
+      humanKills: 0, aiKills: 0, turnsPlayed: 0,
+      moneySpent: 0, interestEarned: 0, killEarnings: 0,
+      weaponUseCounts: {}, weaponDamageTotals: {},
+      fallDamageReceived: 0, distanceDriven: 0,
+      parachutesDeployed: 0, longestKillDistance: 0,
+    }));
+  }
+
   // ── Game start ────────────────────────────────────────────────────────────
   function startGame() {
     resolveEnvironment();
@@ -5496,29 +5578,7 @@ import {
         activeTankIdx: 0,
       };
       // Convenience getters/setters that delegate to the active tank in the roster
-      Object.defineProperty(p, 'x', {
-        get() { const t = this.tankRoster[this.activeTankIdx]; return t ? t.x : 0; },
-        set(v) { const t = this.tankRoster[this.activeTankIdx]; if (t) t.x = v; },
-        enumerable: true, configurable: true,
-      });
-      Object.defineProperty(p, 'y', {
-        get() { const t = this.tankRoster[this.activeTankIdx]; return t ? t.y : 0; },
-        set(v) { const t = this.tankRoster[this.activeTankIdx]; if (t) t.y = v; },
-        enumerable: true, configurable: true,
-      });
-      Object.defineProperty(p, 'hp', {
-        get() { const t = this.tankRoster[this.activeTankIdx]; return t ? t.hp : 0; },
-        set(v) { const t = this.tankRoster[this.activeTankIdx]; if (t) t.hp = v; },
-        enumerable: true, configurable: true,
-      });
-      Object.defineProperty(p, 'alive', {
-        get() { return this.tankRoster.some(t => t.alive && t.hp > 0); },
-        set(v) {
-          const t = this.tankRoster[this.activeTankIdx];
-          if (t) t.alive = v;
-        },
-        enumerable: true, configurable: true,
-      });
+      wirePlayerAccessors(p);
       return p;
     });
 
@@ -7737,4 +7797,7 @@ export {
   skipTurn,
   openColourPicker,
   computeTankRenderColour,
+  enterLetterboxMode,
+  wirePlayerAccessors,
+  initRestoredPlayers,
 };
