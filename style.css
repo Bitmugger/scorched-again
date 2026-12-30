@@ -1149,6 +1149,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   border: 1px solid var(--ui-border);
   padding: 4px 8px;
   font-family: inherit;
+  font-size: inherit; /* #581: match custom dropdown button height */
   border-radius: 3px;
   /* No forced width — each control sizes to its content */
 }
@@ -2079,6 +2080,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   border: 1px solid var(--ui-border);
   padding: 4px 8px;
   font-family: inherit;
+  font-size: inherit; /* #581: match custom dropdown button height */
   border-radius: 3px;
   min-width: 90px;
   width: auto;
@@ -2119,6 +2121,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   border: 1px solid var(--ui-border);
   padding: 4px 8px;
   font-family: inherit;
+  font-size: inherit; /* #581: match custom dropdown button height */
   border-radius: 3px;
   min-width: 90px;
   width: auto;
