@@ -1478,6 +1478,85 @@ test('does not change index when only one tank is alive (#636)', () => {
   assert.strictEqual(player.activeTankIdx, 1, 'index must stay at 1 — only one alive tank');
 });
 
+// ── spawnPadRings scale parameter tests (#653) ──────────────────────────────
+console.log('\nspawnPadRings scale (#653):');
+
+// Extract spawnPadRings as a standalone function.
+// The function uses G.padRings and Math — provide a minimal sandbox.
+(function () {
+  const code = fs.readFileSync(path.join(ROOT, 'renderer.js'), 'utf8');
+
+  // Extract the full spawnPadRings function body
+  const match = code.match(/export function spawnPadRings\([\s\S]*?\n\}/);
+  if (!match) throw new Error('spawnPadRings function not found in renderer.js');
+
+  // Strip the `export` keyword so we can eval it directly
+  const fnCode = match[0].replace(/^export\s+/, '');
+
+  // Build a minimal context: G with padRings array, Math
+  const G = { padRings: [] };
+  const sandbox = { G, Math };
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(fnCode, ctx);
+  // spawnPadRings is now defined in the sandbox context — wrap for direct call
+  const spawn = vm.runInContext('spawnPadRings', ctx);
+
+  // Helper: spawn rings and return them, then reset G.padRings
+  function spawnAndCollect(scale) {
+    sandbox.G.padRings = [];
+    spawn(400, 300, 20, scale);
+    return sandbox.G.padRings.slice();
+  }
+
+  test('scale=0 produces ~10 rings', () => {
+    const rings = spawnAndCollect(0);
+    assert.strictEqual(rings.length, 10, `expected 10 rings at scale 0, got ${rings.length}`);
+  });
+
+  test('scale=3 produces ~36 rings', () => {
+    const rings = spawnAndCollect(3);
+    assert.strictEqual(rings.length, 36, `expected 36 rings at scale 3, got ${rings.length}`);
+  });
+
+  test('scale=0 rings all have yOffset=0', () => {
+    const rings = spawnAndCollect(0);
+    for (const ring of rings) {
+      assert.strictEqual(ring.yOffset, 0, `expected yOffset 0 at scale 0, got ${ring.yOffset}`);
+    }
+  });
+
+  test('scale=3 ring colour groups cover all three groups over many samples', () => {
+    // Run many spawns and collect all colours — expect all three groups to appear.
+    const colours = new Set();
+    for (let i = 0; i < 20; i++) {
+      const rings = spawnAndCollect(3);
+      for (const ring of rings) colours.add(ring.colour);
+    }
+    const hasBrown = [...colours].some(c => c.startsWith('#') && !c.startsWith('#5a9030'));
+    const hasWhite = [...colours].some(c => c.startsWith('rgba(255,255,255'));
+    const hasGreen = colours.has('#5a9030');
+    assert.ok(hasBrown, 'expected at least one dark-brown ring');
+    assert.ok(hasWhite, 'expected at least one white/cream ring');
+    assert.ok(hasGreen, 'expected at least one green (grass) ring');
+  });
+
+  test('scale=1 produces ~16 rings', () => {
+    const rings = spawnAndCollect(1);
+    assert.strictEqual(rings.length, 16, `expected 16 rings at scale 1, got ${rings.length}`);
+  });
+
+  test('scale=2 produces ~24 rings', () => {
+    const rings = spawnAndCollect(2);
+    assert.strictEqual(rings.length, 24, `expected 24 rings at scale 2, got ${rings.length}`);
+  });
+
+  test('existing call sites work (no scale arg defaults to 0)', () => {
+    sandbox.G.padRings = [];
+    spawn(400, 300, 20);  // no scale arg — should default to 0
+    assert.strictEqual(sandbox.G.padRings.length, 10, 'omitting scale should default to 10 rings');
+  });
+})();
+
 // ── Results ─────────────────────────────────────────────────────────────────
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

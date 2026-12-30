@@ -1586,37 +1586,103 @@ function redraw() {
   if (G.devMode) drawDevScreenDims(); // dev overlay — usable canvas dimensions (#548)
 }
 
-// ── Pad dirt rings (#549) ─────────────────────────────────────────────────
+// ── Pad dirt rings (#549, #653) ───────────────────────────────────────────
 // Small expanding rings emitted when a tank carves its flat pad on landing.
 // Simulates displaced dirt: earthy brown tones, 2.5 → 5 px radius, staggered.
 //
-// Each ring: { cx, cy, r0, r1, life, maxLife, colour }
-//   r0  — starting radius (px)
-//   r1  — ending radius (px)
+// Each ring: { cx, cy, r0, r1, life, maxLife, colour, ringWidth, yOffset }
+//   r0        — starting radius (px)
+//   r1        — ending radius (px)
 //   life / maxLife — ageing counter (0 → maxLife)
+//   ringWidth — base stroke width multiplier (1 at scale 0)
+//   yOffset   — bubble-up: ring renders at terrain surface minus this value (px)
 //
-// spawnPadRings(x, y, halfWidth) — called from game.js at the landing moment.
-export function spawnPadRings(cx, cy, halfWidth) {
+// spawnPadRings(x, y, halfWidth, scale) — called from game.js at the landing moment.
+// scale is optional (default 0); valid range 0–3. Controls ring count, radius,
+// lifetime, ring width, bubble-up frequency, and colour group selection.
+//
+// Scale table (linearly interpolated):
+//   Scale | Count | Max radius | Max life | Bubble-up     | Ring width
+//   0     | 10    | 5 px       | ~21      | none (0%)     | 1× (base 2px)
+//   1     | 16    | ~6 px      | ~25      | 10%, up to 1px| 1×
+//   2     | 24    | ~7.5 px    | ~31      | 30%, up to 3px| ~1.3×
+//   3     | 36    | 10 px      | ~42      | 60%, up to 5px| up to 2×
+//
+// Colour groups (each ring picks one at random, equal probability):
+//   1. Dark brown  — '#4a2a0e', '#3b1f08', '#5c3312', '#2e1606', '#4f2d10'
+//   2. White/cream — rgba(255,255,255,0.5)
+//   3. Green       — '#5a9030' (terrain grass surface line colour)
+export function spawnPadRings(cx, cy, halfWidth, scale = 0) {
   if (!G.padRings) G.padRings = [];
 
-  // Dark brown dust tones
-  const COLOURS = ['#4a2a0e', '#3b1f08', '#5c3312', '#2e1606', '#4f2d10'];
-  const COUNT   = 10;   // rings per landing
+  // Clamp scale to 0–3
+  const s = Math.max(0, Math.min(3, scale));
 
-  for (let i = 0; i < COUNT; i++) {
+  // Linear interpolation helper
+  const lerp = (a, b, t) => a + (b - a) * t;
+
+  // Scale breakpoints: [s0, s1, s2, s3]
+  const COUNT_AT     = [10, 16, 24, 36];
+  const MAX_R1_AT    = [5,   6,  7.5, 10];   // ending radius (px)
+  const MAX_LIFE_AT  = [21, 25,  31,  42];   // maxLife base value
+  const WIDTH_AT     = [1,   1,  1.3,  2];   // ring width multiplier
+  const BUBBLE_P_AT  = [0,  0.1, 0.3, 0.6]; // bubble-up probability
+  const BUBBLE_H_AT  = [0,   1,   3,   5];  // max bubble-up height (px)
+
+  // Piecewise linear interpolation across 4 breakpoints at s=0,1,2,3
+  function plerp(arr) {
+    if (s <= 0) return arr[0];
+    if (s >= 3) return arr[3];
+    const i = Math.floor(s);
+    return lerp(arr[i], arr[i + 1], s - i);
+  }
+
+  const count      = Math.round(plerp(COUNT_AT));
+  const r1Base     = plerp(MAX_R1_AT);
+  const maxLifeBase = plerp(MAX_LIFE_AT);
+  const widthMult  = plerp(WIDTH_AT);
+  const bubbleProb = plerp(BUBBLE_P_AT);
+  const bubbleMax  = plerp(BUBBLE_H_AT);
+
+  // Colour groups (#653)
+  const BROWN_TONES = ['#4a2a0e', '#3b1f08', '#5c3312', '#2e1606', '#4f2d10'];
+  const GRASS_COLOUR = '#5a9030';  // terrain surface grass line colour
+
+  function pickColour() {
+    const group = Math.random();
+    if (group < 1 / 3) {
+      // Group 1: dark brown
+      return BROWN_TONES[Math.floor(Math.random() * BROWN_TONES.length)];
+    } else if (group < 2 / 3) {
+      // Group 2: white/cream at ~50% opacity
+      return 'rgba(255,255,255,0.5)';
+    } else {
+      // Group 3: terrain grass surface colour
+      return GRASS_COLOUR;
+    }
+  }
+
+  for (let i = 0; i < count; i++) {
     const delay   = i * 2;              // stagger launch by 2 frames each
     const spread  = halfWidth * 0.9;    // rings spread across the pad width
     const offX    = (Math.random() * 2 - 1) * spread;
     const offY    = (Math.random() - 0.3) * 4;  // slight upward bias
 
+    // Bubble-up: randomly assigned yOffset based on scale (#653)
+    const yOffset = (bubbleProb > 0 && Math.random() < bubbleProb)
+      ? Math.random() * bubbleMax
+      : 0;
+
     G.padRings.push({
-      cx:      cx + offX,
-      cy:      cy + offY,
-      r0:      2.5,
-      r1:      5,
-      life:    -delay,                  // negative life = pending
-      maxLife: 18 + Math.floor(Math.random() * 6),
-      colour:  COLOURS[Math.floor(Math.random() * COLOURS.length)],
+      cx:        cx + offX,
+      cy:        cy + offY,
+      r0:        2.5,
+      r1:        r1Base * (0.8 + Math.random() * 0.4),   // slight variance per ring
+      life:      -delay,                  // negative life = pending
+      maxLife:   Math.round(maxLifeBase + Math.random() * 6),
+      colour:    pickColour(),
+      ringWidth: widthMult,
+      yOffset:   yOffset,
     });
   }
 }
@@ -1634,12 +1700,17 @@ function drawPadRings() {
     const r     = ring.r0 + (ring.r1 - ring.r0) * t;
     const alpha = (1 - t) * 0.7;
 
+    // ringWidth multiplier from scale (#653); default 1 for legacy rings
+    const widthMult = ring.ringWidth !== undefined ? ring.ringWidth : 1;
+    // yOffset: bubble-up lift in px (#653); default 0 for legacy rings
+    const yOff      = ring.yOffset  !== undefined ? ring.yOffset  : 0;
+
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.lineWidth   = Math.max(0.8, 2 * (1 - t));
+    ctx.lineWidth   = Math.max(0.8, 2 * (1 - t) * widthMult);
     ctx.strokeStyle = ring.colour;
     ctx.beginPath();
-    ctx.arc(ring.cx, ring.cy, r, 0, Math.PI * 2);
+    ctx.arc(ring.cx, ring.cy - yOff, r, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
 
