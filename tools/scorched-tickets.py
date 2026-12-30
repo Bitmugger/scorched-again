@@ -345,7 +345,7 @@ def draw_title_highlighted(stdscr, row, col, title, pattern, max_w, C_NORMAL, C_
 
 # ── Controls reference (Controls tab content) ────────────────────────────────
 HELP_CONTROLS = [
-    ("TAB",           "Cycle view mode (Open & Ready / Open / All) + immediate refresh"),
+    ("TAB",           "Change view + immediate refresh"),
     ("SPACE",         "Force immediate refresh"),
     ("F",             "Enter filter mode — type to filter by title (case-insensitive)"),
     ("  BACKSPACE",   "Delete one character in filter"),
@@ -572,7 +572,7 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
             deep_note = ""
         status = (
             f" [{mode_label}]  │  "
-            f"TAB → {next_label}  │  SPACE refresh  │  {filter_hint}  │  / deep  │  H help  │  Q/X quit"
+            f"TAB change view  │  SPACE refresh  │  {filter_hint}  │  / deep  │  H help  │  Q/X quit"
             f"{filter_note}{deep_note}{clean_note}"
         )
         safe_addstr(1, 0, status, C_LABEL)
