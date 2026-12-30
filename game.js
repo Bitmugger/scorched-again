@@ -3716,8 +3716,16 @@ import {
 
       _targetResult = result;
 
+      // Update Aim Here label to show the active tank name (#634)
+      const _ap = G.players[G.activeIdx];
+      const _at = _ap?.tankRoster[_ap?.activeTankIdx];
+      const _aimLabel = _at?.name
+        ? `Have ${_at.name} Target this tank`
+        : 'Have Tank Target this tank';
+      document.getElementById('dev-ctx-aim-here').textContent = _aimLabel;
+
       // Position menu at cursor — keep it inside the viewport
-      const menuW = 150, menuH = 100;
+      const menuW = 180, menuH = 100;
       let left = e.clientX + 4;
       let top  = e.clientY + 4;
       if (left + menuW > window.innerWidth)  left = e.clientX - menuW - 4;
