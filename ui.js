@@ -673,7 +673,17 @@ function renderHelpTab(tab) {
         <li>Applied to cash on hand at the end of each round (default 5%). Example: $1,000 at 5% → $1,050 next round.</li>
         <li>Destroying your own tank still increments the kill counter but pays out nothing.</li>
         <li>The current kill reward value is shown in the top status bar during battle.</li>
-      </ul>`;
+      </ul>
+      <h3>Weapons Pack</h3>
+      <p>A Weapons Pack is a free set of weapons given to every player at the start of a battle. The budget is not deducted from player cash — it is a gift on top of their starting funds.</p>
+      <ul style="margin:8px 0 0 16px;line-height:1.8">
+        <li><strong>None</strong> — No starter weapons. Players spend their own cash in the Armoury.</li>
+        <li><strong>Small</strong> — A random assortment worth up to $500.</li>
+        <li><strong>Medium</strong> — A random assortment worth up to $1,500.</li>
+        <li><strong>Large</strong> — A random assortment worth up to $3,000.</li>
+      </ul>
+      <p>The pack is assembled randomly each battle from the full weapon pool. All players receive the same pack for that battle. Contents vary from battle to battle.</p>
+      <p style="margin-top:8px;opacity:0.7;font-size:0.9em"><em>Dev mode only:</em> <strong>Loaded for Bear</strong> gives every player 10 of every weapon and equipment item.</p>`;
   } else if (tab === 'weapons') {
     // (#367) Use canonical qualitative labels from weapons.js
     function dmgRating(d, weapon) {

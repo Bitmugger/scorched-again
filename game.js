@@ -975,6 +975,15 @@ import {
     updateBtn();
   }
 
+  // Weapons Pack item tips — passed to initCustomDropdown (#575)
+  const WP_ITEM_TIPS = {
+    '0':    'No starter weapons. Players spend their own cash in the Armoury.',
+    '500':  'A random assortment of weapons worth up to $500. Contents vary each battle.',
+    '1500': 'A random assortment of weapons worth up to $1,500. Contents vary each battle.',
+    '3000': 'A random assortment of weapons worth up to $3,000. Contents vary each battle.',
+    'all':  'Dev mode only. Every player receives 10 of every weapon and equipment item.',
+  };
+
   // Environment-preset item tips — passed to initCustomDropdown (#402)
   const ENV_ITEM_TIPS = {
     'random':          'Let fate decide — a fresh environment every battle.',
@@ -1979,7 +1988,7 @@ import {
     // Main Lobby selects
     initCustomDropdown(document.getElementById('opt-score-mode'),    { tipText: 'How the winner is determined at the end of each battle' });
     initCustomDropdown(document.getElementById('opt-starting-cash'), { tipText: 'Amount of money each player starts the battle with' });
-    initCustomDropdown(document.getElementById('opt-weapon-pack'),   { tipText: 'Pre-selected set of weapons given to each player at the start' });
+    initCustomDropdown(document.getElementById('opt-weapon-pack'),   { itemTips: WP_ITEM_TIPS });
 
     // Advanced Settings — Environment tab
     initCustomDropdown(document.getElementById('opt-terrain'),        { tipText: 'Shape of the battlefield terrain' });
