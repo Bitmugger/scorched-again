@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scorched Again</title>
-  <link rel="stylesheet" href="style.css?v=133">
+  <link rel="stylesheet" href="style.css?v=134">
   <!-- importmap: versioning all ES modules so cache is busted with the game version -->
   <script type="importmap">
   {
@@ -260,95 +260,115 @@
   <!-- In-game settings overlay -->
   <div id="settings-overlay" class="hidden">
     <div id="settings-panel">
-      <!-- Fixed header (#486) -->
+      <!-- Fixed header (#585) -->
       <div id="settings-header" class="dialog-chrome">
         <div class="dialog-battle-name" id="settings-battle-name"></div>
         <div class="dialog-title-line">Settings</div>
+        <!-- Tab bar (#585) -->
+        <div id="settings-tabs" class="ts-tabs ts-underline">
+          <button class="ts-tab ts-tab-active" data-stab="teams">Teams</button>
+          <button class="ts-tab" data-stab="conditions">Battle Conditions</button>
+          <button class="ts-tab" data-stab="audio">Audio</button>
+        </div>
       </div>
 
-      <!-- Scrollable content area (#486) -->
+      <!-- Scrollable content area (#585) -->
       <div id="settings-content">
-        <h3>Teams</h3>
-        <div id="settings-player-rows"></div>
 
-        <hr class="settings-separator">
-        <h3>Battlefield</h3>
-        <div id="settings-battlefield-row">
-          <span class="settings-info-badge">Terrain: <strong id="settings-terrain-display">—</strong></span>
-          <span class="settings-info-badge">Sky: <strong id="settings-sky-display">—</strong></span>
+        <!-- Tab 1: Teams -->
+        <div class="settings-tab-panel" id="stab-teams">
+          <h3>Teams</h3>
+          <div id="settings-player-rows"></div>
         </div>
 
-        <hr class="settings-separator">
-        <h3>Flying Craft</h3>
-        <div id="settings-craft-row">
-          <label>Planes &amp; Aliens
-            <select id="settings-flying-craft" class="settings-select">
-              <option value="on">On</option>
-              <option value="off">Off</option>
-            </select>
-          </label>
-        </div>
+        <!-- Tab 2: Battle Conditions -->
+        <div class="settings-tab-panel hidden" id="stab-conditions">
+          <h3>Battlefield</h3>
+          <div id="settings-battlefield-row">
+            <span class="settings-info-badge">Terrain: <strong id="settings-terrain-display">—</strong></span>
+            <span class="settings-info-badge">Sky: <strong id="settings-sky-display">—</strong></span>
+          </div>
 
-        <hr class="settings-separator">
-        <h3>Wind</h3>
-        <div id="settings-wind-row">
-          <label>Preset
-            <select id="settings-wind-preset">
-              <option value="none">None</option>
-              <option value="mild">Mild</option>
-              <option value="strong">Strong</option>
-              <option value="gale">Gale</option>
-              <option value="custom">Custom</option>
-            </select>
-          </label>
-          <div id="settings-wind-custom" class="hidden">
-            <label>Min km/h
-              <input type="number" id="settings-wind-min" min="0" max="100" value="0">
+          <hr class="settings-separator">
+          <h3>Gravity</h3>
+          <div id="settings-gravity-row">
+            <label>Preset
+              <select id="settings-gravity-preset">
+                <option value="0.3">Ceres (0.3 m/s²)</option>
+                <option value="0.6">Pluto (0.6 m/s²)</option>
+                <option value="1.6">Moon (1.6 m/s²)</option>
+                <option value="3.7">Mars (3.7 m/s²)</option>
+                <option value="8.9">Venus (8.9 m/s²)</option>
+                <option value="9.8" selected>Earth (9.8 m/s²)</option>
+                <option value="10.4">Saturn (10.4 m/s²)</option>
+                <option value="11.2">Neptune (11.2 m/s²)</option>
+                <option value="24.8">Jupiter (24.8 m/s²)</option>
+                <option value="274.0">Sun (274.0 m/s²)</option>
+                <option value="custom">Custom</option>
+              </select>
             </label>
-            <label>Max km/h
-              <input type="number" id="settings-wind-max" min="0" max="100" value="30">
+            <div id="settings-gravity-custom" class="hidden">
+              <label>Gravity m/s²
+                <input type="number" id="settings-gravity-ms2" min="0.1" max="274" step="0.1" value="9.8">
+              </label>
+            </div>
+          </div>
+
+          <hr class="settings-separator">
+          <h3>Flying Craft</h3>
+          <div id="settings-craft-row">
+            <label>Planes &amp; Aliens
+              <select id="settings-flying-craft" class="settings-select">
+                <option value="on">On</option>
+                <option value="off">Off</option>
+              </select>
             </label>
+          </div>
+
+          <hr class="settings-separator">
+          <h3>Wind</h3>
+          <div id="settings-wind-row">
+            <label>Preset
+              <select id="settings-wind-preset">
+                <option value="none">None</option>
+                <option value="mild">Mild</option>
+                <option value="strong">Strong</option>
+                <option value="gale">Gale</option>
+                <option value="custom">Custom</option>
+              </select>
+            </label>
+            <div id="settings-wind-custom" class="hidden">
+              <label>Min km/h
+                <input type="number" id="settings-wind-min" min="0" max="100" value="0">
+              </label>
+              <label>Max km/h
+                <input type="number" id="settings-wind-max" min="0" max="100" value="30">
+              </label>
+            </div>
           </div>
         </div>
 
-        <hr class="settings-separator">
-        <h3>Gravity</h3>
-        <div id="settings-gravity-row">
-          <label>Preset
-            <select id="settings-gravity-preset">
-              <option value="0.3">Ceres (0.3 m/s²)</option>
-              <option value="0.6">Pluto (0.6 m/s²)</option>
-              <option value="1.6">Moon (1.6 m/s²)</option>
-              <option value="3.7">Mars (3.7 m/s²)</option>
-              <option value="8.9">Venus (8.9 m/s²)</option>
-              <option value="9.8" selected>Earth (9.8 m/s²)</option>
-              <option value="10.4">Saturn (10.4 m/s²)</option>
-              <option value="11.2">Neptune (11.2 m/s²)</option>
-              <option value="24.8">Jupiter (24.8 m/s²)</option>
-              <option value="274.0">Sun (274.0 m/s²)</option>
-              <option value="custom">Custom</option>
-            </select>
-          </label>
-          <div id="settings-gravity-custom" class="hidden">
-            <label>Gravity m/s²
-              <input type="number" id="settings-gravity-ms2" min="0.1" max="274" step="0.1" value="9.8">
+        <!-- Tab 3: Audio -->
+        <div class="settings-tab-panel hidden" id="stab-audio">
+          <h3>Volume</h3>
+          <div id="settings-volume-row">
+            <label id="settings-volume-label">Master Volume
+              <input type="range" id="settings-volume" min="0" max="100" value="100">
             </label>
+            <span id="settings-volume-value">100%</span>
           </div>
         </div>
 
-        <hr class="settings-separator">
-        <h3>Volume</h3>
-        <div id="settings-volume-row">
-          <label>Master Volume
-            <input type="range" id="settings-volume" min="0" max="100" value="100">
-          </label>
-          <span id="settings-volume-value">100%</span>
-        </div>
       </div>
 
-      <!-- Fixed footer (#486) -->
+      <!-- Fixed footer (#585) — Help lower-left, Done lower-right -->
       <div id="settings-actions">
-        <button id="settings-apply-btn" class="game-btn">Done</button>
+        <div class="settings-footer-left">
+          <button id="settings-help-btn" class="game-btn">Help</button>
+        </div>
+        <div class="settings-footer-right">
+          <button id="settings-apply-btn" class="game-btn">Done</button>
+        </div>
       </div>
     </div>
   </div>
