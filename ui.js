@@ -163,6 +163,10 @@ function openSettingsPanel() {
   document.getElementById('settings-gravity-custom')
     .classList.toggle('hidden', gravSel.value !== 'custom');
 
+  // Reset to first tab (Teams) on open (#585)
+  document.querySelectorAll('#settings-tabs .ts-tab').forEach((b, i) => b.classList.toggle('ts-tab-active', i === 0));
+  document.querySelectorAll('.settings-tab-panel').forEach((p, i) => p.classList.toggle('hidden', i !== 0));
+
   document.getElementById('settings-overlay').classList.remove('hidden');
   pauseGame();
 

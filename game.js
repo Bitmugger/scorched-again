@@ -2283,6 +2283,21 @@ import {
       document.getElementById('settings-gravity-custom')
         .classList.toggle('hidden', e.target.value !== 'custom');
     });
+
+    // Settings tabs (#585)
+    document.querySelectorAll('#settings-tabs .ts-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.stab;
+        document.querySelectorAll('#settings-tabs .ts-tab').forEach(b => b.classList.toggle('ts-tab-active', b === btn));
+        document.querySelectorAll('.settings-tab-panel').forEach(p => {
+          p.classList.toggle('hidden', p.id !== `stab-${tab}`);
+        });
+      });
+    });
+
+    // Settings Help button (#585) — open Help dialog
+    document.getElementById('settings-help-btn')?.addEventListener('click', () => openHelp('overview'));
+
     document.getElementById('next-round-btn').addEventListener('click', startRound);
     document.getElementById('save-game-btn').addEventListener('click', saveGame);
     document.getElementById('load-game-btn').addEventListener('click', () => {
