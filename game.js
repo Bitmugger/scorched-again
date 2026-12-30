@@ -361,6 +361,51 @@ import {
     }
   }
 
+  // #613: Snap tanks to terrain but skip tanks that are now floating above a gap.
+  // Those tanks are launched as airborne fallers instead — they must not be snapped.
+  // Non-tank objects (hulls, crates, loot boxes) are always snapped.
+  function snapTanksToTerrainExcludingFallers() {
+    forEachTank((p, tank) => {
+      if (tank.hp <= 0 || !tank.alive) return;
+      if (tank.airborne) return; // already airborne — do not snap
+      const groundY = Terrain.groundAt(tank.x);
+      if (tank.y < groundY - 2) {
+        // Tank is above terrain — launch it via the shared airborne physics path.
+        // fromExplosion marks it so checkFallDamage can count it in its scan.
+        tank.airborne = {
+          vy:            0,
+          parachute:     false,
+          damageImmune:  false,
+          apexY:         tank.y,
+          fromExplosion: true, // #613: identified by checkFallDamage callback scan
+        };
+      } else if (tank.y < groundY) {
+        // Tank is at or just below surface — snap it down (settled, no gap).
+        tank.y = groundY;
+      }
+    });
+    // Always snap destroyed tank hulls to terrain (#369)
+    if (G.destroyedHulls) {
+      G.destroyedHulls.forEach(dth => {
+        dth.y = Terrain.groundAt(dth.x);
+      });
+    }
+    // Always snap supply crates to terrain (#369)
+    if (G.supplyCrates) {
+      G.supplyCrates.forEach(sc => {
+        const gy = Terrain.groundAt(sc.x);
+        if (sc.landed && sc.y < gy) sc.y = gy;
+      });
+    }
+    // Always snap loot boxes to terrain (#371)
+    if (G.lootBoxes) {
+      G.lootBoxes.forEach(lb => {
+        const gy = Terrain.groundAt(lb.x);
+        if (lb.landed && lb.y < gy) lb.y = gy;
+      });
+    }
+  }
+
   // (state variables removed — now live in G)
 
   // ── Save/load ─────────────────────────────────────────────────────────────
@@ -4302,7 +4347,8 @@ import {
             const radiusPx = ordnanceWeapon.radius * PX_PER_M;
             applySplashDamage(hit.x, hit.y, ordnanceWeapon, null);
             Terrain.carve(hit.x, hit.y, radiusPx);
-            snapTanksToTerrain();
+            // #613: launch floating tanks via airborne physics; snap only settled tanks.
+            snapTanksToTerrainExcludingFallers();
             playSound('explosion');
           }
         }
@@ -6711,27 +6757,47 @@ import {
     }
   }
 
-  // ── Fall damage system ───────────────────────────────────────────────────
+  // ── Fall damage system (#613) ─────────────────────────────────────────────
   // Check if any living tanks are now airborne after terrain was carved.
-  // Returns a Promise that resolves after all fall animations complete.
+  // Launches each floating tank via the shared airborne physics path
+  // (updateAirborneTanks) instead of the old animateFallers loop.
+  // Calls done() after all launched tanks have landed.
   function checkFallDamage(done) {
-    const newFallers = [];
-    forEachTank((p, tank, ri) => {
+    let fallingCount = 0;
+
+    forEachTank((p, tank) => {
       if (tank.hp <= 0 || !tank.alive) return;
+      if (tank.airborne && tank.airborne.fromExplosion) {
+        // Tank is already falling from a prior terrain carve — count it here too.
+        fallingCount++;
+        return;
+      }
+      if (tank.airborne) return; // tank is airborne for another reason (toss, etc.) — skip
       const groundY = Terrain.groundAt(tank.x);
       if (tank.y < groundY - 2) {
-        // Tank is airborne — ground was carved from beneath
-        newFallers.push({ p, tank, rosterIdx: ri, apexY: tank.y, vy: 2, done: false });
+        // Tank is above terrain — launch it via the airborne physics path.
+        // Start with vy = 0 (at rest) and let gravity accelerate the fall.
+        tank.airborne = {
+          vy:            0,
+          parachute:     false,
+          damageImmune:  false,
+          apexY:         tank.y,
+          fromExplosion: true, // #613: track for post-fall callback
+        };
+        fallingCount++;
       }
     });
 
-    if (newFallers.length === 0) {
+    if (fallingCount === 0) {
       if (done) done();
       return;
     }
 
-    G.fallers = newFallers;
-    animateFallers(done);
+    // Store count and callback in G so updateAirborneTanks can fire done().
+    // If snapTanksToTerrainExcludingFallers already registered some of these tanks,
+    // reset the count to this scan's total (which includes those tanks) and set done.
+    G.postExplosionFallCount = fallingCount;
+    G.postExplosionFallDone  = done || null;
   }
 
   function animateFallers(done) {
@@ -6920,6 +6986,9 @@ import {
           }
         }
 
+        // Remember whether this tank was an explosion faller before clearing state.
+        const wasExplosionFall = !!ab.fromExplosion;
+
         // Null out airborne state on landing
         tank.airborne = null;
 
@@ -6937,16 +7006,31 @@ import {
             const nudge     = G.dev_slideNudge     ?? 2;
             tank.x = Math.max(0, Math.min(G.canvas.width - 1, tank.x + dir * horizMove));
             tank.y = Terrain.groundAt(tank.x) - nudge;
-            // Re-launch with zero initial velocity — gravity takes over immediately
+            // Re-launch with zero initial velocity — gravity takes over immediately.
+            // Preserve fromExplosion so the callback fires only after the final landing.
             tank.airborne = {
-              vy:          0,
-              parachute:   false,
-              damageImmune: true,  // slide steps don't deal fall damage
-              apexY:       tank.y,
+              vy:            0,
+              parachute:     false,
+              damageImmune:  true,  // slide steps don't deal fall damage
+              apexY:         tank.y,
+              fromExplosion: wasExplosionFall, // #613: carry flag through slide chain
             };
           }
         }
         // ── End slope slide (#589) ──────────────────────────────────────────
+
+        // #613: if this was an explosion faller and it has now fully settled
+        // (not re-launched by slope slide), decrement the pending count and
+        // fire the done callback when all explosion fallers have landed.
+        if (wasExplosionFall && !tank.airborne) {
+          G.postExplosionFallCount = (G.postExplosionFallCount || 1) - 1;
+          if (G.postExplosionFallCount <= 0) {
+            G.postExplosionFallCount = 0;
+            const cb = G.postExplosionFallDone;
+            G.postExplosionFallDone = null;
+            if (cb) cb();
+          }
+        }
       }
     });
   }
@@ -7718,7 +7802,8 @@ import {
       G.activeMines = (G.activeMines || []).filter(mine => Math.hypot(mine.x - px, mine.y - baseY) >= hemR);
       G.activeSweeps.push({ x: px, y: baseY, radiusPx: hemR, startTime: Date.now(), duration: 1200 });
       playSound('sweep');
-      snapTanksToTerrain();
+      // #613: launch floating tanks via airborne physics; snap only settled tanks.
+      snapTanksToTerrainExcludingFallers();
       // Drive redraws for the sweep animation — game loop skips drawing during FIRE state
       const sweepEnd = Date.now() + 1300;
       (function sweepFrame() {
@@ -7803,7 +7888,8 @@ import {
     var mineWeapon = { radius: radiusPx, damage: mine.mineDamage };
     var mineOwner = G.players[mine.owner] || null;
     applySplashDamage(mine.x, mine.y, mineWeapon, mineOwner);
-    snapTanksToTerrain();
+    // #613: launch floating tanks via airborne physics; snap only settled tanks.
+    snapTanksToTerrainExcludingFallers();
   }
 
   function decrementMineLifespans() {
@@ -8163,6 +8249,7 @@ export {
   findTankAt,
   resolveDevDrop,
   snapTanksToTerrain,
+  snapTanksToTerrainExcludingFallers,
   checkMineBurial,
   checkMineSupport,
   placeRanks,
