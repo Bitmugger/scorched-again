@@ -21,6 +21,7 @@ import {
   checkMineProximity, updateAimDisplay, updatePowerCap, playSound,
   pauseGame, resumeGame, applyFallDamage, openColourPicker,
   computeTankRenderColour,
+  enterLetterboxMode, initRestoredPlayers,
 } from './game.js';
 
 // ── Surrender logic ───────────────────────────────────────────────────────
@@ -279,7 +280,7 @@ function executeSurrender(fullTeam) {
 // ── Save / Load ───────────────────────────────────────────────────────────
 function saveGame() {
   const save = {
-    v:              1,
+    v:              2,  // bumped for #559 — includes gameplay settings
     battleName:     G.battleName,
     savedAt:        new Date().toISOString(),
     savedRound:     G.round,
@@ -288,15 +289,36 @@ function saveGame() {
     windMinKmh:     G.windMinKmh,
     windMaxKmh:     G.windMaxKmh,
     terrainProfile: G.terrainProfile,
+
+    // ── Gameplay settings (#559) ──
+    shotWrap:            G.shotWrap,
+    interestRate:        G.interestRate,
+    priceInflation:      G.priceInflation,
+    priceInflationRound: G.priceInflationRound,
+    scoreMode:           G.scoreMode,
+    rewardMode:          G.rewardMode,
+    killReward:          G.killReward,
+    killCount:           G.killCount,
+    dropOrder:           G.dropOrder,
+    cloudDensity:        G.cloudDensity,
+    postApocalypse:      G.postApocalypse,
+    flyingCraftEnabled:  G.flyingCraftEnabled,
+    balloonMaxWindKmh:   G.balloonMaxWindKmh,
+    weaponAvailability:  { ...G.weaponAvailability },
+
     players: G.players.map(p => ({
-      id:        p.id,
-      name:      p.name,
-      aiType:    p.aiType,
-      colour:    p.colour,
-      score:     p.score,
-      lives:     p.lives,
-      cash:      p.cash,
-      inventory: { ...p.inventory },
+      id:         p.id,
+      name:       p.name,
+      aiType:     p.aiType,
+      colour:     p.colour,
+      score:      p.score,
+      lives:      p.lives,
+      cash:       p.cash,
+      inventory:  { ...p.inventory },
+      totalTanks: p.totalTanks,
+      tankSpriteId: p.tankSpriteId,
+      canBuyWeapons:   p.canBuyWeapons,
+      canBuyEquipment: p.canBuyEquipment,
     })),
   };
 
@@ -356,6 +378,7 @@ function renderSaveList() {
 }
 
 function doLoadGame(save) {
+  // ── Core battle config ────────────────────────────────────────────────────
   G.battleName      = save.battleName    || '';
   G.round           = save.savedRound + 1; // start the next round
   G.tanksPerPlayer  = save.tanksPerPlayer || 3;
@@ -364,24 +387,74 @@ function doLoadGame(save) {
   G.windMaxKmh      = save.windMaxKmh;
   G.terrainProfile  = save.terrainProfile;
 
+  // ── Gameplay settings (#559) — restore with safe defaults for v1 saves ───
+  G.shotWrap            = save.shotWrap            ?? 'off';
+  G.interestRate        = save.interestRate         ?? 0.05;
+  G.priceInflation      = save.priceInflation       ?? 'fixed';
+  G.priceInflationRound = save.priceInflationRound  ?? 0;
+  G.weaponPrices        = {};
+  G.scoreMode           = save.scoreMode            ?? 'kills';
+  G.rewardMode          = save.rewardMode           ?? 'fixed';
+  G.killReward          = save.killReward           ?? 1000;
+  G.killCount           = save.killCount            ?? 0;
+  G.roundPurchases      = {};
+  G.dropOrder           = save.dropOrder            ?? 'grouped';
+  G.cloudDensity        = save.cloudDensity         ?? 'light';
+  G.postApocalypse      = save.postApocalypse       ?? false;
+  G.flyingCraftEnabled  = save.flyingCraftEnabled   ?? true;
+  G.balloonMaxWindKmh   = save.balloonMaxWindKmh    ?? 20;
+
+  // Weapon availability: restore saved value, or fall back to current localStorage setting
+  if (save.weaponAvailability) {
+    G.weaponAvailability = { ...save.weaponAvailability };
+  }
+  Shop.setWeaponAvailability(G.weaponAvailability);
+
+  // ── Battle-level state ────────────────────────────────────────────────────
+  G.battleLog  = [];
+  G.battleOver = false;
+
+  // ── Players — restore from save, then wire up accessors and helpers (#559) ─
   G.players = save.players.map(p => ({
     ...p,
+    // Reset per-round transient state
     hp:               100,
     shield:           0,
     shieldStrength:   0,
     activeShieldId:   null,
+    activeChuteId:    null,
+    chuteUsedThisTurn: false,
     lives:            p.lives !== undefined ? p.lives : G.tanksPerPlayer,
+    // totalTanks — prefer saved value, fall back to lives count
+    totalTanks:       p.totalTanks || (p.lives !== undefined ? p.lives : G.tanksPerPlayer),
+    // Sprite — prefer saved sprite, assigned fresh by initRestoredPlayers if absent
+    tankSpriteId:     p.tankSpriteId || null,
+    canBuyWeapons:    p.canBuyWeapons   !== false,
+    canBuyEquipment:  p.canBuyEquipment !== false,
     x:                0,
     y:                0,
     aiMemory:         {},
     lastAttacker:     null,
     _preferredTarget: null,
+    totalRewards:     0,
+    killHistory:      [],
+    burning:          false,
+    deflector:        false,
+    score:            p.score || 0,
+    // Seed a placeholder roster (startRound() rebuilds this from lives/slots)
+    tankRoster:    [{ x: 0, y: 0, hp: 100, alive: true, angle: 90, power: 50,
+                      weaponId: 'baby-missile', shieldStrength: 0, activeShieldId: null, shield: 0 }],
+    activeTankIdx: 0,
   }));
+
+  // Wire roster-backed accessors, maxTanksOnScreen, tankNames, sprites, colours (#559)
+  generateBackground();
+  initRestoredPlayers();
 
   document.getElementById('menu-overlay').classList.add('hidden');
   document.getElementById('save-list').classList.add('hidden');
+  enterLetterboxMode();
   startGameLoop();
-  generateBackground();
   startRound();
 }
 // ── Weapon info panel ─────────────────────────────────────────────────────
