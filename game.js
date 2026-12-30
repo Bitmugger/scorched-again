@@ -7084,6 +7084,25 @@ import {
     G.shiftReleaseTime = Date.now(); // #318: trigger 2+1s label fade after drop phase
   }
 
+  // #636: Advance a player's activeTankIdx to the next alive tank.
+  // Starts from activeTankIdx + 1, wraps around, skips dead tanks.
+  // No change if only one tank is alive or no tanks are alive.
+  function advanceActiveTank(player) {
+    if (!player || !player.tankRoster) return;
+    const roster = player.tankRoster;
+    const aliveTanks = roster.filter(t => t.alive && t.hp > 0);
+    if (aliveTanks.length <= 1) return; // nothing to cycle
+    const len = roster.length;
+    let idx = (player.activeTankIdx + 1) % len;
+    for (let i = 0; i < len; i++) {
+      if (roster[idx].alive && roster[idx].hp > 0) {
+        player.activeTankIdx = idx;
+        return;
+      }
+      idx = (idx + 1) % len;
+    }
+  }
+
   function advanceToLivingPlayer() {
     // #621: skip dead players AND practice-target teams (passive — never shoot)
     let tries = 0;
@@ -8020,6 +8039,8 @@ import {
     }
 
     G.activeIdx = (G.activeIdx + 1) % G.players.length;
+    // #636: cycle to the next alive tank for the incoming player before showing HUD
+    advanceActiveTank(G.players[G.activeIdx]);
     advanceToLivingPlayer();
     G.state = 'AIM';
     showHUD();

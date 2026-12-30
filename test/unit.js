@@ -1417,6 +1417,67 @@ test('skips dead players and practice-targets together (#621)', () => {
   assert.strictEqual(endRoundCalled, false, 'endRound must not be called');
 });
 
+// ── Active tank cycling between turns (#636) ─────────────────────────────────
+// Pure equivalent of advanceActiveTank() in game.js.
+console.log('\nActive tank cycling between turns (#636):');
+
+function advanceActiveTankPure(player) {
+  if (!player || !player.tankRoster) return;
+  const roster = player.tankRoster;
+  const aliveTanks = roster.filter(t => t.alive && t.hp > 0);
+  if (aliveTanks.length <= 1) return; // nothing to cycle
+  const len = roster.length;
+  let idx = (player.activeTankIdx + 1) % len;
+  for (let i = 0; i < len; i++) {
+    if (roster[idx].alive && roster[idx].hp > 0) {
+      player.activeTankIdx = idx;
+      return;
+    }
+    idx = (idx + 1) % len;
+  }
+}
+
+function makeTank(overrides) {
+  return Object.assign({ alive: true, hp: 100 }, overrides);
+}
+
+test('advances to the next alive tank index (#636)', () => {
+  const player = {
+    activeTankIdx: 0,
+    tankRoster: [makeTank(), makeTank(), makeTank()],
+  };
+  advanceActiveTankPure(player);
+  assert.strictEqual(player.activeTankIdx, 1, 'should advance from index 0 to index 1');
+});
+
+test('wraps from last tank to first (#636)', () => {
+  const player = {
+    activeTankIdx: 2,
+    tankRoster: [makeTank(), makeTank(), makeTank()],
+  };
+  advanceActiveTankPure(player);
+  assert.strictEqual(player.activeTankIdx, 0, 'should wrap from index 2 to index 0');
+});
+
+test('skips dead tanks when cycling (#636)', () => {
+  const player = {
+    activeTankIdx: 0,
+    tankRoster: [makeTank(), makeTank({ alive: false, hp: 0 }), makeTank()],
+  };
+  advanceActiveTankPure(player);
+  // index 1 is dead, so should skip to index 2
+  assert.strictEqual(player.activeTankIdx, 2, 'should skip dead tank at index 1 and land on index 2');
+});
+
+test('does not change index when only one tank is alive (#636)', () => {
+  const player = {
+    activeTankIdx: 1,
+    tankRoster: [makeTank({ alive: false, hp: 0 }), makeTank(), makeTank({ alive: false, hp: 0 })],
+  };
+  advanceActiveTankPure(player);
+  assert.strictEqual(player.activeTankIdx, 1, 'index must stay at 1 — only one alive tank');
+});
+
 // ── Results ─────────────────────────────────────────────────────────────────
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
