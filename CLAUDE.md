@@ -332,6 +332,24 @@ Define all ten values as CSS custom properties on `:root` so every dialog refere
 ### Parachutes
 Parachutes (`hasParachute: true`) deploy **on descent only** — never while an entity has upward vertical velocity. This is a universal rule for all equipment, projectiles, loot boxes, and tanks.
 
+### Tab style
+
+#### Vertical tab style
+Vertical tab lists use Style B — Bordered / Outline.
+
+CSS classes: `sg-vtabs sg-vtabs-border` on the tab list,
+`sg-vt sg-vt-border` on each button, `active` on the active button.
+
+- Tab list: left-side vertical column
+- Inactive tab: transparent right border, muted text
+- Active tab: `border-right: 2px solid var(--accent)`, `color: var(--accent)`,
+  subtle gold background tint (`rgba(232,192,96,0.08)`), bold weight
+- Hover: `background: rgba(255,255,255,0.05)`
+- Never use Style A (Pill/Filled) or Style C (Minimal/Underline) for vertical layouts.
+
+Reference: `style.css` — `.sg-vtabs-border` / `.sg-vt-border` block.
+Already applied: Help dialog `#help-tabs`.
+
 ---
 
 ## UI Vocabulary
