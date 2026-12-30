@@ -6372,6 +6372,16 @@ function renderAlienSpriteToCanvas(canvasEl, spriteId, s) {
   }
 }
 
+// Map chuteReduction (0.5–1.0) to a canopy scale multiplier (#617)
+// 0.5 → 0.65×  (Emergency Parachute — smallest canopy)
+// 0.8 → 0.85×  (Standard / Smart Parachute)
+// 1.0 → 1.0×   (Mark 2 variants — largest canopy, baseline)
+function chuteScale(reduction) {
+  if (reduction <= 0.5) return 0.65;
+  if (reduction >= 1.0) return 1.0;
+  return 0.65 + (reduction - 0.5) / 0.5 * 0.35;
+}
+
 function drawParachute(x, y, colour, canopyRx, canopyRy, sway) {
   const topY    = y - canopyRy - 42;   // top of canopy above the tank
   const centreX = x + sway;
@@ -6485,16 +6495,20 @@ function drawTanks() {
         drawParachute(x, y, p.colour, 26, 16, sway);
       }
 
-      // Draw parachute during fall damage with equipped chute
+      // Draw parachute during fall damage with equipped chute (#617: scale by chuteReduction)
       if (fallerChuteSet.has(p) && ti === p.activeTankIdx) {
         const sway = Math.sin(Date.now() * 0.005) * 4;
-        drawParachute(x, y, p.colour, 24, 14, sway);
+        const reduction = (p.activeChuteId && Weapons.get(p.activeChuteId)?.chuteReduction) ?? 1.0;
+        const sc = chuteScale(reduction);
+        drawParachute(x, y, p.colour, 24 * sc, 14 * sc, sway);
       }
 
-      // #533: Draw parachute while tank is in toss/airborne state with chute deployed
+      // #533: Draw parachute while tank is in toss/airborne state with chute deployed (#617: scale by chuteReduction)
       if (tank.airborne?.parachute) {
         const sway = Math.sin(Date.now() * 0.005) * 4;
-        drawParachute(x, y, p.colour, 24, 14, sway);
+        const reduction = (p.activeChuteId && Weapons.get(p.activeChuteId)?.chuteReduction) ?? 1.0;
+        const sc = chuteScale(reduction);
+        drawParachute(x, y, p.colour, 24 * sc, 14 * sc, sway);
       }
 
       drawTankBody(x, y, p.tankRenderColour || p.colour, angle, p);
@@ -6698,6 +6712,7 @@ export {
   drawActiveTankMarker,
   drawTankBody,
   drawParachute,
+  chuteScale,
   drawTanks,
   drawBombs,
   MUSHROOM_SCALES,

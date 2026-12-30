@@ -1087,6 +1087,32 @@ test('fallback: returns null when only expired chute entries remain', () => {
   assert.strictEqual(result, null);
 });
 
+// ── renderer.chuteScale tests (#617) ────────────────────────────────────────
+console.log('\nchuteScale():');
+
+// Load renderer's pure chuteScale function without DOM dependencies
+(function () {
+  const code = fs.readFileSync(path.join(ROOT, 'renderer.js'), 'utf8');
+  // Extract only the chuteScale function body — avoids loading the full renderer
+  const match = code.match(/function chuteScale\(reduction\)\s*\{[\s\S]*?\n\}/);
+  if (!match) throw new Error('chuteScale function not found in renderer.js');
+  const fnCode = match[0];
+  const chuteScale = new Function('return (' + fnCode + ')')();
+
+  test('chuteScale: 0.5 → 0.65', () => {
+    assert.strictEqual(chuteScale(0.5), 0.65);
+  });
+
+  test('chuteScale: 0.8 → ~0.86 (within 0.02 of 0.85)', () => {
+    const result = chuteScale(0.8);
+    assert.ok(Math.abs(result - 0.85) < 0.02, `expected ~0.85, got ${result}`);
+  });
+
+  test('chuteScale: 1.0 → 1.0', () => {
+    assert.strictEqual(chuteScale(1.0), 1.0);
+  });
+})();
+
 // ── Results ─────────────────────────────────────────────────────────────────
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
