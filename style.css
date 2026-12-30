@@ -168,6 +168,10 @@ body {
 }
 #dev-magnify-loupe:active { cursor: grabbing; }
 #dev-magnify-loupe.hidden { display: none; }
+
+/* ── Dev drag-and-drop tank repositioning (#596) ───────────────────────── */
+#game-canvas.dev-drag-hover   { cursor: grab; }
+#game-canvas.dev-dragging     { cursor: grabbing; }
 #dev-magnify-loupe canvas { display: block; }
 #dev-magnify-zoom {
   position: absolute;

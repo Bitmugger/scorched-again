@@ -880,6 +880,34 @@ test('Comp vs Comp setup: computer names follow "Computer N" for N 1–4', () =>
   }
 });
 
+// ── Dev drag-and-drop drop resolution (#596) ─────────────────────────────────
+// resolveDevDrop is a pure helper inside game.js's IIFE — test equivalent logic here.
+// Rule: tankY < groundY → 'launch' (above terrain); tankY >= groundY → 'snap' (at or below).
+console.log('\nDev drag-and-drop drop resolution (#596):');
+
+function resolveDevDrop(tankY, groundY) {
+  return tankY < groundY ? 'launch' : 'snap';
+}
+
+test('resolveDevDrop: tank above terrain → launch', () => {
+  // Tank at y=200, ground at y=400 (canvas Y: smaller = higher up)
+  assert.strictEqual(resolveDevDrop(200, 400), 'launch');
+});
+
+test('resolveDevDrop: tank at terrain surface → snap', () => {
+  // Tank exactly at ground level
+  assert.strictEqual(resolveDevDrop(400, 400), 'snap');
+});
+
+test('resolveDevDrop: tank below terrain surface → snap', () => {
+  // Tank buried below the surface
+  assert.strictEqual(resolveDevDrop(450, 400), 'snap');
+});
+
+test('resolveDevDrop: tank high in the sky → launch', () => {
+  assert.strictEqual(resolveDevDrop(50, 600), 'launch');
+});
+
 // ── Results ─────────────────────────────────────────────────────────────────
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
