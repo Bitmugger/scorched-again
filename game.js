@@ -3728,8 +3728,9 @@ import {
       // set the value; otherwise a capped max could silently override bestPower.
       // Remove 'inactive' so the dev can see the updated readouts clearly.
       document.getElementById('hud').classList.remove('inactive');
-      G.aimInternal  = bestAngle;
-      shooter.angle  = bestAngle;
+      const gameAngle = 180 - bestAngle;  // convert physics coords to game coords (#545)
+      G.aimInternal  = gameAngle;
+      shooter.angle  = gameAngle;
       updatePowerCap(activePlayer);
       const powerEl  = document.getElementById('power');
       if (powerEl) {
