@@ -1071,7 +1071,12 @@ function drawWindsock() {
 }
 
 function getLabelOpacity() {
-  if (G.shiftHeld) return 1;
+  // #642: key-repeat fires immediately after the drop→AIM transition and would pin labels at
+  // opacity 1 (shiftHeld=true) until the user physically releases Shift.  Ignore shiftHeld
+  // for 500 ms after the drop phase ends so the shiftReleaseTime-based fade (set by
+  // beginAimPhase) can take effect.  After the grace window, Shift works normally in AIM.
+  const postDrop = G.dropEndTime && (Date.now() - G.dropEndTime) < 500;
+  if (G.shiftHeld && !postDrop) return 1;
   if (G.shiftReleaseTime !== null) {
     // Stay full for 2 s after Shift release, then fade over 1 s
     const elapsed = (Date.now() - G.shiftReleaseTime) / 1000;

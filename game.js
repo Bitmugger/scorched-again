@@ -6970,6 +6970,7 @@ import {
     advanceToLivingPlayer();
     showHUD();
     G.shiftReleaseTime = Date.now(); // #318: trigger 2+1s label fade after drop phase
+    G.dropEndTime = Date.now();      // #642: record drop-end so getLabelOpacity can ignore SHIFT key-repeat
   }
 
   // #636: Advance a player's activeTankIdx to the next alive tank.
