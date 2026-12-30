@@ -80,17 +80,27 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261229.2300.110"   # bump on every change to this file
+BUILD = "261230.1200.112"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
-# Prepend a row on EVERY change to this file. Fields: (build, datetime, description)
-#   build       — matches the BUILD constant for that commit  e.g. "261229.1822.102"
-#   datetime    — "YYYY-MM-DD HH:MM" (local time, same date+time as the build number)
-#   description — one short sentence: what changed
+# HOW TO ADD AN ENTRY — do this every time you change this file:
+#   1. Bump BUILD above to the new build string.
+#   2. Prepend one tuple here (newest first):
+#        ("YYMMDD.HHMM.SEQ", "YYYY-MM-DD HH:MM", "one line — what changed"),
+#   3. The build string must match BUILD exactly.
+#   4. Commit both changes together — never separately.
 #
-# Newest entry must always be first. The Help › History tab renders this list.
+# Fields:
+#   build       — matches BUILD constant for this commit, e.g. "261229.1822.102"
+#   datetime    — "YYYY-MM-DD HH:MM" (local time, same as the build number)
+#   description — one short sentence describing the change
+#
+# The Help › Builds tab reads this list live from disk on each Help open,
+# so changes appear without restarting the tool.
 BUILD_HISTORY = [
-    # Prepend new entries here — newest first
+    # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261230.1200.112", "2026-12-30 12:00", "Fix new-version detection false positive; live-scrape BUILD_HISTORY from disk on Help open; improve BUILD_HISTORY comment (#641)"),
+    ("261230.0900.111", "2026-12-30 09:00", "Simplify TAB label in status bar and Controls help text (uncommitted local edit, retroactively recorded)"),
     ("261229.2300.110", "2026-12-29 23:00", "Anchor BUILD regex to line start (re.MULTILINE) so new-version banner shows real build number, not template string (#573)"),
     ("261229.2230.109", "2026-12-29 22:30", "Remove C/B tab shortcuts from Help dialog — arrow keys and 1/2 still switch tabs (#572)"),
     ("261229.2201.108", "2026-12-29 22:01", "draw_help: erase full screen before drawing to prevent main view bleed-through (#571)"),
@@ -355,6 +365,25 @@ HELP_CONTROLS = [
 ]
 
 
+def scrape_build_history():
+    """Read BUILD_HISTORY live from the source file on disk.
+
+    Called each time the Help › Builds tab is rendered so the list reflects
+    the current file without requiring a tool restart (#641).
+    Falls back to the in-memory BUILD_HISTORY if the file cannot be read.
+    """
+    try:
+        with open(__file__, "r", encoding="utf-8") as fh:
+            src = fh.read()
+        entries = re.findall(
+            r'\("(\d{6}\.\d{4}\.\d+)",\s*"(\d{4}-\d{2}-\d{2} \d{2}:\d{2})",\s*"([^"]*?)"\)',
+            src,
+        )
+        return entries if entries else BUILD_HISTORY
+    except Exception:
+        return BUILD_HISTORY
+
+
 def draw_help(stdscr, help_tab):
     """Draw the full-screen Help overlay over the main view.
 
@@ -456,7 +485,7 @@ def draw_help(stdscr, help_tab):
         safe(content_start + 1, 1, "─" * max(0, width - 2), C_LABEL)
 
         row = content_start + 2
-        for build_str, dt_str, desc in BUILD_HISTORY:
+        for build_str, dt_str, desc in scrape_build_history():  # #641: live from disk
             if row >= content_end:
                 break
             safe(row, BUILD_COL, build_str[:DATE_COL - BUILD_COL - 1], C_NUM)
@@ -711,12 +740,16 @@ def main(stdscr):
                             new_build = _m.group(1)
                     except Exception:
                         pass
-                    build_note = f" (build {new_build})" if new_build else ""
-                    with lock:
-                        if not state["message"].startswith("  \u27f3"):
-                            state["message"] = (
-                                f"  \u27f3  New version available{build_note} \u2014 press H to see what changed"
-                            )
+                    # #641: only show notice when the on-disk build differs from
+                    # the running one — prevents false positive when file is
+                    # touched without a BUILD bump.
+                    if new_build and new_build != BUILD:
+                        build_note = f" (build {new_build})"
+                        with lock:
+                            if not state["message"].startswith("  \u27f3"):
+                                state["message"] = (
+                                    f"  \u27f3  New version available{build_note} \u2014 press H to see what changed"
+                                )
             except OSError:
                 pass  # An editor may briefly remove the file while replacing it.
             try:
