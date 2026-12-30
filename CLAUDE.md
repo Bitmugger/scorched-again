@@ -280,16 +280,15 @@ The correct CSS structure:
 ```
 
 ### Dialog sizes
-Every dialog is built to exactly one of six fixed sizes. Never deviate or size to content. If content overflows, choose the next larger standard size before resorting to scrolling.
+Every dialog is built to exactly one of five fixed sizes. Never deviate or size to content. If content overflows, choose the next larger standard size before resorting to scrolling.
 
 | Size | Dimensions | CSS vars | Use for |
 |---|---|---|---|
 | **Small** | 420 × 280 px | `--dlg-w-sm` / `--dlg-h-sm` | Confirmation prompts, single-input dialogs |
 | **Medium** | 580 × 480 px | `--dlg-w-md` / `--dlg-h-md` | Standard dialogs, simple forms, most settings panels |
 | **Medium-Tall** | 800 × 620 px | `--dlg-w-mdt` / `--dlg-h-mdt` | Settings panels with more content, moderate lists |
-| **Large** | 880 × 620 px | `--dlg-w-lg` / `--dlg-h-lg` | Wider content at medium height |
-| **Large-Tall** | 880 × 760 px | `--dlg-w-lt` / `--dlg-h-lt` | Armoury, Help, Advanced Settings, Equipment Screen |
-| **XL** | 1080 × 760 px | `--dlg-w-xl` / `--dlg-h-xl` | Scoreboard, multi-tab complex dialogs |
+| **Large** | 880 × 699 px | `--dlg-w-lg` / `--dlg-h-lg` | Armoury, Help, Advanced Settings, Equipment Screen |
+| **XL** | 1080 × 699 px | `--dlg-w-xl` / `--dlg-h-xl` | Scoreboard, multi-tab complex dialogs |
 
 Define all ten values as CSS custom properties on `:root` so every dialog references them by name and they can never drift out of sync. Never hardcode pixel dimensions inside a dialog's own CSS.
 
