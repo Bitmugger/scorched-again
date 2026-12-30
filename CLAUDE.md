@@ -316,7 +316,7 @@ The correct CSS structure:
 ```
 
 ### Dialog sizes
-Every dialog is built to exactly one of five fixed sizes. Never deviate or size to content. If content overflows, choose the next larger standard size before resorting to scrolling.
+Every dialog is built to exactly one of six fixed sizes. Never deviate or size to content. If content overflows, choose the next larger standard size before resorting to scrolling.
 
 | Size | Dimensions | CSS vars | Use for |
 |---|---|---|---|
