@@ -3216,24 +3216,26 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 .cp-nav-btn-next { right: 18px; }
 .cp-nav-btn svg { display: block; }
 
-/* Environment name pill — below preview */
+/* Environment name pill — overlaid at top-centre of preview (#646) */
 .cp-env-pill-wrap {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  right: 0;
   display: flex;
   justify-content: center;
-  margin-top: 12px;
-  flex-shrink: 0;
+  pointer-events: none;
+  z-index: 3;
 }
 .cp-env-pill {
-  width: 100px;
-  height: 23px;
-  background: #111111;
+  background: rgba(0,0,0,0.60);
   border-radius: 11px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  padding: 2px 14px;
   font-family: 'Courier New', monospace;
-  font-size: 14px;
+  font-size: 1em;
   color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+  white-space: nowrap;
 }
 
 /* Swatches SVG area */
@@ -3243,6 +3245,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   align-items: flex-start;
   justify-content: center;
   padding-top: 4px;
+  padding-bottom: 14px; /* clearance above footer separator (#646) */
 }
 .cp-swatches-svg {
   display: block;
@@ -3267,10 +3270,16 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 /* Footer */
 .cp-footer {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
   align-items: center;
   padding: 8px 14px 10px;
   flex-shrink: 0;
+}
+/* Currently selected colour name — Normal Font, left side of footer (#646) */
+.cp-current-name {
+  font-family: 'Courier New', monospace;
+  font-size: 1em;
+  color: #CCCCCC;
 }
 .cp-done-btn {
   width: 106px;

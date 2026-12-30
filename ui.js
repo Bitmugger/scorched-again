@@ -143,15 +143,15 @@ function openVariantPicker({ player, onChoose }) {
     </div>
     <div class="cp-preview-area">
       <canvas class="cp-preview-canvas" id="cp-vp-preview" width="720" height="220"></canvas>
+      <div class="cp-env-pill-wrap">
+        <div class="cp-env-pill" id="cp-vp-env-pill">${VP_BACKGROUNDS[0].label}</div>
+      </div>
       <button class="cp-nav-btn cp-nav-btn-prev" id="cp-vp-nav-prev" title="Previous environment">
         <svg width="44" height="44" viewBox="0 0 44 44"><polyline points="28,12 18,22 28,32" fill="none" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <button class="cp-nav-btn cp-nav-btn-next" id="cp-vp-nav-next" title="Next environment">
         <svg width="44" height="44" viewBox="0 0 44 44"><polyline points="16,12 26,22 16,32" fill="none" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
-    </div>
-    <div class="cp-env-pill-wrap">
-      <div class="cp-env-pill" id="cp-vp-env-pill">${VP_BACKGROUNDS[0].label}</div>
     </div>
     <div class="cp-swatches-wrap">
       <svg class="cp-swatches-svg" id="cp-vp-swatches-svg" width="${SVG_W}" height="${SVG_H}" viewBox="0 0 ${SVG_W} ${SVG_H}">
@@ -160,6 +160,7 @@ function openVariantPicker({ player, onChoose }) {
     </div>
     <div class="cp-sep"></div>
     <div class="cp-footer">
+      <span class="cp-current-name" id="cp-vp-current-name">${entry.name}</span>
       <button class="cp-done-btn" id="cp-vp-done-btn">Done</button>
     </div>
   `;
