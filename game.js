@@ -6952,7 +6952,10 @@ import {
   }
 
   function showHUD() {
+    // #611: remove inactive FIRST — if anything below throws, the HUD must not stay dimmed
+    document.getElementById('hud').classList.remove('invisible', 'inactive');
     const player = G.players[G.activeIdx];
+    if (!player) return;  // #611: guard — should not happen, but don't lock the HUD if it does
     player.chuteUsedThisTurn = false;
     G.fscUsedThisTurn    = false;
     G.fscPicking         = false;
@@ -6962,7 +6965,6 @@ import {
     G.fuelUsedThisTurn   = 0;     // reset fuel use count (#365)
     // ── Turn stat (#382) ─────────────────────────────────────────────────────
     trackStat(player.id, 'turnsPlayed');
-    document.getElementById('hud').classList.remove('invisible', 'inactive');
     // Re-enable top-bar buttons on every AIM start (#341 regression fix)
     document.getElementById('log-btn').disabled = false;
     document.getElementById('settings-btn').disabled = false;
