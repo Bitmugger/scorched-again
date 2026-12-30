@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261230.1230.113"   # bump on every change to this file
+BUILD = "261230.1400.114"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261230.1230.113"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261230.1400.114", "2026-12-30 14:00", "C key copies visible ticket list to clipboard as CSV; fix Help overlay flash (#643, #644)"),
     ("261230.1230.113", "2026-12-30 12:30", "Seed body cache from list fetch on every refresh — eliminates deep search re-fetch (#639)"),
     ("261230.1200.112", "2026-12-30 12:00", "Fix new-version detection false positive; live-scrape BUILD_HISTORY from disk on Help open; improve BUILD_HISTORY comment (#641)"),
     ("261230.0900.111", "2026-12-30 09:00", "Simplify TAB label in status bar and Controls help text (uncommitted local edit, retroactively recorded)"),
@@ -360,10 +361,31 @@ HELP_CONTROLS = [
     ("  ENTER",       "Run deep search (fetches bodies in parallel, max 8 workers)"),
     ("  ESC",         "Clear deep search and resume auto-refresh"),
     ("ESC",           "Clear active filter or deep search (normal mode)"),
+    ("C",             "Copy visible ticket list to clipboard as CSV (#123, #456, …)"),
     ("H",             "Open Help on Controls tab; close Help when Help is open"),
     ("← → or 1 2",   "Switch tabs while Help is open"),
     ("Q / X",         "Quit"),
 ]
+
+
+def copy_to_clipboard(text):
+    """Write text to the system clipboard. Returns True on success.
+
+    Tries pbcopy (macOS), then xclip, then xsel (Linux). Silent no-op if
+    none are available.
+    """
+    for cmd in (
+        ["pbcopy"],
+        ["xclip", "-selection", "clipboard"],
+        ["xsel", "--clipboard", "--input"],
+    ):
+        try:
+            subprocess.run(cmd, input=text, text=True, timeout=5,
+                           capture_output=True, check=True)
+            return True
+        except (FileNotFoundError, subprocess.CalledProcessError, Exception):
+            continue
+    return False
 
 
 def scrape_build_history():
@@ -941,6 +963,31 @@ def main(stdscr):
             elif key in (ord('f'), ord('F')):
                 with lock:
                     state["filter_mode"] = True
+            elif key in (ord('c'), ord('C')):        # C — copy visible list to clipboard (#643)
+                with lock:
+                    snap_now = dict(state)
+                # Reproduce the same filter/sort logic used by draw()
+                visible = list(snap_now["issues"])
+                if snap_now["tab_mode"] == TAB_READY:
+                    visible = [i for i in visible if not is_idea(i)]
+                if snap_now.get("deep_active") and snap_now.get("deep_results") is not None:
+                    deep_nums = {i.get("number") for i in snap_now["deep_results"]}
+                    visible = [i for i in visible if i.get("number") in deep_nums]
+                visible = sort_issues(apply_filter(visible, snap_now.get("filter_text", "")))
+                nums = [f"#{i['number']}" for i in visible if i.get("number")]
+                csv_text = ", ".join(nums)
+                if nums:
+                    ok = copy_to_clipboard(csv_text)
+                    with lock:
+                        if ok:
+                            n = len(nums)
+                            state["message"] = (
+                                f"  \u2713  Copied {n} ticket{'s' if n != 1 else ''} to clipboard"
+                            )
+                        else:
+                            state["message"] = (
+                                "  \u26a0  Clipboard unavailable (pbcopy / xclip / xsel not found)"
+                            )
             elif key == ord('/'):                    # / — enter deep search mode
                 with lock:
                     state["deep_mode"]    = True
@@ -961,19 +1008,19 @@ def main(stdscr):
         with lock:
             snap = dict(state)
 
-        # Always draw the main view first so the status bar stays visible.
-        # draw_help() then overlays the Help panel on top.
-        draw(
-            stdscr,
-            snap["issues"],
-            snap["error"],
-            snap["loading"],
-            snap["last_refresh_t"],
-            snap,
-            help_open=help_open,
-        )
+        # #644: only one draw per tick — Help and main view are mutually exclusive.
+        # Previously both ran every tick causing the issue list to flash under Help.
         if help_open:
             draw_help(stdscr, help_tab)
+        else:
+            draw(
+                stdscr,
+                snap["issues"],
+                snap["error"],
+                snap["loading"],
+                snap["last_refresh_t"],
+                snap,
+            )
 
         time.sleep(0.1)   # ~10 fps
 
