@@ -5252,6 +5252,12 @@ import {
     const rows = document.getElementById('player-rows');
     rows.innerHTML = '';
     playerDefs.forEach((p, i) => {
+      // #622: Team 1 must never be Practice Target — reset if loaded from saved config.
+      if (i === 0 && p.type === 'practice-target') {
+        p.type = 'human';
+        playerDefs[0].type = 'human';
+      }
+
       const row = document.createElement('div');
       row.className = 'player-row';
 
@@ -5263,6 +5269,8 @@ import {
       const typeSelect = document.createElement('select');
       [{ v: 'human', l: 'Human' }, ...AI.list().map(a => ({ v: a.id, l: a.label }))]
         .forEach(opt => {
+          // #622: Omit Practice Target from Team 1's type dropdown.
+          if (i === 0 && opt.v === 'practice-target') return;
           const o = document.createElement('option');
           o.value = opt.v;
           o.textContent = opt.l;
@@ -5855,6 +5863,12 @@ import {
 
   // ── Game start ────────────────────────────────────────────────────────────
   function startGame() {
+    // #622: Block launch if Team 1 is Practice Target — no shooting team = locked game.
+    if (playerDefs[0] && playerDefs[0].type === 'practice-target') {
+      alert('Team 1 cannot be a Practice Target. Change Team 1 to Human or a Computer type before starting.');
+      return;
+    }
+
     resolveEnvironment();
     G.tanksPerPlayer = parseInt(document.getElementById('opt-tanks').value, 10) || 3;
     G.terrainProfile = document.getElementById('opt-terrain').value || 'hilly';
