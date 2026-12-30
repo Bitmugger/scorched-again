@@ -4762,17 +4762,17 @@ import {
 
   /**
    * Checks WCAG contrast between hexColour and the sky at the given Y fraction for backgroundId.
-   * If contrast < 2.5, adjusts OKLab L channel (binary search, tries lighter and
-   * darker, picks direction with smaller delta) until contrast reaches 2.5.
+   * If contrast < 1.5, adjusts OKLab L channel (binary search, tries lighter and
+   * darker, picks direction with smaller delta) until contrast reaches 1.5.
    * Returns the adjusted hex, or the original if already sufficient.
    * yFrac = tank.y / canvas.height (0=top, 1=bottom); defaults to 0.75 (lower sky fallback).
    */
   function computeTankRenderColour(hexColour, backgroundId, yFrac = 0.75) {
     const skyHex = skyColourAt(backgroundId, yFrac);
-    if (_wcagContrast(hexColour, skyHex) >= 2.5) return hexColour;
+    if (_wcagContrast(hexColour, skyHex) >= 1.5) return hexColour;
 
     const [origL, a, b] = _hexToOklab(hexColour);
-    const TARGET = 2.5;
+    const TARGET = 1.5;
 
     // Try binary search in both directions; pick the one with smaller |ΔL|.
     function binarySearch(direction) {
