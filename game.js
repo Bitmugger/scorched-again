@@ -3539,8 +3539,99 @@ import {
       audioFields.appendChild(list);
     })();
 
+    // ── Dev drag-and-drop tank repositioning (#596) ─────────────────────────
+    initDevDragDrop();
+
     // ── Tank Context Menu (#535) — right-click any tank in AIM state ─────────
     initDevContextMenu();
+  }
+
+  // ── Dev drag-and-drop tank repositioning (#596) ──────────────────────────
+  // In Dev Mode, left-click-and-drag any tank to reposition it.
+  // Dropped above terrain → launchTank with normal fall damage (and parachute if equipped).
+  // Dropped at or below terrain → snap to ground, no fall damage.
+  //
+  // Drag state lives on G.devDrag so renderer.js can access it via G (no circular import).
+
+  // Pure helper: given a tank and terrain function, decide what to do on drop.
+  // Returns 'launch' if dropped above terrain, 'snap' if at or below terrain.
+  // Exported (see bottom of file) so unit tests can reach it without a DOM.
+  function resolveDevDrop(tankY, groundY) {
+    return tankY < groundY ? 'launch' : 'snap';
+  }
+
+  function initDevDragDrop() {
+    // Convert a client-space mouse event to canvas-space coordinates.
+    function toCanvasCoords(e) {
+      const rect  = G.canvas.getBoundingClientRect();
+      const mx    = (e.clientX - rect.left)  * (G.canvas.width  / rect.width);
+      const my    = (e.clientY - rect.top)   * (G.canvas.height / rect.height);
+      return { mx, my };
+    }
+
+    // Update the grab-cursor class based on whether the pointer is over a draggable tank.
+    function updateHoverCursor(mx, my) {
+      if (!G.devDrag) {
+        const hit = findTankAt(mx, my, 30);
+        const hovering = hit && !hit.tank.airborne;
+        G.canvas.classList.toggle('dev-drag-hover', !!hovering);
+      }
+    }
+
+    G.canvas.addEventListener('mousedown', e => {
+      if (!G.devMode || e.button !== 0) return;
+      if (G.devDrag) return; // already dragging
+
+      const { mx, my } = toCanvasCoords(e);
+      const result = findTankAt(mx, my, 30);
+      if (!result) return;
+
+      const { tank } = result;
+      // Skip tanks that are mid-flight or mid-animation
+      if (tank.airborne) return;
+
+      G.devDrag = { tank, offsetX: mx - tank.x, offsetY: my - tank.y };
+      G.canvas.classList.remove('dev-drag-hover');
+      G.canvas.classList.add('dev-dragging');
+      e.stopPropagation();  // prevent context-menu or click handler triggering
+    });
+
+    document.addEventListener('mousemove', e => {
+      if (!G.devMode) return;
+
+      const { mx, my } = toCanvasCoords(e);
+
+      if (G.devDrag) {
+        // Move the tank with the cursor, clamped to canvas bounds
+        const tank = G.devDrag.tank;
+        tank.x = Math.max(10, Math.min(G.canvas.width  - 10, mx - G.devDrag.offsetX));
+        tank.y = Math.max(10, Math.min(G.canvas.height - 10, my - G.devDrag.offsetY));
+        // The game loop already calls redraw() every frame during AIM state;
+        // force a redraw for any state where the loop may not be running.
+        if (G.state !== 'AIM' && G.state !== 'DROPPING' && G.state !== 'BOMBING') redraw();
+      } else {
+        updateHoverCursor(mx, my);
+      }
+    });
+
+    document.addEventListener('mouseup', e => {
+      if (!G.devMode || !G.devDrag || e.button !== 0) return;
+
+      const tank    = G.devDrag.tank;
+      const groundY = Terrain.groundAt(tank.x) - 8;
+
+      if (resolveDevDrop(tank.y, groundY) === 'launch') {
+        // Dropped above terrain: apply normal fall physics (parachute + fall damage)
+        launchTank(tank, 0, { damageImmune: false });
+      } else {
+        // Dropped at or below terrain: snap to ground, no fall damage
+        tank.y = groundY;
+      }
+
+      G.devDrag = null;
+      G.canvas.classList.remove('dev-dragging');
+      redraw();
+    });
   }
 
   // ── Tank Context Menu (#535) ─────────────────────────────────────────────
@@ -7999,6 +8090,7 @@ export {
   applySplashDamage,
   forEachTank,
   findTankAt,
+  resolveDevDrop,
   snapTanksToTerrain,
   checkMineBurial,
   checkMineSupport,

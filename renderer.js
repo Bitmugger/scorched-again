@@ -6470,7 +6470,12 @@ function drawTanks() {
 
       // Teleporter fade: _teleportAlpha is set during the swap animation
       const teleAlpha = (tank._teleportAlpha !== undefined) ? tank._teleportAlpha : 1;
-      if (teleAlpha < 1) G.ctx.save(), G.ctx.globalAlpha = teleAlpha;
+      // Dev drag: render dragged tank at 60% opacity to signal active repositioning (#596)
+      const isDragging = G.devMode && G.devDrag && G.devDrag.tank === tank;
+      if (teleAlpha < 1 || isDragging) {
+        G.ctx.save();
+        G.ctx.globalAlpha = (isDragging ? 0.6 : 1) * teleAlpha;
+      }
 
       // Find this specific tank's dropper — per-tank so every roster tank gets its own parachute
       const dropper = dropperByTank.get(tank) || null;
@@ -6504,7 +6509,7 @@ function drawTanks() {
         drawShieldBubble(x, y, tank.shieldStrength, tank.activeShieldId);
       }
 
-      if (teleAlpha < 1) G.ctx.restore();
+      if (teleAlpha < 1 || isDragging) G.ctx.restore();
 
       // Name label and HP bar — fades after 5 s, Shift to reveal
       if (lopa > 0) {

@@ -164,4 +164,9 @@ export const G = {
   dev_chuteEmergV:      3.8,  // #534: in-battle fall speed — chute-emergency (px/frame)
   dev_slideHorizMove:   2,    // #589: px nudged horizontally per slide step on steep terrain
   dev_slideNudge:       2,    // #589: px lifted off surface before re-drop on steep terrain
+
+  // ── Dev drag-and-drop tank repositioning (#596) ──
+  // Set while the user is dragging a tank in Dev Mode.
+  // { tank, offsetX, offsetY } or null when not dragging.
+  devDrag: null,
 };
