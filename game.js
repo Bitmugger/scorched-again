@@ -2722,14 +2722,15 @@ import {
       if (!devMenu.classList.contains('hidden')) {
         document.getElementById('dev-resolution').textContent =
           `${window.innerWidth} × ${window.innerHeight}`;
-        // On first open, position centred-X and in the bottom third (#397)
+        // On first open (or after a new game resets the flag), centre on screen (#397, #628)
         if (!devMenu.dataset.positioned) {
           devMenu.dataset.positioned = '1';
           devMenu.style.right     = 'auto';
           devMenu.style.transform = 'none';
           const mw = devMenu.offsetWidth;
-          devMenu.style.left = Math.round((window.innerWidth - mw) / 2) + 'px';
-          devMenu.style.top  = Math.round(window.innerHeight * 0.68) + 'px';
+          const mh = devMenu.offsetHeight;
+          devMenu.style.left = Math.round((window.innerWidth  - mw) / 2) + 'px';
+          devMenu.style.top  = Math.round((window.innerHeight - mh) / 2) + 'px';
         }
       }
     });
@@ -5847,6 +5848,10 @@ import {
       alert('Team 1 cannot be a Practice Target. Change Team 1 to Human or a Computer type before starting.');
       return;
     }
+
+    // Reset Dev Menu position so it re-centres on first open in the new game (#628)
+    const _dm = document.getElementById('dev-menu');
+    if (_dm) { delete _dm.dataset.positioned; _dm.style.left = ''; _dm.style.top = ''; }
 
     resolveEnvironment();
     G.tanksPerPlayer = parseInt(document.getElementById('opt-tanks').value, 10) || 3;
