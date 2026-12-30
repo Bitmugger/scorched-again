@@ -1345,14 +1345,14 @@ function handleFuelMove(player, direction) {
   (function animate() {
     frame++;
     player.x  = startX + (frame / FRAMES) * totalPx;
-    player.y  = Terrain.groundAt(player.x) - 8;
+    player.y  = Terrain.groundAt(player.x);
     updateAimDisplay();
     redraw();
     if (frame < FRAMES) {
       requestAnimationFrame(animate);
     } else {
       player.x = clampedX;
-      player.y = Terrain.groundAt(player.x) - 8;
+      player.y = Terrain.groundAt(player.x);
       G.fuelUsed += FUEL_STEP_M;
       // Track distance driven (#382)
       if (G.battleStats && G.battleStats[player.id] !== undefined) {

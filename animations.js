@@ -128,7 +128,7 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
           let newX = atank.x + dir * travelM * PX_PER_M_A;
           const halfW = 15;
           newX = Math.max(halfW, Math.min(G.canvas.width - halfW, newX));
-          const newY = Terrain.groundAt(newX) - 8;
+          const newY = Terrain.groundAt(newX);
 
           // Flash at origin
           G.floatingMessages.push({ text: '⚡ TELEPORT!', x: atank.x, y: atank.y - 40, age: 0, maxAge: 90, colour: '#c080ff' });
@@ -1119,7 +1119,7 @@ function animateTankToss(struckPlayer, shooter, done) {
     // Clamp x to canvas
     tank.x = Math.max(10, Math.min(G.canvas.width - 10, tank.x));
 
-    const groundY = Terrain.groundAt(tank.x) - 8;
+    const groundY = Terrain.groundAt(tank.x);
 
     if (tank.y >= groundY) {
       tank.y = groundY;
@@ -1300,9 +1300,9 @@ export function animateTeleporterSwap(p1, tank1, p2, tank2, done) {
   // Destinations: snap to terrain at the other tank's x coordinate
   const halfW = 15;
   const dest1X = Math.max(halfW, Math.min(G.canvas.width - halfW, ox2));
-  const dest1Y = Terrain.groundAt(dest1X) - 8;
+  const dest1Y = Terrain.groundAt(dest1X);
   const dest2X = Math.max(halfW, Math.min(G.canvas.width - halfW, ox1));
-  const dest2Y = Terrain.groundAt(dest2X) - 8;
+  const dest2Y = Terrain.groundAt(dest2X);
 
   let frame = 0;
   let swapped = false;
