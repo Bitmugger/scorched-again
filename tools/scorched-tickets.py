@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261230.2300.117"   # bump on every change to this file
+BUILD = "261231.0800.118"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261230.2300.117"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261231.0800.118", "2026-12-31 08:00", "Countdown progress bar in footer while waiting between fetches (#651)"),
     ("261230.2300.117", "2026-12-30 23:00", "Exclude Disc: tickets from Open & Ready view, same as Idea: tickets (#650)"),
     ("261230.1500.116", "2026-12-30 15:00", "Fetching to footer; C copy in hint bar; Id column header left-justified; ticket numbers left-justified (#647)"),
     ("261230.1430.115", "2026-12-30 14:30", "Distinct status labels and colours for Disc: (Discuss/amber), Blocked: (red bold), Idea: (magenta dim); case-insensitive prefix matching (#645)"),
@@ -718,7 +719,17 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     # Permanent footer: reserve both rows even when there is no notice.
     # #647: "Fetching…" moved here so row-1 always shows the help hints.
     safe_addstr(height - FOOTER_ROWS, 0, "─" * width, C_LABEL)
-    footer_text = "  Fetching…" if loading else snap.get("message", "")
+    if loading:
+        footer_text = "  Fetching…"
+    elif snap.get("message", ""):
+        footer_text = snap.get("message", "")
+    else:
+        # Countdown bar: filled blocks drain left-to-right as time elapses (#651)
+        BAR_W   = 20
+        elapsed = time.time() - last_refresh_t if last_refresh_t else 0
+        filled  = max(0, min(BAR_W, round((REFRESH_INTERVAL - elapsed) / REFRESH_INTERVAL * BAR_W)))
+        bar     = "▪" * filled + "▫" * (BAR_W - filled)
+        footer_text = f"  Fetching in: {bar}"
     safe_addstr(height - 1, 0, footer_text.ljust(width), C_NOTICE)
 
     stdscr.refresh()
