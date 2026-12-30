@@ -1094,6 +1094,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   border: 1px solid var(--ui-border);
   padding: 4px 8px;
   font-family: inherit;
+  font-size: inherit; /* #583: match custom dropdown button font size */
   border-radius: 3px;
 }
 
@@ -1103,6 +1104,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   border: 1px solid var(--ui-border);
   padding: 4px;
   font-family: inherit;
+  font-size: inherit; /* #583: match custom dropdown button font size */
   border-radius: 3px;
 }
 
@@ -1115,6 +1117,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   border-radius: 3px;
   padding: 4px 2px;
   font-family: inherit;
+  font-size: inherit; /* #583: match custom dropdown button font size */
 }
 .player-tanks-input::placeholder { color: #888; }
 
