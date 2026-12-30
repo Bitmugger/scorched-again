@@ -7048,13 +7048,25 @@ import {
   }
 
   function advanceToLivingPlayer() {
+    // #621: skip dead players AND practice-target teams (passive — never shoot)
     let tries = 0;
-    while ((!G.players[G.activeIdx].alive || G.players[G.activeIdx].lives <= 0) && tries < G.players.length) {
+    while (
+      tries < G.players.length &&
+      (!G.players[G.activeIdx].alive ||
+       G.players[G.activeIdx].lives <= 0 ||
+       G.players[G.activeIdx].type === 'practice-target')
+    ) {
       G.activeIdx = (G.activeIdx + 1) % G.players.length;
       tries++;
     }
-    // Ensure activeTankIdx points to a living tank in the roster
+
+    // #621: if every living player is a practice-target, the battle is over
     const p = G.players[G.activeIdx];
+    if (p && p.type === 'practice-target') {
+      const winner = G.players.find(pl => pl.alive && pl.lives > 0 && pl.type !== 'practice-target') || null;
+      endRound(winner);
+      return;
+    }
     if (p && p.tankRoster) {
       const curTank = p.tankRoster[p.activeTankIdx];
       if (!curTank || !curTank.alive || curTank.hp <= 0) {
