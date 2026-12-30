@@ -22,6 +22,8 @@ CONTROLS
   F         enter filter mode — type to filter by title (case-insensitive)
               matching characters highlighted in cyan
               BACKSPACE to delete  |  ENTER to exit (keep filter)  |  ESC to clear and exit
+  H         open Help dialog (Controls + History tabs)
+              ← → or 1 2 switch tabs  |  ESC or H to close
   Q / X     quit
 
 DISPLAY
@@ -49,6 +51,7 @@ REPO
 import curses
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -77,7 +80,24 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261229.1904.104"   # bump on every change to this file
+BUILD = "261229.2015.105"   # bump on every change to this file
+
+# ── Build history ─────────────────────────────────────────────────────────────
+# Prepend a row on EVERY change to this file. Fields: (build, datetime, description)
+#   build       — matches the BUILD constant for that commit  e.g. "261229.1822.102"
+#   datetime    — "YYYY-MM-DD HH:MM" (local time, same date+time as the build number)
+#   description — one short sentence: what changed
+#
+# Newest entry must always be first. The Help › History tab renders this list.
+BUILD_HISTORY = [
+    # Prepend new entries here — newest first
+    ("261229.2015.105", "2026-12-29 20:15", "H-Help dialog (Controls + History tabs), BUILD_HISTORY array, new-version detection"),
+    ("261229.1904.104", "2026-12-29 19:04", "Align issue-number column header"),
+    ("261229.1902.103", "2026-12-29 19:02", "Add persistent notice footer"),
+    ("261229.1822.102", "2026-12-29 18:22", "ESC clears active filter in normal mode"),
+    ("261229.1818.101", "2026-12-29 18:18", "Remove timestamp/countdown from status bar"),
+    ("261229.1815.100", "2026-12-29 18:15", "BUILD constant with format/increment comment in title bar"),
+]
 HEADER_ROWS      = 4    # title + status + divider + column-header
 FOOTER_ROWS      = 2    # divider + message area
 MIN_ISSUES       = 5
@@ -251,6 +271,113 @@ def draw_title_highlighted(stdscr, row, col, title, pattern, max_w, C_NORMAL, C_
             i += 1
 
 
+# ── Controls reference (Controls tab content) ────────────────────────────────
+HELP_CONTROLS = [
+    ("TAB",           "Cycle view mode (Open & Ready / Open / All) + immediate refresh"),
+    ("SPACE",         "Force immediate refresh"),
+    ("F",             "Enter filter mode — type to filter by title (case-insensitive)"),
+    ("  BACKSPACE",   "Delete one character in filter"),
+    ("  ENTER",       "Exit filter mode (keep filter)"),
+    ("  ESC",         "Clear filter and exit filter mode"),
+    ("ESC",           "Clear active filter (normal mode)"),
+    ("H",             "Open / close this Help dialog"),
+    ("← → or 1 2",   "Switch tabs in this Help dialog"),
+    ("Q / X",         "Quit"),
+]
+
+
+def draw_help(stdscr, help_tab):
+    """Draw the full-screen Help overlay over the main view.
+
+    help_tab: 0 = Controls, 1 = History
+    Returns the new help_tab (unchanged — caller decides when to close).
+    """
+    height, width = stdscr.getmaxyx()
+
+    C_HEADER    = curses.color_pair(1)   # yellow bold — header bar
+    C_LABEL     = curses.color_pair(5)   # dim — column labels / dividers
+    C_NUM       = curses.color_pair(4)   # cyan — key column
+    C_NORMAL    = curses.color_pair(0)   # default
+    C_ACTIVE    = curses.A_REVERSE | curses.A_BOLD   # active tab highlight
+
+    def safe(row, col, text, attr=0):
+        if not (0 <= row < height and 0 <= col < width):
+            return
+        try:
+            stdscr.addstr(row, col, text[:max(0, width - col)], attr)
+        except curses.error:
+            pass
+
+    # ── Title bar ──
+    bar = f" Scorched Again — Issue Monitor   Help   build {BUILD} ".ljust(width)
+    safe(0, 0, bar[:width], C_HEADER | curses.A_BOLD)
+
+    # ── Tab bar ──
+    TAB_NAMES = ["Controls", "History"]
+    tab_row = 1
+    x = 2
+    for i, name in enumerate(TAB_NAMES):
+        label = f"  {name}  "
+        attr = C_ACTIVE if i == help_tab else C_LABEL
+        safe(tab_row, x, label, attr)
+        x += len(label) + 1
+    # fill rest of tab row
+    safe(tab_row, x, " " * max(0, width - x), C_LABEL)
+
+    # ── Divider ──
+    safe(2, 0, "─" * width, C_LABEL)
+
+    # ── Content ──
+    content_start = 3
+    content_end   = height - 3   # leave room for footer divider + hint
+
+    if help_tab == 0:
+        # ── Controls tab ──
+        KEY_COL    = 4
+        ACTION_COL = 24
+        max_action = max(0, width - ACTION_COL - 1)
+
+        safe(content_start, KEY_COL,    "Key / Chord",   C_LABEL | curses.A_BOLD)
+        safe(content_start, ACTION_COL, "Action",        C_LABEL | curses.A_BOLD)
+        safe(content_start + 1, 0, "─" * width,          C_LABEL)
+
+        row = content_start + 2
+        for key_text, action_text in HELP_CONTROLS:
+            if row >= content_end:
+                break
+            safe(row, KEY_COL,    key_text[:ACTION_COL - KEY_COL - 1], C_NUM)
+            safe(row, ACTION_COL, action_text[:max_action],             C_NORMAL)
+            row += 1
+
+    else:
+        # ── History tab ──
+        BUILD_COL  = 4
+        DATE_COL   = 24
+        DESC_COL   = 44
+        max_desc   = max(0, width - DESC_COL - 1)
+
+        safe(content_start, BUILD_COL, "Build",     C_LABEL | curses.A_BOLD)
+        safe(content_start, DATE_COL,  "Date/Time", C_LABEL | curses.A_BOLD)
+        safe(content_start, DESC_COL,  "Change",    C_LABEL | curses.A_BOLD)
+        safe(content_start + 1, 0, "─" * width,     C_LABEL)
+
+        row = content_start + 2
+        for build_str, dt_str, desc in BUILD_HISTORY:
+            if row >= content_end:
+                break
+            safe(row, BUILD_COL, build_str[:DATE_COL - BUILD_COL - 1], C_NUM)
+            safe(row, DATE_COL,  dt_str[:DESC_COL - DATE_COL - 1],     C_NORMAL)
+            safe(row, DESC_COL,  desc[:max_desc],                       C_NORMAL)
+            row += 1
+
+    # ── Footer ──
+    safe(height - 2, 0, "─" * width, C_LABEL)
+    hint = "  ← →  or  1 2  switch tabs     ESC  or  H  close"
+    safe(height - 1, 0, hint.ljust(width), C_LABEL)
+
+    stdscr.refresh()
+
+
 def draw(stdscr, issues, error, loading, last_refresh_t, snap):
     stdscr.erase()
     height, width = stdscr.getmaxyx()
@@ -303,7 +430,7 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap):
         filter_hint  = "F filter" if not filter_text else "F edit filter"
         status = (
             f" [{mode_label}]  │  "
-            f"TAB → {next_label}  │  SPACE refresh  │  {filter_hint}  │  Q/X quit"
+            f"TAB → {next_label}  │  SPACE refresh  │  {filter_hint}  │  H help  │  Q/X quit"
             f"{filter_note}{clean_note}"
         )
         safe_addstr(1, 0, status, C_LABEL)
@@ -431,6 +558,11 @@ def main(stdscr):
         "filter_mode":     False,
         "message":         "",
     }
+
+    # Help overlay state (local to main loop — not in shared state)
+    help_open = False
+    help_tab  = 0   # 0 = Controls, 1 = History
+
     trigger          = threading.Event()
     already_cleaned  = set()
 
@@ -440,8 +572,21 @@ def main(stdscr):
             # Keep the notice until restart, even if a later fetch fails.
             try:
                 if os.path.getmtime(__file__) != startup_mtime:
+                    new_build = ""
+                    try:
+                        with open(__file__, "r", encoding="utf-8") as _fh:
+                            _src = _fh.read()
+                        _m = re.search(r'BUILD\s*=\s*"([^"]+)"', _src)
+                        if _m:
+                            new_build = _m.group(1)
+                    except Exception:
+                        pass
+                    build_note = f" (build {new_build})" if new_build else ""
                     with lock:
-                        state["message"] = "  ⟳  New version available — restart to apply"
+                        if not state["message"].startswith("  \u27f3"):
+                            state["message"] = (
+                                f"  \u27f3  New version available{build_note} \u2014 press H to see what changed"
+                            )
             except OSError:
                 pass  # An editor may briefly remove the file while replacing it.
             try:
@@ -486,7 +631,16 @@ def main(stdscr):
             filter_mode = state["filter_mode"]
             filter_text = state["filter_text"]
 
-        if filter_mode:
+        if help_open:
+            # ── Help overlay mode ──
+            if key in (27, ord('h'), ord('H')):      # ESC or H — close
+                help_open = False
+            elif key in (curses.KEY_LEFT, ord('1')): # ← or 1 — Controls tab
+                help_tab = 0
+            elif key in (curses.KEY_RIGHT, ord('2')): # → or 2 — History tab
+                help_tab = 1
+            # Ignore other keys while Help is open
+        elif filter_mode:
             # ── Filter input mode ──
             if key == 27:                        # ESC — clear filter and exit
                 with lock:
@@ -509,6 +663,8 @@ def main(stdscr):
             elif key == 27:                          # ESC — clear active filter
                 with lock:
                     state["filter_text"] = ""
+            elif key in (ord('h'), ord('H')):        # H — open Help overlay
+                help_open = True
             elif key in (ord('f'), ord('F')):
                 with lock:
                     state["filter_mode"] = True
@@ -525,14 +681,17 @@ def main(stdscr):
         with lock:
             snap = dict(state)
 
-        draw(
-            stdscr,
-            snap["issues"],
-            snap["error"],
-            snap["loading"],
-            snap["last_refresh_t"],
-            snap,
-        )
+        if help_open:
+            draw_help(stdscr, help_tab)
+        else:
+            draw(
+                stdscr,
+                snap["issues"],
+                snap["error"],
+                snap["loading"],
+                snap["last_refresh_t"],
+                snap,
+            )
 
         time.sleep(0.1)   # ~10 fps
 
