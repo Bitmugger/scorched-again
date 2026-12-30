@@ -1011,6 +1011,82 @@ test('SHIFT recall: existing trail for same team is replaced, not duplicated (#6
   assert.strictEqual(filtered[0].pts.length, 2, 'new trail must have the saved pts');
 });
 
+// ── Equipment Screen parachute order (#616) ──────────────────────────────────
+console.log('\nEquipment Screen parachute order (#616):');
+
+// Helper: sort chuteTypes using the same logic as ui.js
+function sortChuteDisplay(ids) {
+  const CHUTE_DISPLAY_ORDER = [
+    'chute-emergency',
+    'chute-standard',
+    'chute-smart',
+    'chute-deluxe',
+    'chute-smart-deluxe',
+  ];
+  return ids.slice().sort((a, b) => {
+    const ai = CHUTE_DISPLAY_ORDER.indexOf(a);
+    const bi = CHUTE_DISPLAY_ORDER.indexOf(b);
+    const aRank = ai === -1 ? CHUTE_DISPLAY_ORDER.length : ai;
+    const bRank = bi === -1 ? CHUTE_DISPLAY_ORDER.length : bi;
+    return aRank - bRank;
+  });
+}
+
+// Helper: select fallback chute using the same logic as game.js
+function selectFallbackChute(inventory) {
+  const CHUTE_FALLBACK_ORDER = [
+    'chute-smart-deluxe',
+    'chute-deluxe',
+    'chute-smart',
+    'chute-standard',
+    'chute-emergency',
+  ];
+  return CHUTE_FALLBACK_ORDER.find(id => inventory[id] > 0) ?? null;
+}
+
+test('display sort: emergency first, smart-deluxe last', () => {
+  const ids = ['chute-smart-deluxe', 'chute-standard', 'chute-emergency', 'chute-deluxe', 'chute-smart'];
+  const sorted = sortChuteDisplay(ids);
+  assert.deepStrictEqual(sorted, [
+    'chute-emergency',
+    'chute-standard',
+    'chute-smart',
+    'chute-deluxe',
+    'chute-smart-deluxe',
+  ]);
+});
+
+test('display sort: subset preserves relative order', () => {
+  const ids = ['chute-smart-deluxe', 'chute-emergency'];
+  const sorted = sortChuteDisplay(ids);
+  assert.deepStrictEqual(sorted, ['chute-emergency', 'chute-smart-deluxe']);
+});
+
+test('fallback: selects best available when active is exhausted', () => {
+  const inventory = { 'chute-standard': 2, 'chute-smart': 1 };
+  const result = selectFallbackChute(inventory);
+  assert.strictEqual(result, 'chute-smart');
+});
+
+test('fallback: selects smart-deluxe when it is available', () => {
+  const inventory = { 'chute-emergency': 1, 'chute-smart-deluxe': 3 };
+  const result = selectFallbackChute(inventory);
+  assert.strictEqual(result, 'chute-smart-deluxe');
+});
+
+test('fallback: returns null when inventory has no chutes', () => {
+  const inventory = {};
+  const result = selectFallbackChute(inventory);
+  assert.strictEqual(result, null);
+});
+
+test('fallback: returns null when only expired chute entries remain', () => {
+  // consume() deletes the key when qty reaches 0, so qty 0 means no key
+  const inventory = { 'chute-standard': 0 };
+  const result = selectFallbackChute(inventory);
+  assert.strictEqual(result, null);
+});
+
 // ── Results ─────────────────────────────────────────────────────────────────
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

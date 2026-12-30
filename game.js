@@ -6840,6 +6840,24 @@ import {
             ab.parachute = true;
             Shop.consume(p, chuteId);           // decrement inventory (#544)
             trackStat(p.id, 'parachutesDeployed'); // (#544)
+            // If active chute is now exhausted, fall back to the best remaining (#616)
+            if (!(p.inventory[chuteId] > 0)) {
+              const CHUTE_FALLBACK_ORDER = [
+                'chute-smart-deluxe',
+                'chute-deluxe',
+                'chute-smart',
+                'chute-standard',
+                'chute-emergency',
+              ];
+              p.activeChuteId = CHUTE_FALLBACK_ORDER.find(
+                id => p.inventory[id] > 0
+              ) ?? null;
+              // Refresh Equipment Screen if it is open (#616)
+              const overlay = document.getElementById('equipment-overlay');
+              if (overlay && !overlay.classList.contains('hidden')) {
+                openEquipmentOverlay(p);
+              }
+            }
           }
         }
       }
