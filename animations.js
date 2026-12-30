@@ -11,6 +11,7 @@ import { G } from './state.js';
 import { redraw, spawnMushroomCloud, spawnShockwave, spawnDamageNumber, drawTankBody, showTargetingBanner, hideTargetingBanner, showDropMessage, hideDropMessage } from './renderer.js';
 import {
   applySplashDamage, forEachTank, findTankAt, snapTanksToTerrain,
+  snapTanksToTerrainExcludingFallers,
   checkMineBurial, checkMineSupport, placeRanks, applyFallDamage, playSound,
   checkFallDamage, nextTurn, trackStat,
 } from './game.js';
@@ -304,7 +305,8 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy) {
           // Apply damage to all tanks in all rosters
           applySplashDamage(lp.x, lp.y, weapon, shooter);
         }
-        snapTanksToTerrain();
+        // #613: launch floating tanks via airborne physics; snap only settled tanks.
+        snapTanksToTerrainExcludingFallers();
         pending--;
       }
     });
@@ -466,7 +468,8 @@ function onImpact(weapon, impact, shooter, power) {
     }
     // Tank hit: standard explosion visual, then launch the tank
     applySplashDamage(ix, iy, weapon, shooter);
-    snapTanksToTerrain();
+    // #613: launch floating tanks via airborne physics; snap only settled tanks.
+    snapTanksToTerrainExcludingFallers();
     if (weapon.ejecta) spawnEjecta(ix, iy, weapon.ejecta, null);
     drawExplosion(ix, iy, radiusPx, () => {
       animateTankToss(impact.tankHit, shooter, nextTurn);
@@ -491,7 +494,8 @@ function onImpact(weapon, impact, shooter, power) {
     // Remove terrain in radius
     Terrain.carve(ix, iy, radiusPx);
     checkMineSupport();
-    snapTanksToTerrain();
+    // #613: do not snap floating tanks — checkFallDamage handles their fall.
+    snapTanksToTerrainExcludingFallers();
     drawExplosion(ix, iy, radiusPx, () => {
       checkFallDamage(nextTurn);
     });
@@ -514,8 +518,8 @@ function onImpact(weapon, impact, shooter, power) {
     const mudBurstR = (weapon.radius || 30) * 0.5;
     drawExplosion(ix, iy, mudBurstR, () => {
       animateMudFlow(ix, weapon.mudVolume, () => {
-        // Snap tanks after terrain deposits
-        snapTanksToTerrain();
+        // #613: launch floating tanks via airborne physics; snap only settled tanks.
+        snapTanksToTerrainExcludingFallers();
         checkFallDamage(nextTurn);
       });
     });
@@ -533,7 +537,8 @@ function onImpact(weapon, impact, shooter, power) {
 
   // Apply damage to all tanks in all rosters
   applySplashDamage(ix, iy, weapon, shooter);
-  snapTanksToTerrain();
+  // #613: launch floating tanks via airborne physics; snap only settled tanks.
+  snapTanksToTerrainExcludingFallers();
 
   // Spawn mushroom cloud, shockwave ring, and boom for nuclear weapons
   if (weapon.mushroom) {
@@ -616,7 +621,8 @@ function animateDirtyDanEjecta(ix, iy, weapon, shooter, onDone) {
         playSound('dirt');
         Terrain.fill(pt.x, pt.y, fillRadius);
         checkMineSupport();
-        snapTanksToTerrain();
+        // #613: launch floating tanks via airborne physics; snap only settled tanks.
+        snapTanksToTerrainExcludingFallers();
         bomb.done = true;
       }
     });
@@ -656,7 +662,8 @@ function animateGopherBurrow(startX, startY, endX, endY, weapon, shooter) {
     } else {
       // Carve tunnel from impact to end point
       Terrain.carveTunnel(startX, startY, endX, endY, halfW);
-      snapTanksToTerrain();
+      // #613: launch floating tanks via airborne physics; snap only settled tanks.
+      snapTanksToTerrainExcludingFallers();
       checkMineSupport();
       checkFallDamage(nextTurn);
     }
@@ -726,7 +733,8 @@ function animateRolling(weapon, impact, shooter) {
     Terrain.carve(x, gy, weapon.radius * PX_PER_M);
     checkMineSupport();
     applySplashDamage(x, gy, weapon, shooter);
-    snapTanksToTerrain();
+    // #613: do not snap floating tanks — checkFallDamage handles their fall.
+    snapTanksToTerrainExcludingFallers();
     drawExplosion(x, gy, weapon.radius * PX_PER_M, () => {
       checkFallDamage(nextTurn);
     });
@@ -793,7 +801,8 @@ function animateRolling(weapon, impact, shooter) {
           Terrain.carve(mine.x, mine.y, mineRadiusPx);
           checkMineSupport();
           applySplashDamage(mine.x, mine.y, mineWeapon, shooter);
-          snapTanksToTerrain();
+          // #613: launch floating tanks via airborne physics; snap only settled tanks.
+          snapTanksToTerrainExcludingFallers();
           drawExplosion(mine.x, mine.y, mineRadiusPx, () => {
             const mineEjecta = {
               count: Math.max(5, Math.round(md / 10)),
@@ -1065,7 +1074,8 @@ function animateBettyChain(shooter, weapon, fromX, fromY, generation, power, las
     Terrain.carve(impact.x, impact.y, subRadius);
     checkMineSupport();
     applySplashDamage(impact.x, impact.y, { radius: subRadius, damage: subDamage }, shooter);
-    snapTanksToTerrain();
+    // #613: launch floating tanks via airborne physics; snap only settled tanks.
+    snapTanksToTerrainExcludingFallers();
 
     drawExplosion(impact.x, impact.y, subRadius, () => {
       setTimeout(() => _detonateChain(hopIdx + 1), DETONATE_DELAY);
@@ -1177,7 +1187,8 @@ function animateSub(shooter, angleDeg, power, weapon, x, y, done) {
         Terrain.carve(impact.x, impact.y, weapon.radius);
         checkMineSupport();
         applySplashDamage(impact.x, impact.y, weapon, shooter);
-        snapTanksToTerrain();
+        // #613: launch floating tanks via airborne physics; snap only settled tanks.
+        snapTanksToTerrainExcludingFallers();
       }
       done();
     }
@@ -1369,7 +1380,8 @@ export function animateTeleporterSwap(p1, tank1, p2, tank2, done) {
               const mineRpx = mineW.radius * PX_PER_M;
               Terrain.carve(mine.x, mine.y, mineRpx);
               applySplashDamage(mine.x, mine.y, mineW, p);
-              snapTanksToTerrain();
+              // #613: launch floating tanks via airborne physics; snap only settled tanks.
+              snapTanksToTerrainExcludingFallers();
               drawExplosion(mine.x, mine.y, mineRpx, () => {}, 'explosion-sm');
               return false;
             }
@@ -1595,7 +1607,8 @@ function runDeathSequence(player, done) {
           Terrain.carve(impact.x, impact.y, weapon.radius || 18);
           checkMineSupport();
           applySplashDamage(impact.x, impact.y, weapon, player);
-          snapTanksToTerrain();
+          // #613: launch floating tanks via airborne physics; snap only settled tanks.
+          snapTanksToTerrainExcludingFallers();
         }
         doSelfDetonation();
       }
@@ -1643,8 +1656,8 @@ function runDeathSequence(player, done) {
         player.tankRoster.forEach(function(t) { t.hp = 0; t.alive = false; });
         player._deathProcessed = true;
 
-        // Snap remaining tanks
-        snapTanksToTerrain();
+        // #613: launch floating tanks via airborne physics; snap only settled tanks.
+        snapTanksToTerrainExcludingFallers();
 
         redraw();
         done();
@@ -1705,7 +1718,8 @@ function animateMineFieldSplit(shooter, weapon, apexX, apexY, parentVx) {
           checkMineSupport();
           var directWeapon = { radius: directRadius, damage: 25 };
           applySplashDamage(landX, landY, directWeapon, shooter);
-          snapTanksToTerrain();
+          // #613: launch floating tanks via airborne physics; snap only settled tanks.
+          snapTanksToTerrainExcludingFallers();
         } else {
           // Embed mine at terrain surface
           var gY = Terrain.groundAt(landX);

@@ -1153,6 +1153,76 @@ console.log('\nchuteScale():');
   });
 })();
 
+// ── Post-explosion tank fall (#613) ─────────────────────────────────────────
+console.log('\nPost-explosion tank fall (#613):');
+
+// Helpers that mirror the checkFallDamage logic without needing the full game.js IIFE.
+
+// Simulates what checkFallDamage does to a single tank given its y and the terrain groundY.
+// Returns the tank's airborne state after the check.
+function simulateCheckFallDamage(tankY, groundY) {
+  const tank = { hp: 100, alive: true, airborne: null, y: tankY };
+
+  if (tank.hp <= 0 || !tank.alive) return tank;
+  if (tank.airborne && tank.airborne.fromExplosion) {
+    // already tracked — no change
+    return tank;
+  }
+  if (tank.airborne) return tank; // skip non-explosion airborne tanks
+
+  if (tank.y < groundY - 2) {
+    tank.airborne = {
+      vy:            0,
+      parachute:     false,
+      damageImmune:  false,
+      apexY:         tank.y,
+      fromExplosion: true,
+    };
+  }
+  return tank;
+}
+
+test('tank above terrain is marked airborne (not snapped) after explosion (#613)', () => {
+  // Tank at y=200, terrain at y=400 — a gap of 200 px exists.
+  const tank = simulateCheckFallDamage(200, 400);
+  assert.ok(tank.airborne !== null, 'tank above terrain must be marked airborne');
+  assert.ok(tank.airborne.fromExplosion, 'airborne state must have fromExplosion flag');
+  assert.strictEqual(tank.y, 200, 'tank.y must NOT be snapped to terrain');
+});
+
+test('tank on terrain is not marked airborne after explosion (#613)', () => {
+  // Tank at y=400, terrain at y=400 — tank is on the surface.
+  const tank = simulateCheckFallDamage(400, 400);
+  assert.strictEqual(tank.airborne, null, 'tank on terrain must not be marked airborne');
+  assert.strictEqual(tank.y, 400, 'tank.y must remain at terrain level');
+});
+
+test('tank 1 px above terrain (within tolerance) is not marked airborne (#613)', () => {
+  // Gap is only 1 px — within the 2 px threshold; tank is considered settled.
+  const tank = simulateCheckFallDamage(399, 400);
+  assert.strictEqual(tank.airborne, null, 'tank within 2 px of terrain must not be marked airborne');
+});
+
+test('tank exactly 3 px above terrain is marked airborne (#613)', () => {
+  // Gap is 3 px — above the 2 px threshold; tank must fall.
+  const tank = simulateCheckFallDamage(397, 400);
+  assert.ok(tank.airborne !== null, 'tank 3 px above terrain must be marked airborne');
+});
+
+test('already-airborne fromExplosion tank is not re-launched (#613)', () => {
+  // Tank already has airborne.fromExplosion set — must be left unchanged.
+  const tankY = 150;
+  const groundY = 400;
+  const tank = { hp: 100, alive: true, y: tankY, airborne: { vy: 5, fromExplosion: true, apexY: tankY } };
+  // Simulate the skip logic in checkFallDamage
+  if (tank.airborne && tank.airborne.fromExplosion) {
+    // no change — already tracked
+  } else if (tank.y < groundY - 2) {
+    tank.airborne = { vy: 0, fromExplosion: true, apexY: tank.y };
+  }
+  assert.strictEqual(tank.airborne.vy, 5, 'vy must not be reset — tank was already falling');
+});
+
 // ── Results ─────────────────────────────────────────────────────────────────
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

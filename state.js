@@ -107,6 +107,11 @@ export const G = {
   // ── Fall damage state ──
   fallers: [],
 
+  // ── Post-explosion fall state (#613) ──
+  // Count of tanks currently falling after an explosion; fires done callback when 0.
+  postExplosionFallCount: 0,
+  postExplosionFallDone:  null,
+
   // ── Post Apocalypse bombing state ──
   bombsInFlight: [],
 
