@@ -2121,25 +2121,43 @@ import {
       skipTurn();
     });
     document.getElementById('opt-self-destruct').addEventListener('click', () => {
-      closeOptionsModal();
-      executeSurrender(false);   // partial — just active tank
+      showOptionsConfirm(
+        'Destroy your active tank and forfeit this turn?',
+        'Self Destruct',
+        () => { closeOptionsModal(); executeSurrender(false); }   // partial — just active tank
+      );
     });
     document.getElementById('opt-surrender-team').addEventListener('click', () => {
-      closeOptionsModal();
-      executeSurrender(true);    // full team surrender
+      showOptionsConfirm(
+        'Eliminate your entire team from this battle?',
+        'Surrender',
+        () => { closeOptionsModal(); executeSurrender(true); }    // full team surrender
+      );
     });
     document.getElementById('opt-quit-game').addEventListener('click', () => {
-      closeOptionsModal();
-      // Execute quit (same logic as old quit-confirm)
-      document.getElementById('top-bar').classList.add('invisible');
-      document.getElementById('hud').classList.add('invisible');
-      ['round-end-overlay','shop-overlay','equipment-overlay',
-       'settings-overlay'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
-      G.state = 'MENU';
-      G.players = [];
-      exitLetterboxMode();    // restore normal layout (#401)
-      resumeGame();
-      document.getElementById('menu-overlay').classList.remove('hidden');
+      showOptionsConfirm(
+        'Return to the Lobby? The battle ends with no winner.',
+        'Quit Game',
+        () => {
+          closeOptionsModal();
+          // Execute quit (same logic as old quit-confirm)
+          document.getElementById('top-bar').classList.add('invisible');
+          document.getElementById('hud').classList.add('invisible');
+          ['round-end-overlay','shop-overlay','equipment-overlay',
+           'settings-overlay'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
+          G.state = 'MENU';
+          G.players = [];
+          exitLetterboxMode();    // restore normal layout (#401)
+          resumeGame();
+          document.getElementById('menu-overlay').classList.remove('hidden');
+        }
+      );
+    });
+    // Options confirm overlay — Cancel and action buttons (#552)
+    document.getElementById('options-confirm-cancel').addEventListener('click', hideOptionsConfirm);
+    document.getElementById('options-confirm-action').addEventListener('click', () => {
+      if (typeof _optionsConfirmCallback === 'function') _optionsConfirmCallback();
+      _optionsConfirmCallback = null;
     });
 
     // ── Shop item info panel (event delegation on #shop-items) ────────────
@@ -4172,8 +4190,25 @@ import {
   }
 
   function closeOptionsModal() {
+    hideOptionsConfirm();
     document.getElementById('options-modal').classList.add('hidden');
     resumeGame();
+  }
+
+  // ── Options confirm overlay (#552) ───────────────────────────────────────
+  // Callback stored here while confirm is visible.
+  let _optionsConfirmCallback = null;
+
+  function showOptionsConfirm(message, confirmLabel, onConfirm) {
+    _optionsConfirmCallback = onConfirm;
+    document.getElementById('options-confirm-msg').textContent = message;
+    document.getElementById('options-confirm-action').textContent = confirmLabel;
+    document.getElementById('options-confirm').classList.remove('hidden');
+  }
+
+  function hideOptionsConfirm() {
+    _optionsConfirmCallback = null;
+    document.getElementById('options-confirm').classList.add('hidden');
   }
 
   // ── Pause / resume (called by dialog open/close hooks) ───────────────────
@@ -4332,7 +4367,13 @@ import {
         else { document.getElementById('log-overlay').classList.add('hidden'); resumeGame(); }
         return;
       }
-      if (vis('options-modal'))    { e.preventDefault(); closeOptionsModal(); return; }
+      if (vis('options-modal')) {
+        e.preventDefault();
+        // If the confirm overlay is open, dismiss it first (not the whole Options panel) (#552)
+        if (vis('options-confirm')) { hideOptionsConfirm(); }
+        else { closeOptionsModal(); }
+        return;
+      }
       if (vis('settings-overlay')) { e.preventDefault(); applySettings();     return; }
       if (vis('equipment-overlay')) {
         e.preventDefault();

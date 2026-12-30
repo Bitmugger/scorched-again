@@ -210,6 +210,16 @@
         <button id="options-done-btn" class="game-btn">Done</button>
       </div>
     </div>
+    <!-- Confirmation overlay — sits inside the options modal, above the panel (#552) -->
+    <div id="options-confirm" class="hidden">
+      <div id="options-confirm-panel">
+        <p id="options-confirm-msg"></p>
+        <div id="options-confirm-footer">
+          <button id="options-confirm-cancel" class="game-btn">Cancel</button>
+          <button id="options-confirm-action" class="game-btn options-confirm-danger"></button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Full-screen fade overlay for end-of-battle transition -->

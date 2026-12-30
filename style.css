@@ -1511,6 +1511,56 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 .options-danger .opt-label { color: var(--danger); }
 .options-quit .opt-label { color: #aaa; }
 
+/* ── Options confirm overlay (#552) ── */
+#options-confirm {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0,0,0,0.65);
+  z-index: 30;
+  border-radius: 6px;
+}
+#options-confirm-panel {
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-border);
+  border-radius: 6px;
+  width: var(--dlg-w-sm);
+  height: var(--dlg-h-sm);
+  box-shadow: 0 8px 40px rgba(0,0,0,0.7);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 32px 28px 20px;
+}
+#options-confirm-msg {
+  font-size: 1.1em;
+  line-height: 1.55;
+  color: var(--ui-text);
+  margin: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+#options-confirm-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-shrink: 0;
+}
+.options-confirm-danger {
+  background: #8b1a1a;
+  border-color: #c0392b;
+  color: #fff;
+}
+.options-confirm-danger:hover {
+  background: #a82020;
+  border-color: #e04040;
+  color: #fff;
+}
+
 /* ── Custom Environment Preset modals (#126) ──────────────────────────────── */
 .preset-btn-row {
   width: 100%;
