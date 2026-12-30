@@ -6180,7 +6180,7 @@ function _drawTankSprite(ctx, sprite, x, y, colour, angle, s) {
   const oy = y - h * s;          // sprite top edge (tank.y = ground = sprite bottom)
 
   for (const [col, row, rw, rh, ck] of rects) {
-    ctx.fillStyle = ck === 'K' ? '#444444' : colour;
+    ctx.fillStyle = ck === 'K' ? '#242424' : colour;
     ctx.fillRect(ox + col * s, oy + row * s, rw * s, rh * s);
   }
 
