@@ -5304,6 +5304,8 @@ import {
       const removeBtn = document.createElement('button');
       removeBtn.className = 'remove-btn';
       removeBtn.textContent = '✕';
+      // Team 1 and Team 2 (indices 0 and 1) are mandatory — hide their delete buttons (#623)
+      if (i < 2) removeBtn.style.display = 'none';
       removeBtn.addEventListener('click', () => {
         if (playerDefs.length > 2) {
           playerDefs.splice(i, 1);
