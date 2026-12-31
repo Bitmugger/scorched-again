@@ -8,6 +8,7 @@ import { makeTarget, strike, drawTarget } from './target.mjs'
 import { createClock } from './motion.mjs'
 import { createSweep } from './contact.mjs'
 import { G } from '../state.js'
+import { createHistory } from './history.mjs'
 import { drawOverlays, setupOverlays, createReadout } from './diagnostics.mjs'
 import { elevation, terrain, presets } from './terrain.mjs'
 
@@ -105,6 +106,7 @@ function draw() {
   ctx.stroke()
   ctx.fillStyle = '#d0e5ef'
   for (let x = 100; x < 1000; x += 200) ctx.fillText(x + ' m', x - 30, 581)
+  history.draw(ctx)
   drawTarget(ctx, scene.target)
   drawShot()
   const samples = drawOverlays(ctx, scene, overlays, offset.validity.valid ? offset.valueAsNumber : 20)
@@ -156,6 +158,10 @@ const world = panel('World')
 const targets = panel('Target')
 const overlays = setupOverlays(panel('View'), draw)
 const readout = createReadout(panel('Data'))
+const history = createHistory(panel('History'), config => {
+  restore(config)
+  fire.click()
+}, draw)
 overlays['Penetration path'].disabled = true
 overlays['Penetration path'].parentElement.prepend('Phase 3 · ')
 const modeRow = document.createElement('label')
@@ -308,8 +314,32 @@ canvas.onpointermove = event => {
   if (scene && canvas.hasPointerCapture(event.pointerId)) place(event)
 }
 
-fire.onclick = () => {
+function snapshot() {
   const values = settings()
+  if (!values) return null
+  return { ...values, terrain: profile.value, ...scene.origin }
+}
+
+function restore(config) {
+  for (const [key, input] of Object.entries(fields)) input.value = config[key]
+  profile.value = config.terrain
+  mode.value = config.targetMode
+  scene.origin = { x: config.x, y: config.y }
+  updateArea()
+  setTerrain()
+}
+
+function describe(config) {
+  const lines = ['Cannon ' + config.x.toFixed(1) + ' m, ' + config.y.toFixed(1) + ' m',
+    'Target · ' + config.targetMode]
+  for (const [key,input] of Object.entries(fields)) {
+    lines.push(input.parentElement.textContent + ' · ' + config[key])
+  }
+  return lines.join('\n')
+}
+
+fire.onclick = () => {
+  const values = snapshot()
   if (!values) return
   stop()
   const initial = {
@@ -326,7 +356,7 @@ fire.onclick = () => {
   const outsideRange = s => s.x < 0 || s.x > 1000 || s.y < 0
   const advance = createClock(initial, environment, sweep, 120,
     s => outsideRange(s) || s.time >= 60 - 1e-9)
-  scene.trail = []
+  scene.trail = [initial]
   scene.hit = null
   scene.environment = environment
   message.textContent = 'In flight'
@@ -352,6 +382,7 @@ fire.onclick = () => {
       stop()
       const result = scene.hit?.id === 'target' ? 'Target · ' + scene.knockback.toFixed(1) + ' m/s'
         : state.stopped ? 'Impact' : outside ? 'Outside range' : 'Time limit'
+      history.record(values, scene.trail, result, describe(values))
       message.textContent = result + ' · ' + Math.abs(state.x - initial.x).toFixed(1) + ' m horizontal · ' + state.time.toFixed(2) + ' s'
     }
   }
@@ -388,6 +419,7 @@ function onExit() {
   // Stop any in-flight animation; release canvas state
   stop()
   scene = null
+  history.clear()
 }
 
 // Register hooks on G so game.js can call them when switching tabs (#624)

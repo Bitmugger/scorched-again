@@ -978,6 +978,14 @@ button:active { opacity: 0.7; }
 }
 #physics-lab aside p { line-height: 1.45; color: #b8d8f8; margin-top: 14px; }
 #physics-lab aside input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); }
+#physics-lab article {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ui-border);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+#physics-lab article summary { cursor: pointer; color: #b8d8f8; }
+#physics-lab article button { margin: 6px 8px 0 0; }
 #lab-readings { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
 #lab-readings dd { color: var(--accent); text-align: right; font-variant-numeric: tabular-nums; }
 #lab-rate { width: auto; }
