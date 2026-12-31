@@ -2199,58 +2199,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   font-size: 0.95em;
 }
 
-/* ── Advanced settings modal (#423) ── */
-#advanced-opts {
-  position: fixed;
-  inset: 0;
-  background: rgba(0,0,0,0.7);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 500;
-  padding: 20px;
-  box-sizing: border-box;
-}
-#advanced-opts.hidden { display: none; }
-
-/* #486 — Advanced Settings: proper header/content/footer structure */
-.advanced-opts-panel {
-  background: var(--ui-bg);
-  border: 1px solid var(--ui-border);
-  border-radius: 8px;
-  width: var(--dlg-w-lg);     /* #461 Large */
-  height: var(--dlg-h-lg);
-  overflow: hidden;            /* dialog itself never scrolls */
-  display: flex;
-  flex-direction: column;
-}
-/* Fixed header: title + tabs (#486) */
-#advanced-header {
-  flex-shrink: 0;
-  padding: 20px 36px 4px;
-}
-#advanced-header h3 {
-  margin-top: 0;
-  margin-bottom: 10px;
-}
-/* Scrollable content area (#486) */
-#advanced-content {
-  flex: 1;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding: 10px 36px 16px;
-}
-
-/* #486 — fixed footer, never scrolls */
-#advanced-footer {
-  flex-shrink: 0;
-  display: flex;
-  justify-content: flex-start;
-  gap: 8px;
-  padding: 12px 36px 14px;
-  border-top: 1px solid var(--ui-border);
-}
-#advanced-back-btn { margin-left: auto; }
+/* ── Advanced settings fields (now in Lobby tabs #707) ── */
 
 #advanced-opts-fields {
   display: flex;
@@ -3098,14 +3047,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   cursor: pointer;
 }
 
-/* Advanced Settings tabs (#410, migrated to ts-underline #504) */
-#advanced-tabs {
-  margin-bottom: 0;  /* #486 — border-bottom now on #advanced-header, not tabs */
-  padding-bottom: 0;
-}
-.adv-tab-panel { width: 100%; min-height: 0; }
-
-/* ── Weapons & Equipment availability tab (#445) ─────────── */
+/* ── Weapons & Equipment availability tab (#445, now in Lobby Weapons tab #707) ─── */
 #adv-weapons-controls {
   display: flex;
   gap: 8px;

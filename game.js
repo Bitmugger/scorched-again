@@ -2054,6 +2054,11 @@ import {
       document.querySelectorAll('.lobby-tab-panel').forEach(panel => {
         panel.classList.toggle('hidden', panel.id !== `ltab-${name}`);
       });
+      // Lazy-build weapons availability list on first entry (#707)
+      if (name === 'weapons' && !G._weaponsListBuilt) {
+        buildWeaponsAvailabilityList();
+        G._weaponsListBuilt = true;
+      }
       // Hide Start button while Proving Ground is active (#624)
       const startBtn = document.getElementById('start-btn');
       if (startBtn) startBtn.style.display = name === 'proving-ground' ? 'none' : '';
@@ -2541,35 +2546,14 @@ import {
       }
     });
 
-    // Advanced settings modal (#423)
-    document.getElementById('advanced-settings-btn').addEventListener('click', () => {
-      buildWeaponsAvailabilityList(); // #445 — populate on open in case weapons change
-      document.getElementById('advanced-opts').classList.remove('hidden');
-    });
-    document.getElementById('advanced-back-btn').addEventListener('click', () => {
-      document.getElementById('advanced-opts').classList.add('hidden');
-      updateSettingsSummary();
-    });
-
-    // Advanced Settings tabs (#410, migrated to ts-underline #504)
-    document.querySelectorAll('#advanced-tabs .ts-tab').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const tab = btn.dataset.advTab;
-        document.querySelectorAll('#advanced-tabs .ts-tab').forEach(b => b.classList.toggle('ts-tab-active', b === btn));
-        document.querySelectorAll('.adv-tab-panel').forEach(p => {
-          p.classList.toggle('hidden', p.id !== `adv-tab-${tab}`);
-        });
-      });
-    });
-
-    // Settings summary panel (#336): update on any advanced-settings change
-    document.getElementById('advanced-opts')?.addEventListener('change', updateSettingsSummary);
+    // Settings summary panel (#336): update on any lobby setting change (#707)
+    document.getElementById('lobby-content')?.addEventListener('change', updateSettingsSummary);
     updateSettingsSummary();
 
-    // Reset preferences — show confirmation first (#503)
+    // Reset preferences — show confirmation first (#503, moved to lobby footer #707)
     document.getElementById('reset-prefs-btn')?.addEventListener('click', showResetConfirm);
 
-    // Weapons & Equipment availability tab (#445)
+    // Weapons & Equipment availability tab (#445, now in Lobby Weapons tab #707)
     document.getElementById('adv-weapons-enable-all')?.addEventListener('click', () => {
       document.querySelectorAll('#adv-weapons-list input[type=checkbox]').forEach(cb => cb.checked = true);
       saveWeaponAvailability();
@@ -3383,22 +3367,30 @@ import {
       spawnCraftNow(type, spriteId, banner);
     });
 
-    // ── Tinker Tools tab in Advanced Settings (#523, renamed #525) ───────────
+    // ── Tinker Tools tab in Lobby (#523, renamed #525, moved to Lobby #707) ──
     // Injected dynamically — only present in the DOM when G.devMode is true.
     (function initDevModeAdvTab() {
-      // Add tab button to the tab bar
-      const tabBar = document.getElementById('advanced-tabs');
+      // Add tab button to the lobby tab bar (before Proving Ground)
+      const tabBar = document.getElementById('lobby-tabs');
       const devTabBtn = document.createElement('button');
       devTabBtn.className = 'ts-tab';
-      devTabBtn.dataset.advTab = 'dev-mode';
+      devTabBtn.dataset.lobbyTab = 'tinker';
       devTabBtn.textContent = 'Tinker Tools';
-      tabBar.appendChild(devTabBtn);
+      // Insert before Proving Ground button if present, otherwise append
+      const pgBtn = Array.from(tabBar.querySelectorAll('.ts-tab')).find(b => b.dataset.lobbyTab === 'proving-ground');
+      if (pgBtn) tabBar.insertBefore(devTabBtn, pgBtn);
+      else tabBar.appendChild(devTabBtn);
 
-      // Build the panel and inject it into the scrollable content area
-      const content = document.getElementById('advanced-content');
-      const panel = document.createElement('div');
-      panel.id = 'adv-tab-dev-mode';
-      panel.className = 'adv-tab-panel hidden';
+      // Wire click via the standard activateLobbyTab mechanism
+      devTabBtn.addEventListener('click', () => {
+        if (G._activeLobbyTab === 'tinker') return;
+        if (G._activeLobbyTab === 'proving-ground' && G._provingGroundExit) G._provingGroundExit();
+        G._activateLobbyTab('tinker');
+      });
+
+      // Populate the #ltab-tinker panel
+      const panel = document.getElementById('ltab-tinker');
+      if (!panel) return;
       panel.innerHTML = `
         <div id="adv-dev-fields">
           <div class="adv-section-label">Terra Form Pad</div>
@@ -3478,15 +3470,7 @@ import {
           </div>
         </div>
       `;
-      content.appendChild(panel);
-
-      // Wire up the tab button click (integrate with existing tab-switching logic)
-      devTabBtn.addEventListener('click', () => {
-        document.querySelectorAll('#advanced-tabs .ts-tab').forEach(b => b.classList.toggle('ts-tab-active', b === devTabBtn));
-        document.querySelectorAll('.adv-tab-panel').forEach(p => {
-          p.classList.toggle('hidden', p.id !== 'adv-tab-dev-mode');
-        });
-      });
+      // panel is #ltab-tinker — already in the DOM; innerHTML was set above.
 
       // Live slider readout updates + write-through to G.*
       function wireSlider(sliderId, readoutId, key, unit = '') {
@@ -4459,15 +4443,10 @@ import {
       if (openReview) { e.preventDefault(); document.getElementById(openReview).classList.add('hidden'); return; }
       // Colour picker is appended/removed from DOM (no hidden class) — check presence directly
       if (document.getElementById('cp-overlay')) { e.preventDefault(); document.getElementById('cp-overlay').remove(); return; }
-      // Sub-modals that open on top of advanced-opts — must be checked before it
+      // Sub-modals that open on top of lobby panels — must be checked before lobby
       if (vis('preset-save-modal')) { e.preventDefault(); closeSavePresetModal(); return; }
       if (vis('preset-edit-modal')) { e.preventDefault(); document.getElementById('preset-edit-modal').classList.add('hidden'); return; }
       if (vis('ai-restrict-dialog')) { e.preventDefault(); document.getElementById('ai-restrict-cancel-btn').click(); return; }
-      if (vis('advanced-opts')) {
-        e.preventDefault();
-        document.getElementById('advanced-back-btn').click();
-        return;
-      }
       if (vis('log-overlay')) {
         e.preventDefault();
         if (G.battleOver) endGameFromScoreboard();
