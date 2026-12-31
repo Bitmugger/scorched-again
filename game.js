@@ -7715,6 +7715,10 @@ import {
   }
 
   function aiTakeTurn(player) {
+    // Guard: bail out if not in AIM state — prevents stale callbacks from a
+    // previous turn from interfering after Skip Turn or any early turn advance. (#799)
+    if (G.state !== 'AIM') return;
+
     // AI uses repair kits if HP < 60
     if (player.hp < 60) {
       // Try super repair kit first
