@@ -29,6 +29,7 @@ lab.innerHTML = `
   </div>
   <footer>
     <button class="game-btn" id="lab-fire">Fire</button>
+    <button class="game-btn" id="lab-quick" disabled>Quick Record</button>
     <label>Playback <select id="lab-rate">
       <option value="0.1">0.1×</option><option value="0.5">0.5×</option>
       <option value="1" selected>1×</option><option value="2">2×</option><option value="5">5×</option>
@@ -37,7 +38,19 @@ lab.innerHTML = `
     <button class="game-btn" id="lab-step" disabled>Step</button>
     <button class="game-btn" id="lab-reset">Reset</button>
     <button class="game-btn" id="lab-done">Done</button>
-  </footer>`
+  </footer>
+  <dialog id="lab-report" aria-labelledby="lab-report-title">
+    <h2 id="lab-report-title">Quick Record</h2>
+    <p></p>
+    <label>What happened? What did you expect?
+      <textarea maxlength="4000" autofocus></textarea>
+    </label>
+    <div role="status"></div>
+    <footer>
+      <button class="game-btn">Cancel</button>
+      <button class="game-btn">Copy JSON</button>
+    </footer>
+  </dialog>`
 tabPanel.appendChild(lab)
 const hideTip = installTips(lab)
 
@@ -168,6 +181,10 @@ const history = createHistory(panel('History'), (config, ground) => {
   restore(config, ground)
   fire.click()
 }, draw, accepts, () => Boolean(scene) && !running)
+
+const quick = lab.querySelector('#lab-quick')
+const reportDialog = lab.querySelector('#lab-report')
+history.connectQuickRecord(quick, reportDialog)
 overlays['Penetration path'].disabled = true
 overlays['Penetration path'].parentElement.dataset.labTip = 'Penetration path'
 overlays['Penetration path'].parentElement.prepend('Phase 3 · ')
@@ -569,5 +586,5 @@ window.addEventListener('keydown', event => {
   if (!document.getElementById('ltab-proving-ground') ||
       document.getElementById('ltab-proving-ground').classList.contains('hidden')) return
   event.stopPropagation()
-  if (event.key === 'Escape') leave()
+  if (event.key === 'Escape' && !reportDialog.open) leave()
 }, true)

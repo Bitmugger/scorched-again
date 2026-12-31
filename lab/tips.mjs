@@ -81,7 +81,10 @@ const tips = {
   stats: 'Outcome, horizontal range and final speed. A dash means damage was not calculated.',
   settings: 'Expand to inspect the settings captured when this shot was fired.',
   Replay: 'Restore this shot’s starting conditions and fire again. The new result appears in History.',
-  'Report Shot': 'Add an observation and save a detailed local recording of the shot. Nothing is sent automatically.',
+  quick: 'Add a note and copy the latest completed shot as JSON. Finish a shot first.',
+  'Copy JSON': 'Copy the full shot recording, including your observation, to the clipboard.',
+  Cancel: 'Close Quick Record without copying.',
+  'Report Shot': 'Add an observation and copy or download this shot. Nothing is sent automatically.',
   Remove: 'Remove this shot and its overlay from History. Downloaded reports stay on your device.',
   observation: 'Describe what you saw and what you expected. Include the time or position if possible.',
   'Download JSON': 'Save the observation, terrain, settings, events and simulation steps. Attach the file to share it.',
@@ -129,6 +132,8 @@ export function installTips(lab) {
     timer = setTimeout(() => {
       const rect = el.getBoundingClientRect()
       if (!rect.width || !rect.height) return hide()
+      const host = el.closest('dialog') ?? document.body
+      if (tip.parentElement !== host) host.append(tip)
       tip.textContent = text
       tip.style.left = Math.min(rect.left + 12, innerWidth - tip.offsetWidth - 8) + 'px'
       tip.style.top = Math.max(4, rect.top - tip.offsetHeight - 6) + 'px'

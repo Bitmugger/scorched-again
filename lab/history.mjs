@@ -1,5 +1,20 @@
 import { downloadReport, readReport } from './recorder.mjs'
 
+async function copyReport(report, button, feedback) {
+  button.disabled = true
+  feedback.textContent = ''
+  try {
+    await navigator.clipboard.writeText(JSON.stringify(report))
+    feedback.textContent = 'Copied ' + report.id
+    return true
+  } catch {
+    feedback.textContent = 'Copy failed. Try Download JSON in History.'
+    return false
+  } finally {
+    button.disabled = false
+  }
+}
+
 export function createHistory(panel, replay, redraw, accepts, canReplay) {
   const open = document.createElement('button')
   open.textContent = 'Replay report…'
@@ -27,10 +42,13 @@ export function createHistory(panel, replay, redraw, accepts, canReplay) {
       status.textContent = 'Cannot read this report. Select a Proving Ground JSON file.'
     }
   }
+  let quick, dialog
+  let confirmation
   let serial = 0
   const shots = []
   const colours = ['#7ae2e9', '#efa7db', '#bded91', '#efad7b']
   function render() {
+    if (quick) quick.disabled = !shots.length
     panel.replaceChildren(open, file, status)
     if (!shots.length) {
       panel.append('Fire a shot to record it. Download reports before leaving. History keeps the last 12 shots.')
@@ -71,11 +89,20 @@ export function createHistory(panel, replay, redraw, accepts, canReplay) {
       note.placeholder = 'What happened? What did you expect?'
       note.maxLength = 4000
       note.value = shot.report.observation
-      note.oninput = () => { shot.report.observation = note.value }
+      shot.note = note
+      note.oninput = () => {
+        shot.report.observation = note.value
+        feedback.textContent = ''
+      }
       const save = document.createElement('button')
       save.textContent = 'Download JSON'
       save.onclick = () => downloadReport(shot.report)
-      editor.append(shot.report.id, note, save)
+      const copy = document.createElement('button')
+      copy.textContent = 'Copy JSON'
+      const feedback = document.createElement('div')
+      feedback.setAttribute('role', 'status')
+      copy.onclick = () => copyReport(shot.report, copy, feedback)
+      editor.append(shot.report.id, note, save, copy, feedback)
       report.onclick = () => {
         editor.hidden = !editor.hidden
         if (!editor.hidden) note.focus()
@@ -93,7 +120,42 @@ export function createHistory(panel, replay, redraw, accepts, canReplay) {
   }
   render()
   return {
+    connectQuickRecord(button, prompt) {
+      quick = button
+      dialog = prompt
+      const note = dialog.querySelector('textarea')
+      const feedback = dialog.querySelector('[role=status]')
+      const [cancel, copy] = dialog.querySelectorAll('button')
+      cancel.onclick = () => dialog.close()
+      dialog.onclose = () => {
+        if (dialog.open) return
+        copy.onclick = null
+        note.value = ''
+      }
+      quick.onclick = () => {
+        // Pin the selected shot even if another round lands during editing.
+        const shot = shots[0]
+        if (!shot) return
+        dialog.querySelector('p').textContent = 'Shot ' + shot.id + ' · ' + shot.config.round + ' · ' + shot.report.id
+        note.value = shot.report.observation
+        feedback.textContent = ''
+        copy.onclick = async () => {
+          shot.note.value = note.value
+          shot.note.dispatchEvent(new Event('input'))
+          const copied = await copyReport(shot.report, copy, feedback)
+          if (!copied || !dialog.open) return
+          dialog.close()
+          quick.textContent = 'Copied!'
+          clearTimeout(confirmation)
+          confirmation = setTimeout(() => { quick.textContent = 'Quick Record' }, 1600)
+        }
+        dialog.showModal()
+      }
+    },
     clear() {
+      if (dialog?.open) dialog.close()
+      clearTimeout(confirmation)
+      if (quick) quick.textContent = 'Quick Record'
       shots.length = 0
       serial = 0
       status.textContent = ''
