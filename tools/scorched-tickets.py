@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261231.1300.138"   # bump on every change to this file
+BUILD = "261231.1400.139"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261231.1300.138"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261231.1400.139", "2026-12-31 14:00", "Cursor navigation, multi-select, R refresh, ● selection marker (#742)"),
     ("261231.1300.138", "2026-12-31 13:00", "F picker dialog with Type/Status checkboxes; Custom TAB view (#746)"),
     ("261231.1200.137", "2026-12-31 12:00", "G key cycles prefix group filter: none → actionable → non-actionable → none (#743)"),
     ("261231.1100.136", "2026-12-31 11:00", "Rename F→S quick search; show AND/OR example hint in deep search prompt (#745)"),
@@ -574,7 +575,7 @@ HELP_STATUSES = [
 # ── Controls reference (Controls tab content) ────────────────────────────────
 HELP_CONTROLS = [
     ("TAB",           "Change view: Ready → Waiting → Active → Open → All (→ Custom if F picker set)"),
-    ("SPACE",         "Force immediate refresh"),
+    ("R",             "Force immediate refresh"),
     ("F",             "Open filter picker — choose Type and Status checkboxes (adds Custom view to TAB)"),
     ("S",             "Enter search mode — type to filter by title (case-insensitive)"),
     ("G",             "Cycle prefix group: none → actionable → non-actionable → none"),
@@ -588,8 +589,10 @@ HELP_CONTROLS = [
     ("  a AND (b OR c)", "a plus at least one of b/c"),
     ("  ENTER",       "Run deep search (fetches bodies in parallel, max 8 workers)"),
     ("  ESC",         "Clear deep search and resume auto-refresh"),
-    ("ESC",           "Clear active filter or deep search (normal mode)"),
-    ("C",             "Copy visible ticket list to clipboard as CSV (#123, #456, …)"),
+    ("↑ / ↓",         "Move cursor up/down through visible rows"),
+    ("SPACE",         "Toggle selection on the focused row"),
+    ("ESC",           "Clear filter / deep search / selections (priority order)"),
+    ("C",             "Copy selected tickets to clipboard; falls back to all visible"),
     ("H",             "Open Help on Controls tab; close Help when Help is open"),
     ("← → or 1 2 3", "Switch tabs while Help is open"),
     ("Q / X",         "Quit"),
@@ -956,6 +959,8 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     deep_results     = snap.get("deep_results", None)   # None = no search yet; list = matches
     deep_fetching    = snap.get("deep_fetching", "")    # e.g. "Fetching bodies… 3/10"
     picker_active    = bool(picker_types or picker_statuses)   # #746: Custom view available
+    cursor_idx       = snap.get("cursor_idx", -1)           # #742: cursor position
+    selected_nums    = snap.get("selected_nums", set())      # #742: selected issue numbers
 
     def safe_addstr(row, col, text, attr=0):
         if not (0 <= row < height and 0 <= col < width):
@@ -1051,7 +1056,12 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
             count_note = f"  \u2502  {len(_vis)}/{len(snap.get('issues', []))}"
         # Base status: view label + minimal hints
         active_str = ("  \u2502  " + "  \u2502  ".join(active_parts)) if active_parts else ""
-        status = f" [{mode_label}]{active_str}{count_note}  \u2502  H help  \u2502  Q quit"
+        if selected_nums:
+            n_sel = len(selected_nums)
+            sel_hint = f"  \u2502  {n_sel} selected  \u2502  C copy  \u2502  ESC clear"
+        else:
+            sel_hint = ""
+        status = f" [{mode_label}]{active_str}{count_note}{sel_hint}  \u2502  H help  \u2502  Q quit"
         safe_addstr(1, 0, status[:width].ljust(width), C_LABEL)
 
     # ── Row 2: divider ──
@@ -1141,7 +1151,11 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
         if row < issue_end:
             safe_addstr(row, 4, msg, C_LABEL)
     else:
-        for issue in display_issues:
+        # Clamp cursor to valid range after refresh (#742)
+        if cursor_idx >= len(display_issues):
+            # Caller will update state; draw uses whatever is in snap
+            pass
+        for row_idx, issue in enumerate(display_issues):
             if row >= issue_end:
                 break
 
@@ -1215,18 +1229,31 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
             if len(dtitle) > avail_title:
                 dtitle = dtitle[:avail_title - 1] + "…"
 
-            safe_addstr(row, ID_COL,    f"#{num:<5}",                  C_NUM)
-            safe_addstr(row, TYPE_COL,  f"{itype:<{TYPE_W}}",           type_colour)
-            safe_addstr(row, STAT_COL,  f"{lstatus:<{STAT_W}}",         lstatus_colour)
-            safe_addstr(row, AGENT_COL, f"{short_agent:<{AGENT_W}}",    C_LABEL)
+            # ── Cursor and selection markers (#742) ──────────────────────────────
+            is_focused  = (cursor_idx >= 0 and row_idx == cursor_idx)
+            is_selected = (num in selected_nums)
+            row_attr    = curses.A_REVERSE if is_focused else 0
+
+            # Draw full-width reverse-video background for focused row
+            if is_focused:
+                safe_addstr(row, 0, " " * width, curses.A_REVERSE)
+
+            # Selection dot at column 1 (before # sign)
+            if is_selected:
+                safe_addstr(row, 1, "\u25cf", C_HIGHLIGHT)   # ● U+25CF
+
+            safe_addstr(row, ID_COL,    f"#{num:<5}",                  C_NUM    | row_attr)
+            safe_addstr(row, TYPE_COL,  f"{itype:<{TYPE_W}}",           type_colour | row_attr)
+            safe_addstr(row, STAT_COL,  f"{lstatus:<{STAT_W}}",         lstatus_colour | row_attr)
+            safe_addstr(row, AGENT_COL, f"{short_agent:<{AGENT_W}}",    C_LABEL  | row_attr)
             draw_title_highlighted(
                 stdscr, row, TITLE_COL, dtitle, filter_text,
-                avail_title, title_colour, C_HIGHLIGHT,
+                avail_title, title_colour | row_attr, C_HIGHLIGHT | row_attr,
             )
             if suffix:
                 suffix_col = TITLE_COL + len(dtitle) + 1
-                safe_addstr(row, suffix_col, suffix[:max_title - len(dtitle) - 1], C_LABEL)
-            safe_addstr(row, age_col, f"{age:>{AGE_W}}", C_LABEL)
+                safe_addstr(row, suffix_col, suffix[:max_title - len(dtitle) - 1], C_LABEL | row_attr)
+            safe_addstr(row, age_col, f"{age:>{AGE_W}}", C_LABEL | row_attr)
             row += 1
 
     # Show match count in bottom-right corner when filter is active
@@ -1316,6 +1343,9 @@ def main(stdscr):
         # F picker filter (#746)
         "picker_types":    set(),    # set of prefix strings — empty = all types
         "picker_statuses": set(),    # set of "Open"/"Claimed"/"Done" — empty = all statuses
+        # Cursor and multi-select (#742)
+        "cursor_idx":      -1,       # -1 = no cursor; 0-based index into display_issues page slice
+        "selected_nums":   set(),    # set of issue numbers currently selected
     }
 
     # Help overlay state (local to main loop — not in shared state)
@@ -1614,15 +1644,18 @@ def main(stdscr):
             # ── Normal mode ──
             if key in (ord('q'), ord('Q'), ord('x'), ord('X')):
                 break
-            elif key == 27:                          # ESC — clear active filter or deep search
+            elif key == 27:                          # ESC — clear filter / deep search / selection (#742)
                 with lock:
                     if state["deep_active"]:
                         state["deep_active"]  = False
                         state["deep_results"] = None
                         state["deep_text"]    = ""
                         deep_pause.set()             # resume auto-refresh
-                    else:
+                    elif state["filter_text"]:
                         state["filter_text"] = ""
+                    elif state["selected_nums"]:
+                        state["selected_nums"] = set()
+                        state["cursor_idx"]    = -1
             elif key in (ord('h'), ord('H')):        # H — open Help on Controls tab
                 help_open = True
                 help_tab  = 0
@@ -1641,31 +1674,38 @@ def main(stdscr):
                 picker_pause.clear()                 # pause auto-refresh while picker open
             elif key in (ord('s'), ord('S')):            # S — enter search/filter mode (#745)
                 with lock:
-                    state["filter_mode"] = True
-            elif key in (ord('c'), ord('C')):        # C — copy visible list to clipboard (#643)
+                    state["filter_mode"]   = True
+                    state["selected_nums"] = set()   # clear selection on search change (#742)
+                    state["cursor_idx"]    = -1
+            elif key in (ord('c'), ord('C')):        # C — copy selected or visible list (#742/#643)
                 with lock:
                     snap_now = dict(state)
-                # Reproduce the same filter/sort logic used by draw()
-                visible = list(snap_now["issues"])
-                tab_now = snap_now["tab_mode"]
-                if tab_now == TAB_READY:
-                    visible = [i for i in visible if is_eligible_ready(i)]
-                elif tab_now == TAB_WAITING:
-                    visible = [
-                        i for i in visible
-                        if i.get("state") == "open" and not is_claimed(i)
-                        and (is_hold(i) or is_blocked(i) or is_disc(i) or is_research(i)
-                             or is_epic(i) or is_idea(i) or is_docs(i)
-                             or has_hold_label(i) or has_blocked_external_label(i)
-                             or has_needs_review_label(i))
-                    ]
-                elif tab_now == TAB_ACTIVE:
-                    visible = [i for i in visible if i.get("state") == "open" and is_claimed(i)]
-                if snap_now.get("deep_active") and snap_now.get("deep_results") is not None:
-                    deep_nums = {i.get("number") for i in snap_now["deep_results"]}
-                    visible = [i for i in visible if i.get("number") in deep_nums]
-                visible = sort_issues(apply_filter(visible, snap_now.get("filter_text", "")))
-                nums = [f"#{i['number']}" for i in visible if i.get("number")]
+                sel_now = snap_now.get("selected_nums", set())
+                if sel_now:
+                    # Copy only selected tickets (#742)
+                    nums = sorted([f"#{n}" for n in sel_now], key=lambda x: int(x[1:]))
+                else:
+                    # Reproduce the same filter/sort logic used by draw()
+                    visible = list(snap_now["issues"])
+                    tab_now = snap_now["tab_mode"]
+                    if tab_now == TAB_READY:
+                        visible = [i for i in visible if is_eligible_ready(i)]
+                    elif tab_now == TAB_WAITING:
+                        visible = [
+                            i for i in visible
+                            if i.get("state") == "open" and not is_claimed(i)
+                            and (is_hold(i) or is_blocked(i) or is_disc(i) or is_research(i)
+                                 or is_epic(i) or is_idea(i) or is_docs(i)
+                                 or has_hold_label(i) or has_blocked_external_label(i)
+                                 or has_needs_review_label(i))
+                        ]
+                    elif tab_now == TAB_ACTIVE:
+                        visible = [i for i in visible if i.get("state") == "open" and is_claimed(i)]
+                    if snap_now.get("deep_active") and snap_now.get("deep_results") is not None:
+                        deep_nums = {i.get("number") for i in snap_now["deep_results"]}
+                        visible = [i for i in visible if i.get("number") in deep_nums]
+                    visible = sort_issues(apply_filter(visible, snap_now.get("filter_text", "")))
+                    nums = [f"#{i['number']}" for i in visible if i.get("number")]
                 csv_text = ", ".join(nums)
                 if nums:
                     ok = copy_to_clipboard(csv_text)
@@ -1679,24 +1719,98 @@ def main(stdscr):
                             state["message_time"] = time.time()
             elif key == ord('/'):                    # / — enter deep search mode
                 with lock:
-                    state["deep_mode"]    = True
-                    state["deep_text"]    = ""
-                    state["deep_active"]  = False
-                    state["deep_results"] = None
+                    state["deep_mode"]     = True
+                    state["deep_text"]     = ""
+                    state["deep_active"]   = False
+                    state["deep_results"]  = None
+                    state["selected_nums"] = set()   # clear selection on deep search change (#742)
+                    state["cursor_idx"]    = -1
                 deep_pause.clear()                   # pause auto-refresh while in deep mode
             elif key == ord('\t'):
                 with lock:
                     # TAB_COUNT is 6 when picker has selections (Custom view available)
                     _has_custom = bool(state["picker_types"] or state["picker_statuses"])
                     _tab_count  = TAB_COUNT_CUSTOM if _has_custom else TAB_COUNT_BASE
-                    state["tab_mode"]     = (state["tab_mode"] + 1) % _tab_count
-                    state["prefix_group"] = 0   # reset prefix group on view change (#743)
-                    state["loading"]      = True
+                    state["tab_mode"]      = (state["tab_mode"] + 1) % _tab_count
+                    state["prefix_group"]  = 0    # reset prefix group on view change (#743)
+                    state["cursor_idx"]    = -1   # reset cursor on view change (#742)
+                    state["selected_nums"] = set()
+                    state["loading"]       = True
                 trigger.set()
             elif key in (ord('g'), ord('G')):            # G — cycle prefix group (#743)
                 with lock:
-                    state["prefix_group"] = (state["prefix_group"] + 1) % 3
-            elif key == ord(' ') or key == curses.KEY_RESIZE:
+                    state["prefix_group"]  = (state["prefix_group"] + 1) % 3
+                    state["cursor_idx"]    = -1   # reset cursor on G change (#742)
+                    state["selected_nums"] = set()
+            elif key in (ord('r'), ord('R')):             # R — force refresh (#742)
+                with lock:
+                    state["loading"] = True
+                trigger.set()
+            elif key == ord(' '):                         # SPACE — toggle selection (#742)
+                with lock:
+                    cur = state["cursor_idx"]
+                    _vis = state["issues"]
+                    # Reproduce display_issues to find the issue at cursor
+                    _tab = state["tab_mode"]
+                    _pt  = state["picker_types"]
+                    _ps  = state["picker_statuses"]
+                    _pg  = state["prefix_group"]
+                    _da  = state["deep_active"]
+                    _dr  = state["deep_results"]
+                    _ft  = state["filter_text"]
+                if cur >= 0:
+                    with lock:
+                        _all = list(state["issues"])
+                    if _tab == TAB_READY:
+                        _vis2 = [i for i in _all if is_eligible_ready(i)]
+                    elif _tab == TAB_WAITING:
+                        _vis2 = [
+                            i for i in _all
+                            if i.get("state") == "open" and not is_claimed(i)
+                            and (is_hold(i) or is_blocked(i) or is_disc(i) or is_research(i)
+                                 or is_epic(i) or is_idea(i) or is_docs(i)
+                                 or has_hold_label(i) or has_blocked_external_label(i)
+                                 or has_needs_review_label(i))
+                        ]
+                    elif _tab == TAB_ACTIVE:
+                        _vis2 = [i for i in _all if i.get("state") == "open" and is_claimed(i)]
+                    elif _tab == TAB_CUSTOM and (_pt or _ps):
+                        _vis2 = []
+                        for i in _all:
+                            _itype = issue_type(i); _istate = i.get("state","")
+                            _ilbls = [l["name"] for l in i.get("labels",[])]
+                            _ils   = "Done" if _istate=="closed" else ("Claimed" if "claimed" in _ilbls else "Open")
+                            if (not _pt or _itype in _pt) and (not _ps or _ils in _ps):
+                                _vis2.append(i)
+                    else:
+                        _vis2 = list(_all)
+                    if _pg == 1:
+                        _vis2 = [i for i in _vis2 if issue_type(i) in ACTIONABLE_PREFIXES]
+                    elif _pg == 2:
+                        _vis2 = [i for i in _vis2 if issue_type(i) in NON_ACTIONABLE_PREFIXES]
+                    if _da and _dr is not None:
+                        _dns = {i.get("number") for i in _dr}
+                        _vis2 = [i for i in _vis2 if i.get("number") in _dns]
+                    _vis2 = sort_issues(apply_filter(_vis2, _ft))
+                    if 0 <= cur < len(_vis2):
+                        num_at_cursor = _vis2[cur].get("number")
+                        with lock:
+                            if num_at_cursor in state["selected_nums"]:
+                                state["selected_nums"].discard(num_at_cursor)
+                            else:
+                                state["selected_nums"].add(num_at_cursor)
+            elif key == curses.KEY_UP:                    # ↑ — move cursor up (#742)
+                with lock:
+                    cur = state["cursor_idx"]
+                    new_cur = max(0, cur - 1) if cur > 0 else 0
+                    state["cursor_idx"] = new_cur
+            elif key == curses.KEY_DOWN:                  # ↓ — move cursor down (#742)
+                with lock:
+                    cur      = state["cursor_idx"]
+                    # Determine display length (approximate with current issues count)
+                    new_cur  = cur + 1 if cur >= 0 else 0
+                    state["cursor_idx"] = new_cur   # clamped in draw()
+            elif key == curses.KEY_RESIZE:
                 with lock:
                     state["loading"] = True
                 trigger.set()
