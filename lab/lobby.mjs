@@ -8,6 +8,7 @@ import { makeTarget, drawTarget } from './target.mjs'
 import { rounds } from './rounds.mjs'
 import { predict } from './trajectory.mjs'
 import { playback } from './playback.mjs'
+import { drawSmoke, smokeControls } from './smoke.mjs'
 import { solutionControls } from './solutions.mjs'
 import { G } from '../state.js'
 import { installTips } from './tips.mjs'
@@ -73,8 +74,10 @@ function leaveReplay() {
   draw()
 }
 function inspect(report, time, paused, update) {
-  if (replayView?.report === report) stop()
-  else leaveReplay()
+  if (replayView?.report !== report) leaveReplay()
+  stop()
+  // Returning from inspection should not strand a partly faded trail.
+  if (scene.smoke) scene.smokeTime = scene.time + scene.smoke.persistence
   replayView ??= { report, update, message: message.textContent }
   play(report, time, paused)
 }
@@ -153,6 +156,7 @@ function drawRange(scene) {
   ctx.fillStyle = '#d0e5ef'
   for (let x = 100; x < 1000; x += 200) ctx.fillText(x + ' m', x - 30, 581)
   history.draw(ctx)
+  drawSmoke(ctx, scene.paths, scene.smokeTime, scene.smoke, scene.wind)
   drawTarget(ctx, scene.target)
   drawShot(scene)
   if (replayView) drawMarkers(ctx, replayView.report, scene.time)
@@ -214,6 +218,7 @@ projectile.append(overrideRow)
 const world = panel('World')
 const targets = panel('Target')
 const overlays = setupOverlays(panel('View'), draw)
+const smoke = smokeControls(panel('Smoke'))
 const readout = createReadout(panel('Data'))
 const gauges = createGauges(lab.querySelector('#lab-gauges'))
 const history = createHistory(panel('History'), (config, ground) => {
@@ -483,6 +488,7 @@ const selectors = [launcher, saved].map((parent, i) => {
   select.onchange = () => {
     const name = select.value
     selectRound(name)
+    smoke.select(name)
     override.value = ''
     for (const section of [projectile, contact]) {
       for (const input of section.querySelectorAll('input')) input.value = input.defaultValue
@@ -509,7 +515,9 @@ function selectRound(name) {
 function snapshot() {
   const values = settings()
   if (!values) return null
-  return { ...values, round: selectors[0].value, terrain: profile.value, override: override.value, ...scene.origin }
+  const trail = smoke.read()
+  if (!trail) return null
+  return { ...values, smoke: trail, round: selectors[0].value, terrain: profile.value, override: override.value, ...scene.origin }
 }
 
 function restore(config, ground) {
@@ -517,6 +525,7 @@ function restore(config, ground) {
   for (const [key, input] of Object.entries(fields)) input.value = config[key]
   selectRound(config.round ?? 'Standard')
   override.value = config.override ?? ''
+  smoke.select(selectors[0].value, config.smoke)
   profile.value = config.terrain
   mode.value = config.targetMode
   scene.origin = { x: config.x, y: config.y }
@@ -554,26 +563,40 @@ function play(report, start = 0, paused = false) {
     tick(0)
   }
   let previous
+  const speed = () => Number((replayView ? values.override : override.value) || rate.value)
+  function finish(view) {
+    stop()
+    if (!values.smoke?.enabled) return
+    let last = performance.now()
+    function fade(now) {
+      view.smokeTime += (now-last)/1000 * speed()
+      last = now
+      draw()
+      if (view.smokeTime < view.time + values.smoke.persistence) frame = requestAnimationFrame(fade)
+    }
+    frame = requestAnimationFrame(fade)
+  }
   function animate(now) {
     const seconds = Math.min(100, Math.max(0, now - previous)) / 1000
     previous = now
-    tick(seconds * Number((replayView ? values.override : override.value) || rate.value))
+    tick(seconds * speed())
     if (running) frame = requestAnimationFrame(animate)
   }
   function tick(seconds) {
     const { frame: view, done } = advance(seconds)
+    Object.assign(view, { smokeTime:view.time, smoke:values.smoke, wind:values.wind })
     if (replayView) {
       replayView.frame = view
       replayView.update(view)
       message.textContent = 'Replay · ' + view.time.toFixed(2) + ' / ' + report.outcome.time.toFixed(2) + ' s'
       draw()
-      if (done) stop()
+      if (done) finish(view)
       return
     }
     scene = view
     draw()
     if (done) {
-      stop()
+      finish(view)
       const { result, x, time } = report.outcome
       history.record(report, scene.trail, describe(values), scene.branches)
       message.textContent = result + ' · ' + Math.abs(x - values.x).toFixed(1) + ' m horizontal · ' + time.toFixed(2) + ' s'
@@ -597,6 +620,7 @@ function reset() {
   leaveReplay()
   stop()
   selectRound('Standard')
+  smoke.reset()
   override.value = ''
   for (const input of Object.values(fields)) {
     if ((!targets.contains(input) && input !== seed) || !input.validity.valid) input.value = input.defaultValue
