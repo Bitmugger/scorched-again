@@ -3,6 +3,24 @@ import assert from 'node:assert/strict'
 import { predict, sampleAt, launchState, edgesOf, conditions } from '../lab/trajectory.mjs'
 import { rounds, testFlight } from '../lab/rounds.mjs'
 import { terrain } from '../lab/terrain.mjs'
+import { playback } from '../lab/playback.mjs'
+
+test('playback rates cross the same events once and finish on the recorded tick', () => {
+  const shot = predict({ ...config, ...rounds.MIRV, round:'MIRV' }, flat)
+  for (const rate of [1,2,4,8]) {
+    const tick = playback(shot)
+    let result
+    const events = []
+    do {
+      result = tick(rate / 30)
+      events.push(...result.events)
+    } while (!result.done)
+    assert.deepEqual(events,shot.events)
+    assert.equal(result.frame.time,shot.outcome.time)
+    assert.equal(result.frame.trail.at(-1).x,shot.outcome.x)
+    assert.equal(result.frame.trail.at(-1).energy,shot.paths.child1.at(-1).energy)
+  }
+})
 
 const flat = terrain('Flat')
 const config = { x:70, y:85, targetMode:'Off', gravity:9.81, airDensity:1.225, wind:0,
