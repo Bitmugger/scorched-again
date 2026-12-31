@@ -1,5 +1,24 @@
 // Ordered vertices in metres. Repeated x coordinates describe vertical faces.
+// Half-cosine slopes meet horizontally at the peaks and valley floors.
+// The lower middle crest gives a fast Roller a run-up into the broad basin.
+function peaks() {
+  const points = [[0,345], [75,345], [170,125], [265,320], [430,90],
+    [520,155], [630,130], [800,310], [1000,110]]
+  const vertices = [points[0]]
+  for (let i = 1; i < points.length; i++) {
+    const [x0,y0] = points[i-1]
+    const [x1,y1] = points[i]
+    const steps = Math.ceil((x1-x0)/5)
+    for (let j = 1; j <= steps; j++) {
+      const t = j/steps
+      vertices.push([x0 + (x1-x0)*t, y0 + (y1-y0)*(1-Math.cos(Math.PI*t))/2])
+    }
+  }
+  return vertices
+}
+
 const profiles = {
+  Peaks: peaks(),
   Flat: [[0,60],[1000,60]],
   Uphill: [[0,60],[1000,360]],
   Downhill: [[0,360],[1000,60]],
