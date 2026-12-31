@@ -576,6 +576,8 @@ function onExit() {
 // Register hooks on G so game.js can call them when switching tabs (#624)
 G._provingGroundEntry = onEntry
 G._provingGroundExit  = onExit
+// The user can select the tab before this dynamic module finishes loading.
+if (G._activeLobbyTab === 'proving-ground') onEntry()
 
 // Done button and ESC both leave via the Lobby tab system (#624)
 function leave() {
