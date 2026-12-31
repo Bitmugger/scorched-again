@@ -23,7 +23,9 @@ export function recordShot(config, environment, ground, target) {
     const dt = previous ? time - previous.time : 0
     const slope = sampleSlope(ground, x, config.offset)
     const row = {
-      time, x, y, vx, vy, mass, radius: body.radius,
+      time, x, y, vx, vy, mass, radius: body.radius, stopped: body.stopped,
+      landed: body.landed, stopReason: body.stopReason,
+      distance: previous ? previous.distance + Math.hypot(x-previous.x, y-previous.y) : body.distance ?? 0,
       ax: dt > 0 ? (vx - previous.vx) / dt : null,
       ay: dt > 0 ? (vy - previous.vy) / dt : null,
       energy: mass * (vx*vx + vy*vy) / 2,
@@ -36,6 +38,11 @@ export function recordShot(config, environment, ground, target) {
       if (direction && sign && sign !== direction)
         report.events.push({ type: 'reversal', time, x, y })
       if (sign) direction = sign
+    }
+    if (path === 'primary' && previous?.vy > 0 && vy <= 0 && rollingSpeed == null) {
+      const f = previous.vy / (previous.vy - vy)
+      report.events.push({ type: 'apex', time: previous.time + dt*f,
+        x: previous.x + f*(x-previous.x), y: previous.y + f*(y-previous.y) })
     }
     samples.push(row)
     if (body.stopped || x < 0 || x > 1000 || y < 0 || time >= 60 - 1e-9) {
@@ -51,14 +58,15 @@ export function recordShot(config, environment, ground, target) {
     }
   }
   return {
-    paths, sample, contacts,
+    paths, events: report.events, sample, contacts,
     split(apex, children) {
       sample(apex)
       report.events.push({ type: 'split', time: apex.time, x: apex.x, y: apex.y })
-      children.forEach((child,i) => sample(child, 'child' + i))
+      children.forEach((child,i) => sample({ ...child, distance: paths.primary.at(-1).distance }, 'child' + i))
     },
     finish(result, state, finalTarget, knockback) {
-      report.events.sort((a,b) => a.time - b.time)
+      const order = { target: 1, stop: 2, end: 3 }
+      report.events.sort((a,b) => a.time - b.time || (order[a.type] ?? 0) - (order[b.type] ?? 0))
       report.outcome = { result, time: state.time, x: state.x, y: state.y, finalTarget, knockback }
       return report
     },
