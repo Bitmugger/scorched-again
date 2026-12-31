@@ -1,5 +1,12 @@
 // Use stable control IDs for settings and the displayed names for tabs and metrics.
 const tips = {
+  Smoke: 'Configure a visual trail for the selected test round. These settings do not change flight.',
+  'Smoke trail': 'Enable smoke for the next shot with this test round.',
+  'smoke-colour': 'Colour of the smoke emitted behind the round.',
+  'smoke-density': 'Opacity from transparent to opaque. Independent of physical density.',
+  'smoke-persistence': 'Lifetime in simulated seconds after each puff is emitted.',
+  'smoke-dissipation': 'Higher values make the trail fade sooner within its lifetime.',
+  'smoke-drift': 'Multiplier for wind movement of smoke. Zero keeps it on the flight path.',
   solve: 'Check low and high arcs against terrain and target. Try the selected speed first, then alternatives up to 500 m/s. A miss of zero means target contact.',
   applyArc: 'Set the verified angle and speed. Press Fire to launch.',
   override: 'Choose a playback speed for this round or use the footer setting. The override is saved with presets.',
