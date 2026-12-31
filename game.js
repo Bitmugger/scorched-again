@@ -563,8 +563,6 @@ import {
     setVal('opt-max-tanks',      '6');
     // Re-render weapons availability list to reflect cleared defaults (#503)
     buildWeaponsAvailabilityList();
-    // Refresh summary panel to show updated values
-    updateSettingsSummary();
   }
 
   // Show confirmation dialog before wiping settings (#503)
@@ -700,80 +698,6 @@ import {
     if (v <= 224.9) return 'Extreme Planetary';
     if (v <= 273.9) return 'Sun-like';
     return 'Sun';
-  }
-
-  // ── Settings summary panel (#336) ──────────────────────────────────────
-  function updateSettingsSummary() {
-    const el = document.getElementById('settings-summary');
-    if (!el) return;
-    const get = id => document.getElementById(id)?.value ?? '';
-
-    const terrain    = get('opt-terrain');
-    const sky        = get('opt-background');
-    const wind       = get('opt-wind-preset') === 'custom'
-                         ? `${get('opt-wind-min')}–${get('opt-wind-max')} km/h`
-                         : get('opt-wind-preset');
-    const clouds     = get('opt-cloud-density');
-    const postApoc   = get('opt-post-apocalypse');
-    const gravMs2    = get('opt-gravity') === 'custom'
-                         ? parseFloat(get('opt-gravity-ms2'))
-                         : parseFloat(get('opt-gravity'));
-    const gravity    = gravityLabel(gravMs2);
-    const flying     = get('opt-flying-craft');
-    const balloonWind = get('opt-balloon-wind');
-    const dropOrder  = get('opt-drop-order');
-    const shotWrap   = get('opt-shot-wrap');
-    const tanks      = get('opt-tanks');
-
-    const rewards    = get('opt-reward-mode');
-    const interest   = get('opt-interest-rate');
-    const inflation  = get('opt-price-inflation');
-
-    const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : '—';
-    const item = (label, val) =>
-      `<span class="settings-summary-item"><span class="ss-label">${label}:</span> <span class="ss-val">${val}</span></span>`;
-
-    const group = (label, items) => {
-      const rows = items.filter(Boolean).join('');
-      if (!rows) return '';
-      return `<div class="ss-group"><div class="ss-group-label">${label}</div><div class="ss-group-items">${rows}</div></div>`;
-    };
-
-    const rewardLabel = rewards === 'progressive-kills' ? 'Progressive (kills)'
-                      : rewards === 'progressive-rounds' ? 'Progressive (rounds)'
-                      : 'Fixed ($1,000)';
-    const shotWrapLabel = shotWrap === 'wrap' ? 'Wrap around'
-                        : shotWrap === 'bounce' ? 'Bounce back'
-                        : 'Fall off';
-
-    // #495 — GRAVITY merged into World column (first item); separate Gravity column removed
-    el.innerHTML = `<div class="ss-title">Today's Battlefield Conditions</div>
-      <div class="ss-groups">
-        ${group('World', [
-          item('Gravity', cap(gravity)),
-          item('Terrain', cap(terrain)),
-          item('Sky', cap(sky)),
-        ])}
-        ${group('Weather', [
-          item('Wind', cap(wind)),
-          item('Clouds', cap(clouds)),
-          postApoc === 'on' ? item('Post Apocalypse', 'On') : '',
-        ])}
-        ${group('Flying Craft', [
-          item('Flying craft', cap(flying)),
-          flying === 'on' ? item('Balloon max wind', `${balloonWind} km/h`) : '',
-          item('Drop order', cap(dropOrder)),
-        ])}
-        ${group('Battle Conditions', [
-          item('Shot edge', shotWrapLabel),
-          item('Max tanks / team', tanks),
-          item('Rewards', rewardLabel),
-          item('Interest rate', `${interest}%`),
-          item('Price inflation', inflation === 'per-purchase' ? 'Per purchase'
-                               : inflation === 'per-round'    ? '5% per round'
-                               : 'Fixed'),
-        ])}
-      </div>`;
   }
 
   // ── Custom Environment Presets (#126) ───────────────────────────────────
@@ -2191,7 +2115,6 @@ import {
     initCustomDropdown(document.getElementById('opt-reward-mode'),    { tipText: 'How kill rewards are calculated and distributed' });
     initCustomDropdown(document.getElementById('opt-price-inflation'),{ tipText: 'How item prices change over the course of a battle' });
     restoreLastConfig(); // pre-fill from last session (#278)
-    updateSettingsSummary(); // initial render after restore (#336)
     document.getElementById('opt-environment').addEventListener('change', e => {
       const val = e.target.value;
       if (val.startsWith('custom-preset:')) {
@@ -2201,7 +2124,6 @@ import {
       } else if (val !== 'custom' && val !== 'random') {
         applyEnvironmentPreset(val);
       }
-      updateSettingsSummary(); // keep summary in sync (#336)
     });
 
     // Preset save/edit buttons in Advanced Settings
@@ -2601,10 +2523,6 @@ import {
         _stopHold(e.key);
       }
     });
-
-    // Settings summary panel (#336): update on any lobby setting change (#707)
-    document.getElementById('lobby-content')?.addEventListener('change', updateSettingsSummary);
-    updateSettingsSummary();
 
     // Reset preferences — show confirmation first (#503, moved to lobby footer #707)
     document.getElementById('reset-prefs-btn')?.addEventListener('click', showResetConfirm);
