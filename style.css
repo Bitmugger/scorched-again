@@ -951,7 +951,8 @@ button:active { opacity: 0.7; }
   border-radius: 6px;
   outline: 1px solid var(--ui-border);
 }
-#physics-lab h2 { margin: 0; }
+#physics-lab nav.ts-tabs { margin: 0; padding: 0; flex-shrink: 0; }
+#physics-lab nav.ts-tabs button { padding-inline: 12px; }
 #physics-lab aside { overflow: hidden auto; }
 #lab-field { cursor: crosshair; touch-action: none; }
 .lab-workspace > div { min-height: 0; container-type: size; }

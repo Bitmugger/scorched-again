@@ -4,6 +4,7 @@
 // It registers entry/exit hooks on G so game.js can call them when
 // the Proving Ground tab is activated or left.
 import { launch } from './flight.mjs'
+import { makeTarget, strike, drawTarget } from './target.mjs'
 import { createClock } from './motion.mjs'
 import { createSweep } from './contact.mjs'
 import { G } from '../state.js'
@@ -14,7 +15,7 @@ const tabPanel = document.querySelector('#ltab-proving-ground')
 const lab = document.createElement('section')
 lab.id = 'physics-lab'
 lab.innerHTML = `
-  <h2>Proving Ground</h2>
+  <nav class="ts-tabs ts-underline" aria-label="Proving Ground"></nav>
   <div class="lab-workspace">
     <div>
       <canvas id="lab-field" width="1000" height="600" aria-label="Physics test range"></canvas>
@@ -38,10 +39,10 @@ function setTerrain() {
   if (!seed.checkValidity()) return
   cancelAnimationFrame(frame)
   const ground = terrain(profile.value, seed.valueAsNumber)
-  const sweep = createSweep(ground.slice(1).map((b, i) => ({ a: ground[i], b, id: i })))
+  const edges = ground.slice(1).map((b, i) => ({ a: ground[i], b, id: i }))
   const x = scene?.origin.x ?? 70
   const y = Math.max(scene?.origin.y ?? 85, elevation(ground, x) + 3)
-  scene = { ground, sweep, origin: { x, y }, trail: [] }
+  scene = { ground, edges, origin: { x, y }, trail: [], target: makeTarget(ground, targetValues()) }
   message.textContent = 'Ready · 100 m grid'
   draw()
 }
@@ -70,6 +71,7 @@ function draw() {
   ctx.stroke()
   ctx.fillStyle = '#d0e5ef'
   for (let x = 100; x < 1000; x += 200) ctx.fillText(x + ' m', x - 30, 581)
+  drawTarget(ctx, scene.target)
   drawShot()
 }
 
@@ -87,9 +89,7 @@ function numberField(parent, key, label, value, min, max, step = 'any') {
   return input
 }
 
-const nav = document.createElement('div')
-nav.className = 'ts-tabs ts-underline'
-controls.append(nav)
+const nav = lab.querySelector('nav')
 function panel(name) {
   const button = document.createElement('button')
   button.className = 'ts-tab'
@@ -115,6 +115,28 @@ const launcher = panel('Aim')
 const projectile = panel('Round')
 const contact = panel('Impact')
 const world = panel('World')
+const targets = panel('Target')
+const modeRow = document.createElement('label')
+const mode = document.createElement('select')
+mode.id = 'lab-target'
+for (const name of ['Off', 'Anchored', 'Movable']) mode.add(new Option(name, name))
+modeRow.append('Target', mode)
+targets.append(modeRow)
+numberField(targets, 'targetX', 'Position (m)', 500, 0, 1000)
+numberField(targets, 'targetMass', 'Mass (kg)', 100, 1, 100000)
+numberField(targets, 'width', 'Width (m)', 40, 1, 200)
+numberField(targets, 'height', 'Height (m)', 60, 1, 200)
+numberField(targets, 'strength', 'Strength (J)', 20000, 1, 10000000)
+numberField(targets, 'targetFriction', 'Friction', 0.3, 0, 1)
+numberField(targets, 'targetRestitution', 'Restitution', 0.2, 0, 1)
+function targetValues() {
+  const values = { targetMode: mode.value }
+  for (const input of targets.querySelectorAll('input')) {
+    values[input.id.slice(4)] = input.validity.valid ? input.valueAsNumber : Number(input.defaultValue)
+  }
+  return values
+}
+targets.oninput = setTerrain
 numberField(world, 'gravity', 'Gravity (m/s²)', 9.81, 0, 274)
 numberField(world, 'wind', 'Wind (m/s)', 0, -100, 100)
 numberField(world, 'airDensity', 'Air density (kg/m³)', 1.225, 0, 20)
@@ -164,7 +186,7 @@ launcher.append(hint)
 fields.angle.oninput = () => { if (fields.angle.validity.valid) draw() }
 
 function settings() {
-  const values = {}
+  const values = { targetMode: mode.value }
   for (const [key, input] of Object.entries(fields)) {
     if (!input.checkValidity()) {
       input.closest('label').parentElement.tabButton.click()
@@ -246,18 +268,29 @@ fire.onclick = () => {
     gravity: values.gravity, wind: values.wind * values.exposure, airDensity: values.airDensity,
     surface: { resistance: values.resistance, friction: values.surfaceFriction, restitution: values.surfaceRestitution },
   }
-  const advance = createClock(initial, environment, scene.sweep)
+  const target = makeTarget(scene.ground, values)
+  scene.target = target
+  const sweep = createSweep([...scene.edges, ...(target?.edges ?? [])])
+  const advance = createClock(initial, environment, sweep)
   scene.trail = []
+  scene.hit = null
   message.textContent = 'In flight'
   let previous = performance.now()
   function animate(now) {
-    const { state } = advance(Math.min(100, Math.max(0, now - previous)) / 1000)
+    const { state, events } = advance(Math.min(100, Math.max(0, now - previous)) / 1000)
     previous = now
     scene.trail.push(state)
+    if (events.length) scene.hit = events[0]
+    if (scene.hit?.id === 'target') {
+      const result = strike(target, scene.hit, values)
+      scene.target = makeTarget(scene.ground, { ...values, targetX: result.targetX })
+      scene.knockback = result.vx
+    }
     draw()
     const outside = state.x < 0 || state.x > 1000 || state.y < 0
     if (state.stopped || outside || state.time >= 60) {
-      const result = state.stopped ? 'Impact' : outside ? 'Outside range' : 'Time limit'
+      const result = scene.hit?.id === 'target' ? 'Target · ' + scene.knockback.toFixed(1) + ' m/s'
+        : state.stopped ? 'Impact' : outside ? 'Outside range' : 'Time limit'
       message.textContent = result + ' · ' + Math.abs(state.x - initial.x).toFixed(1) + ' m horizontal · ' + state.time.toFixed(2) + ' s'
     } else {
       frame = requestAnimationFrame(animate)
@@ -269,7 +302,7 @@ fire.onclick = () => {
 function reset() {
   cancelAnimationFrame(frame)
   for (const input of Object.values(fields)) {
-    if (input !== seed || !input.validity.valid) input.value = input.defaultValue
+    if ((!targets.contains(input) && input !== seed) || !input.validity.valid) input.value = input.defaultValue
   }
   updateArea()
   scene = null
