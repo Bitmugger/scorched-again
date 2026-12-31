@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261231.1200.137"   # bump on every change to this file
+BUILD = "261231.1300.138"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261231.1200.137"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261231.1300.138", "2026-12-31 13:00", "F picker dialog with Type/Status checkboxes; Custom TAB view (#746)"),
     ("261231.1200.137", "2026-12-31 12:00", "G key cycles prefix group filter: none → actionable → non-actionable → none (#743)"),
     ("261231.1100.136", "2026-12-31 11:00", "Rename F→S quick search; show AND/OR example hint in deep search prompt (#745)"),
     ("261231.1000.135", "2026-12-31 10:00", "Header bar redesign: compact title bar with right-justified build, simplified idle status bar (#744)"),
@@ -150,12 +151,13 @@ ACTIONABLE_PREFIXES     = {"fix", "feat", "refactor", "test", "chore"}
 NON_ACTIONABLE_PREFIXES = {"blocked", "hold", "research", "disc", "idea", "epic", "docs"}
 PREFIX_GROUP_LABELS     = {0: "", 1: "actionable", 2: "non-actionable"}
 
-# Tab modes (cycled with TAB key) (#726: added Waiting and Active views)
+# Tab modes (cycled with TAB key) (#726: added Waiting and Active views; #746: added Custom)
 TAB_READY   = 0   # Open & Ready — eligible to start (no restrictions, unclaimed, actionable)
 TAB_WAITING = 1   # Waiting      — open but restricted (hold, blocked-external, needs-review, etc.)
 TAB_ACTIVE  = 2   # Active       — open and claimed (in progress)
 TAB_OPEN    = 3   # Open         — all open issues including non-actionable
 TAB_ALL     = 4   # All          — open + closed
+TAB_CUSTOM  = 5   # Custom       — defined by F picker (only in cycle when picker has selections)
 
 TAB_LABELS = {
     TAB_READY:   "Open & Ready",
@@ -163,8 +165,11 @@ TAB_LABELS = {
     TAB_ACTIVE:  "Active",
     TAB_OPEN:    "Open",
     TAB_ALL:     "All",
+    TAB_CUSTOM:  "Custom",
 }
-TAB_COUNT = 5
+TAB_COUNT_BASE   = 5   # without Custom
+TAB_COUNT_CUSTOM = 6   # with Custom
+TAB_COUNT = TAB_COUNT_BASE   # updated at runtime when picker has selections
 
 # ── Deep search body cache ────────────────────────────────────────────────────
 # Populated on demand; never cleared during session.
@@ -568,8 +573,9 @@ HELP_STATUSES = [
 
 # ── Controls reference (Controls tab content) ────────────────────────────────
 HELP_CONTROLS = [
-    ("TAB",           "Change view + immediate refresh: Ready → Waiting → Active → Open → All"),
+    ("TAB",           "Change view: Ready → Waiting → Active → Open → All (→ Custom if F picker set)"),
     ("SPACE",         "Force immediate refresh"),
+    ("F",             "Open filter picker — choose Type and Status checkboxes (adds Custom view to TAB)"),
     ("S",             "Enter search mode — type to filter by title (case-insensitive)"),
     ("G",             "Cycle prefix group: none → actionable → non-actionable → none"),
     ("  BACKSPACE",   "Delete one character in search"),
@@ -790,6 +796,133 @@ def draw_help(stdscr, help_tab):
     stdscr.refresh()
 
 
+def draw_picker(stdscr, picker_state):
+    """Draw the full-screen F picker overlay (#746).
+
+    picker_state is a dict with:
+      types      — set of currently-selected prefix strings
+      statuses   — set of currently-selected status strings ("Open"/"Claimed"/"Done")
+      cursor_sec — which section cursor is in: 0=Type, 1=Status
+      cursor_idx — index within that section
+    Returns updated picker_state (unchanged — caller mutates on input).
+    """
+    stdscr.erase()
+    height, width = stdscr.getmaxyx()
+
+    C_HEADER  = curses.color_pair(1)
+    C_LABEL   = curses.color_pair(5)
+    C_NUM     = curses.color_pair(4)
+    C_CHECKED = curses.color_pair(7) | curses.A_BOLD   # cyan bold for checked items
+    C_CURSOR  = curses.A_REVERSE | curses.A_BOLD
+
+    def safe(row, col, text, attr=0):
+        if not (0 <= row < height and 0 <= col < width):
+            return
+        try:
+            stdscr.addstr(row, col, text[:max(0, width - col)], attr)
+        except curses.error:
+            pass
+
+    # ── Title bar ──
+    left_label_p = f" Issue Monitor  |  {REPO}  |  Filter Picker"
+    build_str_p  = f"build {BUILD} "
+    gap_p = width - len(left_label_p) - len(build_str_p)
+    if gap_p < 1:
+        bar_p = left_label_p[:max(0, width - len(build_str_p) - 1)].ljust(width - len(build_str_p)) + build_str_p
+    else:
+        bar_p = left_label_p + " " * gap_p + build_str_p
+    safe(0, 0, bar_p[:width], C_HEADER | curses.A_BOLD)
+
+    # ── Divider ──
+    safe(1, 0, "─" * width, C_LABEL)
+
+    # ── Box border ──
+    box_top    = 1
+    box_bottom = height - 2
+    C_BOX = C_HEADER | curses.A_BOLD
+    safe(box_bottom, 0, "─" * width, C_BOX)
+    safe(box_top, 0,  "┌", C_BOX)
+    if width > 1:
+        safe(box_top, width - 1, "┐", C_BOX)
+    safe(box_bottom, 0, "└", C_BOX)
+    if width > 1:
+        safe(box_bottom, width - 1, "┘", C_BOX)
+    for r in range(box_top + 1, box_bottom):
+        safe(r, 0, "│", C_BOX)
+        if width > 1:
+            safe(r, width - 1, "│", C_BOX)
+
+    # ── Content area ──
+    # Type section
+    type_items  = list(KNOWN_PREFIXES)   # 12 items
+    stat_items  = ["Open", "Claimed", "Done"]
+    COLS        = 3
+    CELL_W      = 14   # e.g. "[ ] refactor  "
+    LEFT_MARGIN = 4
+
+    cur_sec = picker_state["cursor_sec"]
+    cur_idx = picker_state["cursor_idx"]
+
+    row = box_top + 2
+    safe(row, LEFT_MARGIN, "Type", C_LABEL | curses.A_BOLD)
+    row += 1
+    safe(row, LEFT_MARGIN, "─" * min(COLS * CELL_W, width - LEFT_MARGIN - 2), C_LABEL)
+    row += 1
+
+    for idx, ptype in enumerate(type_items):
+        col_num = idx % COLS
+        col_x   = LEFT_MARGIN + col_num * CELL_W
+        is_checked  = ptype in picker_state["types"]
+        is_focused  = (cur_sec == 0 and cur_idx == idx)
+        checkbox    = "[x]" if is_checked else "[ ]"
+        label       = f"{checkbox} {ptype:<9}"
+        attr = C_CHECKED if is_checked else C_LABEL
+        if is_focused:
+            attr = C_CURSOR
+        safe(row, col_x, label, attr)
+        if col_num == COLS - 1:
+            row += 1
+    # Remaining partial row
+    if len(type_items) % COLS != 0:
+        row += 1
+
+    row += 1
+    safe(row, LEFT_MARGIN, "Status", C_LABEL | curses.A_BOLD)
+    row += 1
+    safe(row, LEFT_MARGIN, "─" * min(COLS * CELL_W, width - LEFT_MARGIN - 2), C_LABEL)
+    row += 1
+
+    for idx, stat in enumerate(stat_items):
+        col_num = idx % COLS
+        col_x   = LEFT_MARGIN + col_num * CELL_W
+        is_checked  = stat in picker_state["statuses"]
+        is_focused  = (cur_sec == 1 and cur_idx == idx)
+        checkbox    = "[x]" if is_checked else "[ ]"
+        label       = f"{checkbox} {stat:<9}"
+        attr = C_CHECKED if is_checked else C_LABEL
+        if is_focused:
+            attr = C_CURSOR
+        safe(row, col_x, label, attr)
+    row += 1
+
+    row += 1
+    empty_note = ""
+    if not picker_state["types"] and not picker_state["statuses"]:
+        empty_note = "  (empty selection = all — clears Custom view)"
+    elif not picker_state["types"]:
+        empty_note = "  (no Type selected = match all types)"
+    elif not picker_state["statuses"]:
+        empty_note = "  (no Status selected = match all statuses)"
+    if empty_note:
+        safe(row, LEFT_MARGIN, empty_note, C_LABEL)
+
+    # ── Footer hint ──
+    hint = "  ↑↓←→ move  SPACE toggle  A all  N none  ENTER confirm  ESC cancel"
+    safe(height - 1, 0, hint.ljust(width), C_LABEL)
+
+    stdscr.refresh()
+
+
 def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     stdscr.erase()
     height, width = stdscr.getmaxyx()
@@ -815,11 +948,14 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     filter_mode      = snap.get("filter_mode", False)
     tab_mode         = snap.get("tab_mode", TAB_READY)
     prefix_group     = snap.get("prefix_group", 0)   # #743
+    picker_types     = snap.get("picker_types",    set())   # #746
+    picker_statuses  = snap.get("picker_statuses", set())   # #746
     deep_mode        = snap.get("deep_mode", False)
     deep_text        = snap.get("deep_text", "")
     deep_active      = snap.get("deep_active", False)
     deep_results     = snap.get("deep_results", None)   # None = no search yet; list = matches
     deep_fetching    = snap.get("deep_fetching", "")    # e.g. "Fetching bodies… 3/10"
+    picker_active    = bool(picker_types or picker_statuses)   # #746: Custom view available
 
     def safe_addstr(row, col, text, attr=0):
         if not (0 <= row < height and 0 <= col < width):
@@ -870,7 +1006,14 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
         # ── Row 1: status bar (#744: idle = minimal; active filters shown inline) ──
         # Build active-state annotations
         active_parts = []
-        if prefix_group:
+        if tab_mode == TAB_CUSTOM and picker_active:
+            # Build "filter: feat fix · Open Claimed" style label (#744 / #746)
+            type_part   = " ".join(sorted(picker_types))   if picker_types   else ""
+            status_part = " ".join(sorted(picker_statuses)) if picker_statuses else ""
+            filter_parts = [p for p in [type_part, status_part] if p]
+            combined = " · ".join(filter_parts) if filter_parts else "all"
+            active_parts.append(f'filter: {combined}')
+        elif prefix_group:
             active_parts.append(f'filter: {PREFIX_GROUP_LABELS[prefix_group]}')
         if filter_text:
             active_parts.append(f'search: \u201c{filter_text}\u201d')
@@ -956,6 +1099,24 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     elif tab_mode == TAB_ACTIVE:
         # Active: open and claimed (in progress)
         display_issues = [i for i in issues if i.get("state") == "open" and is_claimed(i)]
+    elif tab_mode == TAB_CUSTOM and picker_active:
+        # Custom (#746): picker-defined filter across all issues
+        all_issues_pool = issues
+        display_issues = []
+        for i in all_issues_pool:
+            itype   = issue_type(i)
+            istate  = i.get("state", "")
+            labels  = [l["name"] for l in i.get("labels", [])]
+            if istate == "closed":
+                lstatus = "Done"
+            elif "claimed" in labels:
+                lstatus = "Claimed"
+            else:
+                lstatus = "Open"
+            type_ok   = (not picker_types)   or (itype in picker_types)
+            status_ok = (not picker_statuses) or (lstatus in picker_statuses)
+            if type_ok and status_ok:
+                display_issues.append(i)
 
     # Apply prefix group filter (#743): further narrow by actionable / non-actionable
     if prefix_group == 1:
@@ -1152,24 +1313,30 @@ def main(stdscr):
         "deep_fetching":   "",      # progress string shown in status bar
         # Prefix group filter (#743): 0=none, 1=actionable, 2=non-actionable
         "prefix_group":    0,
+        # F picker filter (#746)
+        "picker_types":    set(),    # set of prefix strings — empty = all types
+        "picker_statuses": set(),    # set of "Open"/"Claimed"/"Done" — empty = all statuses
     }
 
     # Help overlay state (local to main loop — not in shared state)
-    help_open = False
-    help_tab  = 0   # 0 = Controls, 1 = Builds
+    help_open    = False
+    help_tab     = 0   # 0 = Controls, 1 = Builds
+    picker_open  = False   # #746: F picker overlay
 
     trigger          = threading.Event()
     help_pause       = threading.Event()   # set = running; clear = paused (Help open)
     deep_pause       = threading.Event()   # set = running; clear = paused (deep search active)
+    picker_pause     = threading.Event()   # set = running; clear = paused (F picker open)
     already_cleaned     = set()
     already_normalised  = set()
 
     # Background fetcher — re-reads terminal size each cycle
     def fetcher():
         while True:
-            # Pause while the Help overlay or deep search is active.
-            help_pause.wait()   # blocks until Help closes (event is set = running)
-            deep_pause.wait()   # blocks while deep search is active
+            # Pause while the Help overlay, picker, or deep search is active.
+            help_pause.wait()    # blocks until Help closes (event is set = running)
+            picker_pause.wait()  # blocks while F picker is open (#746)
+            deep_pause.wait()    # blocks while deep search is active
 
             # Keep the notice until restart, even if a later fetch fails.
             try:
@@ -1228,10 +1395,14 @@ def main(stdscr):
             with lock:
                 state["loading"] = True
 
-    # Allow fetcher to run initially (Help is closed, no deep search on startup).
+    # Allow fetcher to run initially (all overlays closed on startup).
     help_pause.set()
+    picker_pause.set()
     deep_pause.set()
     threading.Thread(target=fetcher, daemon=True).start()
+
+    # Picker working state (local to main loop — copied from state on open)
+    picker_state = {"types": set(), "statuses": set(), "cursor_sec": 0, "cursor_idx": 0}
 
     # Main loop
     while True:
@@ -1245,7 +1416,81 @@ def main(stdscr):
             filter_text = state["filter_text"]
             deep_mode   = state["deep_mode"]
 
-        if help_open:
+        if picker_open:
+            # ── F picker overlay mode (#746) ──
+            type_items = list(KNOWN_PREFIXES)   # 12 items
+            stat_items = ["Open", "Claimed", "Done"]
+            cur_sec    = picker_state["cursor_sec"]
+            cur_idx    = picker_state["cursor_idx"]
+            sec_len    = len(type_items) if cur_sec == 0 else len(stat_items)
+            COLS       = 3
+
+            if key == 27:                               # ESC — cancel, no change
+                picker_open = False
+                picker_pause.set()
+            elif key in (10, 13, curses.KEY_ENTER):    # ENTER — confirm
+                with lock:
+                    state["picker_types"]    = set(picker_state["types"])
+                    state["picker_statuses"] = set(picker_state["statuses"])
+                    # If selections cleared, exit Custom view
+                    if not picker_state["types"] and not picker_state["statuses"]:
+                        if state["tab_mode"] == TAB_CUSTOM:
+                            state["tab_mode"] = TAB_READY
+                picker_open = False
+                picker_pause.set()
+            elif key == curses.KEY_UP:
+                # Move cursor up: go to previous row (same column)
+                row_num = cur_idx // COLS
+                if row_num > 0:
+                    picker_state["cursor_idx"] = cur_idx - COLS
+                elif cur_sec == 1:
+                    # Wrap to Type section last row of that column
+                    picker_state["cursor_sec"] = 0
+                    last_row = (len(type_items) - 1) // COLS
+                    new_col  = cur_idx % COLS
+                    picker_state["cursor_idx"] = min(last_row * COLS + new_col, len(type_items) - 1)
+            elif key == curses.KEY_DOWN:
+                row_num  = cur_idx // COLS
+                max_row  = (sec_len - 1) // COLS
+                if row_num < max_row:
+                    new_idx = min(cur_idx + COLS, sec_len - 1)
+                    picker_state["cursor_idx"] = new_idx
+                elif cur_sec == 0:
+                    # Advance to Status section
+                    picker_state["cursor_sec"] = 1
+                    new_col = cur_idx % COLS
+                    picker_state["cursor_idx"] = min(new_col, len(stat_items) - 1)
+            elif key == curses.KEY_LEFT:
+                if cur_idx % COLS > 0:
+                    picker_state["cursor_idx"] = cur_idx - 1
+            elif key == curses.KEY_RIGHT:
+                if cur_idx % COLS < COLS - 1 and cur_idx + 1 < sec_len:
+                    picker_state["cursor_idx"] = cur_idx + 1
+            elif key == ord(' '):                       # SPACE — toggle
+                if cur_sec == 0:
+                    item = type_items[cur_idx]
+                    if item in picker_state["types"]:
+                        picker_state["types"].discard(item)
+                    else:
+                        picker_state["types"].add(item)
+                else:
+                    item = stat_items[cur_idx]
+                    if item in picker_state["statuses"]:
+                        picker_state["statuses"].discard(item)
+                    else:
+                        picker_state["statuses"].add(item)
+            elif key in (ord('a'), ord('A')):           # A — select all in section
+                if cur_sec == 0:
+                    picker_state["types"] = set(type_items)
+                else:
+                    picker_state["statuses"] = set(stat_items)
+            elif key in (ord('n'), ord('N')):           # N — deselect all in section
+                if cur_sec == 0:
+                    picker_state["types"] = set()
+                else:
+                    picker_state["statuses"] = set()
+            # Ignore other keys in picker mode
+        elif help_open:
             # ── Help overlay mode ──
             if key in (27, ord('h'), ord('H')):        # ESC or H — close
                 help_open = False
@@ -1382,6 +1627,18 @@ def main(stdscr):
                 help_open = True
                 help_tab  = 0
                 help_pause.clear()                   # pause auto-refresh
+            elif key in (ord('f'), ord('F')):        # F — open filter picker (#746)
+                with lock:
+                    cur_types    = set(state["picker_types"])
+                    cur_statuses = set(state["picker_statuses"])
+                picker_state = {
+                    "types":      cur_types,
+                    "statuses":   cur_statuses,
+                    "cursor_sec": 0,
+                    "cursor_idx": 0,
+                }
+                picker_open = True
+                picker_pause.clear()                 # pause auto-refresh while picker open
             elif key in (ord('s'), ord('S')):            # S — enter search/filter mode (#745)
                 with lock:
                     state["filter_mode"] = True
@@ -1429,7 +1686,10 @@ def main(stdscr):
                 deep_pause.clear()                   # pause auto-refresh while in deep mode
             elif key == ord('\t'):
                 with lock:
-                    state["tab_mode"]     = (state["tab_mode"] + 1) % TAB_COUNT
+                    # TAB_COUNT is 6 when picker has selections (Custom view available)
+                    _has_custom = bool(state["picker_types"] or state["picker_statuses"])
+                    _tab_count  = TAB_COUNT_CUSTOM if _has_custom else TAB_COUNT_BASE
+                    state["tab_mode"]     = (state["tab_mode"] + 1) % _tab_count
                     state["prefix_group"] = 0   # reset prefix group on view change (#743)
                     state["loading"]      = True
                 trigger.set()
@@ -1448,9 +1708,10 @@ def main(stdscr):
                 state["message_time"] = 0.0
             snap = dict(state)
 
-        # #644: only one draw per tick — Help and main view are mutually exclusive.
-        # Previously both ran every tick causing the issue list to flash under Help.
-        if help_open:
+        # #644: only one draw per tick — overlays and main view are mutually exclusive.
+        if picker_open:
+            draw_picker(stdscr, picker_state)
+        elif help_open:
             draw_help(stdscr, help_tab)
         else:
             draw(
