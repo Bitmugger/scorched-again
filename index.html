@@ -443,10 +443,15 @@
           <div id="lobby-motto">The daughter of the mother of all web games</div>
         </div>
       </div>
-      <!-- Tab bar (#624) — horizontal underline style -->
+      <!-- Tab bar (#624, #707) — horizontal underline style -->
       <div id="lobby-tabs" class="ts-tabs ts-underline">
         <button class="ts-tab ts-tab-active" data-lobby-tab="players">Players</button>
         <button class="ts-tab" data-lobby-tab="battle">Battle</button>
+        <button class="ts-tab" data-lobby-tab="world">World</button>
+        <button class="ts-tab" data-lobby-tab="conditions">Conditions</button>
+        <button class="ts-tab" data-lobby-tab="weapons">Weapons</button>
+        <button class="ts-tab" data-lobby-tab="audio">Audio</button>
+        <!-- Tinker Tools tab injected by JS in Dev Mode (#707) -->
         <!-- Proving Ground tab injected by JS in Dev Mode (#624) -->
       </div>
       <!-- Tab panels (#624) — #lobby-content is display:contents so panels
@@ -477,21 +482,6 @@
               </div>
             </div>
             <div id="game-options">
-              <label>World
-                <select id="opt-environment">
-                  <option value="random" selected>Random</option>
-                  <option value="classic">Classic</option>
-                  <option value="mountain-siege">Mountain Siege</option>
-                  <option value="canyon-duel">Canyon Duel</option>
-                  <option value="night-raid">Night Raid</option>
-                  <option value="wasteland">Wasteland</option>
-                  <option value="chaos">Chaos</option>
-                  <option value="alien-front">Alien Front</option>
-                  <option value="rolling-thunder">Rolling Thunder</option>
-                  <option value="dead-zone">Dead Zone</option>
-                  <option value="custom">Custom</option>
-                </select>
-              </label>
               <label>Scoring
                 <select id="opt-score-mode">
                   <option value="kills" selected>Kills</option>
@@ -523,39 +513,27 @@
           </div>
         </div>
 
-        <!-- Proving Ground tab — injected content by lab/lobby.mjs (#624) -->
-        <div id="ltab-proving-ground" class="lobby-tab-panel hidden">
-          <!-- #physics-lab section appended here by lab/lobby.mjs -->
-        </div>
-
-      </div><!-- #lobby-content -->
-      <!-- Fixed footer (#609) — Help + Load lower-left, Advanced Settings + Start lower-right -->
-      <div id="lobby-footer">
-        <div id="menu-actions">
-          <button id="help-btn" class="game-btn">Help</button>
-          <button id="load-game-btn" class="game-btn">Load</button>
-          <button id="advanced-settings-btn" class="game-btn">Advanced Settings</button>
-          <button id="start-btn" class="game-btn">Start</button>
-        </div>
-        <div id="save-list" class="hidden"></div>
-      </div>
-      <div id="advanced-opts" class="hidden">
-        <div class="advanced-opts-panel">
-        <!-- Fixed header: title + tabs (#486) -->
-        <div id="advanced-header">
-          <h3>Advanced Settings</h3>
-          <div id="advanced-tabs" class="ts-tabs ts-underline">
-            <button class="ts-tab ts-tab-active" data-adv-tab="environment">World</button>
-            <button class="ts-tab" data-adv-tab="battle-conditions">Battle Conditions</button>
-            <button class="ts-tab" data-adv-tab="weapons">Weapons &amp; Equipment</button>
-            <button class="ts-tab" data-adv-tab="audio">Audio</button>
-          </div>
-        </div>
-        <!-- Scrollable content area (#486) -->
-        <div id="advanced-content">
-        <!-- Environment tab -->
-        <div id="adv-tab-environment" class="adv-tab-panel">
+        <!-- World tab (#707) — moved from Advanced Settings Environment tab -->
+        <div id="ltab-world" class="lobby-tab-panel hidden">
           <div id="advanced-opts-fields">
+            <div class="adv-section-label">World Preset</div>
+            <label>World
+              <select id="opt-environment">
+                <option value="random" selected>Random</option>
+                <option value="classic">Classic</option>
+                <option value="mountain-siege">Mountain Siege</option>
+                <option value="canyon-duel">Canyon Duel</option>
+                <option value="night-raid">Night Raid</option>
+                <option value="wasteland">Wasteland</option>
+                <option value="chaos">Chaos</option>
+                <option value="alien-front">Alien Front</option>
+                <option value="rolling-thunder">Rolling Thunder</option>
+                <option value="dead-zone">Dead Zone</option>
+                <option value="custom">Custom</option>
+              </select>
+            </label>
+
+            <hr class="adv-section-hr">
             <div class="adv-section-label">World Conditions</div>
             <label>Terrain
               <select id="opt-terrain">
@@ -659,8 +637,9 @@
             </div>
           </div>
         </div>
-        <!-- Battle Conditions tab -->
-        <div id="adv-tab-battle-conditions" class="adv-tab-panel hidden">
+
+        <!-- Conditions tab (#707) — moved from Advanced Settings Battle Conditions tab -->
+        <div id="ltab-conditions" class="lobby-tab-panel hidden">
           <div id="advanced-opts-fields-conditions">
             <div class="adv-section-label">Battlefield</div>
             <label>Shot edge
@@ -710,8 +689,9 @@
             </label>
           </div>
         </div>
-        <!-- Weapons & Equipment availability tab (#445) -->
-        <div id="adv-tab-weapons" class="adv-tab-panel hidden">
+
+        <!-- Weapons tab (#707) — moved from Advanced Settings Weapons & Equipment tab -->
+        <div id="ltab-weapons" class="lobby-tab-panel hidden">
           <div id="adv-weapons-controls">
             <button id="adv-weapons-enable-all" class="adv-weapons-ctrl-btn">Enable All</button>
             <button id="adv-weapons-disable-all" class="adv-weapons-ctrl-btn">Disable All</button>
@@ -720,8 +700,9 @@
             <!-- Populated by JS -->
           </div>
         </div>
-        <!-- Audio tab (#492) -->
-        <div id="adv-tab-audio" class="adv-tab-panel hidden">
+
+        <!-- Audio tab (#707) — moved from Advanced Settings Audio tab -->
+        <div id="ltab-audio" class="lobby-tab-panel hidden">
           <div id="adv-audio-fields">
             <div class="adv-section-label">Audio</div>
             <div class="adv-volume-row" id="adv-volume-row">
@@ -732,13 +713,27 @@
             </div>
           </div>
         </div>
-        </div><!-- #advanced-content (#486) -->
-        <!-- Fixed footer (#486) -->
-        <div id="advanced-footer">
+
+        <!-- Tinker Tools tab — injected content by JS in Dev Mode (#707) -->
+        <div id="ltab-tinker" class="lobby-tab-panel hidden">
+          <!-- content injected by initDevMode() -->
+        </div>
+
+        <!-- Proving Ground tab — injected content by lab/lobby.mjs (#624) -->
+        <div id="ltab-proving-ground" class="lobby-tab-panel hidden">
+          <!-- #physics-lab section appended here by lab/lobby.mjs -->
+        </div>
+
+      </div><!-- #lobby-content -->
+      <!-- Fixed footer (#609, #707) — Help + Load lower-left, Reset + Start lower-right -->
+      <div id="lobby-footer">
+        <div id="menu-actions">
+          <button id="help-btn" class="game-btn">Help</button>
+          <button id="load-game-btn" class="game-btn">Load</button>
           <button id="reset-prefs-btn" class="game-btn">Reset to Defaults</button>
-          <button id="advanced-back-btn" class="game-btn">Done</button>
+          <button id="start-btn" class="game-btn">Start</button>
         </div>
-        </div>
+        <div id="save-list" class="hidden"></div>
       </div>
     </div>
     <!-- Fullscreen icon button — lower-right of start screen (#408) -->
