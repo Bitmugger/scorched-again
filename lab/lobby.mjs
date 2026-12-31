@@ -110,6 +110,16 @@ function panel(name) {
 const launcher = panel('Aim')
 const projectile = panel('Round')
 const contact = panel('Impact')
+const world = panel('World')
+numberField(world, 'gravity', 'Gravity (m/s²)', 9.81, 0, 274)
+numberField(world, 'wind', 'Wind (m/s)', 0, -100, 100)
+numberField(world, 'airDensity', 'Air density (kg/m³)', 1.225, 0, 20)
+numberField(world, 'resistance', 'Resistance (J/m)', 1000, 0, 1000000)
+numberField(world, 'surfaceFriction', 'Surface friction', 0.3, 0, 1)
+numberField(world, 'surfaceRestitution', 'Surface restitution', 0.2, 0, 1)
+const guidance = document.createElement('p')
+guidance.textContent = 'Positive wind blows right. Set drag to zero for vacuum flight. Surface settings take effect in Phase 3.'
+world.append(guidance)
 nav.firstChild.click()
 numberField(projectile, 'mass', 'Mass (kg)', 10, 0.01, 10000)
 const diameter = numberField(projectile, 'diameter', 'Diameter (m)', 0.2, 0.01, 5)
@@ -222,7 +232,10 @@ fire.onclick = () => {
     ...values, ...scene.origin, ...launch(100, values.angle, values.speed / 90),
     aerodynamic: true, radius: values.diameter / 2, area: updateArea(),
   }
-  const environment = {}
+  const environment = {
+    gravity: values.gravity, wind: values.wind * values.exposure, airDensity: values.airDensity,
+    surface: { resistance: values.resistance, friction: values.surfaceFriction, restitution: values.surfaceRestitution },
+  }
   const advance = createClock(initial, environment, scene.sweep)
   scene.trail = []
   message.textContent = 'In flight'
