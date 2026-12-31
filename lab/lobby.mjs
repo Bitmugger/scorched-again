@@ -9,6 +9,7 @@ import { rounds, testFlight } from './rounds.mjs'
 import { G } from '../state.js'
 import { installTips } from './tips.mjs'
 import { recordShot } from './recorder.mjs'
+import { createGauges } from './gauges.mjs'
 import { presetControls } from './presets.mjs'
 import { createHistory } from './history.mjs'
 import { drawOverlays, setupOverlays, createReadout } from './diagnostics.mjs'
@@ -21,6 +22,7 @@ lab.id = 'physics-lab'
 lab.innerHTML = `
   <nav class="ts-tabs ts-underline" aria-label="Proving Ground"></nav>
   <div class="lab-workspace">
+    <section id="lab-gauges" aria-label="Live shot gauges"></section>
     <div>
       <canvas id="lab-field" width="1000" height="600" aria-label="Physics test range"></canvas>
       <p id="lab-status" role="status"></p>
@@ -133,6 +135,7 @@ function draw() {
   slopeText.textContent = samples ? 'Slope ' + (samples.angle * 180 / Math.PI).toFixed(2) + '° · ' +
     (samples.slope > 0 ? 'rises right' : samples.slope < 0 ? 'falls right' : 'level') : 'No slope'
   readout(scene, samples)
+  gauges(scene, samples)
 }
 
 const controls = lab.querySelector('aside')
@@ -178,6 +181,7 @@ const world = panel('World')
 const targets = panel('Target')
 const overlays = setupOverlays(panel('View'), draw)
 const readout = createReadout(panel('Data'))
+const gauges = createGauges(lab.querySelector('#lab-gauges'))
 const history = createHistory(panel('History'), (config, ground) => {
   restore(config, ground)
   fire.click()
@@ -386,6 +390,7 @@ function place(event) {
   scene.target = makeTarget(scene.ground, targetValues())
   scene.branches = []
   scene.origin = { x, y }
+  scene.paths = null
   scene.trail = []
   message.textContent = 'Cannon at ' + x.toFixed(1) + ' m, ' + y.toFixed(1) + ' m'
   draw()
@@ -497,6 +502,7 @@ fire.onclick = () => {
   const advance = testFlight(initial, environment, scene.ground, scene.edges, target, recorder)
   scene.knockback = undefined
   scene.branches = []
+  scene.paths = recorder.paths
   scene.trail = [initial]
   scene.hit = null
   scene.environment = environment
