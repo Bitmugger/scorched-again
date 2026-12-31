@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261231.1800.143"   # bump on every change to this file
+BUILD = "261231.1800.144"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -155,15 +155,6 @@ KNOWN_PREFIXES   = ["fix", "feat", "refactor", "test", "chore",
 ACTIONABLE_PREFIXES     = {"fix", "feat", "refactor", "test", "chore"}
 NON_ACTIONABLE_PREFIXES = {"blocked", "hold", "research", "disc", "idea", "epic", "docs"}
 
-# Filter description shown beside each tab label in the status bar (#752)
-TAB_FILTER_DESC = {
-    TAB_READY:   "Type=fix|feat|refactor|test|chore · Status=Open",
-    TAB_WAITING: "Type=blocked|disc|docs|epic|hold|idea|research · Status=Open",
-    TAB_ACTIVE:  "Status=Claimed",
-    TAB_OPEN:    "Status=Open|Claimed",
-    TAB_ALL:     "",   # no restriction
-}
-
 # Tab modes (cycled with TAB key) (#726: added Waiting and Active views; #746: added Custom)
 TAB_READY   = 0   # Open & Ready — eligible to start (no restrictions, unclaimed, actionable)
 TAB_WAITING = 1   # Waiting      — open but restricted (hold, blocked-external, needs-review, etc.)
@@ -183,6 +174,15 @@ TAB_LABELS = {
 TAB_COUNT_BASE   = 5   # without Custom
 TAB_COUNT_CUSTOM = 6   # with Custom
 TAB_COUNT = TAB_COUNT_BASE   # updated at runtime when picker has selections
+
+# Filter description shown beside each tab label in the status bar (#752)
+TAB_FILTER_DESC = {
+    TAB_READY:   "Type=fix|feat|refactor|test|chore · Status=Open",
+    TAB_WAITING: "Type=blocked|disc|docs|epic|hold|idea|research · Status=Open",
+    TAB_ACTIVE:  "Status=Claimed",
+    TAB_OPEN:    "Status=Open|Claimed",
+    TAB_ALL:     "",   # no restriction
+}
 
 # ── Deep search body cache ────────────────────────────────────────────────────
 # Populated on demand; never cleared during session.
