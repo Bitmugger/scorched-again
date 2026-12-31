@@ -32,7 +32,8 @@ lab.innerHTML = `
     <button class="game-btn" id="lab-quick" disabled>Quick Record</button>
     <label>Playback <select id="lab-rate">
       <option value="0.1">0.1×</option><option value="0.5">0.5×</option>
-      <option value="1" selected>1×</option><option value="2">2×</option><option value="5">5×</option>
+      <option value="1">1×</option><option value="2">2×</option>
+      <option value="4" selected>4×</option><option value="5">5×</option>
     </select></label>
     <button class="game-btn" id="lab-pause" disabled>Pause</button>
     <button class="game-btn" id="lab-step" disabled>Step</button>
