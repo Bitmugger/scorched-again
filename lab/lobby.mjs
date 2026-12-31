@@ -107,7 +107,9 @@ function draw() {
   for (let x = 100; x < 1000; x += 200) ctx.fillText(x + ' m', x - 30, 581)
   drawTarget(ctx, scene.target)
   drawShot()
-  const samples = drawOverlays(ctx, scene, overlays, 20)
+  const samples = drawOverlays(ctx, scene, overlays, offset.validity.valid ? offset.valueAsNumber : 20)
+  slopeText.textContent = samples ? 'Slope ' + (samples.angle * 180 / Math.PI).toFixed(2) + '° · ' +
+    (samples.slope > 0 ? 'rises right' : samples.slope < 0 ? 'falls right' : 'level') : 'No slope'
   readout(scene, samples)
 }
 
@@ -222,6 +224,14 @@ terrainRow.append('Terrain', profile)
 launcher.append(terrainRow)
 const seed = numberField(launcher, 'seed', 'Terrain seed', 659, 0, 4294967295, 1)
 profile.onchange = seed.oninput = setTerrain
+const offset = numberField(launcher, 'offset', 'Slope offset (m)', 20, 0.1, 500)
+const slopeText = document.createElement('p')
+launcher.append(slopeText)
+offset.oninput = () => {
+  if (!offset.validity.valid) return
+  overlays['Slope samples'].checked = true
+  draw()
+}
 launcher.append(hint)
 fields.angle.oninput = () => { if (fields.angle.validity.valid) draw() }
 
