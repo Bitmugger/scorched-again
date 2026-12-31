@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261231.1800.147"   # bump on every change to this file
+BUILD = "261231.1800.148"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -1478,7 +1478,7 @@ def main(stdscr):
         "loading":         True,
         "last_refresh_t":  0.0,
         "cleaned":         [],
-        "tab_mode":        TAB_READY,
+        "tab_mode":        TAB_READY,  # always start on Open & Ready (#772)
         "filter_text":     "",
         "filter_mode":     False,
         "message":         "",
