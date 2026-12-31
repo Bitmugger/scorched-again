@@ -3,7 +3,7 @@
 // The lower middle crest gives a fast Roller a run-up into the broad basin.
 function peaks() {
   const points = [[0,345], [75,345], [170,125], [265,320], [430,90],
-    [520,155], [630,130], [800,310], [1000,110]]
+    [520,155], [630,130], [800,475], [915,90], [1000,110]]
   const vertices = [points[0]]
   for (let i = 1; i < points.length; i++) {
     const [x0,y0] = points[i-1]
