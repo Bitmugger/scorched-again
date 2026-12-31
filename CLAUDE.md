@@ -33,6 +33,26 @@ instructions, explanations, status reports, and documentation.
 
 ## Workflow
 
+### Named conversations
+
+These rules apply to Claude Code sessions and Codex threads. Both terms mean
+the current conversation. Keep the mode local to that conversation.
+
+Check the conversation title when available. Match the entire name without
+regard to case. If the title is unavailable, use an explicit user instruction
+such as `Mode: TicketMaster` or `Mode: QuickTickets`. Keep that selection
+until the user changes it. Use `Mode: normal` to clear a manual selection.
+A visible TicketMaster title still restricts edits. Otherwise, use the normal
+workflow when no mode matches. A mention in a question does not select a mode.
+
+| Name or alias | Workflow |
+|---|---|
+| `TicketMaster` or `Ticket Master` | Manage GitHub issues, inspect repository state and answer questions. Git commits, merges and pushes are permitted when authorised. Do not edit files or implement changes. If asked to edit, explain the restriction. |
+| `QuickTickets` or `Quick Tickets` | For a simple, clearly scoped change, create or reuse an actionable ticket and implement it immediately in a worktree. For larger or unclear work, create or reuse a ticket only, unless the user explicitly requests implementation. If in doubt, stop after ticketing. |
+
+Follow the ticket prefix rules in every mode. Response length is independent
+of the conversation mode.
+
 ### Ticket-first
 Always create a GitHub issue before writing any code. Even small tweaks get a ticket. If the work maps to an existing open issue, reference it instead of creating a duplicate.
 
@@ -116,6 +136,13 @@ docs: <free-form description>
 
 No area prefix is required. Keep the description clear but do not worry about strict formatting.
 
+**Epic children**
+
+- End every child title with `[epic:123]`. Replace 123 with the parent issue number.
+- Use one space before the suffix. Preserve it when changing the title or prefix.
+- Link the child as a GitHub sub-issue and list it in the parent description.
+- Read the parent requirements before starting a child. Keep sibling tickets in their current states.
+
 **Epic body format:**
 
 ```
@@ -123,9 +150,8 @@ No area prefix is required. Keep the description clear but do not worry about st
 One paragraph — what this epic delivers and why.
 
 ## Child tickets
-- #123 feat: … 
-- #124 fix: …
-- #125 refactor: …
+- #124 feat: Lobby — add a Physics tab [epic:123]
+- #125 hold: Physics — add a test cannon [epic:123]
 
 ## High-level requirements
 - Bullet list of requirements that apply across all child tickets.
