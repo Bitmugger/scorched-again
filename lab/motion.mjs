@@ -31,7 +31,7 @@ export function step(state, environment, dt, sweep) {
 }
 
 // Advance by elapsed playback time. Count complete ticks, retaining the remainder.
-export function createClock(initial, environment, sweep, hz = 120) {
+export function createClock(initial, environment, sweep, hz = 120, finished) {
   if (!Number.isFinite(hz) || hz <= 0) throw new RangeError('Invalid frequency')
   let state = initial
   let ticks = 0
@@ -43,12 +43,16 @@ export function createClock(initial, environment, sweep, hz = 120) {
     const due = Math.floor(elapsed * hz + 1e-8)
     if (!Number.isSafeInteger(due)) throw new RangeError('Invalid tick count')
     const events = []
-    while (ticks < due && !state.stopped) {
+    while (ticks < due && !state.stopped && !state.finished) {
       const result = step(state, environment, 1 / hz, sweep)
       const distance = (state.distance ?? 0) + Math.hypot(result.state.x - state.x, result.state.y - state.y)
       state = { ...result.state, distance }
       events.push(...result.events)
       ticks++
+      if (finished?.(state)) {
+        state = { ...state, finished: true }
+        break
+      }
     }
     return { state, events }
   }
