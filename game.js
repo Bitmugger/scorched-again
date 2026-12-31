@@ -492,6 +492,7 @@ import {
         interestRate:     get('opt-interest-rate'),
         priceInflation:   get('opt-price-inflation'),
         enforceTurnOrder: document.getElementById('opt-enforce-turn-order')?.checked ?? false,
+        playingOrder:     document.getElementById('opt-playing-order')?.value ?? 'random',
       };
       localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
     } catch (_) {}
@@ -529,6 +530,7 @@ import {
       setVal('opt-price-inflation',cfg.priceInflation);
       const etoEl = document.getElementById('opt-enforce-turn-order');
       if (etoEl && cfg.enforceTurnOrder !== undefined) etoEl.checked = cfg.enforceTurnOrder;
+      setVal('opt-playing-order', cfg.playingOrder);
     } catch (_) {}
   }
 
@@ -5767,6 +5769,7 @@ import {
     G.weaponPrices         = {};
     G.scoreMode            = document.getElementById('opt-score-mode').value;
     G.enforceTurnOrder     = document.getElementById('opt-enforce-turn-order')?.checked ?? false;
+    G.playingOrder         = document.getElementById('opt-playing-order')?.value ?? 'random';
 
     // Weapon availability (#445) — read from checkboxes if list exists, else fall back to localStorage
     G.weaponAvailability = {};
@@ -6220,14 +6223,19 @@ import {
 
     redraw();
 
-    // Round 1: randomise starting player and tank so the first shot is never predictably player 0.
-    // Later rounds keep the existing order (player 0 always opens the round).
-    if (G.round === 1) {
-      const living = G.players.filter(p => p.lives > 0);
-      if (living.length > 0) {
-        const sp = living[Math.floor(Math.random() * living.length)];
-        G.activeIdx = G.players.indexOf(sp);
-        const aliveRoster = sp.tankRoster.filter(t => t.alive && t.hp > 0);
+    // Build round play order (#769): random shuffle or creation order, skipping dead players.
+    // Practice Target teams are skipped dynamically in advanceToLivingPlayer.
+    const _livingIdx = G.players.map((_, idx) => idx).filter(idx => G.players[idx].lives > 0);
+    G.roundPlayOrder = G.playingOrder === 'fixed'
+      ? [..._livingIdx]
+      : shuffleArray([..._livingIdx]);
+    G.roundPlayIdx = 0;
+    if (G.roundPlayOrder.length > 0) {
+      G.activeIdx = G.roundPlayOrder[0];
+      // Round 1: also pick a random starting tank for the opening player.
+      if (G.round === 1) {
+        const sp = G.players[G.activeIdx];
+        const aliveRoster = sp.tankRoster ? sp.tankRoster.filter(t => t.alive && t.hp > 0) : [];
         if (aliveRoster.length > 0) {
           sp.activeTankIdx = sp.tankRoster.indexOf(
             aliveRoster[Math.floor(Math.random() * aliveRoster.length)]
@@ -6947,7 +6955,10 @@ import {
   }
 
   function advanceToLivingPlayer(cycleTank = false) {
-    for (let tries = 0; tries < G.players.length; tries++) {
+    // Cycle through roundPlayOrder so playing order setting is respected (#769).
+    // Fall back to raw player count if roundPlayOrder is empty (guard against bad state).
+    const orderLen = G.roundPlayOrder.length > 0 ? G.roundPlayOrder.length : G.players.length;
+    for (let tries = 0; tries < orderLen; tries++) {
       const p = G.players[G.activeIdx];
       if (canTakeTurn(p)) {
         if (cycleTank) advanceActiveTank(p);
@@ -6960,7 +6971,12 @@ import {
         }
         return true;
       }
-      G.activeIdx = (G.activeIdx + 1) % G.players.length;
+      if (G.roundPlayOrder.length > 0) {
+        G.roundPlayIdx = (G.roundPlayIdx + 1) % G.roundPlayOrder.length;
+        G.activeIdx = G.roundPlayOrder[G.roundPlayIdx];
+      } else {
+        G.activeIdx = (G.activeIdx + 1) % G.players.length;
+      }
     }
 
     // Only passive teams remain, or no team survived.

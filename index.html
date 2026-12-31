@@ -457,7 +457,7 @@
       </div>
       <!-- Tab bar (#624, #707) — horizontal underline style -->
       <div id="lobby-tabs" class="ts-tabs ts-underline">
-        <button class="ts-tab ts-tab-active" data-lobby-tab="players">Players</button>
+        <button class="ts-tab ts-tab-active" data-lobby-tab="players">Match Setup</button>
         <button class="ts-tab" data-lobby-tab="battle">Battle</button>
         <button class="ts-tab" data-lobby-tab="world">World</button>
         <button class="ts-tab" data-lobby-tab="conditions">Conditions</button>
@@ -470,8 +470,26 @@
            are direct flex children of #menu-panel -->
       <div id="lobby-content">
 
-        <!-- Players tab (#624) -->
+        <!-- Match Setup tab (#624; renamed from Players #769) -->
         <div id="ltab-players" class="lobby-tab-panel">
+          <!-- Battle Name moved here from Battle tab (#769) -->
+          <div id="battle-name-section">
+            <label class="battle-name-label">Battle Name</label>
+            <div class="battle-name-row">
+              <input type="text" id="opt-battle-name" placeholder="">
+              <button id="regen-name-btn" aria-label="Generate a new name" data-tooltip="Generate a new name">↺</button>
+              <button id="battle-name-custom-btn" aria-label="Set a custom battle name" data-tooltip="Set a custom battle name">…</button>
+            </div>
+          </div>
+          <!-- Playing Order (#769) -->
+          <div id="playing-order-section">
+            <label>Playing Order
+              <select id="opt-playing-order">
+                <option value="random" selected>Teams play in a random order</option>
+                <option value="fixed">Teams play in order</option>
+              </select>
+            </label>
+          </div>
           <div id="player-setup">
             <h3>Teams</h3>
             <div id="player-rows"></div>
@@ -484,15 +502,6 @@
         <!-- Battle tab (#624) -->
         <div id="ltab-battle" class="lobby-tab-panel hidden">
           <div id="main-opts">
-            <!-- Battle name (#422 moved above game-options) -->
-            <div id="battle-name-section">
-              <label class="battle-name-label">Battle Name</label>
-              <div class="battle-name-row">
-                <input type="text" id="opt-battle-name" placeholder="">
-                <button id="regen-name-btn" aria-label="Generate a new name" data-tooltip="Generate a new name">↺</button>
-                <button id="battle-name-custom-btn" aria-label="Set a custom battle name" data-tooltip="Set a custom battle name">…</button>
-              </div>
-            </div>
             <div id="game-options">
               <label>Scoring
                 <select id="opt-score-mode">
