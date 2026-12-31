@@ -147,7 +147,11 @@ A comment on a closed ticket is invisible to the implementing agent. Requirement
 added that way will not be actioned.
 
 ### Worktrees
-All code changes happen in a git worktree — never edit directly on main. Use the `/merge-worktree` skill when finished.
+All code changes happen in a git worktree — never edit directly on main.
+
+This project has no automated unit tests. Do not wait for a test suite to pass before closing a ticket.
+
+Call `/merge-worktree` as soon as a ticket is ready to close. Do not wait to be asked.
 
 ### Cache busting
 After any change to JS or CSS files, increment `?v=N` in `index.html`:
