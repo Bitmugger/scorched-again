@@ -36,3 +36,15 @@ export function elevation(ground, x) {
   }
   return height
 }
+
+// Positive elevations point up. Sample the original profile without changing it.
+export function sampleSlope(ground, x, offset) {
+  if (!Number.isFinite(offset) || offset <= 0) throw new RangeError('Invalid sample offset')
+  const leftX = Math.max(ground[0].x, x - offset)
+  const rightX = Math.min(ground.at(-1).x, x + offset)
+  if (rightX <= leftX) return null
+  const left = { x: leftX, y: elevation(ground, leftX) }
+  const right = { x: rightX, y: elevation(ground, rightX) }
+  const slope = (right.y - left.y) / (right.x - left.x)
+  return { left, right, slope, angle: Math.atan(slope) }
+}
