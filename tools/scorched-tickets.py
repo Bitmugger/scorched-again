@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261231.0903.134"   # bump on every change to this file
+BUILD = "261231.1000.135"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261231.0903.134"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261231.1000.135", "2026-12-31 10:00", "Header bar redesign: compact title bar with right-justified build, simplified idle status bar (#744)"),
     ("261231.0903.134", "2026-12-31 09:03", "Show full agent names and Claimed for unidentified claims (#740)"),
     ("261231.0900.133", "2026-12-31 09:00", "Remove Epic column; show epic parent as [#N] badge in title area; TITLE_COL moved from 42 to 35 (#739)"),
     ("261231.0800.132", "2026-12-31 08:00", "Split Status into Type + Status columns; add Agent and Epic columns; strip prefix and [epic:N] from displayed title (#738)"),
@@ -653,9 +654,15 @@ def draw_help(stdscr, help_tab):
         except curses.error:
             pass
 
-    # ── Title bar ──
-    bar = f" Scorched Again — Issue Monitor   Help   build {BUILD} ".ljust(width)
-    safe(0, 0, bar[:width], C_HEADER | curses.A_BOLD)
+    # ── Title bar (#744: compact left + right-justified build) ──
+    left_label_h = f" Issue Monitor  |  {REPO}  |  Help"
+    build_str_h  = f"build {BUILD} "
+    gap_h = width - len(left_label_h) - len(build_str_h)
+    if gap_h < 1:
+        bar_h = (left_label_h[:max(0, width - len(build_str_h) - 1)]).ljust(width - len(build_str_h)) + build_str_h
+    else:
+        bar_h = left_label_h + " " * gap_h + build_str_h
+    safe(0, 0, bar_h[:width], C_HEADER | curses.A_BOLD)
 
     # ── Tab bar ──
     TAB_NAMES = ["Controls", "Builds", "Status & Prefixes"]
@@ -813,13 +820,19 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
         except curses.error:
             pass
 
-    # ── Row 0: title bar ──
-    bar = f" Scorched Again — Issue Monitor   {REPO}   build {BUILD} ".ljust(width)
+    # ── Row 0: title bar (#744: compact left label + right-justified build) ──
+    left_label = f" Issue Monitor  |  {REPO}"
+    build_str  = f"build {BUILD} "
+    gap = width - len(left_label) - len(build_str)
+    if gap < 1:
+        # Tight terminal: just show build, truncate left label
+        bar = (left_label[:max(0, width - len(build_str) - 1)] + " " * max(0, gap)).ljust(width - len(build_str)) + build_str
+    else:
+        bar = left_label + " " * gap + build_str
     safe_addstr(0, 0, bar[:width], C_HEADER | curses.A_BOLD)
 
     # ── Row 1: status line or filter input ──
     mode_label = TAB_LABELS[tab_mode]
-    next_label = TAB_LABELS[(tab_mode + 1) % TAB_COUNT]
 
     if help_open:
         status = f" Paused (Help open)  [{mode_label}]"
@@ -838,22 +851,43 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
         status = f" ⚠  {error}"
         safe_addstr(1, 0, status, C_OPEN)
     else:
-        cleaned = snap.get("cleaned", [])
-        clean_note   = f"  │  cleaned {len(cleaned)} stale claimed" if cleaned else ""
-        filter_note  = f'  \u2502  filter: \u201c{filter_text}\u201d' if filter_text else ""
-        filter_hint  = "F filter" if not filter_text else "F edit filter"
+        # ── Row 1: status bar (#744: idle = minimal; active filters shown inline) ──
+        # Build active-state annotations
+        active_parts = []
+        if filter_text:
+            active_parts.append(f'search: \u201c{filter_text}\u201d')
         if deep_active and deep_results is not None:
             preview = deep_text[:30] + ("…" if len(deep_text) > 30 else "")
-            n = len(deep_results)
-            deep_note = f'  │  [DEEP] \u201c{preview}\u201d  {n} match{"es" if n != 1 else ""}  ESC to clear'
-        else:
-            deep_note = ""
-        status = (
-            f" [{mode_label}]  │  "
-            f"TAB change view  │  SPACE refresh  │  {filter_hint}  │  / deep  │  C copy  │  H help  │  Q/X quit"
-            f"{filter_note}{deep_note}{clean_note}"
-        )
-        safe_addstr(1, 0, status, C_LABEL)
+            active_parts.append(f'deep: \u201c{preview}\u201d')
+        # Count shown when active filters exist and reduce the display set
+        count_note = ""
+        if active_parts:
+            total_all = len(snap.get("issues", []))
+            # display_issues not yet built here; compute visible count for hint
+            # (use the same logic used below in the row-drawing section)
+            _vis = snap.get("issues", [])
+            if tab_mode == TAB_READY:
+                _vis = [i for i in _vis if is_eligible_ready(i)]
+            elif tab_mode == TAB_WAITING:
+                _vis = [
+                    i for i in _vis
+                    if i.get("state") == "open" and not is_claimed(i)
+                    and (is_hold(i) or is_blocked(i) or is_disc(i) or is_research(i)
+                         or is_epic(i) or is_idea(i) or is_docs(i)
+                         or has_hold_label(i) or has_blocked_external_label(i)
+                         or has_needs_review_label(i))
+                ]
+            elif tab_mode == TAB_ACTIVE:
+                _vis = [i for i in _vis if i.get("state") == "open" and is_claimed(i)]
+            if deep_active and deep_results is not None:
+                _dnums = {i.get("number") for i in deep_results}
+                _vis = [i for i in _vis if i.get("number") in _dnums]
+            _vis = apply_filter(_vis, filter_text)
+            count_note = f"  \u2502  {len(_vis)}/{len(snap.get('issues', []))}"
+        # Base status: view label + minimal hints
+        active_str = ("  \u2502  " + "  \u2502  ".join(active_parts)) if active_parts else ""
+        status = f" [{mode_label}]{active_str}{count_note}  \u2502  H help  \u2502  Q quit"
+        safe_addstr(1, 0, status[:width].ljust(width), C_LABEL)
 
     # ── Row 2: divider ──
     safe_addstr(2, 0, "─" * width, C_LABEL)
