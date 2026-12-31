@@ -192,14 +192,14 @@ Before starting any ticket, verify eligibility. A ticket is eligible only when A
 7. No competing `agent:*` label is present.
 8. All prerequisites listed in the body ("blocked by #N") are closed as completed.
 
-Use `tools/ticket_eligibility.py <N>` to check eligibility before claiming.
+Use `python3 -m tools.ticket_eligibility <N>` from the repository root before claiming.
 
 **Do not steal a claim.** If another agent holds the `claimed` label or an `agent:*` label, skip the ticket. Report the conflict — do not remove their labels.
 
 **Claiming:**
-1. Run `tools/ticket_eligibility.py <N>` and confirm `ELIGIBLE`.
-2. Apply the `claimed` label: `gh issue edit <N> --repo Bitmugger/scorched-again --add-label "claimed"`.
-3. Optionally apply your agent label: `--add-label "agent:claude"`.
+1. Run `python3 -m tools.ticket_eligibility <N>` and confirm `ELIGIBLE`.
+2. Every claim requires both `claimed` and exactly one agent label in the same edit. Codex must use `gh issue edit <N> --add-label "claimed,agent:codex"`. Claude must use `gh issue edit <N> --add-label "claimed,agent:claude"`.
+3. Verify both labels with `gh issue view <N> --json labels`. Stop if either is missing or another agent is present. A legacy `claimed` label alone still reserves the ticket.
 4. Create a worktree and begin work.
 
 **Hold release:** Only the user can remove a `hold` label. Do not remove it automatically. If a hold prevents work you need to do, report the issue number and ask the user to release it.
@@ -209,7 +209,7 @@ Use `tools/ticket_eligibility.py <N>` to check eligibility before claiming.
 **Stale claims:** If a ticket has `claimed` but no recent activity, do not steal the claim. Report the stale claim to the user. Wait for the user to clear it.
 
 **Reviewing ownership before work:**
-Run `python3 tools/ticket_eligibility.py <N>` after the initial eligibility check but before writing any code. If the result changes (e.g. another agent claimed the ticket between your check and claim), stop and report the conflict.
+Recheck ownership before writing code. When closing or releasing your verified claim, explicitly remove both labels together with `gh issue edit <N> --remove-label "claimed,agent:codex"` for Codex or `--remove-label "claimed,agent:claude"` for Claude. Closing alone does not guarantee cleanup.
 
 **Keep all existing title rules.** The `hold:` and `blocked:` prefixes remain valid during this rollout. Do not convert titles to use the new label model — that is deferred to ticket #729.
 
