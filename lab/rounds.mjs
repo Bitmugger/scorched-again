@@ -54,19 +54,42 @@ function fly(s, env, dt, sweep) {
   return result
 }
 
-function burrow(s, env, dt, ground) {
-  const speed = Math.hypot(s.vx, s.vy)
-  const deceleration = env.surface.resistance / (s.mass * s.penetration)
-  const time = Math.min(dt, speed / deceleration)
-  const travel = (speed - deceleration * time / 2) * time
-  const depth = s.penetrationDepth + travel
-  const x = s.x + s.vx / speed * travel
-  const y = s.y + s.vy / speed * travel
-  const factor = Math.max(0, 1 - deceleration * time / speed)
-  const stopReason = speed * factor < 1e-6 ? 'energy exhausted' : depth >= 100 ? 'burrow limit'
-    : y <= 0 ? 'floor' : y > elevation(ground, x) + s.radius ? 'terrain exit' : null
-  return { ...s, x, y, vx: s.vx * factor, vy: s.vy * factor, time: s.time + time,
-    penetrationDepth: depth, stopped: Boolean(stopReason), stopReason }
+// Work against the material is cost × distance. Clip the last step to the
+// actual boundary so unused energy remains measurable at an exit or cap.
+export function burrow(s, env, dt, ground) {
+  const speed = Math.hypot(s.vx,s.vy)
+  const cost = env.surface.resistance / s.penetration
+  const energy = s.mass * speed**2 / 2
+  if (!(cost > 0 && Number.isFinite(cost)) || !speed)
+    return { ...s, stopped:true, stopReason:'no penetration' }
+  const ux = s.vx/speed, uy = s.vy/speed
+  const t = Math.min(dt, speed*s.mass/cost)
+  let travel = (speed - cost*t/(2*s.mass))*t
+  let stopReason = null
+  function limit(distance, reason) {
+    if (distance >= 0 && distance <= travel + 1e-10) {
+      travel = distance
+      stopReason = reason
+    }
+  }
+  limit(energy/cost,'energy exhausted')
+  limit(100-s.penetrationDepth,'burrow limit')
+  if (uy < 0) limit((s.y-s.radius)/-uy,'floor')
+  // Intersect outward crossings only, including vertical faces.
+  for (let i=1; i<ground.length; i++) {
+    const a = ground[i-1], b = ground[i]
+    const dx = b.x-a.x, dy = b.y-a.y
+    const outward = dx*uy-dy*ux
+    if (outward <= 0) continue
+    const distance = (dx*(a.y-s.y)-dy*(a.x-s.x)+s.radius*Math.hypot(dx,dy))/outward
+    const along = (s.x+distance*ux-a.x)*dx + (s.y+distance*uy-a.y)*dy
+    if (along >= 0 && along <= dx*dx+dy*dy) limit(distance,'terrain exit')
+  }
+  const remaining = stopReason === 'energy exhausted' ? 0 : Math.max(0,energy-cost*travel)
+  const v = Math.sqrt(2*remaining/s.mass)
+  return { ...s, x:s.x+ux*travel, y:s.y+uy*travel, vx:ux*v, vy:uy*v,
+    time:s.time + 2*travel/(speed+v), penetrationDepth:s.penetrationDepth+travel,
+    penetrationWork:(s.penetrationWork ?? 0)+cost*travel, stopped:Boolean(stopReason), stopReason }
 }
 
 function roll(s, env, dt, ground) {
@@ -174,7 +197,8 @@ export function testFlight(initial, environment, ground, edges, target, recorder
       const speed = (body.vx * tx + body.vy * ty) * (1 - s.friction)
       result.state = { ...body, stopped:false, landed:body.time, rest:0,
         vx:speed*tx, vy:speed*ty, rollingSpeed:speed }
-    } else if (s.round === 'Ground Hog' && s.penetration > 0 && Math.hypot(body.vx,body.vy) > 0) {
+    } else if (s.round === 'Ground Hog' && s.penetration > 0 && env.surface.resistance > 0 &&
+               Math.hypot(body.vx,body.vy) > 0) {
       result.state = { ...body, stopped: false, landed: body.time, penetrationDepth: 0 }
     }
     return result

@@ -29,7 +29,7 @@ export function recordShot(config, environment, ground, target) {
       ax: dt > 0 ? (vx - previous.vx) / dt : null,
       ay: dt > 0 ? (vy - previous.vy) / dt : null,
       energy: mass * (vx*vx + vy*vy) / 2,
-      slope: slope?.angle, penetrationDepth, rollingSpeed,
+      slope: slope?.angle, penetrationDepth, penetrationWork:body.penetrationWork, rollingSpeed,
     }
     if (rollingSpeed != null) {
       if (body.stopReason === 'settled') report.events.push({ type:'rest', time, x, y })
@@ -45,6 +45,9 @@ export function recordShot(config, environment, ground, target) {
       report.events.push({ type: 'apex', time: previous.time + dt*f,
         x: previous.x + f*(x-previous.x), y: previous.y + f*(y-previous.y) })
     }
+    if (body.stopped && penetrationDepth > 0)
+      report.events.push({ type:'penetration', time,x,y, penetrationDepth, work:body.penetrationWork,
+        remaining:row.energy, reason:body.stopReason })
     samples.push(row)
     if (body.stopped || x < 0 || x > 1000 || y < 0 || time >= 60 - 1e-9) {
       const reason = body.stopReason ?? (body.stopped ? 'contact' : time >= 60 - 1e-9 ? 'time limit' : 'outside range')
