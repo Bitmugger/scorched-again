@@ -10,7 +10,7 @@ function label(ctx, text, x, y, size = 14, colour = pale, align = 'left') {
 
 function graph(ctx, rows, title, unit, colour, measure, logarithmic = false) {
   const last = rows.at(-1)
-  const elapsed = last?.time ?? 0
+  const duration = Math.max(25, last?.time ?? 0)
   const current = last && measure(last)
   const value = (current == null ? '—' : current.toFixed(1)) + ' ' + unit
   label(ctx, title, 10, 22, 17)
@@ -37,16 +37,28 @@ function graph(ctx, rows, title, unit, colour, measure, logarithmic = false) {
   }
   label(ctx, 0, left - 6, 99, 14, pale, 'right')
   label(ctx, '0 s', left, 114)
-  label(ctx, elapsed.toFixed(2) + ' s', 268, 114, 14, pale, 'right')
+  label(ctx, duration.toFixed(2) + ' s', 268, 114, 14, pale, 'right')
   ctx.beginPath()
+  let firstX, lastX
   for (const row of rows) {
     const magnitude = measure(row)
-    if (magnitude != null)
-      ctx.lineTo(left + width * row.time / (elapsed || 1), 95 - 60 * scale(magnitude) / top)
+    if (magnitude == null) continue
+    lastX = left + width * row.time / duration
+    firstX ??= lastX
+    ctx.lineTo(lastX, 95 - 60 * scale(magnitude) / top)
   }
-  ctx.strokeStyle = colour
-  ctx.lineWidth = 2
-  ctx.stroke()
+  if (firstX != null) {
+    ctx.strokeStyle = colour
+    ctx.lineWidth = 2
+    ctx.stroke()
+    ctx.lineTo(lastX, 95)
+    ctx.lineTo(firstX, 95)
+    const fill = ctx.createLinearGradient(0, 35, 0, 95)
+    fill.addColorStop(0, '#b5e3ff80')
+    fill.addColorStop(1, '#b5e3ff0a')
+    ctx.fillStyle = fill
+    ctx.fill()
+  }
   return title + ' ' + value
 }
 
