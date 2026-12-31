@@ -481,21 +481,20 @@
               <button id="battle-name-custom-btn" aria-label="Set a custom battle name" data-tooltip="Set a custom battle name">…</button>
             </div>
           </div>
-          <!-- Playing Order (#769) -->
-          <div id="playing-order-section">
-            <label>Playing Order
-              <select id="opt-playing-order">
-                <option value="random" selected>Teams play in a random order</option>
-                <option value="fixed">Teams play in order</option>
-              </select>
-            </label>
-          </div>
           <div id="player-setup">
             <h3>Teams</h3>
             <div id="player-rows"></div>
             <div id="team-action-row">
               <button id="add-player-btn" class="game-btn">+ Add Team</button>
             </div>
+          </div>
+          <!-- Playing Order (#769, #778) -->
+          <div id="playing-order-section">
+            <label for="opt-playing-order">Playing Order</label>
+            <select id="opt-playing-order">
+              <option value="random" selected>Teams play in a random order</option>
+              <option value="fixed">Teams play in order</option>
+            </select>
           </div>
         </div>
 
@@ -529,7 +528,11 @@
                   <option value="3000">Large</option>
                 </select>
               </label>
-              <label class="checkbox-label"><input type="checkbox" id="opt-enforce-turn-order"> Enforce Turn Order</label>
+              <label for="opt-tank-firing-order">Tank Firing Order</label>
+              <select id="opt-tank-firing-order">
+                <option value="free" selected>Player can use any tank</option>
+                <option value="round-robin">Player must use tanks in round robin order</option>
+              </select>
             </div>
             <div id="settings-summary"></div>
           </div>
