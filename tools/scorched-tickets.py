@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261231.1800.147"   # bump on every change to this file
+BUILD = "261231.1800.149"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -1097,39 +1097,14 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
         if deep_active and deep_results is not None:
             preview = deep_text[:30] + ("…" if len(deep_text) > 30 else "")
             active_parts.append(f'deep: \u201c{preview}\u201d')
-        # Count shown when active filters exist and reduce the display set
-        count_note = ""
-        if active_parts:
-            total_all = len(snap.get("issues", []))
-            # display_issues not yet built here; compute visible count for hint
-            # (use the same logic used below in the row-drawing section)
-            _vis = snap.get("issues", [])
-            if tab_mode == TAB_READY:
-                _vis = [i for i in _vis if is_eligible_ready(i)]
-            elif tab_mode == TAB_WAITING:
-                _vis = [
-                    i for i in _vis
-                    if i.get("state") == "open" and not is_claimed(i)
-                    and (is_hold(i) or is_blocked(i) or is_disc(i) or is_research(i)
-                         or is_epic(i) or is_idea(i) or is_docs(i)
-                         or has_hold_label(i) or has_blocked_external_label(i)
-                         or has_needs_review_label(i))
-                ]
-            elif tab_mode == TAB_ACTIVE:
-                _vis = [i for i in _vis if i.get("state") == "open" and is_claimed(i)]
-            if deep_active and deep_results is not None:
-                _dnums = {i.get("number") for i in deep_results}
-                _vis = [i for i in _vis if i.get("number") in _dnums]
-            _vis = apply_filter(_vis, filter_text)
-            count_note = f"  \u2014  {len(_vis)}/{len(snap.get('issues', []))}"
-        # Base status: view label + minimal hints
+        # Base status: view label + minimal hints (#771: count_note removed — moved to separator bar)
         active_str = ("  \u2502  " + "  \u2502  ".join(active_parts)) if active_parts else ""
         if selected_nums:
             n_sel = len(selected_nums)
             sel_hint = f"  \u2502  {n_sel} selected  \u2502  T type  \u2502  O open  \u2502  C close  \u2502  ESC clear"
         else:
             sel_hint = ""
-        status = f" [{mode_label}]{active_str}{count_note}{sel_hint}  \u2502  H help  \u2502  Q quit"
+        status = f" [{mode_label}]{active_str}{sel_hint}  \u2502  H help  \u2502  Q quit"
         safe_addstr(1, 0, status[:width].ljust(width), C_LABEL)
 
     # ── Row 2: divider ──
@@ -1336,7 +1311,12 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
 
     # Permanent footer: reserve both rows even when there is no notice.
     # #647: "Fetching…" moved here so row-1 always shows the help hints.
-    safe_addstr(height - FOOTER_ROWS, 0, "─" * width, C_LABEL)
+    # #771: bottom separator carries contextual count (left) and page indicator (right).
+    left_seg  = f"\u2500\u2500  {total_issues} issue{'s' if total_issues != 1 else ''}  \u2500\u2500" if total_issues > 0 else ""
+    right_seg = f"\u2500\u2500  page {cur_page + 1}/{total_pages}  \u2500\u2500" if total_pages > 1 else ""
+    mid_dashes = width - len(left_seg) - len(right_seg)
+    sep_bar = left_seg + "\u2500" * max(0, mid_dashes) + right_seg
+    safe_addstr(height - FOOTER_ROWS, 0, sep_bar[:width], C_LABEL)
 
     # Left side: message takes priority; Fetching next; countdown last (#656)
     if snap.get("message", ""):
@@ -1351,12 +1331,6 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
         bar     = "▪" * filled + "▫" * (BAR_W - filled)
         left_text = f"  Refresh in: {bar}"
     safe_addstr(height - 1, 0, left_text.ljust(width), C_NOTICE)
-
-    # Page indicator (#741): show when more than one page exists
-    if total_pages > 1:
-        page_badge     = f" page {cur_page + 1}/{total_pages} "
-        page_badge_col = max(0, width - len(page_badge) - 2)   # leave room for new_version if any
-        safe_addstr(height - 1, page_badge_col, page_badge, C_LABEL)
 
     # Right side: new-version notice — hard right, green, independent of left (#651)
     new_version = snap.get("new_version", "")
