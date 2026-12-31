@@ -81,3 +81,34 @@ export function drawOverlays(ctx, scene, flags, offset) {
   ctx.restore()
   return samples
 }
+
+export function createReadout(panel) {
+  const labels = ['Time', 'Displacement', 'Distance', 'Height', 'Velocity X', 'Velocity Y',
+    'Momentum', 'Kinetic energy', 'Terrain slope', 'Bounces', 'Penetration']
+  const list = document.createElement('dl')
+  list.id = 'lab-readings'
+  panel.append(list)
+  const cells = labels.map(label => {
+    const key = document.createElement('dt')
+    key.textContent = label
+    const value = document.createElement('dd')
+    list.append(key, value)
+    return value
+  })
+  const format = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 2 })
+  return (scene, samples) => {
+    const { origin, trail } = scene
+    const state = trail.at(-1)
+    const { x,y,vx=0,vy=0,time=0,mass=0,distance=0 } = state ?? origin
+    const speed = Math.hypot(vx,vy)
+    const fmt = (v, unit) => format.format(v) + ' ' + unit
+    const readings = [
+      time.toFixed(4) + ' s', fmt(Math.hypot(x-origin.x,y-origin.y),'m'),
+      fmt(distance,'m'), fmt(y,'m'), fmt(vx,'m/s'), fmt(vy,'m/s'),
+      fmt(mass*speed,'kg·m/s'), fmt(mass*speed*speed/2,'J'),
+      samples ? (samples.angle * 180/Math.PI).toFixed(2) + '°' : '—',
+      state?.bounces ?? 0, fmt(state?.penetrationDepth ?? 0,'m'),
+    ]
+    cells.forEach((cell,i) => { cell.textContent = readings[i] })
+  }
+}
