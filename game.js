@@ -2042,6 +2042,7 @@ import {
     });
 
     buildMenu();
+    triggerLobbyHeaderFade(); // fade in header on page load (#625)
 
     // ── Lobby tabs (#624) ────────────────────────────────────────────────────
     // Wire up the Players / Battle / Proving Ground tab bar.
@@ -2298,6 +2299,7 @@ import {
           exitLetterboxMode();    // restore normal layout (#401)
           resumeGame();
           document.getElementById('menu-overlay').classList.remove('hidden');
+          triggerLobbyHeaderFade(); // (#625)
         }
       );
     });
@@ -2374,6 +2376,7 @@ import {
       G.players = [];
       exitLetterboxMode();    // restore normal layout (#401)
       document.getElementById('menu-overlay').classList.remove('hidden');
+      triggerLobbyHeaderFade(); // (#625)
     });
 
     // Wind preset → show/hide custom inputs
@@ -5798,6 +5801,7 @@ import {
     saveLastConfig(); // persist settings for next session (#278)
     giveStarterPack(packBudget);
     document.getElementById('menu-overlay').classList.add('hidden');
+    resetLobbyHeaderFade(); // allow fade to replay on next Lobby entry (#625)
     enterLetterboxMode();   // lock canvas dims and enable CSS letterboxing (#401)
     startGameLoop();
     startRound();
@@ -7978,6 +7982,38 @@ import {
     } catch (e) {}
   }
 
+  // ── Lobby header fade-in animation (#625) ────────────────────────────────
+  // Triggers the 0.8s overlay + text fade on fresh Lobby entry.
+  // Call after menu-overlay becomes visible. The flag is reset each time
+  // we leave the Lobby (i.e. start a battle). Tab switches, Help, and
+  // Proving Ground do NOT reset the flag, so they do not replay the animation.
+  let _lobbyHeaderShown = false;
+
+  function triggerLobbyHeaderFade() {
+    if (_lobbyHeaderShown) return;
+    _lobbyHeaderShown = true;
+
+    const overlay  = document.getElementById('lobby-header-overlay');
+    const textEl   = document.getElementById('lobby-header-text');
+    if (!overlay || !textEl) return;
+
+    // Reset to start state, then trigger on next frame so transitions fire.
+    overlay.classList.remove('faded');
+    textEl.classList.remove('visible');
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        overlay.classList.add('faded');
+        textEl.classList.add('visible');
+      });
+    });
+  }
+
+  // Called when a battle starts — reset flag so the animation replays on return.
+  function resetLobbyHeaderFade() {
+    _lobbyHeaderShown = false;
+  }
+
   function endGame() {
     // Persist match result to history
     saveMatchHistory();
@@ -7989,6 +8025,7 @@ import {
     stopGameLoop();
     exitLetterboxMode();    // restore normal layout before showing config screen (#401)
     document.getElementById('menu-overlay').classList.remove('hidden');
+    triggerLobbyHeaderFade(); // (#625)
     randomizeTerrain(); // fresh name for next game
   }
 
@@ -8024,6 +8061,7 @@ import {
         fadeEl.style.transition = 'opacity 1s ease';
         menuEl.style.transition = 'opacity 1s ease';
         menuEl.style.opacity = '1';
+        triggerLobbyHeaderFade(); // (#625)
       });
 
       setTimeout(() => {
@@ -8308,4 +8346,5 @@ export {
   wirePlayerAccessors,
   initRestoredPlayers,
   refreshHpHUD,
+  resetLobbyHeaderFade,
 };
