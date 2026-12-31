@@ -1415,6 +1415,14 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   gap: 6px;
 }
 
+/* Playing Order — label+control row below team controls (#778) */
+#playing-order-section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
 /* ── Game options ── */
 #game-options {
   display: flex;

@@ -491,7 +491,7 @@ import {
         rewardMode:       get('opt-reward-mode'),
         interestRate:     get('opt-interest-rate'),
         priceInflation:   get('opt-price-inflation'),
-        enforceTurnOrder: document.getElementById('opt-enforce-turn-order')?.checked ?? false,
+        tankFiringOrder: document.getElementById('opt-tank-firing-order')?.value ?? 'free',
         playingOrder:     document.getElementById('opt-playing-order')?.value ?? 'random',
       };
       localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
@@ -528,8 +528,8 @@ import {
       setVal('opt-reward-mode',    cfg.rewardMode);
       setVal('opt-interest-rate',  cfg.interestRate);
       setVal('opt-price-inflation',cfg.priceInflation);
-      const etoEl = document.getElementById('opt-enforce-turn-order');
-      if (etoEl && cfg.enforceTurnOrder !== undefined) etoEl.checked = cfg.enforceTurnOrder;
+      const etoEl = document.getElementById('opt-tank-firing-order');
+      if (etoEl) etoEl.value = cfg.tankFiringOrder ?? 'free';
       setVal('opt-playing-order', cfg.playingOrder);
     } catch (_) {}
   }
@@ -4611,7 +4611,7 @@ import {
       e.preventDefault();
       const _activePlayer = G.players[G.activeIdx];
       const _isHuman = _activePlayer && !_activePlayer.aiType;
-      if (!G.tankLockedThisTurn && !(_isHuman && G.enforceTurnOrder)) cycleTank(e.shiftKey ? 1 : -1); // #364: locked after repair; #760: enforce turn order
+      if (!G.tankLockedThisTurn && !(_isHuman && G.tankFiringOrder === 'round-robin')) cycleTank(e.shiftKey ? 1 : -1); // #364: locked after repair; #760: enforce turn order; #770: tank firing order
     } else if (!isTyping && !isOverlayOpen) {
       const player = G.players[G.activeIdx];
       if (!player || player.aiType) return;
@@ -5136,8 +5136,8 @@ import {
       const removeBtn = document.createElement('button');
       removeBtn.className = 'remove-btn';
       removeBtn.textContent = '✕';
-      // Team 1 and Team 2 (indices 0 and 1) are mandatory — hide their delete buttons (#623)
-      if (i < 2) removeBtn.style.display = 'none';
+      // Team 1 and Team 2 (indices 0 and 1) are mandatory — hide their delete buttons (#623, #777)
+      if (i < 2) removeBtn.style.visibility = 'hidden';
       removeBtn.addEventListener('click', () => {
         if (playerDefs.length > 2) {
           playerDefs.splice(i, 1);
@@ -5768,7 +5768,7 @@ import {
     G.priceInflationRound  = 0;
     G.weaponPrices         = {};
     G.scoreMode            = document.getElementById('opt-score-mode').value;
-    G.enforceTurnOrder     = document.getElementById('opt-enforce-turn-order')?.checked ?? false;
+    G.tankFiringOrder      = document.getElementById('opt-tank-firing-order')?.value ?? 'free';
     G.playingOrder         = document.getElementById('opt-playing-order')?.value ?? 'random';
 
     // Weapon availability (#445) — read from checkboxes if list exists, else fall back to localStorage
