@@ -21,6 +21,10 @@
   --dlg-w-mdt:  800px;  --dlg-h-mdt:  620px;  /* Medium-Tall  */
   --dlg-w-lg:   880px;  --dlg-h-lg:   699px;  /* Large (#648 was Large-Tall) */
   --dlg-w-xl:  1080px;  --dlg-h-xl:   699px;  /* XL (#648 height reduced from 760) */
+
+  /* ── Lobby panel size (#624) — fixed, not a dialog, has own layout ── */
+  --lobby-w: 1280px;
+  --lobby-h:  699px;
 }
 
 body {
@@ -887,25 +891,49 @@ button:active { opacity: 0.7; }
 #menu-panel {
   background: var(--ui-bg);
   border: 1px solid var(--ui-border);
-  width: var(--dlg-w-xl);    /* #486 XL — fits all lobby content without scrolling */
-  height: var(--dlg-h-xl);
+  width: var(--lobby-w);     /* #624 — fixed lobby panel, not a dialog size */
+  height: var(--lobby-h);
   display: flex;
   flex-direction: column;
-  overflow: hidden;           /* #609 — dialog itself never scrolls */
+  overflow: hidden;           /* #609 — panel itself never scrolls */
   font-size: 1.05rem;
 }
 
-/* ── Lobby header / content / footer (#609) ── */
-/* #lobby-header also carries class="dialog-chrome"; override padding for Lobby scale */
-#lobby-header .lab-tabs {
-  position: absolute;
-  left: 24px;
-  bottom: 0;
+/* ── Lobby tab bar (#624) ── */
+#lobby-tabs {
+  flex-shrink: 0;
+  padding: 0 36px;
+  /* ts-underline provides border-bottom; override margin-bottom so panels sit flush */
+  margin-bottom: 0;
 }
+
+/* Lobby tab panels — fill the content area, never overflow the panel */
+.lobby-tab-panel {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 36px;
+}
+.lobby-tab-panel.hidden { display: none; }
+
+/* Proving Ground tab has its own internal layout — override panel padding (#624) */
+#ltab-proving-ground {
+  padding: 0 24px;
+  overflow: hidden;        /* physics-lab fills the panel; no outer scroll */
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Lobby header / content / footer (#609, #624) ── */
+/* #lobby-header also carries class="dialog-chrome"; override padding for Lobby scale */
+
+/* #624: Proving Ground (#physics-lab) now lives inside #ltab-proving-ground.
+   Removed the old .lab-tabs absolute-positioning rule; navigation is now
+   handled by #lobby-tabs. */
 #physics-lab {
   flex: 1;
   min-height: 0;
-  padding: 16px 24px;
+  padding: 8px 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -958,11 +986,10 @@ button:active { opacity: 0.7; }
   margin-bottom: 0;           /* dialog-chrome has margin-bottom: 14px — reset for flex layout */
   border-bottom: 1px solid var(--ui-border);
 }
+/* #lobby-content kept for Proving Ground integration (#624) — no longer a
+   scrollable wrapper; .lobby-tab-panel handles per-tab scrolling. */
 #lobby-content {
-  flex: 1;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding: 0 36px;
+  display: contents;
 }
 #lobby-footer {
   flex-shrink: 0;

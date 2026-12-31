@@ -2043,6 +2043,53 @@ import {
 
     buildMenu();
 
+    // ── Lobby tabs (#624) ────────────────────────────────────────────────────
+    // Wire up the Players / Battle / Proving Ground tab bar.
+    // activateLobbyTab is also called by lab/lobby.mjs entry/exit hooks.
+    function activateLobbyTab(name) {
+      document.querySelectorAll('#lobby-tabs .ts-tab').forEach(btn => {
+        btn.classList.toggle('ts-tab-active', btn.dataset.lobbyTab === name);
+      });
+      document.querySelectorAll('.lobby-tab-panel').forEach(panel => {
+        panel.classList.toggle('hidden', panel.id !== `ltab-${name}`);
+      });
+      // Hide Start button while Proving Ground is active (#624)
+      const startBtn = document.getElementById('start-btn');
+      if (startBtn) startBtn.style.display = name === 'proving-ground' ? 'none' : '';
+      G._activeLobbyTab = name;
+    }
+    // Expose for lab/lobby.mjs to call (#624)
+    G._activateLobbyTab = activateLobbyTab;
+
+    document.querySelectorAll('#lobby-tabs .ts-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        // Do not reset if already on this tab (#624 — mid-flight shot guard)
+        if (G._activeLobbyTab === btn.dataset.lobbyTab) return;
+        // If leaving Proving Ground, call exit hook if registered (#624)
+        if (G._activeLobbyTab === 'proving-ground' && G._provingGroundExit) {
+          G._provingGroundExit();
+        }
+        activateLobbyTab(btn.dataset.lobbyTab);
+      });
+    });
+    // Initialise to Players tab
+    activateLobbyTab('players');
+
+    // Dev Mode only: inject Proving Ground tab (#624)
+    if (G.devMode) {
+      const pgBtn = document.createElement('button');
+      pgBtn.className = 'ts-tab';
+      pgBtn.dataset.lobbyTab = 'proving-ground';
+      pgBtn.textContent = 'Proving Ground';
+      document.getElementById('lobby-tabs').appendChild(pgBtn);
+      // Wire click after appending so the querySelectorAll above already ran
+      pgBtn.addEventListener('click', () => {
+        if (G._activeLobbyTab === 'proving-ground') return;
+        if (G._provingGroundEntry) G._provingGroundEntry();
+        activateLobbyTab('proving-ground');
+      });
+    }
+
     // Dev mode only: inject 'Loaded for Bear' as first Weapons Pack option (#421)
     if (G.devMode) {
       const wpSel = document.getElementById('opt-weapon-pack');

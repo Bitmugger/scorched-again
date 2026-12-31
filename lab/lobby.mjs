@@ -1,20 +1,19 @@
-// Dev Mode only. Keep the Lobby controls mounted to preserve unsaved settings.
+// Dev Mode only — Proving Ground physics range.
+// Navigation is handled by the Lobby tab system (#624).
+// This module only manages the physics engine, canvas, and controls.
+// It registers entry/exit hooks on G so game.js can call them when
+// the Proving Ground tab is activated or left.
 import { launch } from './flight.mjs'
 import { createClock } from './motion.mjs'
 import { createSweep } from './contact.mjs'
+import { G } from '../state.js'
 
-const header = document.querySelector('#lobby-header')
-const content = document.querySelector('#lobby-content')
-const footer = document.querySelector('#lobby-footer')
-const tabs = document.createElement('nav')
-tabs.className = 'lab-tabs ts-tabs ts-underline'
-tabs.innerHTML = '<button class="ts-tab">Lobby</button><button class="ts-tab">Physics Lab</button>'
-header.append(tabs)
-const [lobby, physics] = tabs.children
+// Mount the physics-lab section inside the Proving Ground tab panel (#624)
+const tabPanel = document.querySelector('#ltab-proving-ground')
 const lab = document.createElement('section')
 lab.id = 'physics-lab'
 lab.innerHTML = `
-  <h2>Physics Laboratory</h2>
+  <h2>Proving Ground</h2>
   <div class="lab-workspace">
     <div>
       <canvas id="lab-field" width="1000" height="600" aria-label="Physics test range"></canvas>
@@ -27,7 +26,7 @@ lab.innerHTML = `
     <button class="game-btn" id="lab-reset">Reset</button>
     <button class="game-btn" id="lab-done">Done</button>
   </footer>`
-footer.after(lab)
+tabPanel.appendChild(lab)
 
 const canvas = lab.querySelector('canvas')
 const ctx = canvas.getContext('2d')
@@ -268,31 +267,32 @@ function reset() {
 }
 lab.querySelector('#lab-reset').onclick = reset
 
-function select(active) {
+// ── Entry / exit hooks — called by game.js lobby tab system (#624) ──────────
+
+function onEntry() {
+  // Start fresh each time the tab is activated
+  reset()
+}
+
+function onExit() {
+  // Stop any in-flight animation; release canvas state
   cancelAnimationFrame(frame)
-  if (active) reset()
-  else scene = null
-  content.classList.toggle('hidden', active)
-  footer.classList.toggle('hidden', active)
-  lab.classList.toggle('hidden', !active)
-  for (const button of tabs.children) {
-    const selected = button === (active ? physics : lobby)
-    button.classList.toggle('ts-tab-active', selected)
-    button.setAttribute('aria-pressed', String(selected))
-  }
+  scene = null
 }
 
+// Register hooks on G so game.js can call them when switching tabs (#624)
+G._provingGroundEntry = onEntry
+G._provingGroundExit  = onExit
+
+// Done button and ESC both leave via the Lobby tab system (#624)
 function leave() {
-  select(false)
-  lobby.focus()
+  if (G._activateLobbyTab) G._activateLobbyTab('players')
 }
 
-lobby.onclick = leave
-physics.onclick = () => select(true)
 lab.querySelector('#lab-done').onclick = leave
 window.addEventListener('keydown', event => {
-  if (lab.classList.contains('hidden')) return
+  if (!document.getElementById('ltab-proving-ground') ||
+      document.getElementById('ltab-proving-ground').classList.contains('hidden')) return
   event.stopPropagation()
   if (event.key === 'Escape') leave()
 }, true)
-select(false)
