@@ -82,7 +82,7 @@ _DEFAULT_LIMIT   = 100
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "270101.0100.155"   # bump on every change to this file
+BUILD = "270101.0200.156"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -101,6 +101,7 @@ BUILD = "270101.0100.155"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("270101.0200.156", "2027-01-01 02:00", "Move Agent column between Age and Title; pause fetching while Help is open (#797, #798)"),
     ("270101.0100.155", "2027-01-01 01:00", "Help: remove X quit key, Badges/Columns sections; group Controls tab; scrollable overlay with scrollbar (#793, #794, #795, #796)"),
     ("270101.0000.154", "2027-01-01 00:00", "Show time since last update beside agent label in Agent column (#788)"),
     ("261231.2359.153", "2026-12-31 23:59", "Rename Config to Preferences; change hotkey from G to P (#787)"),
@@ -1346,7 +1347,7 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     # ── Row 2: divider ──
     safe_addstr(2, 0, "─" * width, C_LABEL)
 
-    # Layout constants — Id | Type | Status | Agent | Title | Age (#739)
+    # Layout constants — Id | Type | Status | Age | Agent | Title (#798)
     AGE_W     = 4
     TYPE_W    = 9    # "refactor" = 8 → 9 with trailing space
     STAT_W    = 8    # "Research" = 8
@@ -1354,18 +1355,18 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     ID_COL    = 2
     TYPE_COL  = 9
     STAT_COL  = 19
-    AGENT_COL = 28
-    TITLE_COL = AGENT_COL + AGENT_W + 1
-    age_col   = width - AGE_W - 1
-    max_title = max(10, age_col - TITLE_COL - 1)
+    age_col   = STAT_COL + STAT_W + 1   # 28 — fixed position after Status (#798)
+    AGENT_COL = age_col + AGE_W + 1     # 33
+    TITLE_COL = AGENT_COL + AGENT_W + 1 # 48
+    max_title = max(10, width - TITLE_COL - 2)
 
     # ── Row 3: column headers ──
     safe_addstr(3, ID_COL,    f"{'Id':<6}",              C_LABEL | curses.A_BOLD)
     safe_addstr(3, TYPE_COL,  f"{'Type':<{TYPE_W}}",     C_LABEL | curses.A_BOLD)
     safe_addstr(3, STAT_COL,  f"{'Status':<{STAT_W}}",   C_LABEL | curses.A_BOLD)
+    safe_addstr(3, age_col,   f"{'Age':<{AGE_W}}",       C_LABEL | curses.A_BOLD)
     safe_addstr(3, AGENT_COL, f"{'Agent':<{AGENT_W}}",   C_LABEL | curses.A_BOLD)
     safe_addstr(3, TITLE_COL, "Title",                   C_LABEL | curses.A_BOLD)
-    safe_addstr(3, age_col,   f"{'Age':>{AGE_W}}",       C_LABEL | curses.A_BOLD)
 
     # ── Rows 4+: issues (filtered, sorted) ──
     # In Ready & In Progress mode, show actionable-prefix tickets (open or claimed)
@@ -1536,6 +1537,7 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
             safe_addstr(row, ID_COL,    f"#{num:<5}",                  C_NUM    | row_attr)
             safe_addstr(row, TYPE_COL,  f"{itype:<{TYPE_W}}",           type_colour | row_attr)
             safe_addstr(row, STAT_COL,  f"{lstatus:<{STAT_W}}",         lstatus_colour | row_attr)
+            safe_addstr(row, age_col,   f"{age:<{AGE_W}}",              C_LABEL  | row_attr)
             safe_addstr(row, AGENT_COL, f"{short_agent:<{AGENT_W}}",    C_LABEL  | row_attr)
             draw_title_highlighted(
                 stdscr, row, TITLE_COL, dtitle, filter_text,
@@ -1544,7 +1546,6 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
             if suffix:
                 suffix_col = TITLE_COL + len(dtitle) + 1
                 safe_addstr(row, suffix_col, suffix[:max_title - len(dtitle) - 1], C_LABEL | row_attr)
-            safe_addstr(row, age_col, f"{age:>{AGE_W}}", C_LABEL | row_attr)
             row += 1
 
     # Show match count in bottom-right corner when filter is active
