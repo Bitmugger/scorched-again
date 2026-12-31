@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { rebound, testFlight, rounds } from '../lab/rounds.mjs'
+import { rebound, testFlight, rounds, burrow } from '../lab/rounds.mjs'
 import { terrain } from '../lab/terrain.mjs'
 import { edgesOf, predict } from '../lab/trajectory.mjs'
 
@@ -44,4 +44,18 @@ test('a Roller leaves a cliff, crosses a crest and settles only after sustained 
   assert.equal(types.filter(t=>t==='contact').length,2)
   assert.ok(types.includes('takeoff') && types.includes('reversal') && types.includes('rest'))
   assert.ok(shot.paths.primary.at(-1).rest >= 0.5)
+})
+
+test('penetration spends energy per metre and clips at the exit, cap or floor', () => {
+  const dig = (vx,vy=0,opts={}) => burrow({...body,x:100,y:40,radius:0,time:0,
+    vx,vy,penetration:2,penetrationDepth:0,...opts},{surface:{resistance:1000}},10,terrain('Flat'))
+  assert.equal(dig(30).penetrationDepth,9)
+  assert.equal(dig(60).penetrationDepth,36)
+  assert.equal(dig(60).vx,0)
+  assert.equal(dig(150).penetrationDepth,100)
+  assert.equal(dig(0,-100).y,0)
+  assert.equal(dig(60,0,{penetration:0}).penetrationDepth,0)
+  const exit = dig(0,60)
+  assert.equal(exit.y,60)
+  assert.equal(exit.penetrationWork + 5*exit.vy**2,18000)
 })

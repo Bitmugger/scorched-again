@@ -228,9 +228,7 @@ const history = createHistory(panel('History'), (config, ground) => {
 const quick = lab.querySelector('#lab-quick')
 const reportDialog = lab.querySelector('#lab-report')
 history.connectQuickRecord(quick, reportDialog)
-overlays['Penetration path'].disabled = true
-overlays['Penetration path'].parentElement.dataset.labTip = 'Penetration path'
-overlays['Penetration path'].parentElement.prepend('Phase 3 · ')
+
 const modeRow = document.createElement('label')
 const mode = document.createElement('select')
 mode.id = 'lab-target'

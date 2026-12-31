@@ -7,8 +7,7 @@ export function drawMarkers(ctx, report, time = Infinity) {
   ctx.font = '20px system-ui'
   for (const event of report.events) {
     if (event.time > time) break
-    const type = event.type === 'end' && report.config.round === 'Ground Hog' &&
-      report.paths.primary.at(-1).penetrationDepth > 0 ? 'penetration' : event.type
+    const type = event.type
     if (!colours[type]) continue
     ctx.fillStyle = colours[type]
     ctx.beginPath()

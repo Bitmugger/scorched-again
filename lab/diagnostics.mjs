@@ -78,7 +78,11 @@ export function drawOverlays(ctx, scene, flags, offset) {
   }
   if (hit && flags['Surface normal'].checked) arrow(point,hit.normal.x*85,hit.normal.y*85,'#cbb0ff')
   if (hit && flags['Contact point'].checked) dot(point,'#ff7676')
-  if (flags['Penetration path'].checked && hit?.exit) line(point,hit.exit,'#f7b4e3')
+  if (flags['Penetration path'].checked && state?.penetrationDepth > 0) {
+    const entry = scene.trail.find(row => row.penetrationDepth != null)
+    line(entry,state,'#f7b4e3')
+    dot(entry,'#f7b4e3')
+  }
   ctx.restore()
   return samples
 }
