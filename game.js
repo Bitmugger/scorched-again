@@ -488,9 +488,10 @@ import {
         dropOrder:     get('opt-drop-order'),
         tanks:         get('opt-tanks'),
 
-        rewardMode:    get('opt-reward-mode'),
-        interestRate:  get('opt-interest-rate'),
-        priceInflation:get('opt-price-inflation'),
+        rewardMode:       get('opt-reward-mode'),
+        interestRate:     get('opt-interest-rate'),
+        priceInflation:   get('opt-price-inflation'),
+        enforceTurnOrder: document.getElementById('opt-enforce-turn-order')?.checked ?? false,
       };
       localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
     } catch (_) {}
@@ -526,6 +527,8 @@ import {
       setVal('opt-reward-mode',    cfg.rewardMode);
       setVal('opt-interest-rate',  cfg.interestRate);
       setVal('opt-price-inflation',cfg.priceInflation);
+      const etoEl = document.getElementById('opt-enforce-turn-order');
+      if (etoEl && cfg.enforceTurnOrder !== undefined) etoEl.checked = cfg.enforceTurnOrder;
     } catch (_) {}
   }
 
@@ -4604,7 +4607,9 @@ import {
       onFire();
     } else if (e.key === 'Tab') {
       e.preventDefault();
-      if (!G.tankLockedThisTurn) cycleTank(e.shiftKey ? 1 : -1); // #364: locked after repair
+      const _activePlayer = G.players[G.activeIdx];
+      const _isHuman = _activePlayer && !_activePlayer.aiType;
+      if (!G.tankLockedThisTurn && !(_isHuman && G.enforceTurnOrder)) cycleTank(e.shiftKey ? 1 : -1); // #364: locked after repair; #760: enforce turn order
     } else if (!isTyping && !isOverlayOpen) {
       const player = G.players[G.activeIdx];
       if (!player || player.aiType) return;
@@ -5726,6 +5731,7 @@ import {
     G.priceInflationRound  = 0;
     G.weaponPrices         = {};
     G.scoreMode            = document.getElementById('opt-score-mode').value;
+    G.enforceTurnOrder     = document.getElementById('opt-enforce-turn-order')?.checked ?? false;
 
     // Weapon availability (#445) — read from checkboxes if list exists, else fall back to localStorage
     G.weaponAvailability = {};
