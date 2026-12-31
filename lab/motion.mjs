@@ -1,16 +1,19 @@
+import { acceleration } from './flight.mjs'
+
 // SI units. Right and up are positive. State belongs to the caller.
 // A sweep returns null or the first {fraction, normal, ...} along the step.
 // Stop at contact until the caller supplies a response and resumes motion.
 export function step(state, environment, dt, sweep) {
   if (!(dt > 0 && Number.isFinite(dt))) throw new RangeError('Invalid time step')
   if (state.stopped) return { state, events: [] }
-  const { gravity = 9.81 } = environment
+  const { ax, ay } = acceleration(state, environment)
   const at = t => ({
     ...state,
     time: (state.time ?? 0) + t,
-    x: state.x + state.vx * t,
-    y: state.y + state.vy * t - gravity * t * t / 2,
-    vy: state.vy - gravity * t,
+    x: state.x + state.vx * t + ax * t * t / 2,
+    y: state.y + state.vy * t + ay * t * t / 2,
+    vx: state.vx + ax * t,
+    vy: state.vy + ay * t,
   })
   const end = at(dt)
   const hit = sweep?.(state, end)
