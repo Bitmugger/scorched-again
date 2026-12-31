@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261230.2000.128"   # bump on every change to this file
+BUILD = "261231.0830.129"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261230.2000.128"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261231.0830.129", "2026-12-31 08:30", "Always fetch MAX_ISSUES (100) regardless of terminal height — fixes old tickets missing from list (#708)"),
     ("261230.2000.128", "2026-12-30 20:00", "Reorder status sort: Open, Claimed, Blocked, Research, Discuss, Epic, Hold, Docs, Idea, Done (#704)"),
     ("261230.1945.127", "2026-12-30 19:45", "Status & Prefixes help tab — wrap Open prefixes to two lines, narrow Prefix column"),
     ("261230.1930.126", "2026-12-30 19:30", "Status & Prefixes help tab — merge into single table with Prefix column per status row"),
@@ -931,10 +932,9 @@ def main(stdscr):
             except OSError:
                 pass  # An editor may briefly remove the file while replacing it.
             try:
-                count = desired_count()
                 with lock:
                     include_closed = state["tab_mode"] == TAB_ALL
-                issues, err = fetch_issues(count, include_closed=include_closed)
+                issues, err = fetch_issues(MAX_ISSUES, include_closed=include_closed)
                 cleaned = strip_claimed_from_closed(issues, already_cleaned)
                 if cleaned:
                     cleaned_set = set(cleaned)
