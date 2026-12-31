@@ -45,7 +45,8 @@ export function createClock(initial, environment, sweep, hz = 120) {
     const events = []
     while (ticks < due && !state.stopped) {
       const result = step(state, environment, 1 / hz, sweep)
-      state = result.state
+      const distance = (state.distance ?? 0) + Math.hypot(result.state.x - state.x, result.state.y - state.y)
+      state = { ...result.state, distance }
       events.push(...result.events)
       ticks++
     }

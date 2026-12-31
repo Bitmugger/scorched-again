@@ -8,7 +8,7 @@ import { makeTarget, strike, drawTarget } from './target.mjs'
 import { createClock } from './motion.mjs'
 import { createSweep } from './contact.mjs'
 import { G } from '../state.js'
-import { drawOverlays, setupOverlays } from './diagnostics.mjs'
+import { drawOverlays, setupOverlays, createReadout } from './diagnostics.mjs'
 import { elevation, terrain, presets } from './terrain.mjs'
 
 // Mount the physics-lab section inside the Proving Ground tab panel (#624)
@@ -74,7 +74,8 @@ function draw() {
   for (let x = 100; x < 1000; x += 200) ctx.fillText(x + ' m', x - 30, 581)
   drawTarget(ctx, scene.target)
   drawShot()
-  drawOverlays(ctx, scene, overlays, 20)
+  const samples = drawOverlays(ctx, scene, overlays, 20)
+  readout(scene, samples)
 }
 
 const controls = lab.querySelector('aside')
@@ -119,6 +120,7 @@ const contact = panel('Impact')
 const world = panel('World')
 const targets = panel('Target')
 const overlays = setupOverlays(panel('View'), draw)
+const readout = createReadout(panel('Data'))
 overlays['Penetration path'].disabled = true
 overlays['Penetration path'].parentElement.prepend('Phase 3 · ')
 const modeRow = document.createElement('label')

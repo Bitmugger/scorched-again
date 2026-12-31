@@ -977,6 +977,8 @@ button:active { opacity: 0.7; }
 }
 #physics-lab aside p { line-height: 1.45; color: #b8d8f8; margin-top: 14px; }
 #physics-lab aside input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); }
+#lab-readings { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
+#lab-readings dd { color: var(--accent); text-align: right; font-variant-numeric: tabular-nums; }
 #lab-fire { margin-right: auto; background: #553914; }
 #physics-lab aside .ts-tab { padding-inline: 10px; }
 #physics-lab footer {
