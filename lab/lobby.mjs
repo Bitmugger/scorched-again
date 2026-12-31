@@ -6,7 +6,7 @@
 import { equivalentPower } from './flight.mjs'
 import { makeTarget, drawTarget } from './target.mjs'
 import { rounds } from './rounds.mjs'
-import { predict } from './trajectory.mjs'
+import { predict, refire } from './trajectory.mjs'
 import { playback } from './playback.mjs'
 import { drawSmoke, smokeControls } from './smoke.mjs'
 import { solutionControls } from './solutions.mjs'
@@ -51,10 +51,17 @@ lab.innerHTML = `
     <label>What happened? What did you expect?
       <textarea maxlength="4000" autofocus></textarea>
     </label>
+    <div role="radiogroup" aria-label="JSON detail">
+      Detail
+      <label>Full <input type="radio" name="lab-detail" value="full" id="lab-detail-full"></label>
+      <label>Normal <input type="radio" name="lab-detail" value="normal" id="lab-detail-normal"></label>
+      <label>Compact <input type="radio" name="lab-detail" value="compact" id="lab-detail-compact" checked></label>
+    </div>
+    <p id="lab-report-size" aria-live="polite"></p>
     <div role="status"></div>
     <footer>
       <button class="game-btn">Cancel</button>
-      <button class="game-btn">Copy JSON</button>
+      <button class="game-btn" data-lab-tip="quickCopy">Copy JSON</button>
     </footer>
   </dialog>`
 tabPanel.appendChild(lab)
@@ -229,9 +236,9 @@ const overlays = setupOverlays(panel('View'), draw)
 const smoke = smokeControls(panel('Smoke'))
 const readout = createReadout(panel('Data'))
 const gauges = createGauges(lab.querySelector('#lab-gauges'))
-const history = createHistory(panel('History'), (config, ground) => {
+const history = createHistory(panel('History'), (config, ground, revisions) => {
   restore(config, ground)
-  fire.click()
+  fireShot(revisions)
 }, draw, accepts, () => Boolean(scene) && (!running || Boolean(replayView)), inspect, leaveReplay)
 
 const quick = lab.querySelector('#lab-quick')
@@ -560,12 +567,14 @@ function describe(config) {
   return lines.join('\n')
 }
 
-fire.onclick = () => {
+fire.onclick = () => fireShot()
+
+function fireShot(revisions) {
   leaveReplay()
   const values = snapshot()
   if (!values) return
   stop()
-  play(predict(values, scene.ground))
+  play(refire(values, scene.ground, revisions))
 }
 
 function play(report, start = 0, paused = false) {
@@ -573,8 +582,8 @@ function play(report, start = 0, paused = false) {
   const values = report.config
   message.textContent = 'In flight'
   function revise() {
-    const ground = terrain(profile.value, seed.valueAsNumber)
-    report = predict({ ...values, ...targetValues() }, ground, report, scene.time)
+    const range = { ...targetValues(), terrain: profile.value, seed: seed.valueAsNumber }
+    report = predict({ ...values, ...range }, terrain(range.terrain, range.seed), report, scene.time)
     advance = playback(report, scene.time)
     tick(0)
   }

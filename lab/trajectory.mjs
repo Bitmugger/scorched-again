@@ -1,7 +1,7 @@
 import { launchAtSpeed } from './flight.mjs'
 import { testFlight } from './rounds.mjs'
 import { makeTarget, strike } from './target.mjs'
-import { recordShot } from './recorder.mjs'
+import { rangeChanges, recordShot } from './recorder.mjs'
 
 export function launchState(config) {
   const radius = config.diameter / 2
@@ -39,7 +39,7 @@ function resume(initial, row) {
 
 // The recorder owns the fixed-step samples. A revised range keeps the completed
 // prefix and restarts only the remaining ticks, including any surviving children.
-export function predict(config, ground, previous, time = 0) {
+export function predict(config, ground, previous, time = 0, until = 60) {
   config = { ...config }
   ground = ground.map(p => ({ ...p }))
   const start = launchState(config)
@@ -62,7 +62,7 @@ export function predict(config, ground, previous, time = 0) {
       initial = { ...children[1], stopped: false, time: tick }
     }
     revisions = previous.revisions.filter(r => r.time < tick)
-    revisions.push({ time: tick, ground, target })
+    revisions.push({ time: tick, ground, target, changes: rangeChanges(previous.config, config) })
   }
   let knockback
   const observer = {
@@ -85,7 +85,10 @@ export function predict(config, ground, previous, time = 0) {
     },
   }
   const advance = testFlight(initial, environment, ground, edgesOf(ground), target, observer, children)
-  const { state } = advance(Math.ceil((60 - initial.time) * 120 + 1e-8) / 120)
+  let { state } = advance(Math.ceil((until - initial.time) * 120 + 1e-8) / 120)
+  // Fractional contacts can shorten a step. Cross the next edit before trimming.
+  while (until < 60 && state.time <= until + 1e-9 && !state.stopped && !state.finished)
+    state = advance(1/120).state
   const result = paths.child1 ? 'MIRV · centre'
     : knockback != null ? 'Target · ' + knockback.toFixed(1) + ' m/s'
     : state.stopReason === 'airburst' ? 'Airburst ' + state.clearance.toFixed(1) + ' m'
@@ -100,6 +103,17 @@ export function predict(config, ground, previous, time = 0) {
     report.ground = previous.ground
     report.target = previous.target
     report.config = previous.config
+  }
+  return report
+}
+
+// Recompute each edited segment only up to the next change. Never play imported samples.
+export function refire(config, ground, revisions = []) {
+  let report = predict(config, ground, undefined, 0, revisions[0]?.time)
+  for (const [i, revision] of revisions.entries()) {
+    const { changes, ground, time } = revision
+    if (time >= report.outcome.time) break
+    report = predict({ ...config, ...changes }, ground, report, time, revisions[i+1]?.time)
   }
   return report
 }
