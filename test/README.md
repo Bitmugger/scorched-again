@@ -30,6 +30,33 @@ The following absolute tolerances include this error.
 | Horizontal range | 0.00015 m |
 | Other values, including the 2 s drop, wind, rebound and energy balance | 10⁻⁹ in the indicated SI unit |
 
+## Simultaneous shots
+
+Follow the [Playwright setup](#setup). Run `node test/lab-benchmark.js` from the repository root.
+The benchmark loads only lab modules in headless Chromium. It runs separately from the regression tests.
+
+Seed 659 fixes the Rolling terrain and the HEAT launch sequence.
+Each larger batch includes all shots from the smaller batch. All shots stay airborne for the first 4 s.
+Each row reports times for the whole batch. Compare results on the same machine with other applications idle.
+
+| Measurement | Timed work |
+|---|---|
+| `simulationMsPerTick` | Mean cost per 120 Hz tick over 480 ticks. All shots advance together without recording or drawing. |
+| `predictionMsPerBatch` | Total time to calculate and record every path to impact with `predict`. This includes physics. |
+| `prepareMsPerFrame` | Time to retrieve all trails and display states from the recordings. |
+| `drawMsPerFrame` | Canvas drawing and a readback to finish deferred work. Includes the range, cannon, trajectories and projectiles. |
+
+Simulation and prediction use the median of five runs after one warm-up.
+Frame measurements use the median of 41 samples across the first 4 s after five warm-up frames.
+The native canvas is 1000×600. A second run scales it to 1500×900.
+The timings exclude smoke, gauges, other controls and screen presentation. They do not predict game frame rates.
+
+The benchmark checks the recorded state against direct simulation at 4 s and at impact.
+At 60 Hz, it replays every shot at all seven playback speeds. It also tests 1× at 30 and 120 Hz.
+Another run switches from 1× to 8× after 2 s. These are simulated refresh intervals.
+Any difference in the playback clock, final position, velocity, energy or event sequence fails the run.
+See [#701](https://github.com/Bitmugger/scorched-again/issues/701) for the initial measurements.
+
 ---
 
 ## Smoke Test
