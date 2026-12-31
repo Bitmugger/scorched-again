@@ -55,7 +55,7 @@ function roll(s, env, dt, ground) {
   const blocked = Math.abs(y - s.y) > Math.abs(speed * dt) + 3
   const rest = Math.abs(speed) < 0.3 ? s.rest + dt : 0
   const stopReason = blocked ? 'terrain discontinuity' : rest >= 0.5 ? 'settled'
-    : x === 0 || x === 1000 ? 'edge' : s.time - s.landed >= 12 ? 'rolling time limit' : null
+    : x === 0 || x === 1000 ? 'edge' : null
   const stopped = Boolean(stopReason)
   return { ...s, x: blocked ? s.x : x, y: blocked ? s.y : y, time: s.time + dt,
     vx: stopped ? 0 : vx, vy: stopped ? 0 : speed * Math.sin(angle),

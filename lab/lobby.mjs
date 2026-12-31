@@ -446,7 +446,7 @@ function selectRound(name) {
   for (const select of selectors) select.value = name
   hint.textContent = ({
     MIRV: 'Splits into three at the apex. Data follows the centre round.',
-    Roller: 'Rolls along the surface after impact for up to 12 seconds.',
+    Roller: 'Rolls after impact. Adjust rolling resistance under Impact to change how far it travels.',
     'Ground Hog': 'Burrows along the impact direction without changing terrain.',
   })[name] ?? 'Click or drag to place the cannon. Aim right at 0° or left at 180°.'
 }
