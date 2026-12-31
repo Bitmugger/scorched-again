@@ -22,7 +22,8 @@ import * as Terrain from './terrain.js';
 import * as Physics from './physics.js';
 import * as AI from './ai.js';
 import * as Shop from './shop.js';
-import { G } from './state.js';
+import { G, TANK_PROFILE } from './state.js';
+import { initWeaponTuning } from './weapon-tuning.js';
 import {
   generateBackground, generateStaticBgClouds, drawSky, updateClouds,
   drawBalloon, drawPlane, drawAlienShip, drawBalloons,
@@ -119,8 +120,7 @@ import {
       if (tank.activeShieldId && tank.shieldStrength > 0) {
         const shieldWeapon = Weapons.get(tank.activeShieldId);
         if (shieldWeapon) {
-          const sp = TANK_SPRITES[p.tankSpriteId] ?? TANK_SPRITES['m3-stuart'];
-          const isDirectHit = dist < Math.max(sp.w, sp.h) / 4;  // threshold scales with sprite size (#291)
+          const isDirectHit = dist < TANK_PROFILE.directHitRadius;
 
           if (shieldWeapon.oneHitWonder) {
             // One Hit Wonder: absorb 100%, then gone regardless of hit type
@@ -2597,6 +2597,7 @@ import {
   // ── Developer mode (#295) ────────────────────────────────────────────────
   // Activated by loading the page with ?dev in the URL.
   // Adds a blue DEV button to the top bar and a toggleable dev menu panel.
+  let weaponTuning;
   function initDevMode() {
     if (document.getElementById('dev-btn')) return; // already initialised (#378)
     // Insert DEV button into top-bar-right
@@ -2611,8 +2612,14 @@ import {
     devMenu.id = 'dev-menu';
     devMenu.className = 'hidden';
     devMenu.innerHTML = `
-      <div class="dev-menu-title">DEV MENU <button class="dev-menu-close" id="dev-menu-close-btn" aria-label="Close" data-tooltip="Close">✕</button></div>
+      <div class="dev-menu-title">
+        <span>Dev Menu</span>
+        <button class="tune-back" type="button">‹ Dev Menu</button>
+        <strong>Weapon Tuning</strong>
+        <button class="dev-menu-close" id="dev-menu-close-btn" aria-label="Close" data-tooltip="Close">✕</button>
+      </div>
       <div class="dev-menu-info" id="dev-resolution"></div>
+      <button class="dev-menu-btn" id="dev-tune-btn">Weapon Tuning</button>
       <button class="dev-menu-btn" id="dev-review-images-btn">Review Images</button>
       <button class="dev-menu-btn" id="dev-launch-craft-btn">Launch Craft</button>
       <button class="dev-menu-btn" id="dev-measure-btn">Measure</button>
@@ -2637,6 +2644,7 @@ import {
       handle.style.cursor = 'move';
       let ox = 0, oy = 0;
       handle.addEventListener('mousedown', e => {
+        if (e.target.closest('button')) return;
         e.preventDefault();
         const rect = el.getBoundingClientRect();
         // Switch from any CSS positioning to explicit left/top so dragging works
@@ -2745,6 +2753,8 @@ import {
         }
       }
     });
+
+    weaponTuning = initWeaponTuning(devMenu, updateAimDisplay);
 
     // Open launch dialog — menu stays open (#391)
     document.getElementById('dev-launch-craft-btn').addEventListener('click', () => {
@@ -4275,7 +4285,10 @@ import {
 
   function stopGameLoop() {
     if (G.gameLoopId) { cancelAnimationFrame(G.gameLoopId); G.gameLoopId = null; }
-    if (G.devMode) document.getElementById('fps-overlay').style.display = 'none';
+    if (G.devMode) {
+      document.getElementById('fps-overlay').style.display = 'none';
+      document.getElementById('dev-menu').classList.add('hidden');
+    }
   }
 
   // ── Options modal ────────────────────────────────────────────────────────
@@ -4430,6 +4443,7 @@ import {
   }
 
   function onKeyDown(e) {
+    if (e.key !== 'Escape' && e.target?.closest?.('#dev-weapon-panel, .tune-back')) return;
     if (e.key === 'Shift') {
       G.shiftHeld        = true;
       G.shiftReleaseTime = null;
@@ -4501,6 +4515,11 @@ import {
         ov.classList.remove('slide-in');
         setTimeout(() => ov.classList.add('hidden'), 450);
         closeWeaponInfo();
+        return;
+      }
+      if (vis('dev-menu') && document.getElementById('dev-menu').classList.contains('tuning')) {
+        e.preventDefault();
+        document.getElementById('dev-menu').classList.add('hidden');
         return;
       }
     }
@@ -5701,6 +5720,7 @@ import {
     // Reset Dev Menu position so it re-centres on first open in the new game (#628)
     const _dm = document.getElementById('dev-menu');
     if (_dm) { delete _dm.dataset.positioned; _dm.style.left = ''; _dm.style.top = ''; }
+    weaponTuning?.newBattle();
 
     resolveEnvironment();
     G.tanksPerPlayer = parseInt(document.getElementById('opt-tanks').value, 10) || 3;
@@ -6162,6 +6182,7 @@ import {
         const slots = Math.max(1, Math.min(p.lives, Math.floor(G.maxTanksOnScreen / (numLivingPlayers || 1))));
         const prevRoster = p.tankRoster || [];
         p.tankRoster = Array.from({ length: slots }, (_, si) => ({
+          physics: TANK_PROFILE,
           // Dev Mode (#523): random starting HP when G.dev_randomHealth is true
           x: 0, y: 0, hp: (G.devMode && G.dev_randomHealth) ? (10 + Math.floor(Math.random() * 91)) : 100, alive: true,
           angle:    prevRoster[si]?.angle    ?? 90,
@@ -7256,6 +7277,7 @@ import {
     const id = sel.value || 'baby-missile';
     const w  = Weapons.get(id);
     btn.textContent = (w ? w.name : id) + ' (W)'; // #323: (W) suffix shows keyboard shortcut
+    weaponTuning?.refresh();
   }
 
   function openWeaponPicker() {
@@ -7544,7 +7566,10 @@ import {
     const sel = document.getElementById('weapon-select');
     if (shot.weaponId) {
       const opt = sel.querySelector(`option[value="${shot.weaponId}"]`);
-      if (opt) sel.value = shot.weaponId;
+      if (opt) {
+        sel.value = shot.weaponId;
+        updateWeaponNameBtn();
+      }
     }
 
     setTimeout(onFire, 500);
@@ -7573,6 +7598,8 @@ import {
     const power     = parseFloat(document.getElementById('power').value);
     const weaponId  = document.getElementById('weapon-select').value;
     const weapon    = Weapons.get(weaponId) || Weapons.get('baby-missile');
+
+    if (!player.aiType) weaponTuning?.record(weaponId || 'baby-missile');
 
     // Remember settings for this player's next turn
     player.lastAimInternal = G.aimInternal;
@@ -7631,8 +7658,6 @@ import {
       animateBounceShot(player, angleDeg, power, weapon);
       return;
     }
-
-
 
     // Debris Sweeper activates in-place at the tank's base, no projectile (#221)
     if (weapon.sweepHemi) {
@@ -8130,15 +8155,11 @@ import {
   // then launches any tank now above terrain via the shared airborne path.
   // Repeats until no overlap remains or the pass limit is reached.
 
-  // Returns the rendered bounding box for a tank: { left, right, top, bottom }.
-  // Coordinates match tank.x (horizontal centre) and tank.y (ground level).
-  function tankBBox(tank, player) {
-    const TANK_REF_W = 32; // reference width — tank1 commented out (#630)
-    const spriteId   = player?.tankSpriteId ?? 'm3-stuart';
-    const sprite     = TANK_SPRITES[spriteId] ?? TANK_SPRITES['m3-stuart'];
-    const scale      = Math.min(1.25, G.canvas.width / 1000) * (TANK_REF_W / sprite.w);
-    const rw = sprite.w * scale;
-    const rh = sprite.h * scale;
+  // A shared collision box keeps cosmetic sprite proportions out of gameplay.
+  function tankBBox(tank) {
+    const scale = Math.min(1.25, G.canvas.width / 1000);
+    const rw = TANK_PROFILE.width * scale;
+    const rh = TANK_PROFILE.height * scale;
     return {
       left:   tank.x - rw / 2,
       right:  tank.x + rw / 2,
@@ -8219,8 +8240,8 @@ import {
           const entB = tanks[j];
           if (!entA.tank.alive || entB.tank.hp <= 0) continue;
           if (!entB.tank.alive || entA.tank.hp <= 0) continue;
-          const bA = tankBBox(entA.tank, entA.p);
-          const bB = tankBBox(entB.tank, entB.p);
+          const bA = tankBBox(entA.tank);
+          const bB = tankBBox(entB.tank);
           if (bboxOverlaps(bA, bB)) {
             overlaps.push({ entA, entB, bA, bB });
           }

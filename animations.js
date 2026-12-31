@@ -49,12 +49,12 @@ function animateBalloonFall(balloon, done) {
 }
 // Keep the original 60 Hz playback pace (two samples per frame) on
 // different displays. Never skip a physics calculation or a landing.
-function shotPlayback() {
+function shotPlayback(samplesPerSecond = 120) {
   let last, fraction = 0;
   return now => {
     const elapsed = last == null ? 1000 / 60 : Math.min(100, now - last);
     last = now;
-    fraction += elapsed * 120 / 1000;
+    fraction += elapsed * samplesPerSecond / 1000;
     const samples = Math.floor(fraction);
     fraction -= samples;
     return samples;
@@ -209,7 +209,7 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
   const advance = weapon.flight ? shotPlayback() : () => 2;
   const RENDER_START = 4;  // skip rendering for first N steps — hides barrel-exit overlap (#308)
   const isTracer = !!weapon.tracer;
-  const trailColour = isTracer ? '#00e8ff' : '#ffcc44';
+  const trailColour = isTracer ? '#00e8ff' : (weapon.flight?.colour ?? '#ffcc44');
 
   function frame(now) {
     redraw();
@@ -695,7 +695,8 @@ function animateGopherBurrow(startX, startY, endX, endY, weapon, shooter) {
 function animateRolling(weapon, impact, shooter) {
   const PX_PER_M   = G.canvas.width / 1000;
   const RADIUS_PX = Math.max(5, Math.round(weapon.radius * PX_PER_M * 0.07));
-  const advance = shotPlayback();
+  // The 120 Hz Roller has twelve simulation steps per 0.1 s trail sample.
+  const advance = shotPlayback(120 * 12);
   const tick = createRoller({ weapon, impact, gravity:G.gravity, wind:G.wind,
     canvasWidth:G.canvas.width, canvasHeight:G.canvas.height, groundAt:Terrain.groundAt });
   let { x, y } = impact;
@@ -751,7 +752,7 @@ function animateRolling(weapon, impact, shooter) {
   }
 
   function step(now) {
-    const steps = advance(now) * 12; // 120 Hz motion, 10 Hz trail samples
+    const steps = advance(now);
     for (let i = 0; i < steps; i++) {
       const point = tick();
       rotAngle += (point.x - x) / RADIUS_PX;

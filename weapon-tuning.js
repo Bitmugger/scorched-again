@@ -1,0 +1,198 @@
+// Dev Mode only. The tuning view lives in the draggable DEV menu, so the
+// normal aim controls and Fire button stay available while comparing rounds.
+import * as Weapons from './weapons.js';
+import { G, TANK_PROFILE } from './state.js';
+
+const sliders = [
+  ['speed', 'Speed', 0.5, 2, 0.01, '×', 'Multiply launch speed at the current power.'],
+  ['density', 'Density', 0.2, 5, 0.05, '', 'Wind response. Double density halves the drift.'],
+  ['damage', 'Damage', 1, 200, 1, ' HP', 'Damage at the centre of each blast.'],
+  ['radius', 'Radius', 1, 150, 1, ' m', 'Blast radius of each impact.'],
+  ['kick', 'Spread', 1, 45, 1, ' m/s', 'Speed added to the outer warheads at the apex.'],
+  ['friction', 'Impact loss', 0.01, 0.9, 0.01, '', 'Fraction of speed lost along the slope on landing.'],
+  ['rolling', 'Resistance', 0.01, 0.3, 0.005, '', 'Higher rolling resistance stops a Roller sooner.'],
+];
+
+function snapshot(id) {
+  const weapon = Weapons.get(id);
+  const player = G.players[G.activeIdx];
+  const scale = G.canvas.width / 1000;
+  const { mass, strength, density } = TANK_PROFILE;
+  return {
+    format: 'battle-tuning/1',
+    id, name: weapon.name, warheads: weapon.warheads,
+    settings: Weapons.weaponSettings(id) ?? { legacy: true, density: weapon.density, damage: weapon.damage, radius: weapon.radius },
+    tank: { mass, strength, density },
+    aim: { angleDeg: G.aimInternal, power: Number(document.getElementById('power').value),
+      xM: +(player.x / scale).toFixed(3), yM: +((G.canvas.height - player.y) / scale).toFixed(3) },
+    field: { gravity: G.gravity, windKmh: +(G.wind / 0.7).toFixed(3),
+      terrain: G.terrainProfile, edges: G.shotWrap },
+  };
+}
+
+export function initWeaponTuning(menu, updateAimDisplay) {
+  const select = document.getElementById('weapon-select');
+  const panel = document.createElement('section');
+  panel.id = 'dev-weapon-panel';
+  panel.setAttribute('aria-label', 'Weapon tuning');
+  panel.innerHTML = `
+    <div class="tune-picker">
+      <button aria-label="Previous migrated weapon">‹</button>
+      <strong></strong>
+      <button aria-label="Next migrated weapon">›</button>
+    </div>
+    <div class="tune-fields"></div>
+    <div class="tune-actions">
+      <button class="dev-menu-btn" data-action="reset">Reset</button>
+      <button class="dev-menu-btn" data-action="copy">Copy settings</button>
+    </div>
+    <div class="tune-last"></div>
+    <div class="tune-actions">
+      <button class="dev-menu-btn" data-action="aim" data-tooltip="Restore the weapon, angle and power for your next shot.">Reuse aim</button>
+      <button class="dev-menu-btn" data-action="last" data-tooltip="Copy the settings and conditions when you fired, even after switching weapons.">Copy last shot</button>
+    </div>
+    <div class="tune-status" role="status"></div>
+    <textarea hidden readonly aria-label="Tuning JSON"></textarea>`;
+  menu.appendChild(panel);
+
+  const find = selector => panel.querySelector(selector);
+  const fields = find('.tune-fields');
+  const status = find('.tune-status');
+  const fallback = find('textarea');
+  const action = name => find('[data-action="' + name + '"]');
+  let last = null;
+  let positioned = false;
+
+  function canAim() {
+    return G.state === 'AIM' && !G.players[G.activeIdx]?.aiType &&
+      !G.fscPicking && !G.teleporterPicking;
+  }
+
+  function choose(id) {
+    select.value = id;
+    select.dispatchEvent(new Event('change'));
+  }
+
+  function keepVisible() {
+    if (!menu.offsetWidth) return;
+    menu.style.left = Math.max(0, Math.min(menu.offsetLeft, innerWidth - menu.offsetWidth - 8)) + 'px';
+    menu.style.top = Math.max(0, Math.min(menu.offsetTop, innerHeight - menu.offsetHeight - 8)) + 'px';
+  }
+
+  function refresh() {
+    if (!menu.classList.contains('tuning')) return;
+    const id = select.value || 'baby-missile';
+    const settings = Weapons.weaponSettings(id);
+    find('.tune-picker strong').textContent = Weapons.get(id).name;
+    const available = Array.from(select.options, opt => opt.value).filter(key => Weapons.weaponSettings(key));
+    const nav = panel.querySelectorAll('.tune-picker button');
+    nav.forEach((btn, i) => {
+      btn.disabled = !canAim() || !available.length;
+      btn.onclick = () => {
+        if (!canAim()) return;
+        const index = available.indexOf(id);
+        const next = index < 0 ? (i ? 0 : available.length - 1)
+          : (index + (i ? 1 : -1) + available.length) % available.length;
+        choose(available[next]);
+      };
+    });
+    fields.replaceChildren();
+    if (settings) {
+      for (const [key, label, min, max, step, unit, tip] of sliders) {
+        if (!(key in settings)) continue;
+        const row = document.createElement('label');
+        row.dataset.tooltip = tip;
+        row.innerHTML = `<span>${label}</span><input type="range" aria-label="${label}" min="${min}" max="${max}" step="${step}"><output></output>`;
+        const slider = row.querySelector('input');
+        const output = row.querySelector('output');
+        slider.value = settings[key];
+        output.value = slider.value + unit;
+        slider.addEventListener('input', () => {
+          Weapons.tuneWeapon(id, { [key]: slider.valueAsNumber });
+          output.value = slider.value + unit;
+          changed();
+        });
+        fields.appendChild(row);
+      }
+      const trail = document.createElement('label');
+      trail.className = 'tune-colour';
+      trail.innerHTML = `<span>Trail colour</span><input type="color" aria-label="Trail colour" value="${settings.colour}"><span>Mass ${settings.mass} kg</span>`;
+      trail.querySelector('input').oninput = e => {
+        Weapons.tuneWeapon(id, { colour: e.target.value });
+        changed();
+      };
+      fields.appendChild(trail);
+    } else {
+      fields.textContent = '* Original flight model. Use the arrows to choose a migrated weapon.';
+    }
+    action('copy').disabled = action('reset').disabled = !settings;
+    find('.tune-last').textContent = last ? 'Last · ' + last.name + ' · ' +
+      Math.min(last.aim.angleDeg,180-last.aim.angleDeg) + '° ' +
+      (last.aim.angleDeg > 90 ? 'L' : 'R') + ' · ' + last.aim.power : 'No human shot yet';
+    action('last').disabled = !last;
+    action('aim').disabled = !last || !canAim() || !Array.from(select.options).some(opt => opt.value === last.id);
+    status.textContent = 'Changes last until you reload.';
+    fallback.hidden = true;
+    keepVisible();
+  }
+
+  function changed() {
+    status.textContent = 'Updated for the next shot.';
+    fallback.hidden = true;
+  }
+
+  async function copy(data) {
+    const json = JSON.stringify(data);
+    try {
+      await navigator.clipboard.writeText(json);
+      fallback.hidden = true;
+      status.textContent = 'Copied · ' + data.name;
+    } catch {
+      status.textContent = 'Copy the selected JSON below.';
+      fallback.value = json;
+      fallback.hidden = false;
+      keepVisible();
+      fallback.focus();
+      fallback.select();
+    }
+  }
+
+  action('reset').onclick = () => {
+    Weapons.tuneWeapon(select.value, null);
+    refresh();
+    status.textContent = 'Restored weapon defaults.';
+  };
+  action('copy').onclick = () => copy(snapshot(select.value));
+  action('last').onclick = () => copy(last);
+  action('aim').onclick = () => {
+    if (!last || !canAim()) return;
+    choose(last.id);
+    G.aimInternal = last.aim.angleDeg;
+    const power = document.getElementById('power');
+    power.value = last.aim.power;
+    document.getElementById('power-value').textContent = power.value;
+    updateAimDisplay();
+    status.textContent = +power.value < last.aim.power ? 'Power capped by tank health.' : 'Aim restored. Fire when ready.';
+  };
+  document.getElementById('dev-tune-btn').onclick = () => {
+    menu.classList.add('tuning');
+    if (!positioned) {
+      menu.style.left = (innerWidth - menu.offsetWidth - 12) + 'px';
+      menu.style.top = '84px';
+      positioned = true;
+    }
+    refresh();
+  };
+  menu.querySelector('.tune-back').onclick = () => {
+    menu.classList.remove('tuning');
+    keepVisible();
+  };
+  document.getElementById('dev-btn').addEventListener('click', refresh);
+  window.addEventListener('resize', keepVisible);
+
+  return {
+    refresh,
+    record(id) { last = snapshot(id); refresh(); },
+    newBattle() { last = null; positioned = false; menu.classList.remove('tuning'); },
+  };
+}

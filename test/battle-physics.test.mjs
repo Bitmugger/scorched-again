@@ -104,3 +104,40 @@ test('all three Rollers project steep hits, reverse, leave crests and cliffs, an
     }
   }
 })
+
+test('only the first batch uses new profiles and only remaining munitions have a marker', () => {
+  const ids = ['baby-missile','missile','mirv-3-light','mirv-3-heavy','mirv-5-light','mirv-5-heavy','roller-s','roller-m','roller-l']
+  const choices = [...Weapons.shopList(), { id:'baby-missile', ...Weapons.get('baby-missile') }]
+  assert.deepEqual(choices.filter(w=>w.flight).map(w=>w.id).sort(),ids.sort())
+  for (const w of choices) {
+    assert.equal(!!Weapons.weaponSettings(w.id),!!w.flight)
+    assert.equal(w.name.endsWith(' *'),!w.utility && !w.flight,w.id)
+    assert.equal(Weapons.get(w.id).name,w.name)
+  }
+})
+
+test('tuning affects the next launch, leaves other rounds and active shots intact and resets per weapon', () => {
+  const id = 'baby-missile'
+  const before = Weapons.weaponSettings(id)
+  const other = Weapons.weaponSettings('missile')
+  const range = fire(id).at(-1).x
+  try {
+    Weapons.tuneWeapon(id,{ speed:1.2, damage:43, radius:40, colour:'#ff0022', density:0, kick:30 })
+    const shot = Weapons.get(id)
+    assert.ok(fire(id).at(-1).x > range)
+    assert.equal(shot.damage,43)
+    assert.equal(shot.radius,40)
+    assert.equal(shot.flight.colour,'#ff0022')
+    assert.equal(shot.density,before.density)
+    assert.equal(shot.flight.kick,undefined)
+    Weapons.tuneWeapon(id,{ speed:0.75, damage:21 })
+    assert.ok(fire(id).at(-1).x < range)
+    assert.equal(shot.flight.speed,1.2)
+    assert.equal(shot.damage,43)
+    assert.deepEqual(Weapons.weaponSettings('missile'),other)
+  } finally {
+    Weapons.tuneWeapon(id,null)
+  }
+  assert.deepEqual(Weapons.weaponSettings(id),before)
+  assert.equal(fire(id).at(-1).x,range)
+})

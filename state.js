@@ -1,6 +1,14 @@
 // Scorched Again — shared mutable game state
 // All modules import G and access G.canvas, G.players, G.state etc.
 
+// All tank artwork uses the same hull. Mass is in kg, strength is a kinetic
+// threshold in J and density is a game multiplier. Keep HP and blast balance
+// independent of these reference values during weapon migration.
+export const TANK_PROFILE = Object.freeze({
+  mass: 1000, strength: 8000, density: 1,
+  width: 32, height: 18, directHitRadius: 12,
+});
+
 export const G = {
   canvas: null,
   ctx: null,

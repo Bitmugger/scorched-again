@@ -114,8 +114,10 @@ export function start(canvas, weaponId) {
     for (let i = 0; i < 20; i++) {
       const mid = (lo + hi) / 2;
       const landX = shotLandX(angleDeg, mid);
-      if (landX === null) return null;
-      if (landX < _aimX) lo = mid; else hi = mid;
+      // At high tuned speeds the shot can exit before landing. Narrow the
+      // search towards lower power instead of firing the same miss again.
+      if (landX === null && !weapon.flight) return null;
+      if (landX !== null && landX < _aimX) lo = mid; else hi = mid;
     }
     const p = (lo + hi) / 2;
     const lx = shotLandX(angleDeg, p);
@@ -327,7 +329,7 @@ export function start(canvas, weaponId) {
 
   function drawTrailSoFar(upToIdx) {
     if (trailPts.length === 0) return;
-    ctx.strokeStyle = 'rgba(255, 200, 100, 0.6)';
+    ctx.strokeStyle = weapon.flight?.colour ?? 'rgba(255, 200, 100, 0.6)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     const end = Math.min(upToIdx, trailPts.length - 1);
@@ -340,7 +342,7 @@ export function start(canvas, weaponId) {
 
   function drawShot(pt) {
     if (!pt) return;
-    ctx.fillStyle = '#ffe080';
+    ctx.fillStyle = weapon.flight?.colour ?? '#ffe080';
     ctx.beginPath();
     ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
     ctx.fill();

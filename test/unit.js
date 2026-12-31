@@ -711,26 +711,44 @@ test('splitAtApex: sub-warheads all move downward from apex (canvas Y increases)
 });
 
 test('sub-warhead animation step matches primary trail step (no visual acceleration)', () => {
-  // Both primary (STEP=2) and sub-warheads (subIdx += N) should use the same step size.
-  // If sub-warheads use a larger step, they animate faster than the primary trail,
-  // creating the visual appearance of "super-acceleration" (#346).
-  //
-  // This test reads the actual source code to verify subIdx increment == STEP.
-  const fs = require('fs');
-  const src = fs.readFileSync(require('path').join(__dirname, '..', 'animations.js'), 'utf8');
-
-  // Extract primary STEP value
-  const stepMatch = src.match(/const STEP = (\d+);.*\/\/ frames advanced per rAF tick/);
-  assert.ok(stepMatch, 'should find STEP constant in animations.js');
-  const primaryStep = parseInt(stepMatch[1]);
-
-  // Extract subIdx increment
-  const subIdxMatch = src.match(/subIdx \+= (\d+);/);
-  assert.ok(subIdxMatch, 'should find subIdx increment in animations.js');
-  const subStep = parseInt(subIdxMatch[1]);
-
-  assert.strictEqual(subStep, primaryStep,
-    `subIdx step (${subStep}) must equal primary STEP (${primaryStep}) to prevent visual super-acceleration (#346)`);
+  // Drive the actual animation with two equally long paths and a synthetic clock.
+  // Each phase should take a second, with one split and one turn change (#346).
+  const src = loadModule('animations.js');
+  const animation = src.slice(src.indexOf('function shotPlayback('), src.indexOf('function onImpact('));
+  for (const hz of [60, 120, 144]) {
+    const noop = () => {};
+    const frames = [];
+    let tick = 0, split = 0, turns = 0, hits = 0;
+    const ctx = { beginPath:noop, arc:noop, fill:noop, moveTo:noop, lineTo:noop, stroke:noop };
+    const physics = {
+      simulate({ onStep }) {
+        for (let i = 0; i <= 120; i++) onStep(100+i, 350-i, 1, 120-i, i === 120 ? 'apex' : null);
+      },
+      splitAtApex({ apexX, apexY, numProjectiles }) {
+        assert.strictEqual(split, 0);
+        assert.strictEqual(apexX, 220);
+        split = tick;
+        return Array.from({ length:numProjectiles }, () => ({
+          landed: true, trail: Array.from({ length:121 }, (_, i) => ({ x:apexX+i, y:apexY+i })),
+        }));
+      },
+    };
+    const { animateShot } = vm.runInNewContext(animation + '\n({ animateShot })', {
+      G: { canvas:{ width:1000, height:600 }, ctx, balloons:[], shotWrap:'off' },
+      Physics:physics, Terrain:{ groundAt:()=>500, carve:noop }, playSound:noop,
+      forEachTank:noop, findTankAt:noop, redraw:noop, checkMineSupport:noop,
+      snapTanksToTerrainExcludingFallers:noop, applySplashDamage:()=>hits++,
+      checkFallDamage:done=>done(), nextTurn:()=>turns++,
+      requestAnimationFrame:frame=>frames.push(frame),
+    });
+    animateShot({ x:100, y:350 }, 45, 70, { flight:{}, warheads:3, radius:20 });
+    while (frames.length && tick < 3*hz) frames.shift()(++tick * 1000 / hz);
+    assert.ok(Math.abs(split - hz) <= 2, hz + ' Hz primary took ' + split + ' frames');
+    assert.ok(Math.abs(tick - split - hz) <= 2, hz + ' Hz children took ' + (tick - split) + ' frames');
+    assert.strictEqual(hits, 3);
+    assert.strictEqual(turns, 1);
+    assert.strictEqual(frames.length, 0);
+  }
 });
 
 // ── terrainSlopeAngle tests (#589) ───────────────────────────────────────────
