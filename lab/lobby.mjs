@@ -232,6 +232,7 @@ overrideRow.append('Playback override', override)
 projectile.append(overrideRow)
 const world = panel('World')
 const targets = panel('Target')
+targets.className = 'lab-targets'
 const overlays = setupOverlays(panel('View'), draw)
 const smoke = smokeControls(panel('Smoke'))
 const readout = createReadout(panel('Data'))
@@ -252,6 +253,11 @@ for (const name of ['Off', 'Anchored', 'Movable']) mode.add(new Option(name, nam
 modeRow.append('Target', mode)
 targets.append(modeRow)
 numberField(targets, 'targetX', 'Position (m)', 500, 0, 1000)
+const positionSlider = slider(fields.targetX, 'Target position in metres')
+function syncPosition() {
+  if (fields.targetX.validity.valid) positionSlider.value = fields.targetX.value
+}
+fields.targetX.oninput = syncPosition
 numberField(targets, 'targetMass', 'Mass (kg)', 100, 1, 100000)
 numberField(targets, 'width', 'Width (m)', 40, 1, 200)
 numberField(targets, 'height', 'Height (m)', 60, 1, 200)
@@ -260,7 +266,7 @@ numberField(targets, 'targetFriction', 'Friction', 0.3, 0, 1)
 numberField(targets, 'targetRestitution', 'Restitution', 0.2, 0, 1)
 function targetValues() {
   const values = { targetMode: mode.value }
-  for (const input of targets.querySelectorAll('input')) {
+  for (const input of targets.querySelectorAll('input[type=number]')) {
     values[input.id.slice(4)] = input.validity.valid ? input.valueAsNumber : Number(input.defaultValue)
   }
   return values
@@ -328,12 +334,15 @@ power.htmlFor.add('lab-speed')
 function slider(field, label) {
   const range = document.createElement('input')
   range.type = 'range'
+  range.className = 'lab-slider'
   range.id = field.id + '-slider'
   range.setAttribute('aria-label', label)
   range.min = field.min
   range.max = field.max
   field.parentElement.after(range)
-  range.oninput = () => {
+  range.oninput = event => {
+    // Let only the number field trigger a range revision during flight.
+    event.stopPropagation()
     field.value = range.value
     field.dispatchEvent(new Event('input', { bubbles: true }))
   }
@@ -552,6 +561,7 @@ function restore(config, ground) {
   profile.value = config.terrain
   mode.value = config.targetMode
   scene.origin = { x: config.x, y: config.y }
+  syncPosition()
   syncAim()
   updateArea()
   if (ground) buildRange(ground)
@@ -650,6 +660,7 @@ function reset() {
   for (const input of Object.values(fields)) {
     if ((!targets.contains(input) && input !== seed) || !input.validity.valid) input.value = input.defaultValue
   }
+  syncPosition()
   syncAim()
   updateArea()
   scene = null
