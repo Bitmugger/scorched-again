@@ -27,7 +27,33 @@ function split(parent) {
   }))
 }
 
-// Short first-contact previews. Full material and rolling rules belong to Phase 3.
+// Normal points away from the surface. Keep the signed tangent component.
+export function rebound(body, hit) {
+  if (!body.ricochet || hit.id === 'target' || (body.bounces ?? 0) >= body.maxBounces) return
+  const { normal:n, tangent:t } = hit
+  const closing = -(body.vx*n.x + body.vy*n.y)
+  const along = body.vx*t.x + body.vy*t.y
+  const incidence = Math.atan2(closing, Math.abs(along)) * 180 / Math.PI
+  const out = closing * body.restitution
+  if (incidence > body.maxAngle || out < 0.3) return
+  const slide = along * (1 - body.friction)
+  return { ...body, stopped:false, bounces:(body.bounces ?? 0) + 1,
+    vx:slide*t.x + out*n.x, vy:slide*t.y + out*n.y }
+}
+
+function fly(s, env, dt, sweep) {
+  const result = step(s, env, dt, sweep)
+  const hit = result.events[0]
+  if (hit) {
+    const next = rebound(result.state, hit)
+    if (next) {
+      result.state = next
+      hit.bounce = { vx:next.vx, vy:next.vy, count:next.bounces }
+    }
+  }
+  return result
+}
+
 function burrow(s, env, dt, ground) {
   const speed = Math.hypot(s.vx, s.vy)
   const deceleration = env.surface.resistance / (s.mass * s.penetration)
@@ -76,7 +102,7 @@ export function testFlight(initial, environment, ground, edges, target, recorder
       const events = []
       children = children.map((child,i) => {
         if (child.stopped || finished(child)) return child
-        const next = step(child, env, dt, sweep)
+        const next = fly(child, env, dt, sweep)
         recorder?.sample(next.state, 'child' + i)
         for (const event of next.events) events.push({ ...event, child: i })
         if (i !== 1) branches[i/2].push({ x: next.state.x, y: next.state.y })
@@ -94,7 +120,7 @@ export function testFlight(initial, environment, ground, edges, target, recorder
         y: s.y + (next.y-s.y)*hit.fraction, time: s.time + dt*hit.fraction }
       return { state: { ...incoming, stopped: true }, events: [{ ...hit, incoming, type: 'contact' }] }
     }
-    const result = step(s, env, dt, sweep)
+    const result = fly(s, env, dt, sweep)
     const body = result.state
     if (s.round === 'MIRV' && s.vy > 0 && body.vy <= 0 && !body.stopped) {
       // Split at zero vertical velocity, even between clock ticks.
@@ -108,7 +134,7 @@ export function testFlight(initial, environment, ground, edges, target, recorder
       return toApex < dt ? integrate(apex, env, dt - toApex) : top
     }
     const hit = result.events[0]
-    if (!hit || hit.id === 'target') return result
+    if (!hit || hit.bounce || hit.id === 'target') return result
     if (s.round === 'Roller') {
       const speed = (body.vx * hit.tangent.x + body.vy * hit.tangent.y) * (1 - s.friction)
       result.state = { ...body, stopped: false, landed: body.time, rest: 0,
