@@ -1,0 +1,123 @@
+import { step, createClock } from './motion.mjs'
+import { elevation, sampleSlope } from './terrain.mjs'
+import { createSweep } from './contact.mjs'
+
+// Laboratory examples only. Speeds and dimensions are tuned for the 1 km range.
+export const rounds = {
+  Sabot: { angle: 12, speed: 125, mass: 8, diameter: 0.09, exposure: 0.5, dragCoefficient: 0.19 },
+  HEAT: { angle: 22, speed: 95, mass: 12, diameter: 0.18, exposure: 1, dragCoefficient: 0.4 },
+  Roller: { angle: 28, speed: 58, mass: 15, diameter: 0.4, exposure: 0.7, dragCoefficient: 0.47,
+    spin: -12, friction: 0.3, rolling: 0.09 },
+  MIRV: { angle: 55, speed: 85, mass: 18, diameter: 0.3, exposure: 0.8, dragCoefficient: 0.32 },
+  'Ground Hog': { angle: 45, speed: 78, mass: 12, diameter: 0.16, exposure: 0.8, dragCoefficient: 0.3,
+    penetration: 2 },
+}
+
+const outside = s => s.x < 0 || s.x > 1000 || s.y < 0
+const finished = s => outside(s) || s.time >= 60 - 1e-9
+
+// Only the centre child continues in the main readout. Siblings have independent
+// states, swept contacts and trails, but share the parent's playback clock.
+function split(parent) {
+  const scale = Math.cbrt(1/3)
+  return [-1, 0, 1].map(side => ({
+    ...parent, mass: parent.mass / 3, area: parent.area * scale ** 2,
+    diameter: parent.diameter * scale, radius: parent.radius * scale,
+    vx: parent.vx + side * 14, vy: -Math.abs(side) * 8,
+  }))
+}
+
+// Short first-contact previews. Full material and rolling rules belong to Phase 3.
+function burrow(s, env, dt, ground) {
+  const speed = Math.hypot(s.vx, s.vy)
+  const deceleration = env.surface.resistance / (s.mass * s.penetration)
+  const time = Math.min(dt, speed / deceleration)
+  const travel = (speed - deceleration * time / 2) * time
+  const depth = s.penetrationDepth + travel
+  const x = s.x + s.vx / speed * travel
+  const y = s.y + s.vy / speed * travel
+  const factor = Math.max(0, 1 - deceleration * time / speed)
+  return { ...s, x, y, vx: s.vx * factor, vy: s.vy * factor, time: s.time + time,
+    penetrationDepth: depth, stopped: speed * factor < 1e-6 || depth >= 100 ||
+      y <= 0 || y > elevation(ground, x) + s.radius }
+}
+
+function roll(s, env, dt, ground) {
+  const { angle } = sampleSlope(ground, s.x, s.offset)
+  const downhill = -env.gravity * Math.sin(angle)
+  const v = s.rollingSpeed + downhill * dt
+  const drag = env.gravity * s.rolling * Math.cos(angle)
+  const speed = Math.sign(v) * Math.max(0, Math.abs(v) - drag * dt)
+  const vx = speed * Math.cos(angle)
+  const x = Math.max(0, Math.min(1000, s.x + vx * dt))
+  const y = elevation(ground, x) + s.radius
+  const blocked = Math.abs(y - s.y) > Math.abs(speed * dt) + 3
+  const rest = Math.abs(speed) < 0.3 ? s.rest + dt : 0
+  const stopped = blocked || rest >= 0.5 || x === 0 || x === 1000 || s.time - s.landed >= 12
+  return { ...s, x: blocked ? s.x : x, y: blocked ? s.y : y, time: s.time + dt,
+    vx: stopped ? 0 : vx, vy: stopped ? 0 : speed * Math.sin(angle),
+    rollingSpeed: speed, rest, stopped }
+}
+
+export function testFlight(initial, environment, ground, edges, target) {
+  const sweep = createSweep([...edges, ...(target?.edges ?? [])])
+  const targetOnly = createSweep(target?.edges ?? [])
+  const branches = []
+  let children
+  let apex
+
+  function integrate(s, env, dt) {
+    if (children) {
+      const events = []
+      children = children.map((child,i) => {
+        if (child.stopped || finished(child)) return child
+        const next = step(child, env, dt, sweep)
+        for (const event of next.events) events.push({ ...event, child: i })
+        if (i !== 1) branches[i/2].push({ x: next.state.x, y: next.state.y })
+        return next.state
+      })
+      events.sort((a,b) => a.incoming.time - b.incoming.time)
+      const done = children.every(child => child.stopped || finished(child))
+      return { state: { ...children[1], stopped: done, time: s.time + dt }, events }
+    }
+    if (s.landed != null) {
+      const next = s.round === 'Roller' ? roll(s,env,dt,ground) : burrow(s,env,dt,ground)
+      const hit = targetOnly(s,next)
+      if (!hit) return { state: next, events: [] }
+      const incoming = { ...s, x: s.x + (next.x-s.x)*hit.fraction,
+        y: s.y + (next.y-s.y)*hit.fraction, time: s.time + dt*hit.fraction }
+      return { state: { ...incoming, stopped: true }, events: [{ ...hit, incoming, type: 'contact' }] }
+    }
+    const result = step(s, env, dt, sweep)
+    const body = result.state
+    if (s.round === 'MIRV' && s.vy > 0 && body.vy <= 0 && !body.stopped) {
+      // Split at zero vertical velocity, even between clock ticks.
+      const toApex = dt * s.vy / (s.vy - body.vy)
+      const top = step(s, env, toApex, sweep)
+      if (top.state.stopped) return top
+      apex = { ...top.state, vy: 0 }
+      children = split(apex)
+      branches.push([apex], [apex])
+      return toApex < dt ? integrate(apex, env, dt - toApex) : top
+    }
+    const hit = result.events[0]
+    if (!hit || hit.id === 'target') return result
+    if (s.round === 'Roller') {
+      const speed = (body.vx * hit.tangent.x + body.vy * hit.tangent.y) * (1 - s.friction)
+      result.state = { ...body, stopped: false, landed: body.time, rest: 0,
+        rollingSpeed: speed * Math.sign(hit.tangent.x) }
+    } else if (s.round === 'Ground Hog' && s.penetration > 0 && Math.hypot(body.vx,body.vy) > 0) {
+      result.state = { ...body, stopped: false, landed: body.time, penetrationDepth: 0 }
+    }
+    return result
+  }
+
+  const advance = createClock(initial, environment, sweep, 120,
+    s => children ? s.time >= 60 : finished(s), integrate)
+  return seconds => {
+    const result = advance(seconds)
+    const splitPoint = apex
+    apex = null
+    return { ...result, branches, splitPoint }
+  }
+}

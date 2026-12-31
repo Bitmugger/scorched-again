@@ -26,7 +26,7 @@ export function createHistory(panel, replay, redraw) {
         shot.speed.toFixed(1) + ' m/s · Damage ' + (shot.damage ?? '—')
       const details = document.createElement('details')
       const summary = document.createElement('summary')
-      summary.textContent = shot.config.terrain + ' · ' + shot.config.angle + '° · ' + shot.config.speed + ' m/s'
+      summary.textContent = shot.config.round + ' · ' + shot.config.terrain + ' · ' + shot.config.angle + '° · ' + shot.config.speed + ' m/s'
       const text = document.createElement('div')
       text.style.whiteSpace = 'pre-line'
       text.textContent = shot.description
@@ -52,11 +52,15 @@ export function createHistory(panel, replay, redraw) {
       serial = 0
       render()
     },
-    record(config, trail, result, description) {
+    record(config, trail, result, description, branches = []) {
       const end = trail.at(-1)
       const path = new Path2D()
       path.moveTo(config.x, 600 - config.y)
       for (const point of trail) path.lineTo(point.x, 600 - point.y)
+      for (const branch of branches) {
+        path.moveTo(branch[0].x, 600 - branch[0].y)
+        for (const point of branch) path.lineTo(point.x, 600 - point.y)
+      }
       const colour = colours[serial % colours.length]
       shots.unshift({ id: ++serial, config, path, result, description, colour, visible: false,
         range: Math.abs(end.x-config.x), speed: Math.hypot(end.vx,end.vy), damage: end.damage })

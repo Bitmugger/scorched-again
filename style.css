@@ -959,6 +959,7 @@ button:active { opacity: 0.7; }
 #physics-lab #lab-field { width: min(100%, (100cqh - 42px) * 5 / 3); margin-inline: auto; }
 #lab-status { text-align: center; }
 #lab-status { margin-top: 10px; color: #b8d8f8; }
+#physics-lab aside label.lab-round-picker { grid-template-columns: 145px 165px; }
 #physics-lab aside label {
   display: grid;
   grid-template-columns: 200px 110px;
