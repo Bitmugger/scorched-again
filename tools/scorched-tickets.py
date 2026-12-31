@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261231.1700.142"   # bump on every change to this file
+BUILD = "261231.1800.143"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261231.1700.142"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261231.1800.143", "2026-12-31 18:00", "Builds tab: green highlight for newer builds, ● marker on current build (#754)"),
     ("261231.1700.142", "2026-12-31 17:00", "Bulk actions: T change type, O open, C close on selected tickets (#753)"),
     ("261231.1600.141", "2026-12-31 16:00", "Remove G prefix filter; each tab shows its implicit filter description in the status bar (#752)"),
     ("261231.1500.140", "2026-12-31 15:00", "Pagination: PgDn/PgUp/>/< page keys, page indicator in footer, cursor resets on page (#741)"),
@@ -672,8 +673,9 @@ def draw_help(stdscr, help_tab):
     height, width = stdscr.getmaxyx()
 
     C_HEADER    = curses.color_pair(1)   # yellow bold — header bar
+    C_DONE      = curses.color_pair(2)   # green — newer builds (#754)
     C_LABEL     = curses.color_pair(5)   # dim — column labels / dividers
-    C_NUM       = curses.color_pair(4)   # cyan — key column
+    C_NUM       = curses.color_pair(4)   # cyan — key column / current build (#754)
     C_NORMAL    = curses.color_pair(0)   # default
     C_ACTIVE    = curses.A_REVERSE | curses.A_BOLD   # active tab highlight
 
@@ -772,9 +774,19 @@ def draw_help(stdscr, help_tab):
         for build_str, dt_str, desc in scrape_build_history():  # #641: live from disk
             if row >= content_end:
                 break
-            safe(row, BUILD_COL, build_str[:DATE_COL - BUILD_COL - 1], C_NUM)
-            safe(row, DATE_COL,  dt_str[:DESC_COL - DATE_COL - 1],     C_NORMAL)
-            safe(row, DESC_COL,  desc[:max_desc],                       C_NORMAL)
+            is_current = (build_str == BUILD)
+            is_newer   = (build_str > BUILD)
+            # ● marker at col 2 for the running build (#754)
+            safe(row, 2, "\u25cf" if is_current else " ", C_NUM | curses.A_BOLD)
+            if is_newer:
+                attr = C_DONE | curses.A_BOLD   # green — newer than running build
+            elif is_current:
+                attr = C_NUM | curses.A_BOLD    # cyan bold — running build
+            else:
+                attr = C_LABEL                  # muted — older build
+            safe(row, BUILD_COL, build_str[:DATE_COL - BUILD_COL - 1], attr)
+            safe(row, DATE_COL,  dt_str[:DESC_COL - DATE_COL - 1],     attr)
+            safe(row, DESC_COL,  desc[:max_desc],                       attr)
             row += 1
 
     else:
