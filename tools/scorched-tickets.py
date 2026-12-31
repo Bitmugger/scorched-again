@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261230.1700.124"   # bump on every change to this file
+BUILD = "261230.1800.125"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261230.1700.124"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261230.1800.125", "2026-12-30 18:00", "Add docs: prefix — non-actionable, blue bold, bottom group, excluded from Open & Ready (#684)"),
     ("261230.1700.124", "2026-12-30 17:00", "Add research: prefix; normalise non-actionable prefixes to lowercase (#682)"),
     ("261230.1600.123", "2026-12-30 16:00", "Add Hold: prefix; Status & Prefixes help tab (#681)"),
     ("261230.1500.122", "2026-12-30 15:00", "Add Epic: prefix — non-actionable, blue bold, sorted to bottom, excluded from Open & Ready (#680)"),
@@ -195,6 +196,10 @@ def is_research(issue):
     """Return True if this issue is a research: ticket (case-insensitive)."""
     return _title_prefix(issue).startswith("research:")
 
+def is_docs(issue):
+    """Return True if this issue is a docs: ticket (case-insensitive)."""
+    return _title_prefix(issue).startswith("docs:")
+
 
 # ── GitHub fetch (runs in background thread) ─────────────────────────────────
 
@@ -282,11 +287,11 @@ def apply_filter(issues, filter_text):
 def sort_issues(issues):
     """Sort issues into groups, preserving original order within each group.
 
-    Order: normal open/closed → blocked:/hold:/research: → disc:/idea:/epic:
+    Order: normal open/closed → blocked:/hold:/research: → disc:/idea:/epic:/docs:
     """
-    normal   = [i for i in issues if not is_idea(i) and not is_disc(i) and not is_blocked(i) and not is_epic(i) and not is_hold(i) and not is_research(i)]
+    normal   = [i for i in issues if not is_idea(i) and not is_disc(i) and not is_blocked(i) and not is_epic(i) and not is_hold(i) and not is_research(i) and not is_docs(i)]
     paused   = [i for i in issues if is_blocked(i) or is_hold(i) or is_research(i)]
-    bottom   = [i for i in issues if is_disc(i) or is_idea(i) or is_epic(i)]
+    bottom   = [i for i in issues if is_disc(i) or is_idea(i) or is_epic(i) or is_docs(i)]
     return normal + paused + bottom
 
 
@@ -393,6 +398,7 @@ HELP_STATUSES = [
     ("Discuss",  9,  False, "Open question or design decision; resolve before coding"),
     ("Idea",     8,  False, "Speculative backlog note; convert to feat/fix first"),
     ("Epic",     11, True,  "Major feature container with child tickets; never converted"),
+    ("Docs",     11, True,  "Documentation-only ticket; no code changes"),
     ("Done",     2,  False, "Closed — work complete"),
 ]
 
@@ -409,6 +415,7 @@ HELP_PREFIXES = [
     ("disc:",       False, "Open question — resolve before writing any code"),
     ("idea:",       False, "Speculative backlog note — not yet scoped"),
     ("epic:",       False, "Major feature container; work on its child tickets"),
+    ("docs:",       False, "Documentation only — no code changes"),
 ]
 
 # ── Controls reference (Controls tab content) ────────────────────────────────
@@ -646,7 +653,8 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     C_IDEA      = curses.color_pair(8)   # magenta dim — idea: tickets
     C_DISCUSS   = curses.color_pair(9)   # amber — disc: tickets
     C_BLOCKED   = curses.color_pair(10)  # red bold — blocked: tickets
-    C_EPIC      = curses.color_pair(11)  # blue bold — Epic: tickets
+    C_EPIC      = curses.color_pair(11)  # blue bold — epic: tickets
+    C_DOCS      = curses.color_pair(11)  # blue bold — docs: tickets (same as epic)
     C_HOLD      = curses.color_pair(12)  # white bold — hold: tickets
     C_RESEARCH  = curses.color_pair(12)  # white bold — research: tickets (same as hold)
     C_NORMAL    = curses.color_pair(0)   # default terminal colours
@@ -731,7 +739,7 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     # In Open & Ready mode, exclude non-actionable prefix tickets before filtering
     display_issues = issues
     if tab_mode == TAB_READY:
-        display_issues = [i for i in issues if not is_idea(i) and not is_disc(i) and not is_epic(i) and not is_hold(i) and not is_research(i)]
+        display_issues = [i for i in issues if not is_idea(i) and not is_disc(i) and not is_epic(i) and not is_hold(i) and not is_research(i) and not is_docs(i)]
 
     # Apply deep search results when active (overrides title filter for display)
     if deep_active and deep_results is not None:
@@ -784,6 +792,10 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
                 status_text   = "Epic"
                 status_colour = C_EPIC | curses.A_BOLD
                 title_colour  = C_EPIC | curses.A_BOLD
+            elif is_docs(issue):
+                status_text   = "Docs"
+                status_colour = C_DOCS | curses.A_BOLD
+                title_colour  = C_DOCS | curses.A_BOLD
             elif is_idea(issue):
                 status_text   = "Idea"
                 status_colour = C_IDEA
@@ -1129,7 +1141,7 @@ def main(stdscr):
                 # Reproduce the same filter/sort logic used by draw()
                 visible = list(snap_now["issues"])
                 if snap_now["tab_mode"] == TAB_READY:
-                    visible = [i for i in visible if not is_idea(i) and not is_disc(i) and not is_epic(i) and not is_hold(i) and not is_research(i)]
+                    visible = [i for i in visible if not is_idea(i) and not is_disc(i) and not is_epic(i) and not is_hold(i) and not is_research(i) and not is_docs(i)]
                 if snap_now.get("deep_active") and snap_now.get("deep_results") is not None:
                     deep_nums = {i.get("number") for i in snap_now["deep_results"]}
                     visible = [i for i in visible if i.get("number") in deep_nums]
