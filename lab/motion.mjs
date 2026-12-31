@@ -25,3 +25,26 @@ export function step(state, environment, dt, sweep) {
     events: [{ ...hit, type: 'contact', incoming }],
   }
 }
+
+// Advance by elapsed playback time. Count complete ticks, retaining the remainder.
+export function createClock(initial, environment, sweep, hz = 120) {
+  if (!Number.isFinite(hz) || hz <= 0) throw new RangeError('Invalid frequency')
+  let state = initial
+  let ticks = 0
+  let elapsed = 0
+  return function advance(seconds, speed = 1) {
+    if (![seconds, speed].every(v => Number.isFinite(v) && v >= 0))
+      throw new RangeError('Invalid playback interval')
+    elapsed += seconds * speed
+    const due = Math.floor(elapsed * hz + 1e-8)
+    if (!Number.isSafeInteger(due)) throw new RangeError('Invalid tick count')
+    const events = []
+    while (ticks < due && !state.stopped) {
+      const result = step(state, environment, 1 / hz, sweep)
+      state = result.state
+      events.push(...result.events)
+      ticks++
+    }
+    return { state, events }
+  }
+}
