@@ -82,7 +82,7 @@ _DEFAULT_LIMIT   = 100
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261231.2345.152"   # bump on every change to this file
+BUILD = "261231.2359.153"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -101,6 +101,7 @@ BUILD = "261231.2345.152"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261231.2359.153", "2026-12-31 23:59", "Rename Config to Preferences; change hotkey from G to P (#787)"),
     ("261231.2345.152", "2026-12-31 23:45", "Config dialog: fix label truncation, refresh default/range, limit persistence; add ▲▼ adjust; remove legacy [limit] positional arg (#785, #786)"),
     ("261231.2330.151", "2026-12-31 23:30", "Rename default filter to 'Ready & In Progress', include Claimed; trim Help search section (#783, #784)"),
     ("261231.2300.150", "2026-12-31 23:00", "Config dialog (G key): --repo, --limit, --refresh-rate CLI args; Parameters help tab (#773, #774, #775, #776)"),
@@ -628,7 +629,7 @@ HELP_CONTROLS = [
     ("C",             "Copy visible tickets to clipboard; with selection: Close all selected tickets"),
     ("O",             "With selection: Reopen all selected tickets (clears claimed labels)"),
     ("T",             "With selection: Open type picker to bulk-rename all selected tickets"),
-    ("G",             "Open Config dialog — set repo, fetch limit, refresh rate"),
+    ("P",             "Open Preferences dialog — set repo, fetch limit, refresh rate"),
     ("H",             "Open Help on Controls tab; close Help when Help is open"),
     ("← → or 1 2 3 4", "Switch tabs while Help is open"),
     ("Q / X",         "Quit"),
@@ -1102,7 +1103,7 @@ def draw_config(stdscr, cfg_state):
 
     # ── Title bar ──
     im_prefix_c   = " Issue Monitor \u2014 "
-    repo_suffix_c = f"{_config['repo']}  |  Config"
+    repo_suffix_c = f"{_config['repo']}  |  Preferences"
     build_str_c   = f"build {BUILD} "
     gap_c = max(1, width - len(im_prefix_c) - len(repo_suffix_c) - len(build_str_c))
     safe(0, 0, " " * width, C_HEADER | curses.A_BOLD)
@@ -1143,7 +1144,7 @@ def draw_config(stdscr, cfg_state):
     buffers   = cfg_state["buffers"]
 
     row = box_top + 2
-    safe(row, LABEL_COL, "Config", C_LABEL | curses.A_BOLD)
+    safe(row, LABEL_COL, "Preferences", C_LABEL | curses.A_BOLD)
     row += 1
     safe(row, LABEL_COL, "\u2500" * min(60, width - LABEL_COL - 2), C_LABEL)
     row += 2
@@ -2108,7 +2109,7 @@ def main(stdscr):
                 help_open = True
                 help_tab  = 0
                 help_pause.clear()                   # pause auto-refresh
-            elif key in (ord('g'), ord('G')):        # G — open Config dialog (#773)
+            elif key in (ord('p'), ord('P')):        # P — open Preferences dialog (#787)
                 config_state = {
                     "field_idx":    0,
                     "clear_on_type": True,
