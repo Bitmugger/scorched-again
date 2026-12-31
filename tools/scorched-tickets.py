@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261230.1500.122"   # bump on every change to this file
+BUILD = "261230.1600.123"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261230.1500.122"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261230.1600.123", "2026-12-30 16:00", "Add Hold: prefix; Status & Prefixes help tab (#681)"),
     ("261230.1500.122", "2026-12-30 15:00", "Add Epic: prefix — non-actionable, blue bold, sorted to bottom, excluded from Open & Ready (#680)"),
     ("261230.1400.121", "2026-12-30 14:00", "Widen countdown bar to 30 segments — one block per second (#658)"),
     ("261230.1300.120", "2026-12-30 13:00", "Footer: auto-clear messages after 10s; message > Fetching > countdown priority; rename to 'Refresh in:' (#656)"),
@@ -184,6 +185,10 @@ def is_blocked(issue):
 def is_epic(issue):
     """Return True if this issue is an Epic: ticket (case-insensitive)."""
     return _title_prefix(issue).startswith("epic:")
+
+def is_hold(issue):
+    """Return True if this issue is a Hold: ticket (case-insensitive)."""
+    return _title_prefix(issue).startswith("hold:")
 
 
 # ── GitHub fetch (runs in background thread) ─────────────────────────────────
@@ -272,12 +277,12 @@ def apply_filter(issues, filter_text):
 def sort_issues(issues):
     """Sort issues into groups, preserving original order within each group.
 
-    Order: normal open/closed → Blocked: → Disc:/Idea:/Epic:
+    Order: normal open/closed → Blocked:/Hold: → Disc:/Idea:/Epic:
     """
-    normal      = [i for i in issues if not is_idea(i) and not is_disc(i) and not is_blocked(i) and not is_epic(i)]
-    blocked     = [i for i in issues if is_blocked(i)]
-    bottom      = [i for i in issues if is_disc(i) or is_idea(i) or is_epic(i)]
-    return normal + blocked + bottom
+    normal   = [i for i in issues if not is_idea(i) and not is_disc(i) and not is_blocked(i) and not is_epic(i) and not is_hold(i)]
+    paused   = [i for i in issues if is_blocked(i) or is_hold(i)]
+    bottom   = [i for i in issues if is_disc(i) or is_idea(i) or is_epic(i)]
+    return normal + paused + bottom
 
 
 # ── Deep search parser ────────────────────────────────────────────────────────
@@ -372,6 +377,33 @@ def draw_title_highlighted(stdscr, row, col, title, pattern, max_w, C_NORMAL, C_
             i += 1
 
 
+# ── Status & Prefixes reference (tab 2 content) ──────────────────────────────
+# Each tuple: (label_text, colour_pair_index, bold, description)
+HELP_STATUSES = [
+    ("Open",    3,  False, "Unclaimed open ticket — ready to work on"),
+    ("Claimed", 6,  True,  "Being actively worked on right now"),
+    ("Blocked", 10, True,  "Cannot proceed until an external blocker is resolved"),
+    ("Hold",    12, True,  "Ready but intentionally deferred — not blocked"),
+    ("Discuss", 9,  False, "Open question or design decision; resolve before coding"),
+    ("Idea",    8,  False, "Speculative backlog note; convert to feat/fix first"),
+    ("Epic",    11, True,  "Major feature container with child tickets; never converted"),
+    ("Done",    2,  False, "Closed — work complete"),
+]
+
+# Each tuple: (prefix, actionable, description)
+HELP_PREFIXES = [
+    ("fix:",       True,  "Bug fix — something is broken or behaves incorrectly"),
+    ("feat:",      True,  "New feature or capability"),
+    ("refactor:",  True,  "Code restructure with no behaviour change"),
+    ("test:",      True,  "Add or fix automated tests"),
+    ("chore:",     True,  "Maintenance: tooling, CI, deps, build scripts"),
+    ("Blocked:",   False, "Cannot proceed — waiting on external blocker"),
+    ("Hold:",      False, "Ready but intentionally deferred"),
+    ("Disc:",      False, "Open question — resolve before writing any code"),
+    ("Idea:",      False, "Speculative backlog note — not yet scoped"),
+    ("Epic:",      False, "Major feature container; work on its child tickets"),
+]
+
 # ── Controls reference (Controls tab content) ────────────────────────────────
 HELP_CONTROLS = [
     ("TAB",           "Change view + immediate refresh"),
@@ -390,7 +422,7 @@ HELP_CONTROLS = [
     ("ESC",           "Clear active filter or deep search (normal mode)"),
     ("C",             "Copy visible ticket list to clipboard as CSV (#123, #456, …)"),
     ("H",             "Open Help on Controls tab; close Help when Help is open"),
-    ("← → or 1 2",   "Switch tabs while Help is open"),
+    ("← → or 1 2 3", "Switch tabs while Help is open"),
     ("Q / X",         "Quit"),
 ]
 
@@ -437,7 +469,7 @@ def scrape_build_history():
 def draw_help(stdscr, help_tab):
     """Draw the full-screen Help overlay over the main view.
 
-    help_tab: 0 = Controls, 1 = Builds
+    help_tab: 0 = Controls, 1 = Builds, 2 = Status & Prefixes
     Returns the new help_tab (unchanged — caller decides when to close).
     """
     stdscr.erase()          # clear full screen so main view does not bleed through
@@ -462,7 +494,7 @@ def draw_help(stdscr, help_tab):
     safe(0, 0, bar[:width], C_HEADER | curses.A_BOLD)
 
     # ── Tab bar ──
-    TAB_NAMES = ["Controls", "Builds"]
+    TAB_NAMES = ["Controls", "Builds", "Status & Prefixes"]
     tab_row = 1
     x = 2
     for i, name in enumerate(TAB_NAMES):
@@ -522,7 +554,7 @@ def draw_help(stdscr, help_tab):
             safe(row, ACTION_COL, action_text[:max_action],             C_NORMAL)
             row += 1
 
-    else:
+    elif help_tab == 1:
         # ── Builds tab ──
         BUILD_COL  = 4
         DATE_COL   = 24
@@ -543,8 +575,51 @@ def draw_help(stdscr, help_tab):
             safe(row, DESC_COL,  desc[:max_desc],                       C_NORMAL)
             row += 1
 
+    else:
+        # ── Status & Prefixes tab ──
+        # Left half: status labels   Right half: ticket prefixes
+        mid      = max(20, width // 2)
+        L_SWATCH = 4     # col of coloured status label
+        L_DESC   = 14    # col of status description
+        R_PREFIX = mid + 2   # col of prefix text
+        R_DESC   = mid + 16  # col of prefix description
+        max_ldesc = mid - L_DESC - 1
+        max_rdesc = max(0, width - R_DESC - 2)
+
+        # Column headers
+        safe(content_start,     L_SWATCH, "Status",  C_LABEL | curses.A_BOLD)
+        safe(content_start,     L_DESC,   "Meaning", C_LABEL | curses.A_BOLD)
+        safe(content_start,     R_PREFIX, "Prefix",  C_LABEL | curses.A_BOLD)
+        safe(content_start,     R_DESC,   "Meaning", C_LABEL | curses.A_BOLD)
+        safe(content_start + 1, 1, "─" * max(0, width - 2), C_LABEL)
+
+        row = content_start + 2
+        for idx, (label, pair, bold, desc) in enumerate(HELP_STATUSES):
+            if row >= content_end:
+                break
+            attr = curses.color_pair(pair) | (curses.A_BOLD if bold else 0)
+            safe(row, L_SWATCH, f"{label:<8}", attr)
+            safe(row, L_DESC,   desc[:max_ldesc], C_NORMAL)
+            # Right column — prefixes (one per status row; extras silently ignored)
+            if idx < len(HELP_PREFIXES):
+                prefix, actionable, pdesc = HELP_PREFIXES[idx]
+                p_attr = C_NUM if actionable else C_LABEL
+                safe(row, R_PREFIX, f"{prefix:<13}", p_attr | (0 if actionable else 0))
+                safe(row, R_DESC,   pdesc[:max_rdesc], C_NORMAL)
+            row += 1
+
+        # Any remaining prefixes beyond the status list length
+        for jdx in range(len(HELP_STATUSES), len(HELP_PREFIXES)):
+            if row >= content_end:
+                break
+            prefix, actionable, pdesc = HELP_PREFIXES[jdx]
+            p_attr = C_NUM if actionable else C_LABEL
+            safe(row, R_PREFIX, f"{prefix:<13}", p_attr)
+            safe(row, R_DESC,   pdesc[:max_rdesc], C_NORMAL)
+            row += 1
+
     # ── Footer hint (inside the box) ──
-    hint = "  ← →  or  1 2  switch tabs     ESC  or  H  close"
+    hint = "  ← →  or  1 2 3  switch tabs     ESC  or  H  close"
     safe(height - 1, 0, hint.ljust(width), C_LABEL)
 
     stdscr.refresh()
@@ -565,6 +640,7 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     C_DISCUSS   = curses.color_pair(9)   # amber — Disc: tickets
     C_BLOCKED   = curses.color_pair(10)  # red bold — Blocked: tickets
     C_EPIC      = curses.color_pair(11)  # blue bold — Epic: tickets
+    C_HOLD      = curses.color_pair(12)  # white bold — Hold: tickets
     C_NORMAL    = curses.color_pair(0)   # default terminal colours
     C_NOTICE    = curses.color_pair(1)   # amber / terminal yellow — footer notices
 
@@ -647,7 +723,7 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     # In Open & Ready mode, exclude Idea: and Disc: tickets before filtering
     display_issues = issues
     if tab_mode == TAB_READY:
-        display_issues = [i for i in issues if not is_idea(i) and not is_disc(i) and not is_epic(i)]
+        display_issues = [i for i in issues if not is_idea(i) and not is_disc(i) and not is_epic(i) and not is_hold(i)]
 
     # Apply deep search results when active (overrides title filter for display)
     if deep_active and deep_results is not None:
@@ -684,6 +760,10 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
                 status_text   = "Blocked"
                 status_colour = C_BLOCKED | curses.A_BOLD
                 title_colour  = C_BLOCKED | curses.A_BOLD
+            elif is_hold(issue):
+                status_text   = "Hold"
+                status_colour = C_HOLD | curses.A_BOLD
+                title_colour  = C_HOLD | curses.A_BOLD
             elif is_disc(issue):
                 status_text   = "Discuss"
                 status_colour = C_DISCUSS
@@ -774,6 +854,7 @@ def main(stdscr):
     curses.init_pair(9, curses.COLOR_YELLOW,  -1)  # Discuss (Disc:) tickets — amber, no bold
     curses.init_pair(10, curses.COLOR_RED,    -1)  # Blocked: tickets — red bold
     curses.init_pair(11, curses.COLOR_BLUE,   -1)  # Epic: tickets — blue bold
+    curses.init_pair(12, curses.COLOR_WHITE,  -1)  # Hold: tickets — white bold
 
     curses.curs_set(0)
     stdscr.nodelay(True)  # non-blocking getch
@@ -895,10 +976,16 @@ def main(stdscr):
             if key in (27, ord('h'), ord('H')):        # ESC or H — close
                 help_open = False
                 help_pause.set()                        # resume auto-refresh
-            elif key in (curses.KEY_LEFT, ord('1')):    # ← / 1 — Controls tab
+            elif key == curses.KEY_LEFT:                 # ← — previous tab (wraps)
+                help_tab = (help_tab - 1) % 3
+            elif key == curses.KEY_RIGHT:                # → — next tab (wraps)
+                help_tab = (help_tab + 1) % 3
+            elif key == ord('1'):                        # 1 — Controls tab
                 help_tab = 0
-            elif key in (curses.KEY_RIGHT, ord('2')):   # → / 2 — Builds tab
+            elif key == ord('2'):                        # 2 — Builds tab
                 help_tab = 1
+            elif key == ord('3'):                        # 3 — Status & Prefixes tab
+                help_tab = 2
             # Ignore other keys while Help is open
         elif deep_mode:
             # ── Deep search input mode ──
@@ -1030,7 +1117,7 @@ def main(stdscr):
                 # Reproduce the same filter/sort logic used by draw()
                 visible = list(snap_now["issues"])
                 if snap_now["tab_mode"] == TAB_READY:
-                    visible = [i for i in visible if not is_idea(i) and not is_disc(i) and not is_epic(i)]
+                    visible = [i for i in visible if not is_idea(i) and not is_disc(i) and not is_epic(i) and not is_hold(i)]
                 if snap_now.get("deep_active") and snap_now.get("deep_results") is not None:
                     deep_nums = {i.get("number") for i in snap_now["deep_results"]}
                     visible = [i for i in visible if i.get("number") in deep_nums]

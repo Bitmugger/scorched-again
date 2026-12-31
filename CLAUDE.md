@@ -52,6 +52,7 @@ Every ticket title must start with one of these prefixes. No other formats are a
 | `test:` | Actionable | Add or fix automated tests; verify existing behaviour | Red / Open | Yes |
 | `chore:` | Actionable | Maintenance: tooling, CI, dependency bumps, build scripts — no game code | Red / Open | Yes |
 | `Blocked:` | Special | Ticket that cannot proceed until an external blocker is resolved | Red bold | **No** |
+| `Hold:` | Special | Ready but intentionally deferred — not blocked on anything | White bold | **No** |
 | `Disc:` | Non-actionable | Open question or design decision that must be resolved first | Amber | **No** |
 | `Idea:` | Non-actionable | Backlog note — speculative, vague, or not yet scoped | Magenta dim | **No** |
 | `Epic:` | Non-actionable | Major feature or refactor — holds child ticket links and high-level requirements | Blue bold | **No** |
@@ -69,6 +70,7 @@ Pick up any of these without further approval. Each maps to a single focused cha
 | `Idea:` | Ask the user to convert it to `feat:`, `fix:`, or `refactor:` before doing any work. |
 | `Disc:` | Raise the discussion, reach a decision, then convert to an actionable ticket. |
 | `Blocked:` | Do not work on this ticket. Resolve the blocker first. |
+| `Hold:` | Do not work on this ticket. It is ready but intentionally deferred — wait for the user to lift the hold. |
 | `Epic:` | Do not implement directly. Work on the child tickets listed in the Epic's description instead. An Epic is never converted — it remains open until all its child tickets are closed. |
 
 **When browsing for work autonomously, skip all non-actionable tickets.**
@@ -96,12 +98,13 @@ test: Battlefield — verify parachute descent-only rule
 chore: build — bump cache versions after renderer refactor
 ```
 
-**Non-actionable tickets** (`Idea:`, `Disc:`, `Blocked:`, `Epic:`):
+**Non-actionable tickets** (`Idea:`, `Disc:`, `Blocked:`, `Hold:`, `Epic:`):
 
 ```
 Idea: <free-form description>
 Disc: <free-form description>
 Blocked: <free-form description>
+Hold: <free-form description>
 Epic: <free-form description>
 ```
 
