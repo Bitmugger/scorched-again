@@ -179,6 +179,40 @@ This project has no automated unit tests. Do not wait for a test suite to pass b
 
 Call `/merge-worktree` as soon as a ticket is ready to close. Do not wait to be asked.
 
+### Agent eligibility and claiming
+
+Before starting any ticket, verify eligibility. A ticket is eligible only when ALL of the following are true:
+
+1. The issue is open.
+2. The title prefix is actionable: `fix:`, `feat:`, `refactor:`, `test:`, or `chore:`.
+3. The `hold` label is absent. Only the user can release a hold.
+4. The `blocked-external` label is absent.
+5. The `needs-review` label is absent.
+6. The `claimed` label is absent (or you are reclaiming your own active work).
+7. No competing `agent:*` label is present.
+8. All prerequisites listed in the body ("blocked by #N") are closed as completed.
+
+Use `tools/ticket_eligibility.py <N>` to check eligibility before claiming.
+
+**Do not steal a claim.** If another agent holds the `claimed` label or an `agent:*` label, skip the ticket. Report the conflict — do not remove their labels.
+
+**Claiming:**
+1. Run `tools/ticket_eligibility.py <N>` and confirm `ELIGIBLE`.
+2. Apply the `claimed` label: `gh issue edit <N> --repo Bitmugger/scorched-again --add-label "claimed"`.
+3. Optionally apply your agent label: `--add-label "agent:claude"`.
+4. Create a worktree and begin work.
+
+**Hold release:** Only the user can remove a `hold` label. Do not remove it automatically. If a hold prevents work you need to do, report the issue number and ask the user to release it.
+
+**Dependency completion:** A "blocked by #N" prerequisite clears only when issue #N is closed with reason `completed`. Check with `tools/ticket_reader.py <N>`. Do not treat `not_planned` closures as completed prerequisites.
+
+**Stale claims:** If a ticket has `claimed` but no recent activity, do not steal the claim. Report the stale claim to the user. Wait for the user to clear it.
+
+**Reviewing ownership before work:**
+Run `python3 tools/ticket_eligibility.py <N>` after the initial eligibility check but before writing any code. If the result changes (e.g. another agent claimed the ticket between your check and claim), stop and report the conflict.
+
+**Keep all existing title rules.** The `hold:` and `blocked:` prefixes remain valid during this rollout. Do not convert titles to use the new label model — that is deferred to ticket #729.
+
 ### Cache busting
 After any change to JS or CSS files, increment `?v=N` in `index.html`:
 - The `style.css?v=N` link tag
