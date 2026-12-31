@@ -60,7 +60,7 @@ import time
 from datetime import datetime, timezone
 
 _DEFAULT_REPO    = "Bitmugger/scorched-again"
-_DEFAULT_REFRESH = 60
+_DEFAULT_REFRESH = 30
 _DEFAULT_LIMIT   = 100
 
 # ── Build number ──────────────────────────────────────────────────────────────
@@ -82,7 +82,7 @@ _DEFAULT_LIMIT   = 100
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261231.2330.151"   # bump on every change to this file
+BUILD = "261231.2345.152"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -101,6 +101,7 @@ BUILD = "261231.2330.151"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261231.2345.152", "2026-12-31 23:45", "Config dialog: fix label truncation, refresh default/range, limit persistence; add ▲▼ adjust; remove legacy [limit] positional arg (#785, #786)"),
     ("261231.2330.151", "2026-12-31 23:30", "Rename default filter to 'Ready & In Progress', include Claimed; trim Help search section (#783, #784)"),
     ("261231.2300.150", "2026-12-31 23:00", "Config dialog (G key): --repo, --limit, --refresh-rate CLI args; Parameters help tab (#773, #774, #775, #776)"),
     ("261231.1800.143", "2026-12-31 18:00", "Builds tab: green highlight for newer builds, ● marker on current build (#754)"),
@@ -200,10 +201,6 @@ _parser = argparse.ArgumentParser(
     add_help=True,
 )
 _parser.add_argument(
-    "count", nargs="?", type=int, metavar="limit",
-    help=f"Issues to fetch, 10–{MAX_ISSUES} (legacy positional; --limit takes precedence)",
-)
-_parser.add_argument(
     "--limit", type=int, dest="limit_opt", metavar="N",
     help=f"Issues to fetch, 10–{MAX_ISSUES} (default: {_DEFAULT_LIMIT})",
 )
@@ -214,19 +211,18 @@ _parser.add_argument(
 _parser.add_argument(
     "--refresh-rate", type=int, default=_DEFAULT_REFRESH, dest="refresh_rate",
     metavar="SECONDS",
-    help=f"Auto-refresh interval in seconds, 10–3600 (default: %(default)s)",
+    help=f"Auto-refresh interval in seconds, 10–300 (default: %(default)s)",
 )
 _args = _parser.parse_args()
 
-# Named --limit takes precedence over legacy positional count
-_cli_limit = _args.limit_opt if _args.limit_opt is not None else _args.count
+_cli_limit = _args.limit_opt
 if _cli_limit is not None:
     _cli_limit = max(MIN_ISSUES, min(MAX_ISSUES, _cli_limit))
 
 # Mutable session config — updated by config dialog at runtime
 _config = {
     "repo":    _args.repo,
-    "refresh": max(10, min(3600, _args.refresh_rate)),
+    "refresh": max(10, min(300, _args.refresh_rate)),
     "limit":   _cli_limit,   # None = auto-size to terminal height
 }
 
@@ -652,8 +648,7 @@ HELP_CONTROLS = [
 HELP_PARAMS = [
     ("--repo",         "string",  _DEFAULT_REPO,        "GitHub repository to monitor (owner/repo)"),
     ("--limit",        "integer", str(_DEFAULT_LIMIT),  f"Issues to fetch per refresh (10\u2013{MAX_ISSUES})"),
-    ("--refresh-rate", "integer", str(_DEFAULT_REFRESH), "Auto-refresh interval in seconds (10\u20133600)"),
-    ("[limit]",        "integer", "(auto)",              "Legacy positional alias for --limit"),
+    ("--refresh-rate", "integer", str(_DEFAULT_REFRESH), "Auto-refresh interval in seconds (10\u2013300)"),
 ]
 
 
@@ -1133,13 +1128,14 @@ def draw_config(stdscr, cfg_state):
 
     # ── Fields ──
     LABEL_COL  = 4
-    SEP_COL    = 32
+    SEP_COL    = 38
     INPUT_COL  = SEP_COL + 2
-    input_w    = max(10, width - INPUT_COL - 4)
+    input_w    = max(10, width - INPUT_COL - 6)
+    ARROW_COL  = INPUT_COL + input_w + 1
 
     FIELD_LABELS = [
         f"Issues to fetch (10\u2013{MAX_ISSUES})",
-        "Refresh interval (sec, 10\u20133600)",
+        "Refresh interval (sec, 10\u2013300)",
         "Repository (owner/repo)",
     ]
 
@@ -1164,6 +1160,8 @@ def draw_config(stdscr, cfg_state):
         else:
             display_str = display
         safe(row, INPUT_COL, display_str[:input_w], C_NUM if is_active else C_NORMAL)
+        if i < 2:  # numeric fields: show increment/decrement arrows
+            safe(row, ARROW_COL, "\u25b2\u25bc", C_ACTIVE if is_active else C_LABEL)
         row += 2   # one blank line between fields
 
     # ── Error / validating message ──
@@ -1173,7 +1171,7 @@ def draw_config(stdscr, cfg_state):
         safe(row + 1, LABEL_COL, f"  \u26a0  {cfg_state['error'][:width - LABEL_COL - 6]}", C_OPEN)
 
     # ── Footer hint ──
-    hint = "  \u2191\u2193 move   ENTER confirm   ESC cancel"
+    hint = "  \u2191\u2193 move   + \u2212 adjust numeric   ENTER confirm   ESC cancel"
     safe(height - 1, 0, hint.ljust(width), C_LABEL)
 
     stdscr.refresh()
@@ -1671,7 +1669,8 @@ def main(stdscr):
     type_picker_cursor = 0      # cursor index into KNOWN_PREFIXES
     config_open  = False   # #773: Config dialog overlay
     config_state = {       # #773: config dialog working state
-        "field_idx":  0,
+        "field_idx":    0,
+        "clear_on_type": True,   # #785: clear buffer on first keypress after focus change
         "buffers":    [
             str(_config["limit"]) if _config["limit"] is not None else str(_DEFAULT_LIMIT),
             str(_config["refresh"]),
@@ -1897,9 +1896,9 @@ def main(stdscr):
                 else:
                     try:
                         new_refresh = int(config_state["buffers"][1])
-                        new_refresh = max(10, min(3600, new_refresh))
+                        new_refresh = max(10, min(300, new_refresh))
                     except ValueError:
-                        config_state["error"] = "Refresh interval must be an integer (10\u20133600)."
+                        config_state["error"] = "Refresh interval must be an integer (10\u2013300)."
                         goto_next = False
                     else:
                         new_repo = config_state["buffers"][2].strip()
@@ -1935,14 +1934,36 @@ def main(stdscr):
                             trigger.set()
             elif key == curses.KEY_UP:
                 config_state["field_idx"] = (fi - 1) % 3
+                config_state["clear_on_type"] = True
                 config_state["error"] = ""
             elif key == curses.KEY_DOWN:
                 config_state["field_idx"] = (fi + 1) % 3
+                config_state["clear_on_type"] = True
                 config_state["error"] = ""
+            elif key in (ord('+'), ord('=')) and fi < 2:   # ▲ increment numeric field (#785)
+                _lo, _hi = (MIN_ISSUES, MAX_ISSUES) if fi == 0 else (10, 300)
+                try:
+                    _v = int(config_state["buffers"][fi])
+                    config_state["buffers"][fi] = str(max(_lo, min(_hi, _v + 1)))
+                except ValueError:
+                    config_state["buffers"][fi] = str(_lo)
+                config_state["clear_on_type"] = False
+            elif key in (ord('-'),) and fi < 2:            # ▼ decrement numeric field (#785)
+                _lo, _hi = (MIN_ISSUES, MAX_ISSUES) if fi == 0 else (10, 300)
+                try:
+                    _v = int(config_state["buffers"][fi])
+                    config_state["buffers"][fi] = str(max(_lo, min(_hi, _v - 1)))
+                except ValueError:
+                    config_state["buffers"][fi] = str(_lo)
+                config_state["clear_on_type"] = False
             elif key in (curses.KEY_BACKSPACE, 127, 8):
+                config_state["clear_on_type"] = False
                 if config_state["buffers"][fi]:
                     config_state["buffers"][fi] = config_state["buffers"][fi][:-1]
             elif 32 <= key <= 126:
+                if config_state.get("clear_on_type") and fi < 2:   # auto-clear on first digit
+                    config_state["buffers"][fi] = ""
+                config_state["clear_on_type"] = False
                 config_state["buffers"][fi] += chr(key)
             # Ignore other keys in config mode
         elif help_open:
@@ -2089,7 +2110,8 @@ def main(stdscr):
                 help_pause.clear()                   # pause auto-refresh
             elif key in (ord('g'), ord('G')):        # G — open Config dialog (#773)
                 config_state = {
-                    "field_idx":  0,
+                    "field_idx":    0,
+                    "clear_on_type": True,
                     "buffers":    [
                         str(_config["limit"]) if _config["limit"] is not None else str(_DEFAULT_LIMIT),
                         str(_config["refresh"]),
