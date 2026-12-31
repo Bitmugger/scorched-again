@@ -490,7 +490,7 @@ function accepts(config, ground) {
 const saved = panel('Presets')
 presetControls(saved, snapshot, restore, accepts)
 
-// Built-ins replace only round and aim settings. A saved experiment restores everything.
+// Switching rounds keeps the current aim. Loading a saved experiment restores everything.
 const selectors = [launcher, saved].map((parent, i) => {
   const row = document.createElement('label')
   const select = document.createElement('select')
@@ -504,11 +504,10 @@ const selectors = [launcher, saved].map((parent, i) => {
     selectRound(name)
     smoke.select(name)
     override.value = ''
-    for (const section of [projectile, contact]) {
-      for (const input of section.querySelectorAll('input')) input.value = input.defaultValue
+    for (const [key, input] of Object.entries(fields)) {
+      if (projectile.contains(input) || contact.contains(input))
+        input.value = rounds[name]?.[key] ?? input.defaultValue
     }
-    for (const key of ['angle','speed']) fields[key].value = fields[key].defaultValue
-    for (const [key,value] of Object.entries(rounds[name] ?? {})) fields[key].value = value
     syncAim()
     updateArea()
     setTerrain()

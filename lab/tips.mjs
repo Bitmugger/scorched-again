@@ -25,7 +25,7 @@ const tips = {
   Presets: 'Choose a built-in round or save a complete experiment on this device.',
   field: 'Click or drag to position the cannon above the ground. Grid lines are 100 m apart. Moving it cancels the current shot.',
   status: 'After a shot, read horizontal range and simulated time. Target speed is the initial horizontal knockback.',
-  round: 'Load launch and projectile settings. The cannon, terrain, weather and target stay in place.',
+  round: 'Load projectile and impact settings. Keep the current angle, speed, cannon position, terrain, weather and target.',
   angle: 'Barrel direction in degrees. 0 aims right, 90 straight up and 180 left. Negative angles point down.',
   speed: 'Initial speed along the barrel in m/s. Higher speed increases kinetic energy with the square of speed.',
   power: 'Equivalent game Power. At present 45 m/s is 50 and 90 m/s is 100. The range also allows speeds outside that scale.',
