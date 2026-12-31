@@ -1,5 +1,6 @@
 // Use stable control IDs for settings and the displayed names for tabs and metrics.
 const tips = {
+  override: 'Choose a playback speed for this round or use the footer setting. The override is saved with presets.',
   Aim: 'Place the cannon and choose a test round, launch angle, speed and terrain.',
   Round: 'Tune projectile mass, size and flight through the air. Fire again to test a change.',
   Impact: 'Adjust contact behaviour. Roller and Ground Hog use a subset of these settings.',

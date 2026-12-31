@@ -3,12 +3,14 @@
 // This module only manages the physics engine, canvas, and controls.
 // It registers entry/exit hooks on G so game.js can call them when
 // the Proving Ground tab is activated or left.
-import { launchAtSpeed, equivalentPower } from './flight.mjs'
-import { makeTarget, strike, drawTarget } from './target.mjs'
-import { rounds, testFlight } from './rounds.mjs'
+import { equivalentPower } from './flight.mjs'
+import { makeTarget, drawTarget } from './target.mjs'
+import { rounds } from './rounds.mjs'
+import { predict } from './trajectory.mjs'
+import { playback } from './playback.mjs'
 import { G } from '../state.js'
 import { installTips } from './tips.mjs'
-import { recordShot } from './recorder.mjs'
+
 import { createGauges } from './gauges.mjs'
 import { presetControls } from './presets.mjs'
 import { createHistory } from './history.mjs'
@@ -35,7 +37,7 @@ lab.innerHTML = `
     <label>Playback <select id="lab-rate">
       <option value="0.1">0.1×</option><option value="0.5">0.5×</option>
       <option value="1">1×</option><option value="2">2×</option>
-      <option value="4" selected>4×</option><option value="5">5×</option>
+      <option value="4" selected>4×</option><option value="5">5×</option><option value="8">8×</option>
     </select></label>
     <button class="game-btn" id="lab-pause" disabled>Pause</button>
     <button class="game-btn" id="lab-step" disabled>Step</button>
@@ -177,6 +179,13 @@ function panel(name) {
 const launcher = panel('Aim')
 const projectile = panel('Round')
 const contact = panel('Impact')
+const override = rate.cloneNode(true)
+override.id = 'lab-override'
+override.prepend(new Option('Default', ''))
+override.value = ''
+const overrideRow = document.createElement('label')
+overrideRow.append('Playback override', override)
+projectile.append(overrideRow)
 const world = panel('World')
 const targets = panel('Target')
 const overlays = setupOverlays(panel('View'), draw)
@@ -213,7 +222,11 @@ function targetValues() {
   }
   return values
 }
-targets.oninput = setTerrain
+function reviseRange() {
+  if (!running?.revise) return setTerrain()
+  if (seed.validity.valid && !targets.querySelector(':invalid')) running.revise()
+}
+targets.oninput = reviseRange
 numberField(world, 'gravity', 'Gravity (m/s²)', 9.81, 0, 274)
 numberField(world, 'wind', 'Wind (m/s)', 0, -100, 100)
 numberField(world, 'airDensity', 'Air density (kg/m³)', 1.225, 0, 20)
@@ -291,7 +304,7 @@ for (const name of presets) profile.add(new Option(name, name))
 terrainRow.append('Terrain', profile)
 launcher.append(terrainRow)
 const seed = numberField(launcher, 'seed', 'Terrain seed', 659, 0, 4294967295, 1)
-profile.onchange = seed.oninput = setTerrain
+profile.onchange = seed.oninput = reviseRange
 const offset = numberField(launcher, 'offset', 'Slope offset (m)', 20, 0.1, 500)
 const slopeText = document.createElement('p')
 slopeText.dataset.labTip = 'slope'
@@ -435,6 +448,7 @@ const selectors = [launcher, saved].map((parent, i) => {
   select.onchange = () => {
     const name = select.value
     selectRound(name)
+    override.value = ''
     for (const section of [projectile, contact]) {
       for (const input of section.querySelectorAll('input')) input.value = input.defaultValue
     }
@@ -460,12 +474,13 @@ function selectRound(name) {
 function snapshot() {
   const values = settings()
   if (!values) return null
-  return { ...values, round: selectors[0].value, terrain: profile.value, ...scene.origin }
+  return { ...values, round: selectors[0].value, terrain: profile.value, override: override.value, ...scene.origin }
 }
 
 function restore(config, ground) {
   for (const [key, input] of Object.entries(fields)) input.value = config[key]
   selectRound(config.round ?? 'Standard')
+  override.value = config.override ?? ''
   profile.value = config.terrain
   mode.value = config.targetMode
   scene.origin = { x: config.x, y: config.y }
@@ -488,65 +503,46 @@ fire.onclick = () => {
   const values = snapshot()
   if (!values) return
   stop()
-  const initial = {
-    ...values, ...scene.origin, ...launchAtSpeed(values.speed, values.angle),
-    aerodynamic: true, radius: values.diameter / 2, area: updateArea(),
-  }
-  const environment = {
-    gravity: values.gravity, wind: values.wind * values.exposure, airDensity: values.airDensity,
-    surface: { resistance: values.resistance, friction: values.surfaceFriction, restitution: values.surfaceRestitution },
-  }
-  const target = makeTarget(scene.ground, values)
-  scene.target = target
-  const recorder = recordShot(values, environment, scene.ground, target)
-  const advance = testFlight(initial, environment, scene.ground, scene.edges, target, recorder)
-  scene.knockback = undefined
-  scene.branches = []
-  scene.paths = recorder.paths
-  scene.trail = [initial]
-  scene.hit = null
-  scene.environment = environment
+  play(predict(values, scene.ground))
+}
+
+function play(report) {
+  let advance = playback(report)
+  const values = report.config
   message.textContent = 'In flight'
+  function revise() {
+    const ground = terrain(profile.value, seed.valueAsNumber)
+    report = predict({ ...values, ...targetValues() }, ground, report, scene.time)
+    advance = playback(report, scene.time)
+    tick(0)
+  }
   let previous
   function animate(now) {
     const seconds = Math.min(100, Math.max(0, now - previous)) / 1000
     previous = now
-    tick(seconds * Number(rate.value))
+    tick(seconds * Number(override.value || rate.value))
     if (running) frame = requestAnimationFrame(animate)
   }
   function tick(seconds) {
-    const { state, events, branches, splitPoint } = advance(seconds)
-    scene.branches = branches
-    if (splitPoint) scene.trail.push(splitPoint)
-    scene.trail.push(state)
-    const targetHit = events.find(event => event.id === 'target')
-    const mainHit = events.find(event => event.child == null || event.child === 1)
-    if (mainHit) scene.hit = mainHit
-    if (targetHit) {
-      const result = strike(target, targetHit, values)
-      scene.target = makeTarget(scene.ground, { ...values, targetX: result.targetX })
-      scene.knockback = result.vx
-    }
+    const { frame: view, done } = advance(seconds)
+    scene = view
     draw()
-    if (state.stopped || state.finished) {
+    if (done) {
       stop()
-      const result = branches.length ? 'MIRV · centre'
-        : scene.hit?.id === 'target' ? 'Target · ' + scene.knockback.toFixed(1) + ' m/s'
-        : state.penetrationDepth != null ? 'Burrow ' + state.penetrationDepth.toFixed(1) + ' m'
-        : state.landed != null ? 'Roller'
-        : state.stopped ? 'Impact' : state.time >= 60 - 1e-9 ? 'Time limit' : 'Outside range'
-      const report = recorder.finish(result, state, scene.target, scene.knockback)
-      history.record(report, scene.trail, describe(values), branches)
-      message.textContent = result + ' · ' + Math.abs(state.x - initial.x).toFixed(1) + ' m horizontal · ' + state.time.toFixed(2) + ' s'
+      const { result, x, time } = report.outcome
+      history.record(report, scene.trail, describe(values), scene.branches)
+      message.textContent = result + ' · ' + Math.abs(x - values.x).toFixed(1) + ' m horizontal · ' + time.toFixed(2) + ' s'
     }
   }
   running = {
-    paused: false, tick,
+    paused: false, tick, revise,
     resume() {
       previous = performance.now()
       frame = requestAnimationFrame(animate)
     },
   }
+  tick(0)
+  if (!running) return
   pause.disabled = single.disabled = false
   running.resume()
 }
@@ -554,6 +550,7 @@ fire.onclick = () => {
 function reset() {
   stop()
   selectRound('Standard')
+  override.value = ''
   for (const input of Object.values(fields)) {
     if ((!targets.contains(input) && input !== seed) || !input.validity.valid) input.value = input.defaultValue
   }
