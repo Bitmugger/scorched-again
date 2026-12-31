@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261231.1600.141"   # bump on every change to this file
+BUILD = "261231.1700.142"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261231.1600.141"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261231.1700.142", "2026-12-31 17:00", "Bulk actions: T change type, O open, C close on selected tickets (#753)"),
     ("261231.1600.141", "2026-12-31 16:00", "Remove G prefix filter; each tab shows its implicit filter description in the status bar (#752)"),
     ("261231.1500.140", "2026-12-31 15:00", "Pagination: PgDn/PgUp/>/< page keys, page indicator in footer, cursor resets on page (#741)"),
     ("261231.1400.139", "2026-12-31 14:00", "Cursor navigation, multi-select, R refresh, ● selection marker (#742)"),
@@ -603,7 +604,9 @@ HELP_CONTROLS = [
     ("PgUp or <",     "Previous page"),
     ("SPACE",         "Toggle selection on the focused row"),
     ("ESC",           "Clear filter / deep search / selections (priority order)"),
-    ("C",             "Copy selected tickets to clipboard; falls back to all visible"),
+    ("C",             "Copy visible tickets to clipboard; with selection: Close all selected tickets"),
+    ("O",             "With selection: Reopen all selected tickets (clears claimed labels)"),
+    ("T",             "With selection: Open type picker to bulk-rename all selected tickets"),
     ("H",             "Open Help on Controls tab; close Help when Help is open"),
     ("← → or 1 2 3", "Switch tabs while Help is open"),
     ("Q / X",         "Quit"),
@@ -937,6 +940,56 @@ def draw_picker(stdscr, picker_state):
     stdscr.refresh()
 
 
+def draw_type_picker(stdscr, cursor_idx):
+    """Draw the bulk-rename type picker overlay (#753)."""
+    stdscr.erase()
+    height, width = stdscr.getmaxyx()
+
+    C_HEADER = curses.color_pair(1)
+    C_LABEL  = curses.color_pair(5)
+    C_CURSOR = curses.A_REVERSE | curses.A_BOLD
+
+    def safe(row, col, text, attr=0):
+        if not (0 <= row < height and 0 <= col < width):
+            return
+        try:
+            stdscr.addstr(row, col, text[:max(0, width - col)], attr)
+        except curses.error:
+            pass
+
+    # Title bar
+    left_label = f" Issue Monitor  |  {REPO}  |  Bulk: Change Type"
+    build_str  = f"build {BUILD} "
+    gap = width - len(left_label) - len(build_str)
+    if gap < 1:
+        bar = left_label[:max(0, width - len(build_str) - 1)].ljust(width - len(build_str)) + build_str
+    else:
+        bar = left_label + " " * gap + build_str
+    safe(0, 0, bar[:width], C_HEADER | curses.A_BOLD)
+    safe(1, 0, "─" * width, C_LABEL)
+
+    items    = list(KNOWN_PREFIXES)   # 12 prefixes
+    COLS     = 4
+    CELL_W   = 12   # "refactor:" = 9 + 3 padding
+    LEFT_MARGIN = 4
+
+    row = 3
+    safe(row, LEFT_MARGIN, "Select new prefix for selected tickets:", C_LABEL | curses.A_BOLD)
+    row += 2
+
+    for idx, item in enumerate(items):
+        col_num = idx % COLS
+        col_x   = LEFT_MARGIN + col_num * CELL_W
+        attr = C_CURSOR if idx == cursor_idx else C_LABEL
+        safe(row, col_x, f"{item + ':':<{CELL_W}}", attr)
+        if col_num == COLS - 1:
+            row += 1
+
+    hint = "  \u2191\u2193\u2190\u2192 move  ENTER confirm  ESC cancel"
+    safe(height - 1, 0, hint.ljust(width), C_LABEL)
+    stdscr.refresh()
+
+
 def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     stdscr.erase()
     height, width = stdscr.getmaxyx()
@@ -1066,7 +1119,7 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
         active_str = ("  \u2502  " + "  \u2502  ".join(active_parts)) if active_parts else ""
         if selected_nums:
             n_sel = len(selected_nums)
-            sel_hint = f"  \u2502  {n_sel} selected  \u2502  C copy  \u2502  ESC clear"
+            sel_hint = f"  \u2502  {n_sel} selected  \u2502  T type  \u2502  O open  \u2502  C close  \u2502  ESC clear"
         else:
             sel_hint = ""
         status = f" [{mode_label}]{active_str}{count_note}{sel_hint}  \u2502  H help  \u2502  Q quit"
@@ -1308,6 +1361,86 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     stdscr.refresh()
 
 
+
+# ── Bulk action helpers (#753) ────────────────────────────────────────────────
+
+def bulk_rename_type(selected_nums, new_prefix, issues_snap, state, lock, trigger):
+    """Rename all selected tickets to new_prefix, preserving the rest of the title."""
+    nums  = sorted(selected_nums)
+    total = len(nums)
+    for i, num in enumerate(nums):
+        with lock:
+            state["message"]      = f"  Renaming {i + 1}/{total}\u2026"
+            state["message_time"] = time.time()
+        issue = next((x for x in issues_snap if x.get("number") == num), None)
+        if not issue:
+            continue
+        old_title = issue.get("title", "")
+        new_title = re.sub(r'^[A-Za-z]+:', f'{new_prefix}:', old_title)
+        subprocess.run(
+            ["gh", "issue", "edit", str(num), "--repo", REPO, "--title", new_title],
+            capture_output=True,
+        )
+    with lock:
+        state["message"]      = f"  \u2713  Renamed {total} ticket{'s' if total != 1 else ''} to {new_prefix}:"
+        state["message_time"] = time.time()
+        state["selected_nums"] = set()
+        state["cursor_idx"]    = -1
+        state["loading"]       = True
+    trigger.set()
+
+
+def bulk_open_issues(selected_nums, issues_snap, state, lock, trigger):
+    """Reopen selected tickets and remove claimed labels."""
+    nums  = sorted(selected_nums)
+    total = len(nums)
+    for i, num in enumerate(nums):
+        with lock:
+            state["message"]      = f"  Opening {i + 1}/{total}\u2026"
+            state["message_time"] = time.time()
+        subprocess.run(
+            ["gh", "issue", "reopen", str(num), "--repo", REPO],
+            capture_output=True,
+        )
+        issue = next((x for x in issues_snap if x.get("number") == num), None)
+        if issue:
+            labels = [l["name"] for l in issue.get("labels", [])]
+            if "claimed" in labels:
+                subprocess.run(
+                    ["gh", "issue", "edit", str(num), "--repo", REPO,
+                     "--remove-label", "claimed"],
+                    capture_output=True,
+                )
+    with lock:
+        state["message"]      = f"  \u2713  Opened {total} ticket{'s' if total != 1 else ''}"
+        state["message_time"] = time.time()
+        state["selected_nums"] = set()
+        state["cursor_idx"]    = -1
+        state["loading"]       = True
+    trigger.set()
+
+
+def bulk_close_issues(selected_nums, state, lock, trigger):
+    """Close selected tickets with reason completed."""
+    nums  = sorted(selected_nums)
+    total = len(nums)
+    for i, num in enumerate(nums):
+        with lock:
+            state["message"]      = f"  Closing {i + 1}/{total}\u2026"
+            state["message_time"] = time.time()
+        subprocess.run(
+            ["gh", "issue", "close", str(num), "--repo", REPO, "--reason", "completed"],
+            capture_output=True,
+        )
+    with lock:
+        state["message"]      = f"  \u2713  Closed {total} ticket{'s' if total != 1 else ''}"
+        state["message_time"] = time.time()
+        state["selected_nums"] = set()
+        state["cursor_idx"]    = -1
+        state["loading"]       = True
+    trigger.set()
+
+
 def main(stdscr):
     startup_mtime = os.path.getmtime(__file__)
 
@@ -1362,9 +1495,11 @@ def main(stdscr):
     }
 
     # Help overlay state (local to main loop — not in shared state)
-    help_open    = False
-    help_tab     = 0   # 0 = Controls, 1 = Builds
-    picker_open  = False   # #746: F picker overlay
+    help_open         = False
+    help_tab          = 0   # 0 = Controls, 1 = Builds
+    picker_open       = False   # #746: F picker overlay
+    type_picker_open  = False   # #753: bulk rename type picker
+    type_picker_cursor = 0      # cursor index into KNOWN_PREFIXES
 
     trigger          = threading.Event()
     help_pause       = threading.Event()   # set = running; clear = paused (Help open)
@@ -1534,6 +1669,34 @@ def main(stdscr):
                 else:
                     picker_state["statuses"] = set()
             # Ignore other keys in picker mode
+        elif type_picker_open:
+            # ── Bulk rename type picker (#753) ──
+            items = list(KNOWN_PREFIXES)
+            COLS  = 4
+            if key == 27:                               # ESC — cancel
+                type_picker_open = False
+            elif key in (10, 13, curses.KEY_ENTER):    # ENTER — confirm
+                new_prefix = items[type_picker_cursor]
+                type_picker_open = False
+                with lock:
+                    sel         = set(state["selected_nums"])
+                    issues_snap = list(state["issues"])
+                threading.Thread(
+                    target=bulk_rename_type,
+                    args=(sel, new_prefix, issues_snap, state, lock, trigger),
+                    daemon=True,
+                ).start()
+            elif key == curses.KEY_UP:
+                type_picker_cursor = max(0, type_picker_cursor - COLS)
+            elif key == curses.KEY_DOWN:
+                type_picker_cursor = min(len(items) - 1, type_picker_cursor + COLS)
+            elif key == curses.KEY_LEFT:
+                if type_picker_cursor % COLS > 0:
+                    type_picker_cursor -= 1
+            elif key == curses.KEY_RIGHT:
+                if type_picker_cursor % COLS < COLS - 1 and type_picker_cursor + 1 < len(items):
+                    type_picker_cursor += 1
+            # Ignore other keys while type picker is open
         elif help_open:
             # ── Help overlay mode ──
             if key in (27, ord('h'), ord('H')):        # ESC or H — close
@@ -1692,15 +1855,21 @@ def main(stdscr):
                     state["selected_nums"] = set()   # clear selection on search change (#742)
                     state["cursor_idx"]    = -1
                     state["page"]          = 0       # reset page on search change (#741)
-            elif key in (ord('c'), ord('C')):        # C — copy selected or visible list (#742/#643)
+            elif key in (ord('c'), ord('C')):        # C — close selected / copy visible (#753/#643)
                 with lock:
                     snap_now = dict(state)
                 sel_now = snap_now.get("selected_nums", set())
                 if sel_now:
-                    # Copy only selected tickets (#742)
-                    nums = sorted([f"#{n}" for n in sel_now], key=lambda x: int(x[1:]))
+                    # Bulk close selected tickets (#753)
+                    with lock:
+                        sel = set(state["selected_nums"])
+                    threading.Thread(
+                        target=bulk_close_issues,
+                        args=(sel, state, lock, trigger),
+                        daemon=True,
+                    ).start()
                 else:
-                    # Reproduce the same filter/sort logic used by draw()
+                    # No selection — copy visible list to clipboard (#643)
                     visible = list(snap_now["issues"])
                     tab_now = snap_now["tab_mode"]
                     if tab_now == TAB_READY:
@@ -1721,17 +1890,33 @@ def main(stdscr):
                         visible = [i for i in visible if i.get("number") in deep_nums]
                     visible = sort_issues(apply_filter(visible, snap_now.get("filter_text", "")))
                     nums = [f"#{i['number']}" for i in visible if i.get("number")]
-                csv_text = ", ".join(nums)
-                if nums:
-                    ok = copy_to_clipboard(csv_text)
-                    with lock:
-                        if ok:
-                            n = len(nums)
-                            state["message"]      = f"  \u2713  Copied {n} ticket{'s' if n != 1 else ''} to clipboard"
-                            state["message_time"] = time.time()
-                        else:
-                            state["message"]      = "  \u26a0  Clipboard unavailable (pbcopy / xclip / xsel not found)"
-                            state["message_time"] = time.time()
+                    csv_text = ", ".join(nums)
+                    if nums:
+                        ok = copy_to_clipboard(csv_text)
+                        with lock:
+                            if ok:
+                                n = len(nums)
+                                state["message"]      = f"  \u2713  Copied {n} ticket{'s' if n != 1 else ''} to clipboard"
+                                state["message_time"] = time.time()
+                            else:
+                                state["message"]      = "  \u26a0  Clipboard unavailable (pbcopy / xclip / xsel not found)"
+                                state["message_time"] = time.time()
+            elif key in (ord('o'), ord('O')):        # O — open selected tickets (#753)
+                with lock:
+                    sel_now = set(state["selected_nums"])
+                    issues_snap = list(state["issues"])
+                if sel_now:
+                    threading.Thread(
+                        target=bulk_open_issues,
+                        args=(sel_now, issues_snap, state, lock, trigger),
+                        daemon=True,
+                    ).start()
+            elif key in (ord('t'), ord('T')):        # T — open type picker for selected tickets (#753)
+                with lock:
+                    sel_now = set(state["selected_nums"])
+                if sel_now:
+                    type_picker_open   = True
+                    type_picker_cursor = 0
             elif key == ord('/'):                    # / — enter deep search mode
                 with lock:
                     state["deep_mode"]     = True
@@ -1870,6 +2055,8 @@ def main(stdscr):
         # #644: only one draw per tick — overlays and main view are mutually exclusive.
         if picker_open:
             draw_picker(stdscr, picker_state)
+        elif type_picker_open:
+            draw_type_picker(stdscr, type_picker_cursor)
         elif help_open:
             draw_help(stdscr, help_tab)
         else:
