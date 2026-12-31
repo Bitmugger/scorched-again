@@ -5072,6 +5072,22 @@ import {
       nameInput.value = p.name;
       nameInput.addEventListener('input', e => { playerDefs[i].name = e.target.value; });
 
+      // Random team name button (#768)
+      const randNameBtn = document.createElement('button');
+      randNameBtn.type = 'button';
+      randNameBtn.className = 'rand-name-btn';
+      randNameBtn.textContent = '↺';
+      randNameBtn.setAttribute('aria-label', 'Random name');
+      randNameBtn.dataset.tooltip = 'Random name';
+      randNameBtn.addEventListener('click', () => {
+        const used = new Set(playerDefs.map(pd => pd.name));
+        const pool = TEAM_NAMES.filter(n => !used.has(n));
+        const source = pool.length > 0 ? pool : TEAM_NAMES;
+        const chosen = source[Math.floor(Math.random() * source.length)];
+        playerDefs[i].name = chosen;
+        nameInput.value = chosen;
+      });
+
       const typeSelect = document.createElement('select');
       [{ v: 'human', l: 'Human' }, ...AI.list().map(a => ({ v: a.id, l: a.label }))]
         .forEach(opt => {
@@ -5157,6 +5173,7 @@ import {
       });
 
       row.appendChild(nameInput);
+      row.appendChild(randNameBtn);
       row.appendChild(typeSelect);
       row.appendChild(tanksInput);
       row.appendChild(aiRestrictBtn);
@@ -5331,6 +5348,24 @@ import {
   // ── RESERVED — do not add these names (they are weapon/NPC names) ──
   // 'Mirtle'  → Muddy Mirtle (weapon)
   // 'Dan'     → Dirty Dan (weapon)
+  // Pool of thematic team names for the random name button (#768)
+  const TEAM_NAMES = [
+    'Iron Fist','Steel Rain','Red Wolves','Black Vipers','Ghost Company',"Death's Head",
+    'Thunder Strike','Night Hawks','Blood Eagles','War Dogs','Grim Reapers','Skull Crushers',
+    'Stone Cold','Cobra Team','Viper Squad','Dragon Corps','Phoenix Rising','Titan Force',
+    'Alpha Dogs','Omega Squad','Sigma Five','Shadow Corps','Hammer Drop','Anvil Strike',
+    'Lead Rain','Hot Metal','Cold Steel','Burning Sky','Scorched Earth','Ground Zero',
+    'Zero Hour','Last Stand','Forlorn Hope','Thin Red Line','Dogs of War','The Roughnecks',
+    'Screaming Eagles','Raging Bulls','Howling Mad','Flying Circus','Dirty Dozen',
+    'Fire and Fury','Thunder and Lightning','Shock and Awe','Guns and Glory',
+    'Iron Curtain','Rusty Bullet','Broken Arrow','Red Storm','Black Flag',
+    'Desert Rats','Mountain Lions','River Rats','Jungle Wolves','Arctic Foxes',
+    'Sand Devils','Dust Raiders','Storm Riders','Lightning Bolts','Thunder Clap',
+    'Death Dealers','Void Walkers','Star Killers','Nova Corps','Crimson Guard',
+    'Silver Bullets','Golden Spears','Iron Eagles','Steel Hawks','Bronze Wolves',
+    'Mad Dogs','Wild Cards','Loose Cannons','Long Shots','Dead Ringers',
+  ];
+
   const TANK_NAMES = [
     // North American / British — male
     'James','Oliver','William','Henry','George','Jack','Charlie','Thomas','Arthur','Harry',
