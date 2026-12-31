@@ -1572,7 +1572,12 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 }
 
 /* Fullscreen overlay button — bottom-right of Battlefield canvas area (#782) */
+/* Hidden in menu state: #canvas-wrap uses display:contents, so the button would
+   become a stray flex item in #app. Only show during battle (letterbox-active). */
 #fs-overlay-btn {
+  display: none;
+}
+#app.letterbox-active #fs-overlay-btn {
   position: absolute;
   bottom: 18px;
   right: 20px;
@@ -1591,7 +1596,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   opacity: 0.6;
   transition: opacity 0.2s;
 }
-#fs-overlay-btn:hover {
+#app.letterbox-active #fs-overlay-btn:hover {
   opacity: 1;
 }
 
