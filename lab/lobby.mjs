@@ -14,7 +14,7 @@ import { installTips } from './tips.mjs'
 
 import { createGauges } from './gauges.mjs'
 import { presetControls } from './presets.mjs'
-import { createHistory } from './history.mjs'
+import { createHistory, drawMarkers } from './history.mjs'
 import { drawOverlays, setupOverlays, createReadout } from './diagnostics.mjs'
 import { elevation, terrain, presets } from './terrain.mjs'
 
@@ -63,6 +63,21 @@ const hideTip = installTips(lab)
 const canvas = lab.querySelector('canvas')
 const ctx = canvas.getContext('2d')
 let scene
+let replayView
+function leaveReplay() {
+  if (!replayView) return
+  stop()
+  replayView.update(null)
+  message.textContent = replayView.message
+  replayView = null
+  draw()
+}
+function inspect(report, time, paused, update) {
+  if (replayView?.report === report) stop()
+  else leaveReplay()
+  replayView ??= { report, update, message: message.textContent }
+  play(report, time, paused)
+}
 let frame
 const pause = lab.querySelector('#lab-pause')
 const single = lab.querySelector('#lab-step')
@@ -98,6 +113,7 @@ function setTerrain() {
 }
 
 function buildRange(ground) {
+  leaveReplay()
   clearSolutions()
   stop()
   const edges = ground.slice(1).map((b, i) => ({ a: ground[i], b, id: i }))
@@ -109,6 +125,10 @@ function buildRange(ground) {
 }
 
 function draw() {
+  drawRange(replayView?.frame ?? scene)
+}
+
+function drawRange(scene) {
   const sky = ctx.createLinearGradient(0, 0, 0, 600)
   sky.addColorStop(0, '#0b203b')
   sky.addColorStop(1, '#306080')
@@ -134,8 +154,10 @@ function draw() {
   for (let x = 100; x < 1000; x += 200) ctx.fillText(x + ' m', x - 30, 581)
   history.draw(ctx)
   drawTarget(ctx, scene.target)
-  drawShot()
-  const samples = drawOverlays(ctx, scene, overlays, offset.validity.valid ? offset.valueAsNumber : 20)
+  drawShot(scene)
+  if (replayView) drawMarkers(ctx, replayView.report, scene.time)
+  const span = replayView?.report.config.offset ?? (offset.validity.valid ? offset.valueAsNumber : 20)
+  const samples = drawOverlays(ctx, scene, overlays, span)
   slopeText.textContent = samples ? 'Slope ' + (samples.angle * 180 / Math.PI).toFixed(2) + '° · ' +
     (samples.slope > 0 ? 'rises right' : samples.slope < 0 ? 'falls right' : 'level') : 'No slope'
   readout(scene, samples)
@@ -167,6 +189,7 @@ function panel(name) {
   section.hidden = true
   section.tabButton = button
   button.onclick = () => {
+    if (!['History','View','Data'].includes(name)) leaveReplay()
     for (const tab of nav.children) {
       const selected = tab === button
       tab.classList.toggle('ts-tab-active', selected)
@@ -196,7 +219,7 @@ const gauges = createGauges(lab.querySelector('#lab-gauges'))
 const history = createHistory(panel('History'), (config, ground) => {
   restore(config, ground)
   fire.click()
-}, draw, accepts, () => Boolean(scene) && !running)
+}, draw, accepts, () => Boolean(scene) && (!running || Boolean(replayView)), inspect, leaveReplay)
 
 const quick = lab.querySelector('#lab-quick')
 const reportDialog = lab.querySelector('#lab-report')
@@ -343,11 +366,11 @@ function settings() {
   return values
 }
 
-function drawShot() {
+function drawShot(scene) {
   const { origin, trail } = scene
   ctx.save()
   ctx.translate(origin.x, 600 - origin.y)
-  ctx.rotate(-Number(fields.angle.value) * Math.PI / 180)
+  ctx.rotate(-(replayView?.report.config.angle ?? Number(fields.angle.value)) * Math.PI / 180)
   ctx.fillStyle = '#13212e'
   ctx.fillRect(-5, -10, 47, 20)
   ctx.fillStyle = '#ffce61'
@@ -404,6 +427,7 @@ function drawShot() {
 }
 
 function place(event) {
+  leaveReplay()
   clearSolutions()
   stop()
   const rect = canvas.getBoundingClientRect()
@@ -489,6 +513,7 @@ function snapshot() {
 }
 
 function restore(config, ground) {
+  leaveReplay()
   for (const [key, input] of Object.entries(fields)) input.value = config[key]
   selectRound(config.round ?? 'Standard')
   override.value = config.override ?? ''
@@ -511,14 +536,15 @@ function describe(config) {
 }
 
 fire.onclick = () => {
+  leaveReplay()
   const values = snapshot()
   if (!values) return
   stop()
   play(predict(values, scene.ground))
 }
 
-function play(report) {
-  let advance = playback(report)
+function play(report, start = 0, paused = false) {
+  let advance = playback(report, start)
   const values = report.config
   message.textContent = 'In flight'
   function revise() {
@@ -531,11 +557,19 @@ function play(report) {
   function animate(now) {
     const seconds = Math.min(100, Math.max(0, now - previous)) / 1000
     previous = now
-    tick(seconds * Number(override.value || rate.value))
+    tick(seconds * Number((replayView ? values.override : override.value) || rate.value))
     if (running) frame = requestAnimationFrame(animate)
   }
   function tick(seconds) {
     const { frame: view, done } = advance(seconds)
+    if (replayView) {
+      replayView.frame = view
+      replayView.update(view)
+      message.textContent = 'Replay · ' + view.time.toFixed(2) + ' / ' + report.outcome.time.toFixed(2) + ' s'
+      draw()
+      if (done) stop()
+      return
+    }
     scene = view
     draw()
     if (done) {
@@ -555,10 +589,12 @@ function play(report) {
   tick(0)
   if (!running) return
   pause.disabled = single.disabled = false
-  running.resume()
+  if (paused) suspend()
+  else running.resume()
 }
 
 function reset() {
+  leaveReplay()
   stop()
   selectRound('Standard')
   override.value = ''
@@ -580,6 +616,7 @@ function onEntry() {
 }
 
 function onExit() {
+  leaveReplay()
   clearSolutions()
   hideTip()
   // Stop any in-flight animation; release canvas state
