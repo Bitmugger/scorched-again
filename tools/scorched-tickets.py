@@ -82,7 +82,7 @@ _DEFAULT_LIMIT   = 100
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "270101.0300.157"   # bump on every change to this file
+BUILD = "270101.1430.158"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -125,6 +125,7 @@ BUILD_HISTORY = [
     ("261231.0900.130", "2026-12-31 09:00", "Auto-normalise ticket prefix casing; prepend hold: to prefix-less open unclaimed tickets (#683)"),
     ("261231.0830.129", "2026-12-31 08:30", "Always fetch MAX_ISSUES (100) regardless of terminal height — fixes old tickets missing from list (#708)"),
     ("261230.2000.128", "2026-12-30 20:00", "Reorder status sort: Open, Claimed, Blocked, Research, Discuss, Epic, Hold, Docs, Idea, Done (#704)"),
+    ("270101.1430.158", "2027-01-01 14:30", "Help dialog: title in box border (black-on-blue), tabs inside box, gold section headings; Preferences: title in border, arrows beside value; Builds tab scrollable (#800, #801)"),
     ("261230.1945.127", "2026-12-30 19:45", "Status & Prefixes help tab — wrap Open prefixes to two lines, narrow Prefix column"),
     ("261230.1930.126", "2026-12-30 19:30", "Status & Prefixes help tab — merge into single table with Prefix column per status row"),
     ("261230.1800.125", "2026-12-30 18:00", "Add docs: prefix — non-actionable, blue bold, bottom group, excluded from Open & Ready (#684)"),
@@ -718,22 +719,24 @@ def scrape_build_history():
         return BUILD_HISTORY
 
 
-def draw_help(stdscr, help_tab, help_scroll=0):
+def draw_help(stdscr, help_tab, help_scroll=0, builds_scroll=0):
     """Draw the full-screen Help overlay over the main view.
 
-    help_tab:    0 = Controls, 1 = Builds, 2 = Status & Prefixes, 3 = Parameters
-    help_scroll: number of lines scrolled down in the Controls tab (#796)
+    help_tab:     0 = Controls, 1 = Builds, 2 = Status & Prefixes, 3 = Parameters
+    help_scroll:  lines scrolled down in the Controls tab (#796)
+    builds_scroll: lines scrolled down in the Builds tab (#801)
     Returns the new help_tab (unchanged — caller decides when to close).
     """
     stdscr.erase()          # clear full screen so main view does not bleed through
     height, width = stdscr.getmaxyx()
 
-    C_HEADER    = curses.color_pair(1)   # yellow bold — header bar
-    C_DONE      = curses.color_pair(2)   # green — newer builds (#754)
-    C_LABEL     = curses.color_pair(5)   # dim — column labels / dividers
-    C_NUM       = curses.color_pair(4)   # cyan — key column / current build (#754)
-    C_NORMAL    = curses.color_pair(0)   # default
-    C_ACTIVE    = curses.A_REVERSE | curses.A_BOLD   # active tab highlight
+    C_HEADER     = curses.color_pair(1)   # yellow bold — header bar
+    C_DONE       = curses.color_pair(2)   # green — newer builds (#754)
+    C_LABEL      = curses.color_pair(5)   # dim — column labels / dividers
+    C_NUM        = curses.color_pair(4)   # cyan — key column / current build (#754)
+    C_NORMAL     = curses.color_pair(0)   # default
+    C_ACTIVE     = curses.A_REVERSE | curses.A_BOLD   # active tab highlight
+    C_TITLE_WORD = curses.color_pair(13) | curses.A_BOLD  # black-on-blue — dialog title word (#800)
 
     def safe(row, col, text, attr=0):
         if not (0 <= row < height and 0 <= col < width):
@@ -752,47 +755,49 @@ def draw_help(stdscr, help_tab, help_scroll=0):
     safe(0, 0, im_prefix_h[:width], curses.A_BOLD)
     safe(0, len(im_prefix_h), (repo_suffix_h + " " * gap_h + build_str_h)[:max(0, width - len(im_prefix_h))], C_HEADER | curses.A_BOLD)
 
-    # ── Tab bar ──
+    # ── Box border with "Help" embedded in top edge (#800) ──
+    # Layout: row 1 = ┌── Help ───┐ (title word black-on-blue)
+    #         row 2 = │  tabs     │ (tab bar inside box)
+    #         row 3 = ├───────────┤ (divider under tabs)
+    #         rows 4..height-3 = content
+    box_top    = 1
+    box_bottom = height - 2
+    C_BOX      = C_HEADER | curses.A_BOLD   # yellow/gold
+
+    # Top edge: ┌── Help ─────────────────────────────────────────────────────┐
+    _lp = "\u2500\u2500 "       # ── (prefix after ┌)
+    _tw = " Help "              # title word with padding
+    _rd_len = max(0, width - 2 - len(_lp) - len(_tw))   # dashes before ┐
+    safe(box_top, 0, "\u250c" + _lp, C_BOX)
+    safe(box_top, 1 + len(_lp), _tw, C_TITLE_WORD)
+    safe(box_top, 1 + len(_lp) + len(_tw), "\u2500" * _rd_len + "\u2510", C_BOX)
+
+    # Vertical side edges (rows 2..height-3)
+    for r in range(box_top + 1, box_bottom):
+        safe(r, 0, "\u2502", C_BOX)
+        if width > 1:
+            safe(r, width - 1, "\u2502", C_BOX)
+
+    # Bottom edge
+    safe(box_bottom, 0, "\u2514" + "\u2500" * max(0, width - 2) + "\u2518", C_BOX)
+
+    # ── Tab bar (row 2, inside box) ──
     TAB_NAMES = ["Controls", "Builds", "Status & Prefixes", "Parameters"]
-    tab_row = 1
+    tab_row = 2
     x = 2
     for i, name in enumerate(TAB_NAMES):
         label = f"  {name}  "
         attr = C_ACTIVE if i == help_tab else C_LABEL
         safe(tab_row, x, label, attr)
         x += len(label) + 1
-    # fill rest of tab row
-    safe(tab_row, x, " " * max(0, width - x), C_LABEL)
+    # Fill the rest of the tab row to the right border
+    safe(tab_row, x, " " * max(0, width - 1 - x), C_LABEL)
 
-    # ── Divider ──
-    safe(2, 0, "─" * width, C_LABEL)
+    # ── Divider under tabs (row 3): ├──────────────────────────────────────────┤ ──
+    safe(3, 0, "\u251c" + "\u2500" * max(0, width - 2) + "\u2524", C_BOX)
 
-    # ── Box border around content area ──
-    # Box spans rows 2..height-2, columns 0..width-1 (overlaps divider row).
-    box_top    = 2
-    box_bottom = height - 2
-    box_left   = 0
-    box_right  = width - 1
-    C_BOX      = C_HEADER | curses.A_BOLD   # yellow/gold — same as title bar
-
-    # Top edge already drawn as divider; draw bottom edge
-    safe(box_bottom, box_left, "─" * width, C_BOX)
-    # Left and right vertical edges (between dividers)
-    for r in range(box_top + 1, box_bottom):
-        safe(r, box_left,  "│", C_BOX)
-        if box_right < width:
-            safe(r, box_right, "│", C_BOX)
-    # Corners on top edge
-    safe(box_top, box_left,  "┌", C_BOX)
-    if box_right < width:
-        safe(box_top, box_right, "┐", C_BOX)
-    # Corners on bottom edge
-    safe(box_bottom, box_left,  "└", C_BOX)
-    if box_right < width:
-        safe(box_bottom, box_right, "┘", C_BOX)
-
-    # ── Content ──
-    content_start = 3
+    # ── Content area ──
+    content_start = 4
     content_end   = height - 3   # leave room for footer border + hint
 
     if help_tab == 0:
@@ -817,8 +822,8 @@ def draw_help(stdscr, help_tab, help_scroll=0):
                 break
             is_heading = (key_text != "" and not key_text.startswith(" ") and action_text == "")
             if is_heading:
-                # Group heading — gold/accent, bold, full width
-                safe(row, KEY_COL, key_text[:max(0, width - KEY_COL - 2)], C_NUM | curses.A_BOLD)
+                # Group heading — gold, bold, full width (#800: distinct from cyan key text)
+                safe(row, KEY_COL, key_text[:max(0, width - KEY_COL - 2)], C_HEADER | curses.A_BOLD)
             elif key_text == "" and action_text == "":
                 pass   # blank spacer row
             else:
@@ -857,8 +862,14 @@ def draw_help(stdscr, help_tab, help_scroll=0):
         safe(content_start, DESC_COL,  "Change",    C_LABEL | curses.A_BOLD)
         safe(content_start + 1, 1, "─" * max(0, width - 2), C_LABEL)
 
+        all_builds     = list(scrape_build_history())   # #641: live from disk
+        total_builds   = len(all_builds)
+        visible_builds = max(0, content_end - (content_start + 2))
+        max_bscroll    = max(0, total_builds - visible_builds)
+        bscroll        = min(builds_scroll, max_bscroll)   # clamp
+
         row = content_start + 2
-        for build_str, dt_str, desc in scrape_build_history():  # #641: live from disk
+        for build_str, dt_str, desc in all_builds[bscroll:bscroll + visible_builds]:
             if row >= content_end:
                 break
             is_current = (build_str == BUILD)
@@ -875,6 +886,22 @@ def draw_help(stdscr, help_tab, help_scroll=0):
             safe(row, DATE_COL,  dt_str[:DESC_COL - DATE_COL - 1],     attr)
             safe(row, DESC_COL,  desc[:max_desc],                       attr)
             row += 1
+
+        # ── Scrollbar for Builds tab (#801) ──
+        if total_builds > visible_builds and visible_builds > 0:
+            track_top    = content_start + 2
+            track_height = visible_builds
+            thumb_height = max(1, int(visible_builds / total_builds * track_height))
+            thumb_pos    = int(bscroll / max_bscroll * (track_height - thumb_height)) if max_bscroll > 0 else 0
+            scroll_col   = width - 2
+            for tr in range(track_height):
+                abs_row = track_top + tr
+                if abs_row >= content_end:
+                    break
+                if thumb_pos <= tr < thumb_pos + thumb_height:
+                    safe(abs_row, scroll_col, "\u2588", C_LABEL | curses.A_BOLD)
+                else:
+                    safe(abs_row, scroll_col, "\u2502", C_LABEL)
 
     elif help_tab == 2:
         # ── Status & Prefixes tab ──
@@ -1145,12 +1172,13 @@ def draw_config(stdscr, cfg_state):
     stdscr.erase()
     height, width = stdscr.getmaxyx()
 
-    C_HEADER  = curses.color_pair(1)
-    C_LABEL   = curses.color_pair(5)
-    C_NUM     = curses.color_pair(4)
-    C_OPEN    = curses.color_pair(3)
-    C_NORMAL  = curses.color_pair(0)
-    C_ACTIVE  = curses.A_REVERSE | curses.A_BOLD
+    C_HEADER     = curses.color_pair(1)
+    C_LABEL      = curses.color_pair(5)
+    C_NUM        = curses.color_pair(4)
+    C_OPEN       = curses.color_pair(3)
+    C_NORMAL     = curses.color_pair(0)
+    C_ACTIVE     = curses.A_REVERSE | curses.A_BOLD
+    C_TITLE_WORD = curses.color_pair(13) | curses.A_BOLD  # black-on-blue — dialog title word (#800)
 
     def safe(row, col, text, attr=0):
         if not (0 <= row < height and 0 <= col < width):
@@ -1169,29 +1197,33 @@ def draw_config(stdscr, cfg_state):
     safe(0, 0, im_prefix_c[:width], curses.A_BOLD)
     safe(0, len(im_prefix_c), (repo_suffix_c + " " * gap_c + build_str_c)[:max(0, width - len(im_prefix_c))], C_HEADER | curses.A_BOLD)
 
-    # ── Divider + box ──
-    safe(1, 0, "\u2500" * width, C_LABEL)
+    # ── Box with "Preferences" embedded in top edge (#800) ──
     box_top    = 1
     box_bottom = height - 2
-    C_BOX = C_HEADER | curses.A_BOLD
-    safe(box_bottom, 0, "\u2500" * width, C_BOX)
-    safe(box_top, 0,  "\u250c", C_BOX)
-    if width > 1:
-        safe(box_top, width - 1, "\u2510", C_BOX)
-    safe(box_bottom, 0, "\u2514", C_BOX)
-    if width > 1:
-        safe(box_bottom, width - 1, "\u2518", C_BOX)
+    C_BOX      = C_HEADER | curses.A_BOLD
+
+    # Top edge: ┌── Preferences ──────────────────────────────────────────────┐
+    _lp = "\u2500\u2500 "          # ── prefix after ┌
+    _tw = " Preferences "          # title word with padding
+    _rd_len = max(0, width - 2 - len(_lp) - len(_tw))
+    safe(box_top, 0, "\u250c" + _lp, C_BOX)
+    safe(box_top, 1 + len(_lp), _tw, C_TITLE_WORD)
+    safe(box_top, 1 + len(_lp) + len(_tw), "\u2500" * _rd_len + "\u2510", C_BOX)
+
+    # Vertical side edges
     for r in range(box_top + 1, box_bottom):
         safe(r, 0, "\u2502", C_BOX)
         if width > 1:
             safe(r, width - 1, "\u2502", C_BOX)
 
+    # Bottom edge
+    safe(box_bottom, 0, "\u2514" + "\u2500" * max(0, width - 2) + "\u2518", C_BOX)
+
     # ── Fields ──
-    LABEL_COL  = 4
-    SEP_COL    = 38
-    INPUT_COL  = SEP_COL + 2
-    input_w    = max(10, width - INPUT_COL - 6)
-    ARROW_COL  = INPUT_COL + input_w + 1
+    LABEL_COL = 4
+    SEP_COL   = 38
+    INPUT_COL = SEP_COL + 2
+    input_w   = max(10, width - INPUT_COL - 10)   # room for arrows after value
 
     FIELD_LABELS = [
         f"Issues to fetch (10\u2013{MAX_ISSUES})",
@@ -1202,11 +1234,7 @@ def draw_config(stdscr, cfg_state):
     field_idx = cfg_state["field_idx"]
     buffers   = cfg_state["buffers"]
 
-    row = box_top + 2
-    safe(row, LABEL_COL, "Preferences", C_LABEL | curses.A_BOLD)
-    row += 1
-    safe(row, LABEL_COL, "\u2500" * min(60, width - LABEL_COL - 2), C_LABEL)
-    row += 2
+    row = box_top + 2   # start directly below box top — no redundant title/separator
 
     for i, label in enumerate(FIELD_LABELS):
         is_active = (i == field_idx)
@@ -1220,7 +1248,9 @@ def draw_config(stdscr, cfg_state):
         else:
             display_str = display
         safe(row, INPUT_COL, display_str[:input_w], C_NUM if is_active else C_NORMAL)
-        if i < 2:  # numeric fields: show inline slider (#803)
+        if i < 2:  # numeric fields: arrows beside value (#800) and slider (#803)
+            arrow_col = INPUT_COL + len(display_str) + 2
+            safe(row, arrow_col, "\u25b2\u25bc", C_ACTIVE if is_active else C_LABEL)
             lo, hi = (MIN_ISSUES, MAX_ISSUES) if i == 0 else (10, 300)
             try:
                 sv = max(lo, min(hi, int(buf)))
@@ -1700,6 +1730,7 @@ def main(stdscr):
     curses.init_pair(10, curses.COLOR_RED,    -1)  # blocked: tickets — red bold
     curses.init_pair(11, curses.COLOR_BLUE,   -1)  # Epic: tickets — blue bold
     curses.init_pair(12, curses.COLOR_WHITE,  -1)  # hold:/research: tickets — white bold
+    curses.init_pair(13, curses.COLOR_BLACK, curses.COLOR_BLUE)  # dialog title word — black-on-blue
 
     curses.curs_set(0)
     stdscr.nodelay(True)  # non-blocking getch
@@ -1739,6 +1770,7 @@ def main(stdscr):
     help_open         = False
     help_tab          = 0   # 0 = Controls, 1 = Builds
     help_scroll       = 0   # lines scrolled in Controls tab (#796)
+    builds_scroll     = 0   # lines scrolled in Builds tab (#801)
     picker_open       = False   # #746: F picker overlay
     type_picker_open  = False   # #753: bulk rename type picker
     type_picker_cursor = 0      # cursor index into KNOWN_PREFIXES
@@ -2060,31 +2092,44 @@ def main(stdscr):
         elif help_open:
             # ── Help overlay mode ──
             if key in (27, ord('h'), ord('H')):        # ESC or H — close
-                help_open   = False
-                help_scroll = 0
+                help_open     = False
+                help_scroll   = 0
+                builds_scroll = 0
                 help_pause.set()                        # resume auto-refresh
-            elif key == curses.KEY_DOWN:                 # ↓ — scroll content down (#796)
-                help_scroll += 1                        # clamped in draw_help
-            elif key == curses.KEY_UP:                   # ↑ — scroll content up (#796)
-                help_scroll = max(0, help_scroll - 1)
+            elif key == curses.KEY_DOWN:                 # ↓ — scroll content down (#796, #801)
+                if help_tab == 0:
+                    help_scroll += 1                    # clamped in draw_help
+                elif help_tab == 1:
+                    builds_scroll += 1                  # clamped in draw_help
+            elif key == curses.KEY_UP:                   # ↑ — scroll content up (#796, #801)
+                if help_tab == 0:
+                    help_scroll = max(0, help_scroll - 1)
+                elif help_tab == 1:
+                    builds_scroll = max(0, builds_scroll - 1)
             elif key == curses.KEY_LEFT:                 # ← — previous tab (wraps)
-                help_tab    = (help_tab - 1) % 4
-                help_scroll = 0
+                help_tab      = (help_tab - 1) % 4
+                help_scroll   = 0
+                builds_scroll = 0
             elif key == curses.KEY_RIGHT:                # → — next tab (wraps)
-                help_tab    = (help_tab + 1) % 4
-                help_scroll = 0
+                help_tab      = (help_tab + 1) % 4
+                help_scroll   = 0
+                builds_scroll = 0
             elif key == ord('1'):                        # 1 — Controls tab
-                help_tab    = 0
-                help_scroll = 0
+                help_tab      = 0
+                help_scroll   = 0
+                builds_scroll = 0
             elif key == ord('2'):                        # 2 — Builds tab
-                help_tab    = 1
-                help_scroll = 0
+                help_tab      = 1
+                help_scroll   = 0
+                builds_scroll = 0
             elif key == ord('3'):                        # 3 — Status & Prefixes tab
-                help_tab    = 2
-                help_scroll = 0
+                help_tab      = 2
+                help_scroll   = 0
+                builds_scroll = 0
             elif key == ord('4'):                        # 4 — Parameters tab
-                help_tab    = 3
-                help_scroll = 0
+                help_tab      = 3
+                help_scroll   = 0
+                builds_scroll = 0
             # Ignore other keys while Help is open
         elif deep_mode:
             # ── Deep search input mode ──
@@ -2456,7 +2501,7 @@ def main(stdscr):
         elif config_open:
             draw_config(stdscr, config_state)
         elif help_open:
-            draw_help(stdscr, help_tab, help_scroll)
+            draw_help(stdscr, help_tab, help_scroll, builds_scroll)
         else:
             draw(
                 stdscr,
