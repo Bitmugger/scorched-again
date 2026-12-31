@@ -49,6 +49,7 @@ export function createHistory(panel, replay, redraw, accepts, canReplay) {
       label.style.color = shot.colour
       label.append('Overlay shot ' + shot.id, overlay)
       const stats = document.createElement('div')
+      stats.dataset.labTip = 'stats'
       stats.textContent = shot.result + ' · ' + shot.range.toFixed(1) + ' m · ' +
         shot.speed.toFixed(1) + ' m/s · Damage ' + (shot.damage ?? '—')
       const details = document.createElement('details')
