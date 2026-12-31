@@ -27,7 +27,7 @@ const tips = {
   spin: 'Visual rotation in radians per second. Positive turns anticlockwise. Spin currently has no effect on flight.',
   restitution: 'Fraction of perpendicular speed retained after a rebound. Inactive until projectile bouncing is implemented.',
   friction: 'Fraction of speed along the slope lost when a Roller first lands. At 0.3 it loses 30%.',
-  rolling: 'Continuous rolling resistance. Higher values slow a Roller faster. A preview also stops after 12 seconds of rolling.',
+  rolling: 'Higher rolling resistance slows a Roller faster. It settles after half a second below 0.3 m/s.',
   penetration: 'Ground Hog travel multiplier. Higher values let it burrow farther, up to 100 m. Zero stops it at contact.',
   maxAngle: 'Maximum angle from the surface for a bounce. Zero degrees is grazing. Projectile bouncing is not active yet.',
   maxBounces: 'Maximum number of rebounds before stopping. Reserved for future bounce physics.',

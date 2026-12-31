@@ -29,7 +29,7 @@ test('MIRV splits once at the apex and all three children land independently', (
 
 test('contact previews continue past impact while direct rounds stop', () => {
   for (const name of ['Sabot','HEAT','Roller','Ground Hog']) {
-    const { state, events } = fire(name)(30)
+    const { state, events } = fire(name)(40)
     assert.ok(state.stopped)
     assert.equal(events.length,1)
     if (name === 'Ground Hog') assert.ok(state.penetrationDepth > 0)
@@ -41,13 +41,16 @@ test('contact previews continue past impact while direct rounds stop', () => {
 test('reports retain fixed-step samples, Roller stop reason and independent MIRV tracks', () => {
   for (const round of ['Roller','MIRV']) {
     const recorder = recordShot({round, offset:20}, {}, terrain('Rolling',659), null)
-    const { state } = fire(round, recorder)(30)
+    const { state } = fire(round, recorder)(40)
     const data = JSON.stringify(recorder.finish(round,state))
     const report = readReport(data, () => true)
     assert.equal(report.paths.primary[1].time,1/120)
-    assert.deepEqual(state,fire(round)(30).state)
+    assert.deepEqual(state,fire(round)(40).state)
     assert.throws(() => readReport(data, () => false))
-    if (round === 'Roller') assert.equal(report.events.at(-1).reason, 'rolling time limit')
-    else assert.equal(report.events.filter(e => e.type === 'contact').length,3)
+    if (round === 'Roller') {
+      assert.ok(state.time - state.landed > 12)
+      assert.equal(report.events.at(-1).reason, 'edge')
+      assert.equal(state.x, 0)
+    } else assert.equal(report.events.filter(e => e.type === 'contact').length,3)
   }
 })
