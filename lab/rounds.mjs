@@ -41,8 +41,39 @@ export function rebound(body, hit) {
     vx:slide*t.x + out*n.x, vy:slide*t.y + out*n.y }
 }
 
-function fly(s, env, dt, sweep) {
+// Cross the terrain profile translated vertically by the selected clearance.
+// Only downward crossings relative to the ground can trigger. Clip the segment
+// to the swept hit first so a nearer solid contact always wins.
+function burstPoint(s, end, ground) {
+  const dx = end.x-s.x, dy = end.y-s.y
+  let first = 1
+  let found = false
+  for (let i=1; i<ground.length; i++) {
+    const a = ground[i-1], b = ground[i]
+    const w = b.x-a.x, h = b.y-a.y
+    const closing = h*dx - w*dy
+    if (closing <= 0) continue
+    const t = (w*(s.y-a.y-s.airburst)-h*(s.x-a.x))/closing
+    if (t <= 0 || t > first) continue
+    const x = s.x+dx*t, y = s.y+dy*t
+    if (x < a.x || x > b.x) continue
+    if (!w && (y-s.airburst < Math.min(a.y,b.y) || y-s.airburst > Math.max(a.y,b.y))) continue
+    first = t
+    found = true
+  }
+  if (!found || (end.stopped && first === 1)) return null
+  const x = s.x + dx*first, y = s.y + dy*first
+  return { ...s, x,y, time:(s.time ?? 0) + first*(end.time-(s.time ?? 0)),
+    vx:s.vx + (end.vx-s.vx)*first, vy:s.vy + (end.vy-s.vy)*first,
+    clearance:y-elevation(ground,x), stopped:true, stopReason:'airburst' }
+}
+
+function fly(s, env, dt, sweep, ground) {
   const result = step(s, env, dt, sweep)
+  if (s.airburst > 0) {
+    const burst = burstPoint(s,result.state,ground)
+    if (burst) return { state:burst, events:[] }
+  }
   const hit = result.events[0]
   if (hit) {
     const next = rebound(result.state, hit)
@@ -153,7 +184,7 @@ export function testFlight(initial, environment, ground, edges, target, recorder
       const events = []
       children = children.map((child,i) => {
         if (child.stopped || finished(child)) return child
-        const next = fly(child, env, dt, sweep)
+        const next = fly(child, env, dt, sweep, ground)
         recorder?.sample(next.state, 'child' + i)
         for (const event of next.events) events.push({ ...event, child: i })
         if (i !== 1) branches[i/2].push({ x: next.state.x, y: next.state.y })
@@ -175,7 +206,7 @@ export function testFlight(initial, environment, ground, edges, target, recorder
         y: s.y + (next.y-s.y)*hit.fraction, time: s.time + dt*hit.fraction }
       return { state: { ...incoming, stopped: true }, events: [{ ...hit, incoming, type: 'contact' }] }
     }
-    const result = fly(s, env, dt, sweep)
+    const result = fly(s, env, dt, sweep, ground)
     const body = result.state
     if (s.round === 'MIRV' && s.vy > 0 && body.vy <= 0 && !body.stopped) {
       // Split at zero vertical velocity, even between clock ticks.
