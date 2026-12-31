@@ -1540,6 +1540,45 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 /* Advanced settings — see animated panel styles below */
 
 
+/* FPS overlay — upper-right of Battlefield, Dev Mode only (#780) */
+#fps-overlay {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  font-size: 1em;
+  color: rgba(255,255,255,0.7);
+  pointer-events: none;
+  z-index: 20;
+  font-family: monospace;
+  background: rgba(0,0,0,0.3);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+/* Fullscreen overlay button — bottom-right of Battlefield canvas area (#782) */
+#fs-overlay-btn {
+  position: absolute;
+  bottom: 18px;
+  right: 20px;
+  z-index: 10;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0,0,0,0.35);
+  border: 1px solid rgba(255,255,255,0.18);
+  border-radius: 6px;
+  color: rgba(255,255,255,0.80);
+  cursor: pointer;
+  padding: 0;
+  opacity: 0.6;
+  transition: opacity 0.2s;
+}
+#fs-overlay-btn:hover {
+  opacity: 1;
+}
+
 /* Fullscreen icon button — lower-right corner of start screen (#408) */
 #fullscreen-btn {
   position: absolute;

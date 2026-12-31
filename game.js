@@ -2061,9 +2061,9 @@ import {
       }, 150);
     });
 
-    // Fullscreen toggle (#401) — icon button (#408); HUD button (#750)
-    const fsBtn    = document.getElementById('fullscreen-btn');
-    const hudFsBtn = document.getElementById('hud-fs-btn');
+    // Fullscreen toggle (#401) — lobby icon button (#408); Battlefield overlay (#782)
+    const fsBtn        = document.getElementById('fullscreen-btn');
+    const fsOverlayBtn = document.getElementById('fs-overlay-btn');
     const _FS_ENTER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="22" height="22" aria-hidden="true"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>`;
     const _FS_EXIT_SVG  = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="22" height="22" aria-hidden="true"><path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/></svg>`;
     function _updateFsBtn() {
@@ -2073,9 +2073,9 @@ import {
       fsBtn.innerHTML = svg;
       fsBtn.setAttribute('aria-label', label);
       fsBtn.setAttribute('data-tooltip', label);
-      hudFsBtn.innerHTML = svg;
-      hudFsBtn.setAttribute('aria-label', label);
-      hudFsBtn.setAttribute('data-tooltip', label);
+      fsOverlayBtn.innerHTML = svg;
+      fsOverlayBtn.setAttribute('aria-label', label);
+      fsOverlayBtn.setAttribute('data-tooltip', label);
     }
     function _toggleFullscreen() {
       if (!document.fullscreenElement) {
@@ -2086,7 +2086,7 @@ import {
     }
     _updateFsBtn(); // set initial icon on page load
     fsBtn.addEventListener('click', _toggleFullscreen);
-    hudFsBtn.addEventListener('click', _toggleFullscreen);
+    fsOverlayBtn.addEventListener('click', _toggleFullscreen);
     document.addEventListener('fullscreenchange', () => {
       _updateFsBtn();
       // During menu: re-sync canvas size after fullscreen transition
@@ -4263,52 +4263,87 @@ import {
   }
 
   // ── Game loop (drives particle animation during AIM / DROPPING) ─────────
+  // Fixed-timestep accumulator (#780): physics always steps at 1/60 s regardless
+  // of display refresh rate, so a 144 Hz monitor does not run physics 2.4× faster.
+  const FIXED_STEP = 1 / 60;
+  let _loopAccumulator = 0;
+  let _loopLastTime    = 0;
+  let _fpsFrameCount   = 0;
+  let _fpsAccTime      = 0;
+
   function startGameLoop() {
     if (G.gameLoopId) return;
-    (function loop() {
-      updateParticles();
-      updateClouds();
-      updateBalloons();
-      updateDropCrates();
-      updateDestroyedHulls();
-      updateSupplyCrates();
-      updateLootBoxes();
-      // Process ordnance hits queued by entities.js (#343, extended #369)
-      if (G.pendingOrdnanceHits && G.pendingOrdnanceHits.length) {
-        const hits = G.pendingOrdnanceHits.splice(0);
-        for (const hit of hits) {
-          const weaponId = hit.weaponId || 'baby-missile';
-          const ordnanceWeapon = Weapons.get(weaponId) || Weapons.get('baby-missile');
-          if (ordnanceWeapon) {
-            const PX_PER_M = G.canvas.width / 1000;
-            const radiusPx = ordnanceWeapon.radius * PX_PER_M;
-            applySplashDamage(hit.x, hit.y, ordnanceWeapon, null);
-            Terrain.carve(hit.x, hit.y, radiusPx);
-            // #613: launch floating tanks via airborne physics; snap only settled tanks.
-            snapTanksToTerrainExcludingFallers();
-            playSound('explosion');
+    _loopLastTime    = performance.now();
+    _loopAccumulator = 0;
+    (function loop(now) {
+      const rawDt = Math.min((now - _loopLastTime) / 1000, 0.1); // cap at 100 ms
+      _loopLastTime = now;
+      _loopAccumulator += rawDt;
+
+      // FPS overlay (#780) — Dev Mode only; update every ~30 frames
+      if (G.devMode) {
+        _fpsFrameCount++;
+        _fpsAccTime += rawDt;
+        if (_fpsFrameCount >= 30) {
+          const fps = Math.round(_fpsFrameCount / _fpsAccTime);
+          const overlay = document.getElementById('fps-overlay');
+          if (overlay) { overlay.style.display = ''; overlay.textContent = fps + ' fps'; }
+          _fpsFrameCount = 0;
+          _fpsAccTime    = 0;
+        }
+      }
+
+      // Physics step: run at fixed 1/60 s intervals, consuming the accumulator.
+      // Visual-only updates (redraw, drawWindsock) run once per frame below.
+      while (_loopAccumulator >= FIXED_STEP) {
+        _loopAccumulator -= FIXED_STEP;
+
+        updateParticles();
+        updateClouds();
+        updateBalloons();
+        updateDropCrates();
+        updateDestroyedHulls();
+        updateSupplyCrates();
+        updateLootBoxes();
+        // Process ordnance hits queued by entities.js (#343, extended #369)
+        if (G.pendingOrdnanceHits && G.pendingOrdnanceHits.length) {
+          const hits = G.pendingOrdnanceHits.splice(0);
+          for (const hit of hits) {
+            const weaponId = hit.weaponId || 'baby-missile';
+            const ordnanceWeapon = Weapons.get(weaponId) || Weapons.get('baby-missile');
+            if (ordnanceWeapon) {
+              const PX_PER_M = G.canvas.width / 1000;
+              const radiusPx = ordnanceWeapon.radius * PX_PER_M;
+              applySplashDamage(hit.x, hit.y, ordnanceWeapon, null);
+              Terrain.carve(hit.x, hit.y, radiusPx);
+              // #613: launch floating tanks via airborne physics; snap only settled tanks.
+              snapTanksToTerrainExcludingFallers();
+              playSound('explosion');
+            }
           }
         }
-      }
-      // Check if alien laser killed the last remaining enemy — #239
-      if (G.needsVictoryCheck) {
-        G.needsVictoryCheck = false;
-        const living = G.players.filter(p => p.alive);
-        if (living.length <= 1 && G.state === 'AIM') {
-          endRound(living[0] || null);
+        // Check if alien laser killed the last remaining enemy — #239
+        if (G.needsVictoryCheck) {
+          G.needsVictoryCheck = false;
+          const living = G.players.filter(p => p.alive);
+          if (living.length <= 1 && G.state === 'AIM') {
+            endRound(living[0] || null);
+          }
+        }
+        updateAirborneTanks(); // #533: tick airborne tanks every frame
+        resolveCollisions();   // #619: push overlapping tanks apart during AIM state
+        if (G.state === 'DROPPING') {
+          updateDroppers();
         }
       }
-      updateAirborneTanks(); // #533: tick airborne tanks every frame
-      resolveCollisions();   // #619: push overlapping tanks apart during AIM state
-      if (G.state === 'DROPPING') {
-        updateDroppers();
-        redraw();
-      } else if (G.state === 'AIM' || G.state === 'BOMBING') {
+
+      // Render once per display frame (independent of physics steps)
+      if (G.state === 'DROPPING' || G.state === 'AIM' || G.state === 'BOMBING') {
         redraw();
       }
       drawWindsock();
       G.gameLoopId = requestAnimationFrame(loop);
-    })();
+    })(performance.now());
   }
 
   function stopGameLoop() {
@@ -7853,7 +7888,14 @@ import {
       return;
     }
 
-    G.activeIdx = (G.activeIdx + 1) % G.players.length;
+    // Advance to the next player using roundPlayOrder (#779: raw index arithmetic
+    // breaks when roundPlayOrder is active — always advance via the order array).
+    if (G.roundPlayOrder.length > 0) {
+      G.roundPlayIdx = (G.roundPlayIdx + 1) % G.roundPlayOrder.length;
+      G.activeIdx    = G.roundPlayOrder[G.roundPlayIdx];
+    } else {
+      G.activeIdx = (G.activeIdx + 1) % G.players.length;
+    }
     if (!advanceToLivingPlayer(true)) return;
 
     // Passive teams remain on the Battlefield but have no turn in the cycle.
