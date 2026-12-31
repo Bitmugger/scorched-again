@@ -82,7 +82,7 @@ _DEFAULT_LIMIT   = 100
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "270101.0200.156"   # bump on every change to this file
+BUILD = "270101.0300.157"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -101,6 +101,7 @@ BUILD = "270101.0200.156"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("270101.0300.157", "2027-01-01 03:00", "Preferences: inline \u25b0\u25b1 slider and \u2190 \u2192 adjust for numeric fields (#803)"),
     ("270101.0200.156", "2027-01-01 02:00", "Move Agent column between Age and Title; pause fetching while Help is open (#797, #798)"),
     ("270101.0100.155", "2027-01-01 01:00", "Help: remove X quit key, Badges/Columns sections; group Controls tab; scrollable overlay with scrollbar (#793, #794, #795, #796)"),
     ("270101.0000.154", "2027-01-01 00:00", "Show time since last update beside agent label in Agent column (#788)"),
@@ -1219,8 +1220,15 @@ def draw_config(stdscr, cfg_state):
         else:
             display_str = display
         safe(row, INPUT_COL, display_str[:input_w], C_NUM if is_active else C_NORMAL)
-        if i < 2:  # numeric fields: show increment/decrement arrows
-            safe(row, ARROW_COL, "\u25b2\u25bc", C_ACTIVE if is_active else C_LABEL)
+        if i < 2:  # numeric fields: show inline slider (#803)
+            lo, hi = (MIN_ISSUES, MAX_ISSUES) if i == 0 else (10, 300)
+            try:
+                sv = max(lo, min(hi, int(buf)))
+            except ValueError:
+                sv = lo
+            filled = round((sv - lo) / (hi - lo) * 10)
+            slider = "\u25b0" * filled + "\u25b1" * (10 - filled)
+            safe(row, ARROW_COL, " " + slider, C_ACTIVE if is_active else C_LABEL)
         row += 2   # one blank line between fields
 
     # ── Error / validating message ──
@@ -1230,7 +1238,7 @@ def draw_config(stdscr, cfg_state):
         safe(row + 1, LABEL_COL, f"  \u26a0  {cfg_state['error'][:width - LABEL_COL - 6]}", C_OPEN)
 
     # ── Footer hint ──
-    hint = "  \u2191\u2193 move   + \u2212 adjust numeric   ENTER confirm   ESC cancel"
+    hint = "  \u2191\u2193 move   \u2190 \u2192 or +\u2212 adjust   ENTER confirm   ESC cancel"
     safe(height - 1, 0, hint.ljust(width), C_LABEL)
 
     stdscr.refresh()
@@ -2016,6 +2024,22 @@ def main(stdscr):
                     config_state["buffers"][fi] = str(_lo)
                 config_state["clear_on_type"] = False
             elif key in (ord('-'),) and fi < 2:            # ▼ decrement numeric field (#785)
+                _lo, _hi = (MIN_ISSUES, MAX_ISSUES) if fi == 0 else (10, 300)
+                try:
+                    _v = int(config_state["buffers"][fi])
+                    config_state["buffers"][fi] = str(max(_lo, min(_hi, _v - 1)))
+                except ValueError:
+                    config_state["buffers"][fi] = str(_lo)
+                config_state["clear_on_type"] = False
+            elif key == curses.KEY_RIGHT and fi < 2:       # → increment numeric field (#803)
+                _lo, _hi = (MIN_ISSUES, MAX_ISSUES) if fi == 0 else (10, 300)
+                try:
+                    _v = int(config_state["buffers"][fi])
+                    config_state["buffers"][fi] = str(max(_lo, min(_hi, _v + 1)))
+                except ValueError:
+                    config_state["buffers"][fi] = str(_lo)
+                config_state["clear_on_type"] = False
+            elif key == curses.KEY_LEFT and fi < 2:        # ← decrement numeric field (#803)
                 _lo, _hi = (MIN_ISSUES, MAX_ISSUES) if fi == 0 else (10, 300)
                 try:
                     _v = int(config_state["buffers"][fi])
