@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261231.1800.144"   # bump on every change to this file
+BUILD = "261231.1800.145"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -1956,7 +1956,8 @@ def main(stdscr):
                 trigger.set()
             elif key == ord(' '):                         # SPACE — toggle selection (#742)
                 with lock:
-                    cur = state["cursor_idx"]
+                    cur  = state["cursor_idx"]
+                    _pg  = state["page"]
                     _vis = state["issues"]
                     # Reproduce display_issues to find the issue at cursor
                     _tab = state["tab_mode"]
@@ -1995,8 +1996,15 @@ def main(stdscr):
                         _dns = {i.get("number") for i in _dr}
                         _vis2 = [i for i in _vis2 if i.get("number") in _dns]
                     _vis2 = sort_issues(apply_filter(_vis2, _ft))
-                    if 0 <= cur < len(_vis2):
-                        num_at_cursor = _vis2[cur].get("number")
+                    # Apply page offset so SPACE selects the correct row on page 2+ (#758)
+                    try:
+                        _term_h = os.get_terminal_size().lines
+                    except OSError:
+                        _term_h = 24
+                    _page_size   = max(1, _term_h - HEADER_ROWS - FOOTER_ROWS)
+                    _actual_idx  = _pg * _page_size + cur
+                    if 0 <= _actual_idx < len(_vis2):
+                        num_at_cursor = _vis2[_actual_idx].get("number")
                         with lock:
                             if num_at_cursor in state["selected_nums"]:
                                 state["selected_nums"].discard(num_at_cursor)
