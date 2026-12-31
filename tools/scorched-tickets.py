@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261230.1800.125"   # bump on every change to this file
+BUILD = "261230.1930.126"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261230.1800.125"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261230.1930.126", "2026-12-30 19:30", "Status & Prefixes help tab — merge into single table with Prefix column per status row"),
     ("261230.1800.125", "2026-12-30 18:00", "Add docs: prefix — non-actionable, blue bold, bottom group, excluded from Open & Ready (#684)"),
     ("261230.1700.124", "2026-12-30 17:00", "Add research: prefix; normalise non-actionable prefixes to lowercase (#682)"),
     ("261230.1600.123", "2026-12-30 16:00", "Add Hold: prefix; Status & Prefixes help tab (#681)"),
@@ -388,34 +389,18 @@ def draw_title_highlighted(stdscr, row, col, title, pattern, max_w, C_NORMAL, C_
 
 
 # ── Status & Prefixes reference (tab 2 content) ──────────────────────────────
-# Each tuple: (label_text, colour_pair_index, bold, description)
+# Each tuple: (label_text, colour_pair_index, bold, prefix_text, description)
 HELP_STATUSES = [
-    ("Open",     3,  False, "Unclaimed open ticket — ready to work on"),
-    ("Claimed",  6,  True,  "Being actively worked on right now"),
-    ("Blocked",  10, True,  "Cannot proceed until an external blocker is resolved"),
-    ("Hold",     12, True,  "Ready but intentionally deferred — not blocked"),
-    ("Research", 12, True,  "Needs investigation before work can begin"),
-    ("Discuss",  9,  False, "Open question or design decision; resolve before coding"),
-    ("Idea",     8,  False, "Speculative backlog note; convert to feat/fix first"),
-    ("Epic",     11, True,  "Major feature container with child tickets; never converted"),
-    ("Docs",     11, True,  "Documentation-only ticket; no code changes"),
-    ("Done",     2,  False, "Closed — work complete"),
-]
-
-# Each tuple: (prefix, actionable, description)
-HELP_PREFIXES = [
-    ("fix:",        True,  "Bug fix — something is broken or behaves incorrectly"),
-    ("feat:",       True,  "New feature or capability"),
-    ("refactor:",   True,  "Code restructure with no behaviour change"),
-    ("test:",       True,  "Add or fix automated tests"),
-    ("chore:",      True,  "Maintenance: tooling, CI, deps, build scripts"),
-    ("blocked:",    False, "Cannot proceed — waiting on external blocker"),
-    ("hold:",       False, "Ready but intentionally deferred"),
-    ("research:",   False, "Needs investigation before work can begin"),
-    ("disc:",       False, "Open question — resolve before writing any code"),
-    ("idea:",       False, "Speculative backlog note — not yet scoped"),
-    ("epic:",       False, "Major feature container; work on its child tickets"),
-    ("docs:",       False, "Documentation only — no code changes"),
+    ("Open",     3,  False, "feat:  fix:  refactor:  test:  chore:", "Unclaimed open ticket — ready to work on"),
+    ("Claimed",  6,  True,  "— any —",                               "Being actively worked on right now"),
+    ("Blocked",  10, True,  "blocked:",                               "Cannot proceed until an external blocker is resolved"),
+    ("Hold",     12, True,  "hold:",                                  "Ready but intentionally deferred — not blocked"),
+    ("Research", 12, True,  "research:",                              "Needs investigation before work can begin"),
+    ("Discuss",  9,  False, "disc:",                                  "Open question or design decision; resolve before coding"),
+    ("Idea",     8,  False, "idea:",                                  "Speculative backlog note; convert to feat/fix first"),
+    ("Epic",     11, True,  "epic:",                                  "Major feature container with child tickets; never converted"),
+    ("Docs",     11, True,  "docs:",                                  "Documentation-only ticket; no code changes"),
+    ("Done",     2,  False, "— any —",                               "Closed — work complete"),
 ]
 
 # ── Controls reference (Controls tab content) ────────────────────────────────
@@ -591,45 +576,26 @@ def draw_help(stdscr, help_tab):
 
     else:
         # ── Status & Prefixes tab ──
-        # Left half: status labels   Right half: ticket prefixes
-        mid      = max(20, width // 2)
-        L_SWATCH = 4     # col of coloured status label
-        L_DESC   = 14    # col of status description
-        R_PREFIX = mid + 2   # col of prefix text
-        R_DESC   = mid + 16  # col of prefix description
-        max_ldesc = mid - L_DESC - 1
-        max_rdesc = max(0, width - R_DESC - 2)
+        STATUS_W = 10
+        PREFIX_W = 38
+        L_SWATCH = 4
+        L_PREFIX = L_SWATCH + STATUS_W + 1   # 15
+        L_DESC   = L_PREFIX + PREFIX_W + 1   # 54
+        max_desc = max(0, width - L_DESC - 2)
 
-        # Column headers
         safe(content_start,     L_SWATCH, "Status",  C_LABEL | curses.A_BOLD)
+        safe(content_start,     L_PREFIX, "Prefix",  C_LABEL | curses.A_BOLD)
         safe(content_start,     L_DESC,   "Meaning", C_LABEL | curses.A_BOLD)
-        safe(content_start,     R_PREFIX, "Prefix",  C_LABEL | curses.A_BOLD)
-        safe(content_start,     R_DESC,   "Meaning", C_LABEL | curses.A_BOLD)
         safe(content_start + 1, 1, "─" * max(0, width - 2), C_LABEL)
 
         row = content_start + 2
-        for idx, (label, pair, bold, desc) in enumerate(HELP_STATUSES):
+        for label, pair, bold, prefix_text, desc in HELP_STATUSES:
             if row >= content_end:
                 break
             attr = curses.color_pair(pair) | (curses.A_BOLD if bold else 0)
-            safe(row, L_SWATCH, f"{label:<8}", attr)
-            safe(row, L_DESC,   desc[:max_ldesc], C_NORMAL)
-            # Right column — prefixes (one per status row; extras silently ignored)
-            if idx < len(HELP_PREFIXES):
-                prefix, actionable, pdesc = HELP_PREFIXES[idx]
-                p_attr = C_NUM if actionable else C_LABEL
-                safe(row, R_PREFIX, f"{prefix:<13}", p_attr | (0 if actionable else 0))
-                safe(row, R_DESC,   pdesc[:max_rdesc], C_NORMAL)
-            row += 1
-
-        # Any remaining prefixes beyond the status list length
-        for jdx in range(len(HELP_STATUSES), len(HELP_PREFIXES)):
-            if row >= content_end:
-                break
-            prefix, actionable, pdesc = HELP_PREFIXES[jdx]
-            p_attr = C_NUM if actionable else C_LABEL
-            safe(row, R_PREFIX, f"{prefix:<13}", p_attr)
-            safe(row, R_DESC,   pdesc[:max_rdesc], C_NORMAL)
+            safe(row, L_SWATCH, f"{label:<{STATUS_W}}", attr)
+            safe(row, L_PREFIX, prefix_text[:PREFIX_W],  C_LABEL)
+            safe(row, L_DESC,   desc[:max_desc],          C_NORMAL)
             row += 1
 
     # ── Footer hint (inside the box) ──
