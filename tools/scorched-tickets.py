@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261231.0800.132"   # bump on every change to this file
+BUILD = "261231.0900.133"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261231.0800.132"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261231.0900.133", "2026-12-31 09:00", "Remove Epic column; show epic parent as [#N] badge in title area; TITLE_COL moved from 42 to 35 (#739)"),
     ("261231.0800.132", "2026-12-31 08:00", "Split Status into Type + Status columns; add Agent and Epic columns; strip prefix and [epic:N] from displayed title (#738)"),
     ("261231.0300.131", "2026-12-31 03:00", "Show readiness and epic progress: Ready/Waiting/Active views, restriction indicators, agent labels (#726)"),
     ("261231.0900.130", "2026-12-31 09:00", "Auto-normalise ticket prefix casing; prepend hold: to prefix-less open unclaimed tickets (#683)"),
@@ -585,7 +586,7 @@ HELP_CONTROLS = [
     ("  Type",        "ticket prefix — fix/feat/chore/blocked/hold/etc."),
     ("  Status",      "lifecycle state — Open, Claimed, Done"),
     ("  Agent",       "active agent label — e.g. claude, codex"),
-    ("  Epic",        "parent epic — e.g. #715"),
+    ("  [#N] badge",  "epic parent in title — e.g. [#715] = child of epic #715"),
 ]
 
 
@@ -856,18 +857,16 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     # ── Row 2: divider ──
     safe_addstr(2, 0, "─" * width, C_LABEL)
 
-    # Layout constants — Id | Type | Status | Agent | Epic | Title | Age (#738)
+    # Layout constants — Id | Type | Status | Agent | Title | Age (#739)
     AGE_W     = 4
     TYPE_W    = 9    # "refactor" = 8 → 9 with trailing space
     STAT_W    = 8    # "Research" = 8
     AGENT_W   = 6    # short agent slug
-    EPIC_W    = 6    # "#NNNN" = 5
     ID_COL    = 2
     TYPE_COL  = 9
     STAT_COL  = 19
     AGENT_COL = 28
-    EPIC_COL  = 35
-    TITLE_COL = 42
+    TITLE_COL = 35   # Epic column removed — 7 chars reclaimed for title
     age_col   = width - AGE_W - 1
     max_title = max(10, age_col - TITLE_COL - 1)
 
@@ -876,7 +875,6 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     safe_addstr(3, TYPE_COL,  f"{'Type':<{TYPE_W}}",     C_LABEL | curses.A_BOLD)
     safe_addstr(3, STAT_COL,  f"{'Status':<{STAT_W}}",   C_LABEL | curses.A_BOLD)
     safe_addstr(3, AGENT_COL, f"{'Agent':<{AGENT_W}}",   C_LABEL | curses.A_BOLD)
-    safe_addstr(3, EPIC_COL,  f"{'Epic':<{EPIC_W}}",     C_LABEL | curses.A_BOLD)
     safe_addstr(3, TITLE_COL, "Title",                   C_LABEL | curses.A_BOLD)
     safe_addstr(3, age_col,   f"{'Age':>{AGE_W}}",       C_LABEL | curses.A_BOLD)
 
@@ -968,18 +966,14 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
             else:
                 type_colour  = C_OPEN
 
-            # ── Agent column (#738) ────────────────────────────────────────────
+            # ── Agent column ───────────────────────────────────────────────────
             ag          = agent_label(issue)
             short_agent = ag.replace("agent:", "")[:AGENT_W - 1] if ag else ""
-
-            # ── Epic column (#738) ─────────────────────────────────────────────
-            ep       = epic_parent_number(issue)
-            epic_str = f"#{ep}" if ep else ""
 
             # ── Display title: strip prefix and [epic:N] suffix (#738) ─────────
             dtitle = display_title(issue)
 
-            # ── Restriction badges: H/X/R only — agent and epic now in columns ─
+            # ── Title-area badges: H/X/R restriction + [#N] epic parent (#739) ─
             restriction_badges = []
             if has_hold_label(issue):
                 restriction_badges.append("[H]")
@@ -987,6 +981,9 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
                 restriction_badges.append("[X]")
             if has_needs_review_label(issue):
                 restriction_badges.append("[R]")
+            ep = epic_parent_number(issue)
+            if ep:
+                restriction_badges.append(f"[#{ep}]")
 
             suffix       = " ".join(restriction_badges)
             suffix_space = len(suffix) + (1 if suffix else 0)
@@ -999,7 +996,6 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
             safe_addstr(row, TYPE_COL,  f"{itype:<{TYPE_W}}",           type_colour)
             safe_addstr(row, STAT_COL,  f"{lstatus:<{STAT_W}}",         lstatus_colour)
             safe_addstr(row, AGENT_COL, f"{short_agent:<{AGENT_W}}",    C_LABEL)
-            safe_addstr(row, EPIC_COL,  f"{epic_str:<{EPIC_W}}",        C_LABEL)
             draw_title_highlighted(
                 stdscr, row, TITLE_COL, dtitle, filter_text,
                 avail_title, title_colour, C_HIGHLIGHT,
