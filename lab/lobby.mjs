@@ -8,7 +8,7 @@ const content = document.querySelector('#lobby-content')
 const footer = document.querySelector('#lobby-footer')
 const tabs = document.createElement('nav')
 tabs.className = 'lab-tabs ts-tabs ts-underline'
-tabs.innerHTML = '<button class="ts-tab">Lobby</button><button class="ts-tab">Physics</button>'
+tabs.innerHTML = '<button class="ts-tab">Lobby</button><button class="ts-tab">Physics Lab</button>'
 header.append(tabs)
 const [lobby, physics] = tabs.children
 const lab = document.createElement('section')
