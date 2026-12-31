@@ -1,6 +1,7 @@
 import { through } from './trajectory.mjs'
 
-const defaults = { enabled:false, colour:'#d2e4f3', density:0.6, persistence:3, dissipation:1, drift:1 }
+const defaults = { enabled:false, colour:'#ffffff', coreColour:'#ff3218', coreLength:0,
+  density:0.6, persistence:3, dissipation:1, drift:1 }
 
 export function smokeControls(panel) {
   const saved = new Map()
@@ -17,13 +18,21 @@ export function smokeControls(panel) {
     panel.append(row)
   }
   control('enabled','Smoke trail','checkbox')
-  control('colour','Colour','color')
+  control('colour','Smoke colour','color')
+  control('coreColour','Core colour','color')
+  control('coreLength','Core length','range',0,100,5)
+  const length = inputs.coreLength
+  function showLength() {
+    const value = length.valueAsNumber
+    length.labels[0].firstChild.textContent = 'Core length · ' + (value ? value + '%' : 'Off')
+  }
+  length.oninput = showLength
   control('density','Visual density','number',0,1,0.1)
   control('persistence','Lifetime (s)','number',0.1,20,0.1)
   control('dissipation','Dissipation','number',0.1,5,0.1)
   control('drift','Wind drift','number',0,3,0.1)
   const note = document.createElement('p')
-  note.textContent = 'Applies to the next shot of this round. Drift 1 follows the wind. Higher dissipation fades faster.'
+  note.textContent = 'Set core length above 0% for a fiery centre. Changes apply to the next shot.'
   panel.append(note)
   function read() {
     const settings = {}
@@ -34,7 +43,7 @@ export function smokeControls(panel) {
         return null
       }
       settings[key] = field.type === 'checkbox' ? field.checked :
-        field.type === 'number' ? field.valueAsNumber : field.value
+        field.type === 'number' || field.type === 'range' ? field.valueAsNumber : field.value
     }
     return settings
   }
@@ -47,6 +56,7 @@ export function smokeControls(panel) {
         if (!field.validity.valid) field.value = defaults[key]
       }
     }
+    showLength()
     saved.set(round,read())
   }
   panel.oninput = () => {
@@ -60,10 +70,17 @@ export function smokeControls(panel) {
 // gaps at high speeds. There is no mutable particle queue to rewind or clear.
 export function drawSmoke(ctx, paths, time, settings, wind) {
   if (!settings?.enabled || !paths) return
-  const { colour, density, persistence, dissipation, drift } = settings
   ctx.save()
   ctx.lineCap = 'round'
-  ctx.strokeStyle = colour
+  drawLayer(ctx, paths, time, settings, wind, false)
+  if (settings.coreLength > 0) drawLayer(ctx, paths, time, settings, wind, true)
+  ctx.restore()
+}
+
+function drawLayer(ctx, paths, time, settings, wind, core) {
+  const { density, dissipation, drift } = settings
+  const persistence = settings.persistence * (core ? settings.coreLength / 100 : 1)
+  ctx.strokeStyle = core ? settings.coreColour : settings.colour
   for (const rows of Object.values(paths)) {
     const first = through(rows,time-persistence)
     const last = through(rows,time)-1
@@ -77,17 +94,19 @@ export function drawSmoke(ctx, paths, time, settings, wind) {
       const x = p.x + wind*drift*age + swirl*Math.sin(9*p.time)
       const y = 600-p.y - 2*age + swirl*2*Math.cos(7*p.time)
       if (previous) {
-        const opacity = density * Math.max(0,1-age/persistence) ** dissipation
-        const width = 5 + (11+3*Math.sin(13*p.time))*Math.sqrt(age)
+        const remaining = Math.max(0, 1-age/persistence)
+        const opacity = density * remaining ** dissipation * (core ? 3 : 1)
+        const width = core ? (3 + Math.sin(31*p.time)) * remaining + 1.5
+          : 5 + (11+3*Math.sin(13*p.time))*Math.sqrt(age)
         // Compensate for overlapping round caps on slow sections of the path.
         const spacing = Math.hypot(previous.x-x,previous.y-y)
-        ctx.globalAlpha = opacity * Math.min(1,spacing/width)
+        ctx.globalAlpha = Math.min(1, opacity * Math.min(1,spacing/width))
         ctx.lineWidth = width
         ctx.beginPath()
         ctx.moveTo(previous.x,previous.y)
         ctx.lineTo(x,y)
         ctx.stroke()
-        ctx.lineWidth = width * 1.6
+        ctx.lineWidth = width * (core ? 2.2 : 1.6)
         ctx.globalAlpha *= 0.25
         ctx.stroke()
       }
@@ -95,5 +114,4 @@ export function drawSmoke(ctx, paths, time, settings, wind) {
       previous = { x,y }
     }
   }
-  ctx.restore()
 }
