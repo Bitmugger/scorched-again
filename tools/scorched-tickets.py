@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261230.1930.126"   # bump on every change to this file
+BUILD = "261230.1945.127"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261230.1930.126"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261230.1945.127", "2026-12-30 19:45", "Status & Prefixes help tab — wrap Open prefixes to two lines, narrow Prefix column"),
     ("261230.1930.126", "2026-12-30 19:30", "Status & Prefixes help tab — merge into single table with Prefix column per status row"),
     ("261230.1800.125", "2026-12-30 18:00", "Add docs: prefix — non-actionable, blue bold, bottom group, excluded from Open & Ready (#684)"),
     ("261230.1700.124", "2026-12-30 17:00", "Add research: prefix; normalise non-actionable prefixes to lowercase (#682)"),
@@ -389,18 +390,19 @@ def draw_title_highlighted(stdscr, row, col, title, pattern, max_w, C_NORMAL, C_
 
 
 # ── Status & Prefixes reference (tab 2 content) ──────────────────────────────
-# Each tuple: (label_text, colour_pair_index, bold, prefix_text, description)
+# Each tuple: (label_text, colour_pair_index, bold, prefix_lines, description)
+# prefix_lines is a list of strings — multi-element entries wrap across rows.
 HELP_STATUSES = [
-    ("Open",     3,  False, "feat:  fix:  refactor:  test:  chore:", "Unclaimed open ticket — ready to work on"),
-    ("Claimed",  6,  True,  "— any —",                               "Being actively worked on right now"),
-    ("Blocked",  10, True,  "blocked:",                               "Cannot proceed until an external blocker is resolved"),
-    ("Hold",     12, True,  "hold:",                                  "Ready but intentionally deferred — not blocked"),
-    ("Research", 12, True,  "research:",                              "Needs investigation before work can begin"),
-    ("Discuss",  9,  False, "disc:",                                  "Open question or design decision; resolve before coding"),
-    ("Idea",     8,  False, "idea:",                                  "Speculative backlog note; convert to feat/fix first"),
-    ("Epic",     11, True,  "epic:",                                  "Major feature container with child tickets; never converted"),
-    ("Docs",     11, True,  "docs:",                                  "Documentation-only ticket; no code changes"),
-    ("Done",     2,  False, "— any —",                               "Closed — work complete"),
+    ("Open",     3,  False, ["feat:, fix:, refactor:,", "test:, chore:"], "Unclaimed open ticket — ready to work on"),
+    ("Claimed",  6,  True,  ["— any —"],                                   "Being actively worked on right now"),
+    ("Blocked",  10, True,  ["blocked:"],                                   "Cannot proceed until an external blocker is resolved"),
+    ("Hold",     12, True,  ["hold:"],                                      "Ready but intentionally deferred — not blocked"),
+    ("Research", 12, True,  ["research:"],                                  "Needs investigation before work can begin"),
+    ("Discuss",  9,  False, ["disc:"],                                      "Open question or design decision; resolve before coding"),
+    ("Idea",     8,  False, ["idea:"],                                      "Speculative backlog note; convert to feat/fix first"),
+    ("Epic",     11, True,  ["epic:"],                                      "Major feature container with child tickets; never converted"),
+    ("Docs",     11, True,  ["docs:"],                                      "Documentation-only ticket; no code changes"),
+    ("Done",     2,  False, ["— any —"],                                   "Closed — work complete"),
 ]
 
 # ── Controls reference (Controls tab content) ────────────────────────────────
@@ -577,10 +579,10 @@ def draw_help(stdscr, help_tab):
     else:
         # ── Status & Prefixes tab ──
         STATUS_W = 10
-        PREFIX_W = 38
+        PREFIX_W = 25
         L_SWATCH = 4
         L_PREFIX = L_SWATCH + STATUS_W + 1   # 15
-        L_DESC   = L_PREFIX + PREFIX_W + 1   # 54
+        L_DESC   = L_PREFIX + PREFIX_W + 1   # 41
         max_desc = max(0, width - L_DESC - 2)
 
         safe(content_start,     L_SWATCH, "Status",  C_LABEL | curses.A_BOLD)
@@ -589,14 +591,19 @@ def draw_help(stdscr, help_tab):
         safe(content_start + 1, 1, "─" * max(0, width - 2), C_LABEL)
 
         row = content_start + 2
-        for label, pair, bold, prefix_text, desc in HELP_STATUSES:
+        for label, pair, bold, prefix_lines, desc in HELP_STATUSES:
             if row >= content_end:
                 break
             attr = curses.color_pair(pair) | (curses.A_BOLD if bold else 0)
             safe(row, L_SWATCH, f"{label:<{STATUS_W}}", attr)
-            safe(row, L_PREFIX, prefix_text[:PREFIX_W],  C_LABEL)
-            safe(row, L_DESC,   desc[:max_desc],          C_NORMAL)
+            safe(row, L_PREFIX, prefix_lines[0][:PREFIX_W], C_LABEL)
+            safe(row, L_DESC,   desc[:max_desc],             C_NORMAL)
             row += 1
+            for extra in prefix_lines[1:]:
+                if row >= content_end:
+                    break
+                safe(row, L_PREFIX, extra[:PREFIX_W], C_LABEL)
+                row += 1
 
     # ── Footer hint (inside the box) ──
     hint = "  ← →  or  1 2 3  switch tabs     ESC  or  H  close"
