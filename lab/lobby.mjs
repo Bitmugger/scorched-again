@@ -5,8 +5,7 @@
 // the Proving Ground tab is activated or left.
 import { launch } from './flight.mjs'
 import { makeTarget, strike, drawTarget } from './target.mjs'
-import { createClock } from './motion.mjs'
-import { createSweep } from './contact.mjs'
+import { rounds, testFlight } from './rounds.mjs'
 import { G } from '../state.js'
 import { presetControls } from './presets.mjs'
 import { createHistory } from './history.mjs'
@@ -193,7 +192,7 @@ numberField(world, 'resistance', 'Resistance (J/m)', 1000, 0, 1000000)
 numberField(world, 'surfaceFriction', 'Surface friction', 0.3, 0, 1)
 numberField(world, 'surfaceRestitution', 'Surface restitution', 0.2, 0, 1)
 const guidance = document.createElement('p')
-guidance.textContent = 'Positive wind blows right. Set drag to zero for vacuum flight. Surface settings take effect in Phase 3.'
+guidance.textContent = 'Positive wind blows right. Set drag to zero for vacuum flight. Resistance affects Ground Hog travel.'
 world.append(guidance)
 nav.firstChild.click()
 numberField(projectile, 'mass', 'Mass (kg)', 10, 0.01, 10000)
@@ -217,7 +216,7 @@ numberField(contact, 'penetration', 'Penetration', 1, 0, 100)
 numberField(contact, 'maxAngle', 'Bounce angle (°)', 30, 0, 90)
 numberField(contact, 'maxBounces', 'Bounce limit', 5, 0, 100, 1)
 const note = document.createElement('p')
-note.textContent = 'Shots stop at first contact. Phase 3 will use these impact settings.'
+note.textContent = 'Roller uses friction and rolling resistance. Ground Hog uses penetration. Bounce settings are reserved for Phase 3.'
 contact.append(note)
 numberField(launcher, 'angle', 'Angle (°)', 42, -180, 180)
 numberField(launcher, 'speed', 'Speed (m/s)', 80, 0, 500)
@@ -274,12 +273,34 @@ function drawShot() {
   ctx.fill()
   ctx.restore()
   if (!trail.length) return
+  for (const path of scene.branches ?? []) {
+    ctx.beginPath()
+    for (const p of path) ctx.lineTo(p.x, 600 - p.y)
+    ctx.strokeStyle = '#83edff'
+    ctx.lineWidth = 3
+    if (overlays.Trajectory.checked) ctx.stroke()
+    const tip = path.at(-1)
+    ctx.beginPath()
+    ctx.arc(tip.x, 600 - tip.y, 7, 0, Math.PI * 2)
+    ctx.fillStyle = '#83edff'
+    ctx.fill()
+  }
   ctx.beginPath()
   ctx.moveTo(origin.x, 600 - origin.y)
-  for (const point of trail) ctx.lineTo(point.x, 600 - point.y)
   ctx.strokeStyle = '#ffda80'
   ctx.lineWidth = 3
-  if (overlays.Trajectory.checked) ctx.stroke()
+  if (overlays.Trajectory.checked) {
+    for (const point of trail) {
+      ctx.lineTo(point.x, 600 - point.y)
+      if (point === scene.branches?.[0]?.[0]) {
+        ctx.stroke()
+        ctx.beginPath()
+        ctx.moveTo(point.x, 600 - point.y)
+        ctx.strokeStyle = '#83edff'
+      }
+    }
+    ctx.stroke()
+  }
   const last = trail.at(-1)
   ctx.beginPath()
   ctx.arc(last.x, 600 - last.y, 8, 0, 2 * Math.PI)
@@ -301,6 +322,7 @@ function place(event) {
   const y = Math.min(600, Math.max(floor + 3, (rect.bottom - event.clientY) * 600 / rect.height))
   scene.hit = null
   scene.target = makeTarget(scene.ground, targetValues())
+  scene.branches = []
   scene.origin = { x, y }
   scene.trail = []
   message.textContent = 'Cannon at ' + x.toFixed(1) + ' m, ' + y.toFixed(1) + ' m'
@@ -316,7 +338,9 @@ canvas.onpointermove = event => {
 }
 
 function accepts(config) {
-  if (!config || !presets.includes(config.terrain) ||
+  if (!config || (config.round !== undefined && config.round !== 'Standard' &&
+      (typeof config.round !== 'string' || !Object.hasOwn(rounds, config.round))) ||
+      !presets.includes(config.terrain) ||
       !Array.from(mode.options).some(option => option.value === config.targetMode)) return false
   if (!Number.isFinite(config.x) || config.x < 0 || config.x > 1000 ||
       !Number.isFinite(config.y) || config.y < 0 || config.y > 600) return false
@@ -329,16 +353,51 @@ function accepts(config) {
   return config.y >= elevation(terrain(config.terrain, config.seed), config.x) + 3
 }
 
-presetControls(panel('Presets'), snapshot, restore, accepts)
+const saved = panel('Presets')
+presetControls(saved, snapshot, restore, accepts)
+
+// Built-ins replace only round and aim settings. A saved experiment restores everything.
+const selectors = [launcher, saved].map((parent, i) => {
+  const row = document.createElement('label')
+  const select = document.createElement('select')
+  select.id = i ? 'lab-built-in' : 'lab-round'
+  for (const name of ['Standard', ...Object.keys(rounds)]) select.add(new Option(name, name))
+  row.className = 'lab-round-picker'
+  row.append('Test round', select)
+  parent.prepend(row)
+  select.onchange = () => {
+    const name = select.value
+    selectRound(name)
+    for (const section of [projectile, contact]) {
+      for (const input of section.querySelectorAll('input')) input.value = input.defaultValue
+    }
+    for (const key of ['angle','speed']) fields[key].value = fields[key].defaultValue
+    for (const [key,value] of Object.entries(rounds[name] ?? {})) fields[key].value = value
+    updateArea()
+    setTerrain()
+    message.textContent = name + ' ready · Select Fire'
+  }
+  return select
+})
+
+function selectRound(name) {
+  for (const select of selectors) select.value = name
+  hint.textContent = ({
+    MIRV: 'Splits into three at the apex. Data follows the centre round.',
+    Roller: 'Rolls along the surface after impact for up to 12 seconds.',
+    'Ground Hog': 'Burrows along the impact direction without changing terrain.',
+  })[name] ?? 'Click or drag to place the cannon. Aim right at 0° or left at 180°.'
+}
 
 function snapshot() {
   const values = settings()
   if (!values) return null
-  return { ...values, terrain: profile.value, ...scene.origin }
+  return { ...values, round: selectors[0].value, terrain: profile.value, ...scene.origin }
 }
 
 function restore(config) {
   for (const [key, input] of Object.entries(fields)) input.value = config[key]
+  selectRound(config.round ?? 'Standard')
   profile.value = config.terrain
   mode.value = config.targetMode
   scene.origin = { x: config.x, y: config.y }
@@ -369,10 +428,8 @@ fire.onclick = () => {
   }
   const target = makeTarget(scene.ground, values)
   scene.target = target
-  const sweep = createSweep([...scene.edges, ...(target?.edges ?? [])])
-  const outsideRange = s => s.x < 0 || s.x > 1000 || s.y < 0
-  const advance = createClock(initial, environment, sweep, 120,
-    s => outsideRange(s) || s.time >= 60 - 1e-9)
+  const advance = testFlight(initial, environment, scene.ground, scene.edges, target)
+  scene.branches = []
   scene.trail = [initial]
   scene.hit = null
   scene.environment = environment
@@ -385,21 +442,27 @@ fire.onclick = () => {
     if (running) frame = requestAnimationFrame(animate)
   }
   function tick(seconds) {
-    const { state, events } = advance(seconds)
+    const { state, events, branches, splitPoint } = advance(seconds)
+    scene.branches = branches
+    if (splitPoint) scene.trail.push(splitPoint)
     scene.trail.push(state)
-    if (events.length) scene.hit = events[0]
-    if (scene.hit?.id === 'target') {
-      const result = strike(target, scene.hit, values)
+    const targetHit = events.find(event => event.id === 'target')
+    const mainHit = events.find(event => event.child == null || event.child === 1)
+    if (mainHit) scene.hit = mainHit
+    if (targetHit) {
+      const result = strike(target, targetHit, values)
       scene.target = makeTarget(scene.ground, { ...values, targetX: result.targetX })
       scene.knockback = result.vx
     }
     draw()
-    const outside = outsideRange(state)
-    if (state.stopped || outside || state.time >= 60 - 1e-9) {
+    if (state.stopped || state.finished) {
       stop()
-      const result = scene.hit?.id === 'target' ? 'Target · ' + scene.knockback.toFixed(1) + ' m/s'
-        : state.stopped ? 'Impact' : outside ? 'Outside range' : 'Time limit'
-      history.record(values, scene.trail, result, describe(values))
+      const result = branches.length ? 'MIRV · centre'
+        : scene.hit?.id === 'target' ? 'Target · ' + scene.knockback.toFixed(1) + ' m/s'
+        : state.penetrationDepth != null ? 'Burrow ' + state.penetrationDepth.toFixed(1) + ' m'
+        : state.landed != null ? 'Roller'
+        : state.stopped ? 'Impact' : state.time >= 60 - 1e-9 ? 'Time limit' : 'Outside range'
+      history.record(values, scene.trail, result, describe(values), branches)
       message.textContent = result + ' · ' + Math.abs(state.x - initial.x).toFixed(1) + ' m horizontal · ' + state.time.toFixed(2) + ' s'
     }
   }
@@ -416,6 +479,7 @@ fire.onclick = () => {
 
 function reset() {
   stop()
+  selectRound('Standard')
   for (const input of Object.values(fields)) {
     if ((!targets.contains(input) && input !== seed) || !input.validity.valid) input.value = input.defaultValue
   }
