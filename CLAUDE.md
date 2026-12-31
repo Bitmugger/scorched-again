@@ -303,13 +303,8 @@ Four named tiers — always refer to these by name in code comments and tickets:
 All hover tooltips use:
 - **1500 ms delay** before appearing
 - **150 ms fade-in** (opacity 0 → 1)
-- **150 ms fade-out** on leave, no delay
-
-CSS pattern:
-```css
-.el::after        { opacity: 0; transition: opacity 0.15s; }
-.el:hover::after  { opacity: 1; transition: opacity 0.15s 1.5s; }
-```
+- Hide immediately on leave. Use the shared translucent tooltip background and `tooltip-in` animation in `style.css`.
+- Use `data-tooltip` for simple hints so the app can style them. Give icon-only buttons an accessible name.
 
 JS pattern: `setTimeout(() => showTip(), 1500)` — clear on mouseleave with no delay.
 

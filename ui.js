@@ -147,10 +147,10 @@ function openVariantPicker({ player, onChoose }) {
       <div class="cp-env-pill-wrap">
         <div class="cp-env-pill" id="cp-vp-env-pill">${VP_BACKGROUNDS[0].label}</div>
       </div>
-      <button class="cp-nav-btn cp-nav-btn-prev" id="cp-vp-nav-prev" title="Previous environment">
+      <button class="cp-nav-btn cp-nav-btn-prev" id="cp-vp-nav-prev" aria-label="Previous environment" data-tooltip="Previous environment">
         <svg width="44" height="44" viewBox="0 0 44 44"><polyline points="28,12 18,22 28,32" fill="none" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
-      <button class="cp-nav-btn cp-nav-btn-next" id="cp-vp-nav-next" title="Next environment">
+      <button class="cp-nav-btn cp-nav-btn-next" id="cp-vp-nav-next" aria-label="Next environment" data-tooltip="Next environment">
         <svg width="44" height="44" viewBox="0 0 44 44"><polyline points="16,12 26,22 16,32" fill="none" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
     </div>
@@ -262,7 +262,8 @@ function openSettingsPanel() {
 
     const swatchBtn = document.createElement('button');
     swatchBtn.className = 'colour-swatch-btn';
-    swatchBtn.title = 'Choose team colour';
+    swatchBtn.dataset.tooltip = 'Choose team colour';
+    swatchBtn.setAttribute('aria-label', swatchBtn.dataset.tooltip);
     swatchBtn.style.background = p.colour;
     swatchBtn.addEventListener('click', () => {
       // In-battle: open variant picker for this player's assigned primary (#633)
@@ -1345,7 +1346,7 @@ function openEquipmentOverlay(player) {
         });
       } else if (w.fsc) {
         useBtn.disabled = qty <= 0 || G.fscUsedThisTurn;
-        if (G.fscUsedThisTurn) useBtn.title = 'Already used this turn';
+        if (G.fscUsedThisTurn) div.dataset.itemNotice = 'Already used this turn';
         useBtn.addEventListener('click', () => {
           G.fscWeaponId = id;
           document.getElementById('equipment-overlay').classList.add('hidden');

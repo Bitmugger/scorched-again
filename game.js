@@ -997,7 +997,7 @@ import {
       isOpen ? closeList() : openList();
     });
 
-    // Button-level tooltip (1500 ms delay, 150 ms fade via CSS transition)
+    // Button-level tooltip (1500 ms delay, 150 ms fade via CSS animation)
     if (tipText) {
       btn.addEventListener('mouseenter', () => {
         clearTimeout(hoverTimer);
@@ -1992,7 +1992,51 @@ import {
   }
 
   // ── Boot ──────────────────────────────────────────────────────────────────
+  // Delegate so controls rebuilt by the lobby and battle UI share one tooltip.
+  function installHoverTips() {
+    const tip = document.createElement('div');
+    tip.id = 'app-tooltip';
+    tip.setAttribute('role', 'tooltip');
+    tip.hidden = true;
+    let anchor, timer;
+
+    function hide() {
+      clearTimeout(timer);
+      tip.hidden = true;
+      if (anchor?.getAttribute('aria-describedby') === tip.id) anchor.removeAttribute('aria-describedby');
+      anchor = null;
+    }
+
+    document.addEventListener('pointerover', event => {
+      const next = event.target.closest('[data-tooltip]');
+      if (next === anchor) return;
+      hide();
+      if (!next || event.buttons || event.pointerType === 'touch') return;
+      anchor = next;
+      timer = setTimeout(() => {
+        const rect = anchor.getBoundingClientRect();
+        if (!rect.width || !rect.height || !anchor.matches(':hover')) return hide();
+        (anchor.closest('dialog') || document.body).appendChild(tip);
+        tip.textContent = anchor.dataset.tooltip;
+        tip.hidden = false;
+        const left = Math.min(rect.left + 12, innerWidth - tip.offsetWidth - 8);
+        const above = rect.top - tip.offsetHeight - 6;
+        tip.style.left = Math.max(4, left) + 'px';
+        tip.style.top = Math.max(4, above) + 'px';
+        if (!anchor.hasAttribute('aria-describedby')) anchor.setAttribute('aria-describedby', tip.id);
+      }, 1500);
+    });
+    document.addEventListener('pointerout', event => {
+      if (anchor && !anchor.contains(event.relatedTarget)) hide();
+    });
+    document.addEventListener('pointerdown', hide, true);
+    document.addEventListener('keydown', hide, true);
+    document.addEventListener('scroll', hide, true);
+    window.addEventListener('blur', hide);
+  }
+
   function init() {
+    installHoverTips();
     G.canvas = document.getElementById('game-canvas');
     G.ctx    = G.canvas.getContext('2d');
 
@@ -2637,7 +2681,7 @@ import {
     devMenu.id = 'dev-menu';
     devMenu.className = 'hidden';
     devMenu.innerHTML = `
-      <div class="dev-menu-title">DEV MENU <button class="dev-menu-close" id="dev-menu-close-btn" title="Close">✕</button></div>
+      <div class="dev-menu-title">DEV MENU <button class="dev-menu-close" id="dev-menu-close-btn" aria-label="Close" data-tooltip="Close">✕</button></div>
       <div class="dev-menu-info" id="dev-resolution"></div>
       <button class="dev-menu-btn" id="dev-review-images-btn">Review Images</button>
       <button class="dev-menu-btn" id="dev-launch-craft-btn">Launch Craft</button>
@@ -2647,8 +2691,8 @@ import {
       <button class="dev-menu-btn" id="dev-tab-styles-btn">Tab Styles</button>
       <div class="dev-window-sizes-row">
         <span class="dev-window-sizes-label">Open in window</span>
-        <button class="dev-menu-btn" id="dev-win-min-btn" title="Minimum supported size">1280 × 699 (min)</button>
-        <button class="dev-menu-btn" id="dev-win-target-btn" title="Design target size">1920 × 1080 (target)</button>
+        <button class="dev-menu-btn" id="dev-win-min-btn" data-tooltip="Minimum supported size">1280 × 699 (min)</button>
+        <button class="dev-menu-btn" id="dev-win-target-btn" data-tooltip="Design target size">1920 × 1080 (target)</button>
       </div>
       <div class="dev-wind-row">
         <div class="dev-wind-label">Wind <button class="dev-wind-reverse" id="dev-wind-reverse-btn">Reverse</button></div>
@@ -3589,7 +3633,7 @@ import {
         if (continuous) {
           btn.textContent = '—';
           btn.disabled = true;
-          btn.title = 'Continuous tone — not previewable';
+          btn.dataset.tooltip = 'Continuous tone — not previewable';
         } else {
           btn.textContent = '▶';
           btn.addEventListener('click', () => {
@@ -4890,10 +4934,10 @@ import {
         <div class="cp-env-pill-wrap">
           <div class="cp-env-pill" id="cp-env-pill">${CP_BACKGROUNDS[0].label}</div>
         </div>
-        <button class="cp-nav-btn cp-nav-btn-prev" id="cp-nav-prev" title="Previous environment">
+        <button class="cp-nav-btn cp-nav-btn-prev" id="cp-nav-prev" aria-label="Previous environment" data-tooltip="Previous environment">
           <svg width="44" height="44" viewBox="0 0 44 44"><polyline points="28,12 18,22 28,32" fill="none" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
-        <button class="cp-nav-btn cp-nav-btn-next" id="cp-nav-next" title="Next environment">
+        <button class="cp-nav-btn cp-nav-btn-next" id="cp-nav-next" aria-label="Next environment" data-tooltip="Next environment">
           <svg width="44" height="44" viewBox="0 0 44 44"><polyline points="16,12 26,22 16,32" fill="none" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
       </div>
@@ -5037,7 +5081,7 @@ import {
       typeSelect.addEventListener('change', e => {
         playerDefs[i].type = e.target.value;
         aiRestrictBtn.disabled = e.target.value === 'human';
-        aiRestrictBtn.title = e.target.value === 'human'
+        aiRestrictBtn.dataset.tooltip = e.target.value === 'human'
           ? 'Human players always have full purchase access'
           : 'AI purchase restrictions';
       });
@@ -5048,7 +5092,7 @@ import {
       tanksInput.max = 10;
       tanksInput.value = p.tanks || '';
       tanksInput.placeholder = document.getElementById('opt-tanks')?.value || '3';
-      tanksInput.title = 'Tanks for this player (blank = use global setting)';
+      tanksInput.dataset.tooltip = 'Tanks for this player (blank = use global setting)';
       tanksInput.className = 'player-tanks-input';
       tanksInput.addEventListener('input', e => {
         var v = parseInt(e.target.value, 10);
@@ -5059,7 +5103,7 @@ import {
       // AI purchase restrictions button (#417)
       const aiRestrictBtn = document.createElement('button');
       aiRestrictBtn.className = 'ai-restrict-btn';
-      aiRestrictBtn.title = p.type === 'human'
+      aiRestrictBtn.dataset.tooltip = p.type === 'human'
         ? 'Human players always have full purchase access'
         : 'AI purchase restrictions';
       aiRestrictBtn.textContent = '$';
@@ -5088,7 +5132,8 @@ import {
 
       const colourBtn = document.createElement('button');
       colourBtn.className = 'colour-swatch-btn';
-      colourBtn.title = 'Choose team colour';
+      colourBtn.dataset.tooltip = 'Choose team colour';
+      colourBtn.setAttribute('aria-label', colourBtn.dataset.tooltip);
       colourBtn.style.background = p.colour || resolvedColour(0, 0);
       colourBtn.addEventListener('click', () => {
         const usedIndices = playerDefs.filter((_, j) => j !== i).map(pd => pd.primaryIdx).filter(x => x != null);
@@ -5142,7 +5187,7 @@ import {
       // Picks a random AI type from all types that are not "Random Computer".
       const addComputerBtn = document.createElement('button');
       addComputerBtn.textContent = '+ Add Computer';
-      addComputerBtn.title = 'Add one computer-controlled team (Dev Mode)';
+      addComputerBtn.dataset.tooltip = 'Add one computer-controlled team (Dev Mode)';
       addComputerBtn.className = 'game-btn dev-quick-btn';
       addComputerBtn.onclick = () => {
         if (playerDefs.length >= 10) return;
@@ -5159,7 +5204,7 @@ import {
       // Replaces team list with 2 human teams, 3 tanks each.
       const basicBtn = document.createElement('button');
       basicBtn.textContent = 'Basic Teams';
-      basicBtn.title = '2 Human teams, 3 tanks each (Dev Mode)';
+      basicBtn.dataset.tooltip = '2 Human teams, 3 tanks each (Dev Mode)';
       basicBtn.className = 'game-btn dev-quick-btn';
       basicBtn.onclick = () => {
         playerDefs = devBuildBasicTeams();
@@ -5171,7 +5216,7 @@ import {
       // Replaces team list with 1 human + 1 practice-target team.
       const targetBtn = document.createElement('button');
       targetBtn.textContent = 'Target Practice';
-      targetBtn.title = '1 Human + 1 Practice Target team (Dev Mode)';
+      targetBtn.dataset.tooltip = '1 Human + 1 Practice Target team (Dev Mode)';
       targetBtn.className = 'game-btn dev-quick-btn';
       targetBtn.onclick = () => {
         playerDefs = devBuildTargetPractice();
@@ -5183,7 +5228,7 @@ import {
       // Replaces team list with 1 human + 9 practice-target teams.
       const tenBtn = document.createElement('button');
       tenBtn.textContent = '10 Players';
-      tenBtn.title = '1 Human + 9 Practice Target teams (Dev Mode)';
+      tenBtn.dataset.tooltip = '1 Human + 9 Practice Target teams (Dev Mode)';
       tenBtn.className = 'game-btn dev-quick-btn';
       tenBtn.onclick = () => {
         playerDefs = devBuildTenPlayers();
@@ -5195,7 +5240,7 @@ import {
       // Replaces team list with 4 Random Computer teams, 1 tank each.
       const compBtn = document.createElement('button');
       compBtn.textContent = 'Comp vs Comp';
-      compBtn.title = '4 Random Computer teams (Dev Mode)';
+      compBtn.dataset.tooltip = '4 Random Computer teams (Dev Mode)';
       compBtn.className = 'game-btn dev-quick-btn';
       compBtn.onclick = () => {
         playerDefs = devBuildCompVsComp();
@@ -7025,30 +7070,7 @@ import {
     iconsEl.className = 'tp-tanks-icons';
     iconsEl.textContent = tankIcons;
     iconsEl.style.color = p.colour;
-    // Tank count tooltip — 1500 ms delay (#487)
-    var killed = total - alive;
-    var tipText = alive + ' of ' + total + ' tanks alive · ' + killed + ' killed';
-    var _tipEl = null, _tipTimer = null;
-    iconsEl.addEventListener('mouseenter', function() {
-      _tipTimer = setTimeout(function() {
-        _tipEl = document.getElementById('tp-tank-tip');
-        if (!_tipEl) {
-          _tipEl = document.createElement('div');
-          _tipEl.id = 'tp-tank-tip';
-          _tipEl.className = 'tp-tank-tip';
-          document.body.appendChild(_tipEl);
-        }
-        _tipEl.textContent = tipText;
-        _tipEl.classList.remove('hidden');
-        var r = iconsEl.getBoundingClientRect();
-        _tipEl.style.left = r.left + 'px';
-        _tipEl.style.top  = (r.bottom + 6) + 'px';
-      }, 1500);
-    });
-    iconsEl.addEventListener('mouseleave', function() {
-      clearTimeout(_tipTimer);
-      if (_tipEl) _tipEl.classList.add('hidden');
-    });
+    iconsEl.dataset.tooltip = alive + ' of ' + total + ' tanks alive · ' + (total - alive) + ' killed';
 
     var cashEl = document.createElement('span');
     cashEl.className = 'tp-stat tp-stat-lg';

@@ -290,19 +290,19 @@ body {
 .tp-name-lg { font-size: 1em; font-weight: bold; }
 .tp-tanks-icons { font-size: 1em; letter-spacing: 2px; cursor: default; }
 .tp-stat-lg { font-size: 1em; opacity: 0.85; }
-.tp-tank-tip {
-  position: fixed;
-  background: rgba(20,20,20,0.92);
-  color: #eee;
-  font-size: 0.85em;
-  padding: 4px 10px;
-  border-radius: 4px;
-  pointer-events: none;
-  white-space: nowrap;
-  z-index: 900;
-  transition: opacity 0.15s;
+/* Fade only on entry. Background alpha never dims the text. */
+@keyframes tooltip-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
-.tp-tank-tip.hidden { display: none; }
+#app-tooltip, #lab-tip, #item-tooltip, .custom-dropdown-tip {
+  background: rgba(10, 16, 28, 0.82);
+}
+#app-tooltip:not([hidden]), #lab-tip.visible, #item-tooltip.tt-visible,
+.custom-dropdown-tip.tip-visible {
+  animation: tooltip-in 150ms ease-out;
+}
+
 
 /* Canvas fills all remaining height above the HUD */
 /* Canvas wrapper — passthrough in menu, letterbox container during battle (#401) */
@@ -1038,23 +1038,20 @@ button:active { opacity: 0.7; }
   border: 1px solid #536786;
 }
 #lab-report textarea { margin-top: 8px; height: 190px; resize: none; }
-#lab-tip {
+#app-tooltip, #lab-tip {
   position: fixed;
   z-index: 100000;
   pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.15s;
   width: min(370px, 95vw);
   padding: 10px 14px;
   border-radius: 6px;
-  background: #101b2a;
   border: 1px solid var(--accent);
   color: #fff;
   font-size: 1rem;
   line-height: 1.35;
   box-shadow: 0 4px 12px #0009;
 }
-#lab-tip.visible { opacity: 1; }
+#lab-tip:not(.visible) { visibility: hidden; }
 #physics-lab article {
   padding: 10px 0;
   border-bottom: 1px solid var(--ui-border);
@@ -1270,7 +1267,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 #item-tooltip {
   position: fixed;
   z-index: 10000;
-  background: rgba(8, 8, 18, 0.97);
+
   border: 1px solid var(--accent);
   border-radius: 6px;
   padding: 8px 12px;
@@ -1502,7 +1499,6 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   position: fixed;
   z-index: 9500;
   max-width: 260px;
-  background: rgba(10,8,4,0.95);
   color: #d8d0b8;
   font-size: 13px;
   line-height: 1.55;
@@ -1511,13 +1507,8 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   border-radius: 5px;
   pointer-events: none;
   box-shadow: 0 2px 12px rgba(0,0,0,0.65);
-  opacity: 0;
-  transition: opacity 0.15s;
 }
-.custom-dropdown-tip.tip-visible {
-  opacity: 1;
-  transition: opacity 0.15s;
-}
+.custom-dropdown-tip:not(.tip-visible) { visibility: hidden; }
 
 /* Advanced settings — see animated panel styles below */
 
@@ -1545,24 +1536,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   background: rgba(232,192,96,0.12);
   border-color: var(--accent);
 }
-/* Tooltip above the button */
-#fullscreen-btn::after {
-  content: attr(data-tooltip);
-  position: absolute;
-  bottom: calc(100% + 8px);
-  right: 0;
-  white-space: nowrap;
-  background: rgba(0,0,0,0.88);
-  color: var(--ui-text);
-  font-size: 12px;
-  padding: 4px 10px;
-  border: 1px solid var(--ui-border);
-  border-radius: 4px;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-#fullscreen-btn:hover::after { opacity: 1; transition: opacity 0.15s 1.5s; }
+
 
 /* Fullscreen icon button — Top Bar (#750) */
 .top-bar-icon-btn {
@@ -1577,26 +1551,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 .top-bar-icon-btn:hover {
   color: var(--accent);
 }
-/* Tooltip above and right of button */
-.top-bar-icon-btn { position: relative; }
-.top-bar-icon-btn::after {
-  content: attr(data-tooltip);
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 12px;
-  white-space: nowrap;
-  background: rgba(0,0,0,0.88);
-  color: var(--ui-text);
-  font-size: 12px;
-  padding: 4px 10px;
-  border: 1px solid var(--ui-border);
-  border-radius: 4px;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.15s;
-  z-index: 10;
-}
-.top-bar-icon-btn:hover::after { opacity: 1; transition: opacity 0.15s 1.5s; }
+
 
 #load-game-btn { opacity: 0.75; }
 #load-game-btn:hover { opacity: 1; background: var(--btn-hover); }
