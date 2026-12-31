@@ -52,6 +52,39 @@ const TERRAIN_FLOOR_PX = 20;
     for (let x = 0; x < w; x++) arr[x] = Math.max(minPx, Math.min(maxPx, arr[x]));
   }
 
+  // Smooth shoulders of flat-topped peaks caused by ceiling clamp (#781).
+  // Detects runs of columns pinned to ceilPx (wider than minRunLen) and applies
+  // a cosine taper on each shoulder so peaks blend into the ceiling rather than
+  // cutting off with a hard flat edge.
+  function smoothCeilingShoulders(arr, w, ceilPx, shoulderWidth = 10, minRunLen = 3) {
+    let runStart = -1;
+    function blendShoulder(edgeX, direction) {
+      // direction: -1 = left shoulder (edgeX is left edge of run), +1 = right shoulder
+      for (let s = 1; s <= shoulderWidth; s++) {
+        const xi = edgeX + direction * s;
+        if (xi < 0 || xi >= w) break;
+        if (arr[xi] <= ceilPx + 1) break; // already at ceiling — stop
+        const t = s / (shoulderWidth + 1); // 0→1 as we move away from flat top
+        // cosine taper: 0 at flat edge, full original height at shoulderWidth
+        const taper = (1 - Math.cos(t * Math.PI)) / 2; // 0 → 1
+        arr[xi] = Math.min(arr[xi], ceilPx + (arr[xi] - ceilPx) * taper);
+      }
+    }
+    for (let x = 0; x <= w; x++) {
+      const atCeil = x < w && arr[x] <= ceilPx + 1;
+      if (atCeil && runStart < 0) {
+        runStart = x;
+      } else if (!atCeil && runStart >= 0) {
+        const runLen = x - runStart;
+        if (runLen >= minRunLen) {
+          blendShoulder(runStart, -1); // left shoulder — step left from run start
+          blendShoulder(x - 1,   +1); // right shoulder — step right from run end
+        }
+        runStart = -1;
+      }
+    }
+  }
+
   // Lightly-hilly baseline — used as the starting canvas for Mountains and Canyon
   // so that inter-feature terrain is rolling rather than dead flat.
   //   baseline : centre Y in pixels
@@ -98,6 +131,7 @@ const TERRAIN_FLOOR_PX = 20;
 
     addNoise(arr, w, h * 0.020);
     clamp(arr, w, h * TERRAIN_CEILING_FRAC, h * 0.90);
+    smoothCeilingShoulders(arr, w, h * TERRAIN_CEILING_FRAC); // #781: blend flat-top shoulders
     return arr;
   }
 
@@ -126,6 +160,7 @@ const TERRAIN_FLOOR_PX = 20;
 
     addNoise(arr, w, h * 0.015);
     clamp(arr, w, h * TERRAIN_CEILING_FRAC, h * 0.92);
+    smoothCeilingShoulders(arr, w, h * TERRAIN_CEILING_FRAC); // #781: blend flat-top shoulders
     return arr;
   }
 

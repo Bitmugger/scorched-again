@@ -64,13 +64,16 @@
       <button id="log-btn" class="top-bar-btn">Scoreboard</button>
       <button id="settings-btn" class="top-bar-btn">Settings</button>
       <button id="quit-battle-btn" class="top-bar-btn">Options</button>
-      <button id="hud-fs-btn" class="top-bar-btn top-bar-icon-btn" aria-label="Enter fullscreen" data-tooltip="Enter fullscreen"></button>
     </div>
   </div>
 
   <!-- Game canvas (wrapped for letterbox scaling during battle) -->
   <div id="canvas-wrap">
     <canvas id="game-canvas"></canvas>
+    <!-- Fullscreen overlay button — bottom-right of Battlefield (#782) -->
+    <button id="fs-overlay-btn" aria-label="Enter fullscreen" data-tooltip="Enter fullscreen"></button>
+    <!-- FPS overlay — upper-right of Battlefield, Dev Mode only (#780) -->
+    <div id="fps-overlay" style="display:none"></div>
   </div>
 
   <!-- HUD (visible during AIM state) -->
