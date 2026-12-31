@@ -16,7 +16,7 @@ export function frameAt(report, seconds) {
   for (const event of report.events) {
     if (event.time > time + 1e-9) break
     if (event.type === 'contact' && ['primary','child1'].includes(event.path)) hit = event
-    if (event.type === 'bounce' && ['primary','child1'].includes(event.path)) hit = null
+    if (event.type === 'takeoff' || (event.type === 'bounce' && ['primary','child1'].includes(event.path))) hit = null
     if (event.type === 'target' && (!revision || event.time > revision.time)) target = event.target
   }
   const trail = paths.child1 ? paths.primary.concat(paths.child1) : paths.primary.slice()
