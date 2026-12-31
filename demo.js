@@ -5,6 +5,7 @@
 // game state (G) — all state is local.
 
 import * as Physics from './physics.js';
+import { createRoller } from './battle-roller.mjs';
 import * as Weapons from './weapons.js';
 import * as WeaponInfo from './weapon-info.js';
 
@@ -98,7 +99,7 @@ export function start(canvas, weaponId) {
     Physics.simulate({
       x: atkX, y: tankY_atk,
       angleDeg, power,
-      wind: 0, gravity: GRAVITY,
+      wind: 0, gravity: GRAVITY, options: weapon, groundAt,
       canvasWidth: W, canvasHeight: H,
       onStep(px, py) {
         if (py >= groundAt(px)) { landX = px; return false; }
@@ -113,8 +114,10 @@ export function start(canvas, weaponId) {
     for (let i = 0; i < 20; i++) {
       const mid = (lo + hi) / 2;
       const landX = shotLandX(angleDeg, mid);
-      if (landX === null) return null;
-      if (landX < _aimX) lo = mid; else hi = mid;
+      // At high tuned speeds the shot can exit before landing. Narrow the
+      // search towards lower power instead of firing the same miss again.
+      if (landX === null && !weapon.flight) return null;
+      if (landX !== null && landX < _aimX) lo = mid; else hi = mid;
     }
     const p = (lo + hi) / 2;
     const lx = shotLandX(angleDeg, p);
@@ -193,7 +196,7 @@ export function start(canvas, weaponId) {
   let mineSweepMaxR = weapon.sweep ? Math.min((weapon.sweepRadius || 60) * (W / 1000) * 1.6, 90) : 0;
 
   // Roller rolling state (#298)
-  let rollerBall = null;   // { x, vx }
+  let rollerTick = null;
 
   // Betty bounce chain state (#299)
   const BETTY_BOUNCES = 3;
@@ -223,10 +226,11 @@ export function start(canvas, weaponId) {
     Physics.simulate({
       x: atkX, y: tankY_atk,
       angleDeg, power,
-      wind: 0, gravity: GRAVITY,
+      wind: 0, gravity: GRAVITY, options: weapon, groundAt,
       canvasWidth: W, canvasHeight: H,
-      onStep(px, py) {
-        pts.push({ x: px, y: py });
+      stopAtApex: weapon.warheads,
+      onStep(px, py, vx, vy, event) {
+        pts.push({ x: px, y: py, vx, vy, event });
         if (py >= groundAt(px)) return false;
         if (px > W + 40 || px < -40) return false;
       },
@@ -325,7 +329,7 @@ export function start(canvas, weaponId) {
 
   function drawTrailSoFar(upToIdx) {
     if (trailPts.length === 0) return;
-    ctx.strokeStyle = 'rgba(255, 200, 100, 0.6)';
+    ctx.strokeStyle = weapon.flight?.colour ?? 'rgba(255, 200, 100, 0.6)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     const end = Math.min(upToIdx, trailPts.length - 1);
@@ -338,7 +342,7 @@ export function start(canvas, weaponId) {
 
   function drawShot(pt) {
     if (!pt) return;
-    ctx.fillStyle = '#ffe080';
+    ctx.fillStyle = weapon.flight?.colour ?? '#ffe080';
     ctx.beginPath();
     ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
     ctx.fill();
@@ -501,7 +505,7 @@ export function start(canvas, weaponId) {
     dirtyBomblets  = [];
     sweepRadius    = 0;
     mineSweepRadius = 0;
-    rollerBall     = null;
+    rollerTick     = null;
     bettyBounceNum = 0;
     bettyArcPts    = [];
     bettyArcIdx    = 0;
@@ -625,7 +629,15 @@ export function start(canvas, weaponId) {
         }
 
         // MIRV: split at apex (#296 fix — record split index, don't jump trailIdx)
-        if (weapon.warheads && trailIdx > 3) {
+        if (pt?.event === 'apex') {
+          mirvSplitDone = true;
+          mirvSplitIdx = trailIdx;
+          mirvTrails = Physics.splitAtApex({
+            apexX: pt.x, apexY: pt.y, parentVx: pt.vx, parentVy: 0,
+            numProjectiles: weapon.warheads, options: weapon,
+            wind: 0, gravity: GRAVITY, canvasWidth: W, canvasHeight: H, terrainGroundAt: groundAt,
+          }).map(({ trail, landed }) => ({ pts: trail, landed, idx: 0, exploded: false }));
+        } else if (weapon.warheads && !weapon.flight && trailIdx > 3) {
           const prev = trailPts[trailIdx - 1];
           const curr = trailPts[trailIdx];
           const pastApex = prev && curr && prev.y < curr.y;
@@ -703,17 +715,22 @@ export function start(canvas, weaponId) {
         }
 
         // Normal weapon: explode when trail ends
-        if (trailIdx >= trailPts.length - 1 && !weapon.warheads && !weapon.mineField && !weapon.dirtyDan) {
+        if (trailIdx >= trailPts.length - 1 && (!weapon.warheads || (weapon.flight && !mirvSplitDone)) &&
+            !weapon.mineField && !weapon.dirtyDan) {
           explosionX   = pt ? pt.x : defX;
           explosionY   = pt ? pt.y : (terrainStrip[defX] || BASE_GROUND_Y);
           explosionAge = 0;
-          if (weapon.damage) {
+          if (weapon.roller) {
+            rollerTick = createRoller({ weapon, impact:pt, canvasWidth:W, canvasHeight:H,
+              gravity:GRAVITY, wind:0, groundAt });
+            shotPhase = 'rolling';
+          } else if (weapon.damage) {
             const hitDist = Math.abs(explosionX - defX);
             if (hitDist < explosionRadius) {
               defHp = Math.max(0, defHp - Math.round(weapon.damage * (1 - hitDist / explosionRadius)));
             }
           }
-          shotPhase = 'exploding';
+          if (!weapon.roller) shotPhase = 'exploding';
         }
 
       // ── MIRV sub-warheads ──────────────────────────────────────────────
@@ -732,6 +749,7 @@ export function start(canvas, weaponId) {
             ctx.fill();
             if (mt.idx >= mt.pts.length - 1) {
               mt.exploded = true;
+              if (mt.landed === false) { mt.age = 21; return; }
               mt.x = p.x; mt.y = p.y; mt.age = 0;
               const dist = Math.abs(p.x - defX);
               if (dist < explosionRadius * 1.5) {
@@ -849,10 +867,6 @@ export function start(canvas, weaponId) {
         } else if (weapon.fill) {
           spawnFillDomes(explosionX);
           shotPhase = 'filling';
-        } else if (weapon.roller) {
-          // Transition to rolling phase (#298)
-          rollerBall = { x: explosionX, vx: 1.8 };
-          shotPhase  = 'rolling';
         } else if (weapon.digger) {
           // Transition to terrain-carving phase (#297)
           craterX   = explosionX;
@@ -907,35 +921,27 @@ export function start(canvas, weaponId) {
 
     // ── Rolling (#298) ────────────────────────────────────────────────────
     } else if (shotPhase === 'rolling') {
-      if (rollerBall) {
-        const ix = Math.round(Math.max(0, Math.min(W - 2, rollerBall.x)));
-        const nextIx = Math.round(Math.max(0, Math.min(W - 1, ix + 1)));
-        const slope  = terrainStrip[nextIx] - terrainStrip[ix];
-        rollerBall.vx += slope * 0.10;
-        rollerBall.vx = Math.max(0.3, rollerBall.vx * (1 - (weapon.rollerFriction || 0.02) * 7)); // #331: reduced friction for longer visible roll
-        rollerBall.x  += rollerBall.vx;
-        rollerBall.x   = Math.min(rollerBall.x, W - 1);
-
-        const ballY = terrainStrip[Math.round(rollerBall.x)] - 5;
-        ctx.fillStyle = '#ffe080';
-        ctx.strokeStyle = '#cc8800';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(rollerBall.x, ballY, 5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        // Reached defender or stopped
-        if (rollerBall.x >= defX - 8 || rollerBall.vx < 0.4) {
-          explosionX   = rollerBall.x;
-          explosionY   = terrainStrip[Math.round(rollerBall.x)] || BASE_GROUND_Y;
+      for (let i = 0; i < TRAIL_SPEED * 12; i++) {
+        const ball = rollerTick();
+        if (ball.stopped || Math.hypot(ball.x - defX, ball.y - groundAt(defX)) < 8) {
+          explosionX = ball.x;
+          explosionY = ball.y;
           explosionAge = 0;
           const hitDist = Math.abs(explosionX - defX);
           if (hitDist < explosionRadius) {
             defHp = Math.max(0, defHp - Math.round(weapon.damage * (1 - hitDist / explosionRadius)));
           }
-          rollerBall = null;
-          shotPhase  = 'exploding';
+          shotPhase = 'exploding';
+          break;
+        }
+        if (i === TRAIL_SPEED * 12 - 1) {
+          ctx.fillStyle = '#ffe080';
+          ctx.strokeStyle = '#cc8800';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(ball.x, ball.y - 5, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
         }
       }
 

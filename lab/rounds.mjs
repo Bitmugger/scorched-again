@@ -123,7 +123,17 @@ export function burrow(s, env, dt, ground) {
     penetrationWork:(s.penetrationWork ?? 0)+cost*travel, stopped:Boolean(stopReason), stopReason }
 }
 
-function roll(s, env, dt, ground) {
+// Project both velocity components onto the local slope. This same response
+// applies on first contact and whenever a Roller lands after leaving a crest.
+export function landRoller(body, ground) {
+  const { angle } = sampleSlope(ground, body.x, body.offset)
+  const tx = Math.cos(angle), ty = Math.sin(angle)
+  const speed = (body.vx * tx + body.vy * ty) * (1 - body.friction)
+  return { ...body, stopped:false, landed:body.time, rest:0,
+    vx:speed*tx, vy:speed*ty, rollingSpeed:speed }
+}
+
+export function roll(s, env, dt, ground) {
   // Don't average across a vertical wall. Stay on the supporting shelf up to its lip.
   const wall = ground.find((p,i) => i && p.x === ground[i-1].x && Math.abs(p.x-s.x) <= s.offset)
   const { angle } = sampleSlope(ground, s.x, wall ? Math.max(1e-6, Math.abs(wall.x-s.x)*0.99) : s.offset)
@@ -223,12 +233,7 @@ export function testFlight(initial, environment, ground, edges, target, recorder
     const hit = result.events[0]
     if (!hit || hit.bounce || hit.id === 'target') return result
     if (s.round === 'Roller') {
-      // Use the same centred slope as the rolling integrator and horizon.
-      const { angle } = sampleSlope(ground, body.x, s.offset)
-      const tx = Math.cos(angle), ty = Math.sin(angle)
-      const speed = (body.vx * tx + body.vy * ty) * (1 - s.friction)
-      result.state = { ...body, stopped:false, landed:body.time, rest:0,
-        vx:speed*tx, vy:speed*ty, rollingSpeed:speed }
+      result.state = landRoller(body, ground)
     } else if (s.round === 'Ground Hog' && s.penetration > 0 && env.surface.resistance > 0 &&
                Math.hypot(body.vx,body.vy) > 0) {
       result.state = { ...body, stopped: false, landed: body.time, penetrationDepth: 0 }

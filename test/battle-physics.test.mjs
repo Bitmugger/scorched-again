@@ -1,0 +1,143 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { load } from './browser-module.mjs'
+import { launch } from '../lab/flight.mjs'
+import { step } from '../lab/motion.mjs'
+
+const Physics = await load('physics.js')
+const Weapons = await load('weapons.js')
+const field = { wind: 35, gravity: 9.8, canvasWidth: 1000, canvasHeight: 600, groundAt: () => 500 }
+function fire(id, overrides = {}) {
+  const points = []
+  Physics.simulate({ ...field, x: 100, y: 500, angleDeg: 45, power: 70, options: Weapons.get(id),
+    ...overrides, onStep(x,y,vx,vy,event) {
+      points.push({ x,y,vx,vy,event })
+      if (y >= (overrides.groundAt ?? field.groundAt)(x)) return false
+    } })
+  return points
+}
+
+test('Sabot and HEAT follow the shared engine at both display scales in crosswind', () => {
+  for (const id of ['baby-missile','missile']) {
+    const profile = Weapons.get(id)
+    const path = fire(id)
+    const doubled = fire(id, { canvasWidth:2000, canvasHeight:1200, x:200, y:1000, groundAt:()=>1000 })
+    let body = { ...launch(70,45), x:100, y:100, density:profile.density }
+    for (let i=0; i<120; i++) body = step(body, { gravity:9.8,wind:13.89 },1/120).state
+    assert.ok(Math.abs(body.x-path[9].x) < 1e-8)
+    assert.ok(Math.abs(body.y-(600-path[9].y)) < 1e-8)
+    assert.equal(path.at(-1).event, 'ground')
+    assert.ok(Math.abs(doubled.at(-1).x - 2*path.at(-1).x) < 1e-8)
+  }
+  assert.ok(fire('missile').at(-1).x > fire('baby-missile').at(-1).x)
+})
+
+test('aim solver uses the selected round, including legacy Lite Napalm', () => {
+  for (const id of ['baby-missile','napalm-s']) {
+    const options = Weapons.get(id)
+    const { bestAngle, bestPower, bestDist } = Physics.findAimSolution({
+      ...field, shooterX:100, shooterY:500, targetX:475, targetY:500, options })
+    const path = fire(id, { angleDeg:bestAngle, power:bestPower })
+    const chosen = path.find(p=>Math.hypot(p.x-475,p.y-500)<25) ?? path.at(-1)
+    assert.equal(Math.hypot(chosen.x-475,chosen.y-500), bestDist)
+    const unweighted = fire(id,{ options:{...options,density:1} })
+    assert.notEqual(fire(id).at(-1).x,unweighted.at(-1).x)
+  }
+})
+
+test('sweeps narrow ridges, reflects velocity at a bounce and wraps without reversing', () => {
+  const ridge = x=>Math.round(x)===122 ? 450 : 500
+  assert.equal(fire('missile',{groundAt:ridge}).at(-1).event,'ground')
+  assert.ok(fire('missile',{groundAt:ridge}).at(-1).x < 124)
+  assert.ok(fire('missile',{ x:990,shotWrap:'bounce' }).at(-1).vx < 0)
+  assert.ok(fire('missile',{ x:990,shotWrap:'wrap' }).at(-1).vx > 0)
+  assert.equal(fire('missile',{ x:990 }).at(-1).event,'outside')
+})
+
+test('MIRV stops exactly at the apex and launches all children there in calm air and wind', () => {
+  for (const wind of [0, 35, -35]) for (const id of ['mirv-3-light','mirv-3-heavy','mirv-5-light','mirv-5-heavy']) {
+    const options = Weapons.get(id)
+    const apex = fire(id, { wind, stopAtApex:true }).at(-1)
+    assert.equal(apex.event,'apex')
+    assert.ok(Math.abs(apex.vy) < 1e-12)
+    const contacts = []
+    const children = Physics.splitAtApex({ ...field, wind, options, terrainGroundAt:field.groundAt,
+      apexX:apex.x, apexY:apex.y, parentVx:apex.vx, parentVy:0, numProjectiles:options.warheads,
+      onLand:(x,y,i)=>contacts.push(i) })
+    assert.equal(children.length,options.warheads)
+    assert.deepEqual(contacts,children.map(c=>c.idx))
+    for (const { trail } of children) assert.deepEqual(trail[0],{ x:apex.x, y:apex.y })
+    const centre = children[Math.floor(children.length/2)].trail
+    const expected = fire(id, { wind }).at(-1)
+    assert.ok(Math.abs(centre.at(-1).x-expected.x) < 0.03)
+  }
+})
+
+test('all three Rollers project steep hits, reverse, leave crests and cliffs, and settle in valleys', async () => {
+  const { createRoller } = await import('../battle-roller.mjs')
+  const { terrain, elevation } = await import('../lab/terrain.mjs')
+  for (const id of ['roller-s','roller-m','roller-l']) {
+    const weapon = Weapons.get(id)
+    function rollOn(name, x, vx, vy) {
+      const vertices = terrain(name)
+      const groundAt = x => 600 - elevation(vertices,x)
+      return createRoller({ ...field, wind:0, weapon, groundAt, impact:{x, y:groundAt(x), vx, vy} })
+    }
+    assert.ok(rollOn('Downhill',250,0,-60)().vx > 10)
+    const atRest = rollOn('Flat',300,0,0)
+    for (let i=0; i<59; i++) assert.equal(atRest().stopped,false)
+    assert.equal(atRest().stopped,true)
+    for (const [name,x,vx,vy] of [['Uphill',300,20,-5],['Valley',300,40,-40],
+        ['Cliff',490,30,0],['Crest',390,75,-2]]) {
+      const next = rollOn(name,x,vx,vy)
+      let airborne=false, reversed=false, point
+      for (let i=0; i<36000; i++) {
+        point = next()
+        if (point.airborne) airborne=true
+        if (point.vx<0) reversed=true
+        if (point.stopped) break
+      }
+      assert.ok(point.stopped, id+' on '+name)
+      if (name==='Uphill') assert.ok(reversed && point.x <= 2)
+      if (name==='Valley') assert.ok(Math.abs(point.x-500)<3)
+      if (name==='Crest'||name==='Cliff') assert.ok(airborne && !point.airborne)
+    }
+  }
+})
+
+test('only the first batch uses new profiles and only remaining munitions have a marker', () => {
+  const ids = ['baby-missile','missile','mirv-3-light','mirv-3-heavy','mirv-5-light','mirv-5-heavy','roller-s','roller-m','roller-l']
+  const choices = [...Weapons.shopList(), { id:'baby-missile', ...Weapons.get('baby-missile') }]
+  assert.deepEqual(choices.filter(w=>w.flight).map(w=>w.id).sort(),ids.sort())
+  for (const w of choices) {
+    assert.equal(!!Weapons.weaponSettings(w.id),!!w.flight)
+    assert.equal(w.name.endsWith(' *'),!w.utility && !w.flight,w.id)
+    assert.equal(Weapons.get(w.id).name,w.name)
+  }
+})
+
+test('tuning affects the next launch, leaves other rounds and active shots intact and resets per weapon', () => {
+  const id = 'baby-missile'
+  const before = Weapons.weaponSettings(id)
+  const other = Weapons.weaponSettings('missile')
+  const range = fire(id).at(-1).x
+  try {
+    Weapons.tuneWeapon(id,{ speed:1.2, damage:43, radius:40, colour:'#ff0022', density:0, kick:30 })
+    const shot = Weapons.get(id)
+    assert.ok(fire(id).at(-1).x > range)
+    assert.equal(shot.damage,43)
+    assert.equal(shot.radius,40)
+    assert.equal(shot.flight.colour,'#ff0022')
+    assert.equal(shot.density,before.density)
+    assert.equal(shot.flight.kick,undefined)
+    Weapons.tuneWeapon(id,{ speed:0.75, damage:21 })
+    assert.ok(fire(id).at(-1).x < range)
+    assert.equal(shot.flight.speed,1.2)
+    assert.equal(shot.damage,43)
+    assert.deepEqual(Weapons.weaponSettings('missile'),other)
+  } finally {
+    Weapons.tuneWeapon(id,null)
+  }
+  assert.deepEqual(Weapons.weaponSettings(id),before)
+  assert.equal(fire(id).at(-1).x,range)
+})

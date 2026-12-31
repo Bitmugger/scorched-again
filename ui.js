@@ -1715,6 +1715,7 @@ function runFscSolver(player, target) {
           x: player.x, y: player.y,
           angleDeg, power,
           wind: noisyWind, gravity: G.gravity,
+          options: weapon, groundAt: Terrain.groundAt, shotWrap: G.shotWrap,
           canvasWidth: G.canvas.width, canvasHeight: G.canvas.height,
           onStep(px, py) {
             // Check terrain collision

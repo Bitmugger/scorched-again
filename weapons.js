@@ -11,7 +11,7 @@
 //   unlimited   : true → no inventory limit (Baby Missile, Self-Destruct)
 //   category    : broad tag for internal use ('weapons'|'terrain'|'defence'|'movement'|'fire-control')
 //   utility     : true → goes to Equipment tab, not fired; handled by openEquipmentOverlay
-//   radius      : explosion/effect radius in pixels
+//   radius      : blast radius in metres for migrated munitions
 //   damage      : HP damage at ground zero (falls off with distance)
 //   density     : wind resistance multiplier; physics divides wind force by this (default 1.0)
 //   warheads    : for MIRV — number of sub-projectiles
@@ -21,7 +21,7 @@
 //   digger      : terrain carve only; dud on tank hit
 //   gopher/gopherTravel : underground burrow + detonation
 //   dirtyDan/dirtBombCount/dirtBombRadius : explosion + dirt bomb ejecta
-//   roller/rollerFriction : rolls downhill after impact
+//   roller      : follows the terrain after impact using flight.friction and flight.rolling
 //   bounce      : bounces off terrain rather than detonating on impact
 //   betty/bettyP : bouncing betty — bettyP is per-bounce continuation probability
 //   sweep/sweepRadius : mine sweeper — no terrain damage
@@ -48,14 +48,14 @@ const REGISTRY = {
     'baby-missile': {
       name: 'Sabot Tank Round', subcategory: 'Direct Fire', desc: 'Standard kinetic tank round (unlimited supply)',
       cost: 0, unlimited: true, category: 'weapons',
-      density: 2.0,
+      density: 2.0, flight: { mass: 8, speed: 1 },
       radius: 18, damage: 25,
       ejecta: { count: 28, maxHeightM: 120, dustFraction: 0.6 }
     },
     'missile': {
       name: 'HEAT Tank Round', subcategory: 'Direct Fire', desc: 'High Explosive Anti Tank round',
       cost: 10, category: 'weapons',
-      density: 1.0,
+      density: 1.0, flight: { mass: 12, speed: 1 },
       radius: 28, damage: 50
     },
     'nuke-sm': {
@@ -75,25 +75,25 @@ const REGISTRY = {
     'mirv-3-light': {
       name: 'MIRV-3', subcategory: 'MIRV', desc: 'Splits at apex into 3 warheads',
       cost: 180, category: 'weapons',
-      density: 1.5,
+      density: 1.5, flight: { mass: 18, speed: 1, kick: 18 },
       warheads: 3, radius: 22, damage: 40
     },
     'mirv-3-heavy': {
       name: 'Heavy MIRV-3', subcategory: 'MIRV', desc: 'Splits at apex into 3 heavy warheads',
       cost: 320, category: 'weapons',
-      density: 1.5,
+      density: 1.5, flight: { mass: 30, speed: 1, kick: 18 },
       warheads: 3, radius: 32, damage: 70
     },
     'mirv-5-light': {
       name: 'MIRV-5', subcategory: 'MIRV', desc: 'Splits at apex into 5 warheads',
       cost: 280, category: 'weapons',
-      density: 1.5,
+      density: 1.5, flight: { mass: 30, speed: 1, kick: 18 },
       warheads: 5, radius: 20, damage: 35
     },
     'mirv-5-heavy': {
       name: 'Heavy MIRV-5', subcategory: 'MIRV', desc: 'Splits at apex into 5 heavy warheads',
       cost: 480, category: 'weapons',
-      density: 1.5,
+      density: 1.5, flight: { mass: 50, speed: 1, kick: 18 },
       warheads: 5, radius: 30, damage: 65
     },
     'napalm-s': {
@@ -135,19 +135,22 @@ const REGISTRY = {
       name: 'Basic Roller', subcategory: 'Rollers', desc: 'A basic tank round that rolls downhill until it hits something or stops',
       cost: 30, category: 'weapons',
       density: 1.0,
-      radius: 18, damage: 25, roller: true, rollerFriction: 0.025
+      radius: 18, damage: 25, roller: true,
+      flight: { mass: 5, speed: 1, friction: 0.1, rolling: 0.12, offset: 8 }
     },
     'roller-m': {
       name: 'HEAT Roller', subcategory: 'Rollers', desc: 'High Explosive Anti Tank round, but it rolls downhill',
       cost: 75, category: 'weapons',
       density: 1.0,
-      radius: 28, damage: 50, roller: true, rollerFriction: 0.015
+      radius: 28, damage: 50, roller: true,
+      flight: { mass: 15, speed: 1, friction: 0.15, rolling: 0.09, offset: 8 }
     },
     'roller-l': {
       name: 'Lite Nuke Roller', subcategory: 'Rollers', desc: 'Just a rolling nuclear bomb, nothing crazy right?',
       cost: 180, category: 'weapons',
       density: 1.0,
-      radius: 55, damage: 90, roller: true, rollerFriction: 0.008
+      radius: 55, damage: 90, roller: true,
+      flight: { mass: 40, speed: 1, friction: 0.2, rolling: 0.06, offset: 8 }
     },
     'bounce-round': {
       name: 'Bank Shot', subcategory: 'Direct Fire', desc: 'HEAT Round the ricochets off walls and ceiling; detonates on terrain or tank hit',
@@ -438,8 +441,40 @@ const REGISTRY = {
     },
   };
 
+// Keep overrides local to this tab. A shot takes a snapshot when fired,
+// so editing a slider cannot change a projectile that is already in flight.
+const tuning = new Map();
+
+export function weaponSettings(id) {
+  const w = REGISTRY[id];
+  if (!w?.flight) return null;
+  return { ...w.flight, density: w.density, damage: w.damage, radius: w.radius,
+    colour: '#ffcc44', ...tuning.get(id) };
+}
+
+export function tuneWeapon(id, changes) {
+  if (!changes) return tuning.delete(id);
+  const settings = weaponSettings(id);
+  if (!settings) return;
+  for (const [key, value] of Object.entries(changes)) {
+    if (!Object.hasOwn(settings, key)) continue;
+    if (key === 'colour' ? !/^#[0-9a-f]{6}$/i.test(value) : !Number.isFinite(value) || value <= 0) continue;
+    settings[key] = value;
+  }
+  tuning.set(id, settings);
+}
+
+function effectiveWeapon(id) {
+  const w = REGISTRY[id];
+  if (!w || w.utility) return w;
+  if (!w.flight) return { ...w, name: w.name + ' *' };
+  if (!tuning.has(id)) return w;
+  const { density, damage, radius, ...flight } = tuning.get(id);
+  return { ...w, density, damage, radius, flight };
+}
+
 export function get(id) {
-    const w = REGISTRY[id];
+    const w = effectiveWeapon(id);
     if (!w) return null;
     // Auto-scale ejecta for explosive weapons that have no explicit ejecta config.
     // Weapons with ejecta already set (even {count:0}) keep their values unchanged.
@@ -460,7 +495,7 @@ export function get(id) {
 export function shopList() {
     return Object.entries(REGISTRY)
       .filter(([, w]) => !w.unlimited)
-      .map(([id, w]) => ({ id, ...w }));
+      .map(([id]) => ({ id, ...effectiveWeapon(id) }));
   }
 
   // Damage at a given distance from ground zero (linear falloff to radius).
@@ -490,7 +525,7 @@ export function clearPriceOverrides() {
   // Canonical damage label vocabulary: None / Small / Medium / Large / Special
   // Canonical radius label vocabulary: None / Small / Medium / Large / Huge / Special
   //
-  // Thresholds are in the same units as REGISTRY (pixels for radius, HP for damage).
+  // Thresholds use the raw radius and HP damage in REGISTRY.
   const DMG_THRESHOLDS = [
     { max: 0,   label: 'None'   },
     { max: 30,  label: 'Small'  },

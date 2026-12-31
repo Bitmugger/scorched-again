@@ -7,6 +7,7 @@
 import * as Weapons from './weapons.js';
 import * as Terrain from './terrain.js';
 import * as Physics from './physics.js';
+import { createRoller } from './battle-roller.mjs';
 import { G } from './state.js';
 import { redraw, spawnMushroomCloud, spawnShockwave, spawnDamageNumber, drawTankBody, showTargetingBanner, hideTargetingBanner, showDropMessage, hideDropMessage } from './renderer.js';
 import {
@@ -46,6 +47,20 @@ function animateBalloonFall(balloon, done) {
 
   requestAnimationFrame(step);
 }
+// Keep the original 60 Hz playback pace (two samples per frame) on
+// different displays. Never skip a physics calculation or a landing.
+function shotPlayback(samplesPerSecond = 120) {
+  let last, fraction = 0;
+  return now => {
+    const elapsed = last == null ? 1000 / 60 : Math.min(100, now - last);
+    last = now;
+    fraction += elapsed * samplesPerSecond / 1000;
+    const samples = Math.floor(fraction);
+    fraction -= samples;
+    return samples;
+  };
+}
+
 function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
   const px0 = startX ?? shooter.x;
   const py0 = startY ?? shooter.y;
@@ -66,15 +81,16 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
     x: px0, y: py0, angleDeg, power,
     wind: G.wind, gravity: G.gravity,
     canvasWidth: G.canvas.width, canvasHeight: G.canvas.height,
-    options: { density: weapon?.density ?? 1.0 },
-    onStep(px, py, vx_ms, vy_ms) {
+    options: weapon, groundAt: Terrain.groundAt, shotWrap: G.shotWrap,
+    stopAtApex: weapon.warheads,
+    onStep(px, py, vx_ms, vy_ms, event) {
       stepCount++;
 
       // Shot edge modes: wrap, bounce, or fall off
-      if (G.shotWrap === 'wrap') {
+      if (!weapon.flight && G.shotWrap === 'wrap') {
         while (px < 0) px += G.canvas.width;
         while (px > G.canvas.width) px -= G.canvas.width;
-      } else if (G.shotWrap === 'bounce') {
+      } else if (!weapon.flight && G.shotWrap === 'bounce') {
         if (px <= 0 || px >= G.canvas.width) {
           vx_ms = -vx_ms;
           px = px <= 0 ? -px : 2 * G.canvas.width - px;
@@ -84,7 +100,7 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
       trail.push({ x: px, y: py });
 
       // Detect apex (vy crosses from positive to negative in metre-space)
-      if (prevVy !== null && prevVy > 0 && vy_ms <= 0 && apexIdx < 0) {
+      if (event === 'apex' || (!weapon.flight && prevVy !== null && prevVy > 0 && vy_ms <= 0 && apexIdx < 0)) {
         apexIdx = trail.length - 1;
         apexVx  = vx_ms;
         apexVy  = vy_ms;
@@ -95,11 +111,16 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
       if (G.shotWrap === 'off' && (px < 0 || px > G.canvas.width)) return false;
       if (py > G.canvas.height + 50) return false;
 
-      // Skip all impact checks until the projectile has cleared the launch point.
+      // The engine has already swept the terrain, even on a short shot.
+      if (event === 'ground') {
+        impact = { x: px, y: py, vx: vx_ms, vy: vy_ms };
+        return false;
+      }
+      // Skip other impact checks until the projectile has cleared the launch point.
       if (stepCount < ARM_STEPS) return;
 
       // Ground impact
-      if (py >= Terrain.groundAt(px)) {
+      if (!weapon.flight && py >= Terrain.groundAt(px)) {
         impact = { x: px, y: py, vx: vx_ms, vy: vy_ms };
         return false;
       }
@@ -185,12 +206,12 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
 
   // Animate trail frame by frame
   let trailIdx = 0;
-  const STEP = 2;  // frames advanced per rAF tick — reduced for slower visual flight
+  const advance = weapon.flight ? shotPlayback() : () => 2;
   const RENDER_START = 4;  // skip rendering for first N steps — hides barrel-exit overlap (#308)
   const isTracer = !!weapon.tracer;
-  const trailColour = isTracer ? '#00e8ff' : '#ffcc44';
+  const trailColour = isTracer ? '#00e8ff' : (weapon.flight?.colour ?? '#ffcc44');
 
-  function frame() {
+  function frame(now) {
     redraw();
 
     if (trailIdx >= RENDER_START) {
@@ -215,7 +236,7 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
       G.ctx.fill();
     }
 
-    trailIdx = Math.min(trailIdx + STEP, trail.length - 1);
+    trailIdx = Math.min(trailIdx + advance(now), trail.length - 1);
 
     // Mine Field: split at apex
     if (weapon.mineField && apexIdx >= 0 && trailIdx >= apexIdx) {
@@ -246,7 +267,10 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
     } else {
       // Tracer: persist the full path before calling onImpact (#219)
       if (isTracer && trail.length > 1) {
-        G.tracerTrails.push({ pts: trail.slice(), startTime: Date.now(), colour: trailColour });
+        // Save exactly what was drawn, including early contact and edge rules.
+        const colour = shooter.colour || trailColour;
+        shooter.lastTracerTrail = { pts: trail.slice(), colour };
+        G.tracerTrails.push({ pts: trail.slice(), startTime: Date.now(), colour });
       }
       onImpact(weapon, impact, shooter, power);
     }
@@ -261,7 +285,8 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy) {
     numProjectiles: weapon.warheads,
     parentVx, parentVy,
     spreadDeg: weapon.warheads >= 5 ? 55 : 40,
-    kickSpeed: 18,
+    kickSpeed: weapon.flight?.kick ?? 18,
+    options: weapon, shotWrap: G.shotWrap,
     wind: G.wind, gravity: G.gravity,
     canvasWidth: G.canvas.width,
     canvasHeight: G.canvas.height,
@@ -271,10 +296,10 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy) {
   // Animate all sub-projectile trails simultaneously
   let subIdx = 0;
   const maxLen = Math.max(...subTrails.map(s => s.trail.length));
-  let pending = weapon.warheads;
+  const advance = weapon.flight ? shotPlayback() : () => 2;
   const resolved = new Array(weapon.warheads).fill(false);
 
-  function subFrame() {
+  function subFrame(now) {
     redraw();
 
     // Draw all sub-trails
@@ -307,21 +332,16 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy) {
         }
         // #613: launch floating tanks via airborne physics; snap only settled tanks.
         snapTanksToTerrainExcludingFallers();
-        pending--;
       }
     });
 
-    subIdx += 2; // FIX #346: match primary trail STEP=2 — sub-warheads at step 3 animated 50% faster, causing visual super-acceleration
-    if (subIdx < maxLen || pending > 0) {
-      if (subIdx >= maxLen && pending > 0) {
-        // All trails done but some didn't land — finish
-        checkFallDamage(nextTurn);
-      } else {
-        requestAnimationFrame(subFrame);
-      }
-    } else {
+    // Process the last point even if this frame crossed several samples.
+    if (subIdx >= maxLen - 1) {
       checkFallDamage(nextTurn);
+      return;
     }
+    subIdx = Math.min(subIdx + advance(now), maxLen - 1);
+    requestAnimationFrame(subFrame);
   }
   requestAnimationFrame(subFrame);
 }
@@ -674,22 +694,13 @@ function animateGopherBurrow(startX, startY, endX, endY, weapon, shooter) {
 // ── Roller weapon — terrain-following rolling physics ─────────────────────
 function animateRolling(weapon, impact, shooter) {
   const PX_PER_M   = G.canvas.width / 1000;
-  const DT         = 0.1;    // seconds per physics tick (matches ballistic)
-  const STEPS_PER_FRAME = 2; // physics steps per animation frame
-  const RADIUS_PX  = Math.max(5, Math.round(weapon.radius * PX_PER_M * 0.07));  // visual radius
-
-  // Convert ballistic impact velocity to canvas-pixel rolling velocity
-  let vx = (impact.vx || 0) * PX_PER_M * DT;  // px per tick
-  let x  = impact.x;
-
-  const friction = weapon.rollerFriction || 0.015;
-  const gravAccPx = G.gravity * PX_PER_M * DT * DT;  // px per tick²
-
-  let rotAngle         = 0;
-  let prevDir          = Math.sign(vx) || 1;
-  let reversals        = 0;
-  let reversalCooldown = 0;  // suppress stall check while physics builds post-reversal speed
-  const STOP_SPEED = 0.3;  // px per tick — below this speed, explode
+  const RADIUS_PX = Math.max(5, Math.round(weapon.radius * PX_PER_M * 0.07));
+  // The 120 Hz Roller has twelve simulation steps per 0.1 s trail sample.
+  const advance = shotPlayback(120 * 12);
+  const tick = createRoller({ weapon, impact, gravity:G.gravity, wind:G.wind,
+    canvasWidth:G.canvas.width, canvasHeight:G.canvas.height, groundAt:Terrain.groundAt });
+  let { x, y } = impact;
+  let rotAngle = 0, speed = 0;
 
   // Rolling sound: persistent oscillator whose pitch/gain tracks |vx|
   let _rollOsc = null, _rollGain = null;
@@ -729,7 +740,7 @@ function animateRolling(weapon, impact, shooter) {
 
   function explode() {
     _stopRollSound();
-    const gy = Terrain.groundAt(x);
+    const gy = y;
     Terrain.carve(x, gy, weapon.radius * PX_PER_M);
     checkMineSupport();
     applySplashDamage(x, gy, weapon, shooter);
@@ -740,54 +751,23 @@ function animateRolling(weapon, impact, shooter) {
     });
   }
 
-  function step() {
-    let shouldExplode = false;
+  function step(now) {
+    const steps = advance(now);
+    for (let i = 0; i < steps; i++) {
+      const point = tick();
+      rotAngle += (point.x - x) / RADIUS_PX;
+      x = point.x;
+      y = point.y;
+      speed = point.airborne ? 0 : Math.abs(point.vx) * PX_PER_M * 0.1;
 
-    for (let i = 0; i < STEPS_PER_FRAME; i++) {
-      // Slope: canvas y increases downward, so slope>0 means terrain drops to the right
-      const dy = (Terrain.groundAt(x + 1) - Terrain.groundAt(x - 1)) / 2;
-      // Gravity component along slope (positive slope → acceleration in +x direction)
-      const slopeForce = gravAccPx * dy / PX_PER_M;
-      vx += slopeForce;
-
-      // Extra uphill drag — climbing should cost momentum aggressively (#214)
-      const isClimbing = (vx > 0 && dy < 0) || (vx < 0 && dy > 0);
-      if (isClimbing) {
-        const extraDrag = Math.min(0.20, Math.abs(dy) * 0.12);
-        vx *= (1 - extraDrag);
-      }
-
-      // Friction (reversal-penalty applied)
-      const eff = friction * (1 + reversals * 0.4);
-      vx *= (1 - eff);
-
-      x += vx;
-
-      // Clamp to canvas edges with energy loss
-      if (x < 2) { x = 2; vx = Math.abs(vx) * 0.4; }
-      if (x > G.canvas.width - 2) { x = G.canvas.width - 2; vx = -Math.abs(vx) * 0.4; }
-
-      // Direction reversal tracking
-      const newDir = Math.sign(vx);
-      if (newDir !== 0 && newDir !== prevDir) {
-        reversals++;
-        prevDir = newDir;
-      }
-
-      // Visual spin
-      rotAngle += vx * 0.15;
-
-      // Tank hit check (at ground level, small detection radius)
-      const gy = Terrain.groundAt(x);
-      const hitResult = findTankAt(x, gy - RADIUS_PX, RADIUS_PX + 8);
-      if (hitResult) { shouldExplode = true; break; }
+      if (findTankAt(x, y - RADIUS_PX, RADIUS_PX + 8)) return explode();
 
       // Mine proximity check — roller triggers any mine it rolls over
       if (G.activeMines && G.activeMines.length > 0) {
         const triggered = [];
         G.activeMines = G.activeMines.filter(mine => {
           const trigR = (mine.mineRadius || 20) * PX_PER_M;
-          if (Math.hypot(mine.x - x, mine.y - gy) < trigR) {
+          if (Math.hypot(mine.x - x, mine.y - y) < trigR) {
             triggered.push(mine);
             return false;
           }
@@ -812,34 +792,13 @@ function animateRolling(weapon, impact, shooter) {
             spawnEjecta(mine.x, mine.y, mineEjecta, () => {});
           }, 'explosion-sm');
         });
+        if (triggered.length) return explode();
       }
-
-      // Stall check — reverse direction if uphill; let gravity/physics take over (#217)
-      if (reversalCooldown > 0) {
-        reversalCooldown--;
-      } else if (Math.abs(vx) < STOP_SPEED) {
-        const aheadX   = x + (Math.sign(vx) || 1) * 3;
-        const isUphill = Terrain.groundAt(Math.round(aheadX)) < Terrain.groundAt(Math.round(x));
-        if (isUphill && reversals < 5) {
-          vx = -vx;  // pure physics reversal — slope force will accelerate it downhill
-          prevDir = Math.sign(vx);
-          reversals++;
-          reversalCooldown = 20; // suppress re-check while momentum rebuilds
-        } else {
-          shouldExplode = true; break;
-        }
-      }
+      if (point.stopped) return explode();
     }
 
-    if (shouldExplode) {
-      explode();
-      return;
-    }
-
-    // Draw
     redraw();
-    const gy = Terrain.groundAt(x);
-    const cy = gy - RADIUS_PX;
+    const cy = y - RADIUS_PX;
 
     G.ctx.save();
     G.ctx.translate(x, cy);
@@ -864,7 +823,7 @@ function animateRolling(weapon, impact, shooter) {
 
     G.ctx.restore();
 
-    _updateRollSound(Math.abs(vx));
+    _updateRollSound(speed);
     requestAnimationFrame(step);
   }
 

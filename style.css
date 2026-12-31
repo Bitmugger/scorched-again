@@ -102,6 +102,52 @@ body {
 .dev-menu-btn:hover { background: #333; border-color: #1a5fd4; color: #fff; }
 .dev-measure-active { background: #1a5fd4 !important; border-color: #1a5fd4 !important; color: #fff !important; }
 
+/* Weapon tuning shares the floating menu's drag handle and leaves the HUD usable. */
+#dev-weapon-panel,
+#dev-menu.tuning > :not(.dev-menu-title, #dev-weapon-panel) { display: none; }
+#dev-menu.tuning {
+  width: 352px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  background: rgba(9, 13, 24, 0.96);
+  box-shadow: 0 8px 30px #0006;
+}
+#dev-menu.tuning #dev-weapon-panel { display: block; font-size: 14px; }
+#dev-menu.tuning .dev-menu-title { color: #b2cdf7; font-size: 13px; margin-bottom: 2px; }
+#dev-menu:not(.tuning) .dev-menu-title :is(strong, .tune-back),
+#dev-menu.tuning .dev-menu-title span { display: none; }
+#dev-menu .tune-back {
+  font: inherit;
+  color: #9cc5ff;
+  background: none;
+  border: none;
+  padding: 2px 0;
+}
+#dev-menu .tune-back:hover { text-decoration: underline; }
+.tune-picker, .tune-actions { display: flex; align-items: center; gap: 8px; }
+.tune-picker { padding: 10px 0; }
+.tune-picker strong { flex: 1; text-align: center; font-size: 1.3em; color: var(--accent); }
+.tune-picker button { padding: 2px 10px; font-size: 1.3em; }
+.tune-fields { border-block: 1px solid #ffffff28; padding: 8px 0; line-height: 1.55; }
+.tune-fields label {
+  display: grid;
+  grid-template-columns: 12ch 1fr 8ch;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+}
+.tune-fields .tune-colour { grid-template-columns: 12ch auto 1fr; }
+.tune-fields input { min-width: 0; width: 100%; accent-color: #6fa7ff; cursor: pointer; }
+.tune-fields input[type=color] { width: 44px; height: 24px; border: 1px solid #626b80; background: transparent; }
+.tune-fields output, .tune-fields label > :last-child { color: var(--accent); text-align: right; }
+.tune-actions { margin-top: 10px; }
+.tune-actions .dev-menu-btn { margin: 0; text-align: center; font-size: inherit; }
+.tune-actions [data-action=copy] { background: #164a9d; border-color: #498cee; }
+.tune-last { color: #ddeaff; margin-top: 16px; }
+.tune-status { margin-top: 10px; color: #a5b5cd; }
+#dev-weapon-panel textarea { width: 100%; margin-top: 6px; resize: none; }
+#dev-weapon-panel button:disabled { opacity: 0.45; cursor: default; }
+
 /* ── Tank Context Menu (#535) ───────────────────────────────────────────── */
 .dev-ctx-menu {
   position: fixed;

@@ -11,10 +11,65 @@
 // Wind force: (wind_ms × WIND_DRAG) m/s²
 //   100 km/h → 27.78 m/s → ×0.120 → 3.33 m/s² → ~300 m drift on max shot (30 % width)
 
+import { launch } from './lab/flight.mjs';
+import { step } from './lab/motion.mjs';
+
 export const FIELD_WIDTH_M  = 1000;   // metres
 export const FIELD_HEIGHT_M = 600;
   const MAX_SPEED_MS   = 90;     // m/s at power = 100
   const WIND_DRAG      = 0.120;  // s⁻¹  (lateral drag coefficient)
+
+// The shared engine uses metres with positive y up. Convert once here so
+// live fire, the Demo and aim solvers can all supply the same pixel terrain.
+// With constant gravity and compatibility wind the engine advances exactly
+// over each 0.1 s display sample. Sweep between samples to catch narrow ridges.
+function flyProjectile({ x, y, velocity, wind, gravity, canvasWidth, canvasHeight,
+                         options, groundAt, shotWrap, onStep, stopAtApex }) {
+  const scale = canvasWidth / FIELD_WIDTH_M;
+  const env = { wind: wind / 70 * 27.78, gravity };
+  let body = { x: x / scale, y: (canvasHeight - y) / scale, ...velocity,
+    mass: options.flight.mass, density: options.density, time: 0 };
+
+  function sweep(from, to) {
+    const dx = (to.x - from.x) * scale;
+    const dy = (to.y - from.y) * scale;
+    const count = Math.max(1, Math.ceil(Math.abs(dx)));
+    let clearance = groundAt(from.x * scale) - (canvasHeight - from.y * scale);
+    for (let i = 1; i <= count; i++) {
+      const px = from.x * scale + dx * i / count;
+      if (px < 0 || px >= canvasWidth) break;
+      const next = groundAt(px) - (canvasHeight - from.y * scale - dy * i / count);
+      if (next <= 0) {
+        const part = clearance > 0 ? clearance / (clearance - next) : 0;
+        return { fraction: (i - 1 + part) / count };
+      }
+      clearance = next;
+    }
+    return null;
+  }
+
+  for (let tick = 0; tick < 2000; tick++) {
+    const apex = stopAtApex && gravity > 0 && body.vy >= 0 && body.vy <= gravity * 0.1;
+    const dt = apex ? body.vy / gravity : 0.1;
+    if (dt > 0) body = step(body, env, dt, groundAt ? sweep : null).state;
+    if (body.y > FIELD_HEIGHT_M + 1500) break;
+    let outside = body.x < 0 || body.x >= FIELD_WIDTH_M;
+    if (outside && shotWrap === 'wrap') {
+      body.x = (body.x + FIELD_WIDTH_M) % FIELD_WIDTH_M;
+      outside = false;
+    } else if (outside && shotWrap === 'bounce') {
+      body.x = body.x < 0 ? -body.x : 2 * FIELD_WIDTH_M - body.x;
+      body.vx *= -1;
+      outside = false;
+    }
+    const event = body.stopped ? 'ground' : outside ? 'outside' : apex ? 'apex' : null;
+    x = body.x * scale;
+    y = canvasHeight - body.y * scale;
+    if (event === 'ground') y = groundAt(x);
+    if (onStep(x, y, body.vx, body.vy, event) === false || event || y > canvasHeight + 50) break;
+  }
+  return { x, y };
+}
 
   // Simulate a projectile step-by-step.
   //
@@ -25,12 +80,17 @@ export const FIELD_HEIGHT_M = 600;
   // gravity       : m/s²  (9.8 = Earth; pass multiplier × 9.8 from caller)
   // canvasWidth,
   // canvasHeight  : current canvas dimensions in pixels
-  // options       : optional { density } — wind force divided by density (default 1.0)
+  // options       : weapon definition. Only migrated rounds have a flight profile.
   //
   // onStep(px, py, vx_ms, vy_ms) called each tick in canvas-pixel coords.
   // Return false from onStep to stop early.
 export function simulate({ x, y, angleDeg, power, wind, gravity,
-                      canvasWidth, canvasHeight, onStep, options }) {
+                      canvasWidth, canvasHeight, onStep, options, groundAt, shotWrap, stopAtApex }) {
+    if (options?.flight) {
+      const velocity = launch(power, angleDeg, options.flight.speed);
+      return flyProjectile({ x, y, velocity, wind, gravity, canvasWidth, canvasHeight,
+        onStep, options, groundAt, shotWrap, stopAtApex });
+    }
     const PX_PER_M  = canvasWidth / FIELD_WIDTH_M;
     const DT        = 0.1;    // seconds per tick
     const MAX_TICKS = 2000;
@@ -92,10 +152,10 @@ export function windKmh(wind) {
 export function splitAtApex({ apexX, apexY, numProjectiles, parentVx, parentVy,
                          spreadDeg, kickSpeed,
                          wind, gravity, canvasWidth, canvasHeight,
-                         terrainGroundAt, onLand, onStep }) {
+                         terrainGroundAt, onLand, onStep, options, shotWrap }) {
     const PX_PER_M = canvasWidth / FIELD_WIDTH_M;
     const spread = spreadDeg || (numProjectiles >= 5 ? 55 : 40);
-    const kick   = kickSpeed || 18; // m/s
+    const kick   = kickSpeed ?? options?.flight?.kick ?? 18; // m/s
     const centreIdx = Math.floor(numProjectiles / 2); // centre warhead for odd N
 
     const trails = [];
@@ -118,7 +178,28 @@ export function splitAtApex({ apexX, apexY, numProjectiles, parentVx, parentVy,
         vy = vy_ms;
       }
 
-      // Simulate from apex using raw physics
+      if (options?.flight) {
+        // Split the mass evenly. Each warhead inherits the parent's wind
+        // response so the centre continues along the predicted trajectory.
+        const child = { density: options.density, flight: { mass: options.flight.mass / numProjectiles } };
+        const trail = [{ x: apexX, y: apexY }];
+        let landed = false;
+        flyProjectile({ x: apexX, y: apexY, velocity: { vx, vy }, wind, gravity,
+          canvasWidth, canvasHeight, groundAt: terrainGroundAt, options: child, shotWrap,
+          onStep(x, y, vx, vy, event) {
+            trail.push({ x, y });
+            onStep?.(x, y, i);
+            if (event === 'ground') {
+              landed = true;
+              onLand?.(x, y, i);
+            }
+          },
+        });
+        trails.push({ trail, landed, idx: i });
+        continue;
+      }
+
+      // Legacy scatter weapons and reference recordings.
       const DT = 0.1;
       const MAX_TICKS = 1500;
       let xm = apexX / PX_PER_M;
@@ -175,7 +256,7 @@ export function splitAtApex({ apexX, apexY, numProjectiles, parentVx, parentVy,
   // 25 px proximity threshold (#545).
 export function findAimSolution({ shooterX, shooterY, targetX, targetY,
                                    wind, gravity, canvasWidth, canvasHeight,
-                                   groundAt }) {
+                                   groundAt, options, shotWrap }) {
     const ANGLE_STEP = 5;
     const POWER_STEP = 10;
     let bestAngle = 90, bestPower = 50, bestDist = Infinity;
@@ -187,7 +268,7 @@ export function findAimSolution({ shooterX, shooterY, targetX, targetY,
         simulate({
           x: shooterX, y: shooterY,
           angleDeg, power,
-          wind, gravity, canvasWidth, canvasHeight,
+          wind, gravity, canvasWidth, canvasHeight, groundAt, options, shotWrap,
           onStep(px, py) {
             landX = px; landY = py;
             if (px < 0 || px > canvasWidth) return false;
