@@ -26,6 +26,12 @@ lab.innerHTML = `
   </div>
   <footer>
     <button class="game-btn" id="lab-fire">Fire</button>
+    <label>Playback <select id="lab-rate">
+      <option value="0.1">0.1×</option><option value="0.5">0.5×</option>
+      <option value="1" selected>1×</option><option value="2">2×</option><option value="5">5×</option>
+    </select></label>
+    <button class="game-btn" id="lab-pause" disabled>Pause</button>
+    <button class="game-btn" id="lab-step" disabled>Step</button>
     <button class="game-btn" id="lab-reset">Reset</button>
     <button class="game-btn" id="lab-done">Done</button>
   </footer>`
@@ -35,10 +41,37 @@ const canvas = lab.querySelector('canvas')
 const ctx = canvas.getContext('2d')
 let scene
 let frame
+const pause = lab.querySelector('#lab-pause')
+const single = lab.querySelector('#lab-step')
+const rate = lab.querySelector('#lab-rate')
+let running
+function stop() {
+  cancelAnimationFrame(frame)
+  running = null
+  pause.disabled = single.disabled = true
+  pause.textContent = 'Pause'
+}
+function suspend() {
+  cancelAnimationFrame(frame)
+  running.paused = true
+  pause.textContent = 'Resume'
+  message.textContent = 'Paused'
+}
+pause.onclick = () => {
+  if (!running.paused) return suspend()
+  running.paused = false
+  pause.textContent = 'Pause'
+  message.textContent = 'In flight'
+  running.resume()
+}
+single.onclick = () => {
+  suspend()
+  running.tick(1/120)
+}
 
 function setTerrain() {
   if (!seed.checkValidity()) return
-  cancelAnimationFrame(frame)
+  stop()
   const ground = terrain(profile.value, seed.valueAsNumber)
   const edges = ground.slice(1).map((b, i) => ({ a: ground[i], b, id: i }))
   const x = scene?.origin.x ?? 70
@@ -244,7 +277,7 @@ function drawShot() {
 }
 
 function place(event) {
-  cancelAnimationFrame(frame)
+  stop()
   const rect = canvas.getBoundingClientRect()
   const x = Math.max(0, Math.min(1000, (event.clientX - rect.left) * 1000 / rect.width))
   const floor = elevation(scene.ground, x)
@@ -268,7 +301,7 @@ canvas.onpointermove = event => {
 fire.onclick = () => {
   const values = settings()
   if (!values) return
-  cancelAnimationFrame(frame)
+  stop()
   const initial = {
     ...values, ...scene.origin, ...launch(100, values.angle, values.speed / 90),
     aerodynamic: true, radius: values.diameter / 2, area: updateArea(),
@@ -280,15 +313,22 @@ fire.onclick = () => {
   const target = makeTarget(scene.ground, values)
   scene.target = target
   const sweep = createSweep([...scene.edges, ...(target?.edges ?? [])])
-  const advance = createClock(initial, environment, sweep)
+  const outsideRange = s => s.x < 0 || s.x > 1000 || s.y < 0
+  const advance = createClock(initial, environment, sweep, 120,
+    s => outsideRange(s) || s.time >= 60 - 1e-9)
   scene.trail = []
   scene.hit = null
   scene.environment = environment
   message.textContent = 'In flight'
-  let previous = performance.now()
+  let previous
   function animate(now) {
-    const { state, events } = advance(Math.min(100, Math.max(0, now - previous)) / 1000)
+    const seconds = Math.min(100, Math.max(0, now - previous)) / 1000
     previous = now
+    tick(seconds * Number(rate.value))
+    if (running) frame = requestAnimationFrame(animate)
+  }
+  function tick(seconds) {
+    const { state, events } = advance(seconds)
     scene.trail.push(state)
     if (events.length) scene.hit = events[0]
     if (scene.hit?.id === 'target') {
@@ -297,20 +337,27 @@ fire.onclick = () => {
       scene.knockback = result.vx
     }
     draw()
-    const outside = state.x < 0 || state.x > 1000 || state.y < 0
-    if (state.stopped || outside || state.time >= 60) {
+    const outside = outsideRange(state)
+    if (state.stopped || outside || state.time >= 60 - 1e-9) {
+      stop()
       const result = scene.hit?.id === 'target' ? 'Target · ' + scene.knockback.toFixed(1) + ' m/s'
         : state.stopped ? 'Impact' : outside ? 'Outside range' : 'Time limit'
       message.textContent = result + ' · ' + Math.abs(state.x - initial.x).toFixed(1) + ' m horizontal · ' + state.time.toFixed(2) + ' s'
-    } else {
-      frame = requestAnimationFrame(animate)
     }
   }
-  frame = requestAnimationFrame(animate)
+  running = {
+    paused: false, tick,
+    resume() {
+      previous = performance.now()
+      frame = requestAnimationFrame(animate)
+    },
+  }
+  pause.disabled = single.disabled = false
+  running.resume()
 }
 
 function reset() {
-  cancelAnimationFrame(frame)
+  stop()
   for (const input of Object.values(fields)) {
     if ((!targets.contains(input) && input !== seed) || !input.validity.valid) input.value = input.defaultValue
   }
@@ -329,7 +376,7 @@ function onEntry() {
 
 function onExit() {
   // Stop any in-flight animation; release canvas state
-  cancelAnimationFrame(frame)
+  stop()
   scene = null
 }
 
