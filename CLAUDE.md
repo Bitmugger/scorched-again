@@ -57,6 +57,7 @@ Every ticket title must start with one of these prefixes. No other formats are a
 | `disc:` | Non-actionable | Open question or design decision that must be resolved first | Amber | **No** |
 | `idea:` | Non-actionable | Backlog note — speculative, vague, or not yet scoped | Magenta dim | **No** |
 | `epic:` | Non-actionable | Major feature or refactor — holds child ticket links and high-level requirements | Blue bold | **No** |
+| `docs:` | Non-actionable | Documentation only — no code changes | Blue bold | **No** |
 
 #### Actionable prefixes — work can begin immediately
 
@@ -74,6 +75,7 @@ Pick up any of these without further approval. Each maps to a single focused cha
 | `hold:` | Do not work on this ticket. It is ready but intentionally deferred — wait for the user to lift the hold. |
 | `research:` | Do not implement. Investigate and report findings; the user will create follow-up tickets. |
 | `epic:` | Do not implement directly. Work on the child tickets listed in the epic's description instead. An epic is never converted — it remains open until all its child tickets are closed. |
+| `docs:` | Do not write code. Update documentation only. |
 
 **When browsing for work autonomously, skip all non-actionable tickets.**
 
@@ -100,7 +102,7 @@ test: Battlefield — verify parachute descent-only rule
 chore: build — bump cache versions after renderer refactor
 ```
 
-**Non-actionable tickets** (`idea:`, `disc:`, `blocked:`, `hold:`, `research:`, `epic:`):
+**Non-actionable tickets** (`idea:`, `disc:`, `blocked:`, `hold:`, `research:`, `epic:`, `docs:`):
 
 ```
 idea: <free-form description>
@@ -109,6 +111,7 @@ blocked: <free-form description>
 hold: <free-form description>
 research: <free-form description>
 epic: <free-form description>
+docs: <free-form description>
 ```
 
 No area prefix is required. Keep the description clear but do not worry about strict formatting.
