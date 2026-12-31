@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261230.1945.127"   # bump on every change to this file
+BUILD = "261230.2000.128"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261230.1945.127"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261230.2000.128", "2026-12-30 20:00", "Reorder status sort: Open, Claimed, Blocked, Research, Discuss, Epic, Hold, Docs, Idea, Done (#704)"),
     ("261230.1945.127", "2026-12-30 19:45", "Status & Prefixes help tab — wrap Open prefixes to two lines, narrow Prefix column"),
     ("261230.1930.126", "2026-12-30 19:30", "Status & Prefixes help tab — merge into single table with Prefix column per status row"),
     ("261230.1800.125", "2026-12-30 18:00", "Add docs: prefix — non-actionable, blue bold, bottom group, excluded from Open & Ready (#684)"),
@@ -202,6 +203,10 @@ def is_docs(issue):
     """Return True if this issue is a docs: ticket (case-insensitive)."""
     return _title_prefix(issue).startswith("docs:")
 
+def is_claimed(issue):
+    """Return True if this issue has the 'claimed' label."""
+    return "claimed" in [l["name"] for l in issue.get("labels", [])]
+
 
 # ── GitHub fetch (runs in background thread) ─────────────────────────────────
 
@@ -289,12 +294,23 @@ def apply_filter(issues, filter_text):
 def sort_issues(issues):
     """Sort issues into groups, preserving original order within each group.
 
-    Order: normal open/closed → blocked:/hold:/research: → disc:/idea:/epic:/docs:
+    Order: Open → Claimed → Blocked → Research → Discuss → Epic → Hold → Docs → Idea → Done
+    Closed tickets always land in Done regardless of prefix.
     """
-    normal   = [i for i in issues if not is_idea(i) and not is_disc(i) and not is_blocked(i) and not is_epic(i) and not is_hold(i) and not is_research(i) and not is_docs(i)]
-    paused   = [i for i in issues if is_blocked(i) or is_hold(i) or is_research(i)]
-    bottom   = [i for i in issues if is_disc(i) or is_idea(i) or is_epic(i) or is_docs(i)]
-    return normal + paused + bottom
+    def is_special(i):
+        return is_blocked(i) or is_hold(i) or is_research(i) or is_disc(i) or is_epic(i) or is_docs(i) or is_idea(i)
+
+    done     = [i for i in issues if i.get("state") == "closed"]
+    claimed  = [i for i in issues if i.get("state") != "closed" and not is_special(i) and is_claimed(i)]
+    open_    = [i for i in issues if i.get("state") != "closed" and not is_special(i) and not is_claimed(i)]
+    blocked  = [i for i in issues if i.get("state") != "closed" and is_blocked(i)]
+    research = [i for i in issues if i.get("state") != "closed" and is_research(i)]
+    discuss  = [i for i in issues if i.get("state") != "closed" and is_disc(i)]
+    epic     = [i for i in issues if i.get("state") != "closed" and is_epic(i)]
+    hold     = [i for i in issues if i.get("state") != "closed" and is_hold(i)]
+    docs     = [i for i in issues if i.get("state") != "closed" and is_docs(i)]
+    idea     = [i for i in issues if i.get("state") != "closed" and is_idea(i)]
+    return open_ + claimed + blocked + research + discuss + epic + hold + docs + idea + done
 
 
 # ── Deep search parser ────────────────────────────────────────────────────────
@@ -396,12 +412,12 @@ HELP_STATUSES = [
     ("Open",     3,  False, ["feat:, fix:, refactor:,", "test:, chore:"], "Unclaimed open ticket — ready to work on"),
     ("Claimed",  6,  True,  ["— any —"],                                   "Being actively worked on right now"),
     ("Blocked",  10, True,  ["blocked:"],                                   "Cannot proceed until an external blocker is resolved"),
-    ("Hold",     12, True,  ["hold:"],                                      "Ready but intentionally deferred — not blocked"),
     ("Research", 12, True,  ["research:"],                                  "Needs investigation before work can begin"),
     ("Discuss",  9,  False, ["disc:"],                                      "Open question or design decision; resolve before coding"),
-    ("Idea",     8,  False, ["idea:"],                                      "Speculative backlog note; convert to feat/fix first"),
     ("Epic",     11, True,  ["epic:"],                                      "Major feature container with child tickets; never converted"),
+    ("Hold",     12, True,  ["hold:"],                                      "Ready but intentionally deferred — not blocked"),
     ("Docs",     11, True,  ["docs:"],                                      "Documentation-only ticket; no code changes"),
+    ("Idea",     8,  False, ["idea:"],                                      "Speculative backlog note; convert to feat/fix first"),
     ("Done",     2,  False, ["— any —"],                                   "Closed — work complete"),
 ]
 
@@ -749,10 +765,6 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
                 status_text   = "Blocked"
                 status_colour = C_BLOCKED | curses.A_BOLD
                 title_colour  = C_BLOCKED | curses.A_BOLD
-            elif is_hold(issue):
-                status_text   = "Hold"
-                status_colour = C_HOLD | curses.A_BOLD
-                title_colour  = C_HOLD | curses.A_BOLD
             elif is_research(issue):
                 status_text   = "Research"
                 status_colour = C_RESEARCH | curses.A_BOLD
@@ -765,6 +777,10 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
                 status_text   = "Epic"
                 status_colour = C_EPIC | curses.A_BOLD
                 title_colour  = C_EPIC | curses.A_BOLD
+            elif is_hold(issue):
+                status_text   = "Hold"
+                status_colour = C_HOLD | curses.A_BOLD
+                title_colour  = C_HOLD | curses.A_BOLD
             elif is_docs(issue):
                 status_text   = "Docs"
                 status_colour = C_DOCS | curses.A_BOLD
