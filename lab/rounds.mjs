@@ -63,12 +63,12 @@ function roll(s, env, dt, ground) {
     rollingDiagnostics: { angle, downhill, resistance: drag, blocked } }
 }
 
-export function testFlight(initial, environment, ground, edges, target, recorder) {
+export function testFlight(initial, environment, ground, edges, target, recorder, resumeChildren) {
   recorder?.sample(initial)
-  const sweep = createSweep([...edges, ...(target?.edges ?? [])])
+  let sweep = createSweep([...edges, ...(target?.edges ?? [])])
   const targetOnly = createSweep(target?.edges ?? [])
   const branches = []
-  let children
+  let children = resumeChildren
   let apex
 
   function integrate(s, env, dt) {
@@ -122,11 +122,12 @@ export function testFlight(initial, environment, ground, edges, target, recorder
   function recordedStep(s, env, dt) {
     const result = integrate(s, env, dt)
     if (!children) recorder?.sample(result.state)
-    recorder?.contacts(result.events)
+    const moved = recorder?.contacts(result.events)
+    if (moved && children) sweep = createSweep([...edges, ...moved.edges])
     return result
   }
   const advance = createClock(initial, environment, sweep, 120,
-    s => children ? s.time >= 60 : finished(s), recordedStep)
+    s => children ? s.time >= 60 - 1e-9 : finished(s), recordedStep)
   return seconds => {
     const result = advance(seconds)
     const splitPoint = apex
