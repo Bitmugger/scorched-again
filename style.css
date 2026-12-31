@@ -1415,12 +1415,28 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   gap: 6px;
 }
 
-/* Playing Order — label+control row below team controls (#778) */
+/* Playing Order — label+control pair below team controls (#778, #789) */
 #playing-order-section {
+  margin-top: 20px;
+}
+
+#playing-order-section label {
   display: flex;
+  flex-direction: row;
   align-items: center;
-  gap: 8px;
-  margin-top: 10px;
+  gap: 12px;
+  font-size: 0.95em;
+  width: auto;
+}
+
+#playing-order-section select {
+  background: var(--btn-bg);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-border);
+  padding: 4px 8px;
+  font-family: inherit;
+  font-size: inherit;
+  border-radius: 3px;
 }
 
 /* ── Game options ── */
@@ -3007,47 +3023,6 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 .shop-item.info-active { background: rgba(255,200,80,0.08); border-color: var(--accent); }
 
 /* Reset to Defaults button (#411) — unobtrusive, muted style */
-/* Settings summary panel (#336) */
-#settings-summary {
-  padding: 10px 14px 12px;
-  margin: 8px 0;
-  background: rgba(255,255,255,0.04);
-  border: 1px solid var(--ui-border);
-  border-radius: 6px;
-  font-size: 0.9em;
-}
-.ss-title {
-  font-size: 1.0em;
-  letter-spacing: 0.1em;
-  margin-bottom: 8px;
-}
-.ss-groups {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 24px;
-}
-.ss-group {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 120px;
-}
-.ss-group-label {
-  font-size: 0.72em;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--accent);
-  opacity: 0.7;
-  margin-bottom: 2px;
-}
-.ss-group-items {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-.settings-summary-item { white-space: nowrap; line-height: 1.5; }
-.ss-label { color: #999; }
-.ss-val   { color: #eee; font-weight: 500; }
 
 /* ── Dev dialog explicit sizes (#461) ─────────────────── */
 #dev-launch-dialog { width: var(--dlg-w-mdt); height: var(--dlg-h-mdt); overflow: hidden; }  /* Medium-Tall */
