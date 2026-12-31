@@ -2,13 +2,33 @@
 
 ## Overview
 
-Three test suites cover different levels of the stack:
+Each suite covers a different part of the game.
 
 | Suite | File | Command | What it tests |
 |---|---|---|---|
 | Unit | `test/unit.js` | `npm test` | Pure functions — physics, terrain, weapon calculations |
 | Integration | `test/integration.js` | `npm test` | Game simulation in a Node vm with browser mocks |
 | Smoke | `test/smoke.js` | `npm run test:smoke` | Full browser end-to-end player journey |
+| Proving Ground | `test/lab*.test.mjs` | `node --test test/lab*.test.mjs` | Isolated motion, contact and playback |
+
+## Proving Ground accuracy
+
+Run `node --test test/lab-accuracy.test.mjs` to repeat the eight fixed cases in #700.
+Each numerical failure gives the quantity, expected value, tolerance, measured value and absolute error.
+Use the case name to repeat one failure, for example
+`node --test --test-name-pattern='30°' test/lab-accuracy.test.mjs`.
+
+The vacuum cases compare shots at 30° and 120° with the analytical parabola.
+The shot centre reaches the ground at 60.2 m, one radius above the surface.
+Between 120 Hz samples, linear interpolation can miss the true height by up to 9.81/(8 × 120²) m.
+The following absolute tolerances include this error.
+
+| Quantity | Tolerance |
+|---|---:|
+| Apex height | 0.00009 m |
+| Impact time | 0.000003 s |
+| Horizontal range | 0.00015 m |
+| Other values, including the 2 s drop, wind, rebound and energy balance | 10⁻⁹ in the indicated SI unit |
 
 ---
 
@@ -55,6 +75,7 @@ then exits with code 0 on success or 1 on failure.
 
 ```sh
 npm test                # unit + integration only
+node --test test/lab*.test.mjs  # Proving Ground
 npm run test:smoke      # smoke (browser) only
 ```
 
