@@ -79,7 +79,7 @@ const tips = {
   pause: 'Pause or resume the current shot. Open Data to inspect it while paused.',
   step: 'Pause and advance by one simulation tick, about 8.33 milliseconds.',
   reset: 'Stop firing and restore default launch and world settings. Keep terrain, seed, target and shot history.',
-  done: 'Leave the range and clear shot history. Download any reports you want to keep first.',
+
   name: 'Enter a unique name for the current setup. Saved experiments stay in this browser.',
   save: 'Save the current settings, terrain seed and cannon position locally. Shot recordings are separate.',
   saved: 'Select a named setup saved in this browser. Choose Load to apply it.',

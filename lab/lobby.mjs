@@ -34,8 +34,6 @@ lab.innerHTML = `
     <aside></aside>
   </div>
   <footer>
-    <button class="game-btn" id="lab-fire">Fire</button>
-    <button class="game-btn" id="lab-quick" disabled>Quick Record</button>
     <label>Playback <select id="lab-rate">
       <option value="0.1">0.1×</option><option value="0.5">0.5×</option>
       <option value="1">1×</option><option value="2">2×</option>
@@ -44,7 +42,8 @@ lab.innerHTML = `
     <button class="game-btn" id="lab-pause" disabled>Pause</button>
     <button class="game-btn" id="lab-step" disabled>Step</button>
     <button class="game-btn" id="lab-reset">Reset</button>
-    <button class="game-btn" id="lab-done">Done</button>
+    <button class="game-btn" id="lab-quick" disabled>Quick Record</button>
+    <button class="game-btn" id="lab-fire">Fire</button>
   </footer>
   <dialog id="lab-report" aria-labelledby="lab-report-title">
     <h2 id="lab-report-title">Quick Record</h2>
@@ -660,7 +659,7 @@ function leave() {
   if (G._activateLobbyTab) G._activateLobbyTab('players')
 }
 
-lab.querySelector('#lab-done').onclick = leave
+
 window.addEventListener('keydown', event => {
   if (!document.getElementById('ltab-proving-ground') ||
       document.getElementById('ltab-proving-ground').classList.contains('hidden')) return
