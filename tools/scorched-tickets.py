@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261231.0900.133"   # bump on every change to this file
+BUILD = "261231.0903.134"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261231.0900.133"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261231.0903.134", "2026-12-31 09:03", "Show full agent names and Claimed for unidentified claims (#740)"),
     ("261231.0900.133", "2026-12-31 09:00", "Remove Epic column; show epic parent as [#N] badge in title area; TITLE_COL moved from 42 to 35 (#739)"),
     ("261231.0800.132", "2026-12-31 08:00", "Split Status into Type + Status columns; add Agent and Epic columns; strip prefix and [epic:N] from displayed title (#738)"),
     ("261231.0300.131", "2026-12-31 03:00", "Show readiness and epic progress: Ready/Waiting/Active views, restriction indicators, agent labels (#726)"),
@@ -231,13 +232,13 @@ def has_needs_review_label(issue):
     """Return True if this issue has the 'needs-review' label (#726)."""
     return "needs-review" in [l["name"] for l in issue.get("labels", [])]
 
-def agent_label(issue):
-    """Return the first 'agent:*' label value, or '' if none (#726)."""
-    for l in issue.get("labels", []):
-        name = l.get("name", "")
-        if name.startswith("agent:"):
-            return name
-    return ""
+def agent_display(issue):
+    """Keep legacy claims visible even when the agent is unknown."""
+    for label in issue.get("labels", []):
+        prefix, _, agent = label.get("name", "").partition(":")
+        if prefix == "agent" and agent:
+            return agent.capitalize()
+    return "Claimed" if is_claimed(issue) else ""
 
 def epic_parent_number(issue):
     """Return the [epic:N] parent number from title, or None (#726)."""
@@ -861,12 +862,12 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     AGE_W     = 4
     TYPE_W    = 9    # "refactor" = 8 → 9 with trailing space
     STAT_W    = 8    # "Research" = 8
-    AGENT_W   = 6    # short agent slug
+    AGENT_W   = 7    # fits "Claimed"
     ID_COL    = 2
     TYPE_COL  = 9
     STAT_COL  = 19
     AGENT_COL = 28
-    TITLE_COL = 35   # Epic column removed — 7 chars reclaimed for title
+    TITLE_COL = AGENT_COL + AGENT_W + 1
     age_col   = width - AGE_W - 1
     max_title = max(10, age_col - TITLE_COL - 1)
 
@@ -967,8 +968,7 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
                 type_colour  = C_OPEN
 
             # ── Agent column ───────────────────────────────────────────────────
-            ag          = agent_label(issue)
-            short_agent = ag.replace("agent:", "")[:AGENT_W - 1] if ag else ""
+            short_agent = agent_display(issue)[:AGENT_W]
 
             # ── Display title: strip prefix and [epic:N] suffix (#738) ─────────
             dtitle = display_title(issue)
