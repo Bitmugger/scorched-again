@@ -1,4 +1,8 @@
 // Dev Mode only. Keep the Lobby controls mounted to preserve unsaved settings.
+import { launch } from './flight.mjs'
+import { createClock } from './motion.mjs'
+import { createSweep } from './contact.mjs'
+
 const header = document.querySelector('#lobby-header')
 const content = document.querySelector('#lobby-content')
 const footer = document.querySelector('#lobby-footer')
@@ -19,6 +23,7 @@ lab.innerHTML = `
     <aside></aside>
   </div>
   <footer>
+    <button class="game-btn" id="lab-fire">Fire</button>
     <button class="game-btn" id="lab-reset">Reset</button>
     <button class="game-btn" id="lab-done">Done</button>
   </footer>`
@@ -61,11 +66,131 @@ function draw() {
   ctx.stroke()
   ctx.fillStyle = '#d0e5ef'
   for (let x = 100; x < 1000; x += 200) ctx.fillText(x + ' m', x - 30, 581)
+  drawShot()
+}
+
+const controls = lab.querySelector('aside')
+const message = lab.querySelector('#lab-status')
+const fire = lab.querySelector('#lab-fire')
+const fields = {}
+function numberField(parent, key, label, value, min, max, step = 'any') {
+  const row = document.createElement('label')
+  const input = document.createElement('input')
+  Object.assign(input, { id: 'lab-' + key, type: 'number', min, max, step, required: true, defaultValue: String(value) })
+  fields[key] = input
+  row.append(label, input)
+  parent.append(row)
+  return input
+}
+
+const launcher = document.createElement('div')
+controls.append(launcher)
+numberField(launcher, 'angle', 'Angle (°)', 42, -180, 180)
+numberField(launcher, 'speed', 'Speed (m/s)', 80, 0, 500)
+const hint = document.createElement('p')
+hint.textContent = 'Click or drag to place the cannon. Aim at 0° for right, 90° for up or 180° for left.'
+launcher.append(hint)
+fields.angle.oninput = () => { if (fields.angle.validity.valid) draw() }
+
+function settings() {
+  const values = {}
+  for (const [key, input] of Object.entries(fields)) {
+    if (!input.checkValidity()) {
+      input.reportValidity()
+      return
+    }
+    values[key] = input.valueAsNumber
+  }
+  return values
+}
+
+function drawShot() {
+  const { origin, trail } = scene
+  ctx.save()
+  ctx.translate(origin.x, 600 - origin.y)
+  ctx.rotate(-Number(fields.angle.value) * Math.PI / 180)
+  ctx.fillStyle = '#13212e'
+  ctx.fillRect(-5, -10, 47, 20)
+  ctx.fillStyle = '#ffce61'
+  ctx.fillRect(0, -6, 38, 12)
+  ctx.fillRect(33, -9, 9, 18)
+  ctx.beginPath()
+  ctx.arc(0, 0, 15, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = '#172639'
+  ctx.beginPath()
+  ctx.arc(0, 0, 7, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+  if (!trail.length) return
+  ctx.beginPath()
+  ctx.moveTo(origin.x, 600 - origin.y)
+  for (const point of trail) ctx.lineTo(point.x, 600 - point.y)
+  ctx.strokeStyle = '#ffda80'
+  ctx.lineWidth = 3
+  ctx.stroke()
+  const last = trail.at(-1)
+  ctx.beginPath()
+  ctx.arc(last.x, 600 - last.y, 8, 0, 2 * Math.PI)
+  ctx.fillStyle = '#fff5c9'
+  ctx.fill()
+}
+
+function place(event) {
+  cancelAnimationFrame(frame)
+  const rect = canvas.getBoundingClientRect()
+  const x = Math.max(0, Math.min(1000, (event.clientX - rect.left) * 1000 / rect.width))
+  const i = Math.min(49, Math.floor(x / 20))
+  const a = scene.ground[i], b = scene.ground[i + 1]
+  const floor = a.y + (b.y - a.y) * (x - a.x) / 20
+  const y = Math.min(600, Math.max(floor + 3, (rect.bottom - event.clientY) * 600 / rect.height))
+  scene.origin = { x, y }
+  scene.trail = []
+  message.textContent = 'Cannon at ' + x.toFixed(1) + ' m, ' + y.toFixed(1) + ' m'
+  draw()
+}
+canvas.onpointerdown = event => {
+  if (event.button !== 0) return
+  canvas.setPointerCapture(event.pointerId)
+  place(event)
+}
+canvas.onpointermove = event => {
+  if (scene && canvas.hasPointerCapture(event.pointerId)) place(event)
+}
+
+fire.onclick = () => {
+  const values = settings()
+  if (!values) return
+  cancelAnimationFrame(frame)
+  const initial = { ...scene.origin, ...launch(100, values.angle, values.speed / 90) }
+  const environment = {}
+  const advance = createClock(initial, environment, scene.sweep)
+  scene.trail = []
+  message.textContent = 'In flight'
+  let previous = performance.now()
+  function animate(now) {
+    const { state } = advance(Math.min(100, Math.max(0, now - previous)) / 1000)
+    previous = now
+    scene.trail.push(state)
+    draw()
+    const outside = state.x < 0 || state.x > 1000 || state.y < 0
+    if (state.stopped || outside || state.time >= 60) {
+      const result = state.stopped ? 'Impact' : outside ? 'Outside range' : 'Time limit'
+      message.textContent = result + ' · ' + Math.abs(state.x - initial.x).toFixed(1) + ' m horizontal · ' + state.time.toFixed(2) + ' s'
+    } else {
+      frame = requestAnimationFrame(animate)
+    }
+  }
+  frame = requestAnimationFrame(animate)
 }
 
 function reset() {
   cancelAnimationFrame(frame)
-  scene = { ground: terrain(659) }
+  for (const input of Object.values(fields)) input.value = input.defaultValue
+  const ground = terrain(659)
+  const sweep = createSweep(ground.slice(1).map((b, i) => ({ a: ground[i], b, id: i })))
+  scene = { ground, sweep, origin: { x: 70, y: 85 }, trail: [] }
+  message.textContent = 'Ready · 100 m grid'
   draw()
 }
 lab.querySelector('#lab-reset').onclick = reset
