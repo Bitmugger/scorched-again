@@ -944,6 +944,7 @@ button:active { opacity: 0.7; }
 }
 #physics-lab aside p { line-height: 1.45; color: #b8d8f8; margin-top: 14px; }
 #lab-fire { margin-right: auto; background: #553914; }
+#physics-lab aside .ts-tab { padding-inline: 10px; }
 #physics-lab footer {
   display: flex;
   justify-content: flex-end;

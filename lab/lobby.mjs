@@ -83,8 +83,57 @@ function numberField(parent, key, label, value, min, max, step = 'any') {
   return input
 }
 
-const launcher = document.createElement('div')
-controls.append(launcher)
+const nav = document.createElement('div')
+nav.className = 'ts-tabs ts-underline'
+controls.append(nav)
+function panel(name) {
+  const button = document.createElement('button')
+  button.className = 'ts-tab'
+  button.textContent = name
+  nav.append(button)
+  const section = document.createElement('div')
+  controls.append(section)
+  section.hidden = true
+  section.tabButton = button
+  button.onclick = () => {
+    for (const tab of nav.children) {
+      const selected = tab === button
+      tab.classList.toggle('ts-tab-active', selected)
+      tab.setAttribute('aria-pressed', String(selected))
+    }
+    for (const body of controls.children) {
+      if (body !== nav) body.hidden = section !== body
+    }
+  }
+  return section
+}
+const launcher = panel('Aim')
+const projectile = panel('Round')
+const contact = panel('Impact')
+nav.firstChild.click()
+numberField(projectile, 'mass', 'Mass (kg)', 10, 0.01, 10000)
+const diameter = numberField(projectile, 'diameter', 'Diameter (m)', 0.2, 0.01, 5)
+numberField(projectile, 'exposure', 'Wind exposure', 1, 0, 10)
+numberField(projectile, 'dragCoefficient', 'Drag coefficient', 0.47, 0, 5)
+numberField(projectile, 'spin', 'Spin (rad/s)', 0, -1000, 1000)
+const area = document.createElement('p')
+projectile.append(area)
+function updateArea() {
+  const value = Math.PI * (diameter.valueAsNumber / 2) ** 2
+  area.textContent = diameter.validity.valid ? 'Cross-section · ' + value.toPrecision(4) + ' m²' : ''
+  return value
+}
+diameter.oninput = updateArea
+
+numberField(contact, 'restitution', 'Restitution', 0.5, 0, 1)
+numberField(contact, 'friction', 'Friction', 0.1, 0, 1)
+numberField(contact, 'rolling', 'Rolling resistance', 0.025, 0, 1)
+numberField(contact, 'penetration', 'Penetration', 1, 0, 100)
+numberField(contact, 'maxAngle', 'Bounce angle (°)', 30, 0, 90)
+numberField(contact, 'maxBounces', 'Bounce limit', 5, 0, 100, 1)
+const note = document.createElement('p')
+note.textContent = 'Shots stop at first contact. Phase 3 will use these impact settings.'
+contact.append(note)
 numberField(launcher, 'angle', 'Angle (°)', 42, -180, 180)
 numberField(launcher, 'speed', 'Speed (m/s)', 80, 0, 500)
 const hint = document.createElement('p')
@@ -96,6 +145,7 @@ function settings() {
   const values = {}
   for (const [key, input] of Object.entries(fields)) {
     if (!input.checkValidity()) {
+      input.closest('label').parentElement.tabButton.click()
       input.reportValidity()
       return
     }
@@ -134,6 +184,12 @@ function drawShot() {
   ctx.arc(last.x, 600 - last.y, 8, 0, 2 * Math.PI)
   ctx.fillStyle = '#fff5c9'
   ctx.fill()
+  const rotation = last.spin * (last.time ?? 0)
+  ctx.beginPath()
+  ctx.moveTo(last.x, 600 - last.y)
+  ctx.lineTo(last.x + Math.cos(rotation) * 8, 600 - last.y - Math.sin(rotation) * 8)
+  ctx.strokeStyle = '#643f14'
+  ctx.stroke()
 }
 
 function place(event) {
@@ -162,7 +218,10 @@ fire.onclick = () => {
   const values = settings()
   if (!values) return
   cancelAnimationFrame(frame)
-  const initial = { ...scene.origin, ...launch(100, values.angle, values.speed / 90) }
+  const initial = {
+    ...values, ...scene.origin, ...launch(100, values.angle, values.speed / 90),
+    aerodynamic: true, radius: values.diameter / 2, area: updateArea(),
+  }
   const environment = {}
   const advance = createClock(initial, environment, scene.sweep)
   scene.trail = []
@@ -187,6 +246,7 @@ fire.onclick = () => {
 function reset() {
   cancelAnimationFrame(frame)
   for (const input of Object.values(fields)) input.value = input.defaultValue
+  updateArea()
   const ground = terrain(659)
   const sweep = createSweep(ground.slice(1).map((b, i) => ({ a: ground[i], b, id: i })))
   scene = { ground, sweep, origin: { x: 70, y: 85 }, trail: [] }
