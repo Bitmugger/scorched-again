@@ -51,7 +51,7 @@ export function recordShot(config, environment, ground, target) {
     }
   }
   return {
-    sample, contacts,
+    paths, sample, contacts,
     split(apex, children) {
       sample(apex)
       report.events.push({ type: 'split', time: apex.time, x: apex.x, y: apex.y })

@@ -25,7 +25,8 @@ export function drawOverlays(ctx, scene, flags, offset) {
     x: pos.x - hit.normal.x * pos.radius,
     y: pos.y - hit.normal.y * pos.radius,
   } : pos
-  const samples = sampleSlope(scene.ground, point.x, offset)
+  // The initial impact normal no longer describes a moving Roller.
+  const samples = sampleSlope(scene.ground, pos.rollingSpeed != null ? pos.x : point.x, offset)
   ctx.save()
   ctx.translate(0,600)
   ctx.scale(1,-1)
