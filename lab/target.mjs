@@ -19,11 +19,22 @@ export function makeTarget(ground, settings) {
 
 // Estimate free sliding on a level surface. The shot still ends at first contact.
 export function strike(target, hit, settings) {
-  const { b } = impact(hit.incoming, target, hit.normal, settings.targetRestitution)
+  const { a, b } = impact(hit.incoming, target, hit.normal, settings.targetRestitution)
+  // Only energy dissipated by normal compression can damage the target.
+  // The tangential budget is separate, even when the shot stops being drawn.
+  const incoming = a.before.kineticEnergy
+  const movement = b.after.kineticEnergy
+  const absorbed = Math.max(0, incoming - a.after.kineticEnergy - movement)
+  const threshold = Math.min(target.strength ?? 0, absorbed)
+  const tangentSpeed = a.state.vx*hit.normal.y - a.state.vy*hit.normal.x
+  const tangent = 0.5 * a.state.mass * tangentSpeed**2
+  const slide = tangent * (1 - (settings.friction ?? 0))**2
+  const energy = { incoming, movement, rebound:Math.max(0,a.after.kineticEnergy-tangent),
+    friction:tangent-slide, slide, threshold, damage:absorbed-threshold }
   const vx = b.state.vx
   const brake = settings.gravity * settings.targetFriction
   const shift = vx === 0 ? 0 : brake ? vx * Math.abs(vx) / (2 * brake) : Math.sign(vx) * 1000
-  return { vx, targetX: target.x + shift }
+  return { vx, targetX: target.x + shift, energy }
 }
 
 export function drawTarget(ctx, target) {

@@ -12,12 +12,18 @@ export function frameAt(report, seconds) {
   const revision = revisions[through(revisions,time)-1]
   const ground = revision?.ground ?? report.ground
   let target = revision ? revision.target : report.target
-  let hit
+  let hit, energy
   for (const event of report.events) {
     if (event.time > time + 1e-9) break
     if (event.type === 'contact' && ['primary','child1'].includes(event.path)) hit = event
     if (event.type === 'takeoff' || (event.type === 'bounce' && ['primary','child1'].includes(event.path))) hit = null
-    if (event.type === 'target' && (!revision || event.time > revision.time)) target = event.target
+    if (event.type === 'target') {
+      if (!revision || event.time > revision.time) target = event.target
+      if (event.energy) {
+        energy ??= {}
+        for (const [key,value] of Object.entries(event.energy)) energy[key] = (energy[key] ?? 0)+value
+      }
+    }
   }
   const trail = paths.child1 ? paths.primary.concat(paths.child1) : paths.primary.slice()
   const apex = paths.primary.at(-1)
@@ -25,7 +31,8 @@ export function frameAt(report, seconds) {
   const state = { ...launchState(report.config), ...trail.at(-1) }
   state.area = Math.PI * state.radius ** 2
   trail[trail.length - 1] = state
-  return { time, ground, edges: edgesOf(ground), target, hit, paths, trail, branches,
+  state.damage = energy?.damage
+  return { time, ground, edges: edgesOf(ground), target, hit, paths, trail, branches, energy,
     environment: report.environment, origin: { x: report.config.x, y: report.config.y } }
 }
 

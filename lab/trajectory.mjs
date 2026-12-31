@@ -78,7 +78,8 @@ export function predict(config, ground, previous, time = 0) {
         const result = strike(target, hit, config)
         knockback = result.vx
         target = moved = makeTarget(ground, { ...config, targetX: result.targetX })
-        events.push({ type: 'target', time: hit.incoming.time, target, knockback })
+        events.push({ type: 'target', time: hit.incoming.time, target, knockback,
+          path:hit.child == null ? 'primary' : 'child'+hit.child, energy:result.energy })
       }
       return moved
     },
