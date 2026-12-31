@@ -1,0 +1,83 @@
+import { acceleration } from './flight.mjs'
+import { sampleSlope } from './terrain.mjs'
+
+export function setupOverlays(parent, redraw) {
+  const flags = {}
+  for (const name of ['Trajectory', 'Velocity', 'Acceleration', 'Surface normal',
+    'Contact point', 'Collision bounds', 'Penetration path', 'Slope samples']) {
+    const label = document.createElement('label')
+    const box = document.createElement('input')
+    box.type = 'checkbox'
+    box.checked = name === 'Trajectory'
+    box.onchange = redraw
+    label.append(name, box)
+    parent.append(label)
+    flags[name] = box
+  }
+  return flags
+}
+
+export function drawOverlays(ctx, scene, flags, offset) {
+  const state = scene.trail.at(-1)
+  const pos = state ?? scene.origin
+  const hit = scene.hit
+  const point = hit ? {
+    x: pos.x - hit.normal.x * pos.radius,
+    y: pos.y - hit.normal.y * pos.radius,
+  } : pos
+  const samples = sampleSlope(scene.ground, point.x, offset)
+  ctx.save()
+  ctx.translate(0,600)
+  ctx.scale(1,-1)
+  ctx.lineWidth = 3
+  function line(a,b,colour) {
+    ctx.strokeStyle = colour
+    ctx.beginPath()
+    ctx.moveTo(a.x,a.y)
+    ctx.lineTo(b.x,b.y)
+    ctx.stroke()
+  }
+  function dot(p,colour) {
+    ctx.fillStyle = colour
+    ctx.beginPath()
+    ctx.arc(p.x,p.y,6,0,2*Math.PI)
+    ctx.fill()
+  }
+  function arrow(p,x,y,colour) {
+    const angle = Math.atan2(y,x)
+    const length = Math.min(135, Math.hypot(x,y))
+    if (length < 1) return
+    const tip = { x:p.x+length*Math.cos(angle), y:p.y+length*Math.sin(angle) }
+    line(p,tip,colour)
+    for (const d of [-0.5,0.5]) line(tip, {
+      x:tip.x-10*Math.cos(angle+d), y:tip.y-10*Math.sin(angle+d),
+    },colour)
+  }
+  if (flags['Slope samples'].checked && samples) {
+    line(samples.left,samples.right,'#60f1bf')
+    dot(samples.left,'#60f1bf')
+    dot(samples.right,'#60f1bf')
+  }
+  if (flags['Collision bounds'].checked) {
+    ctx.strokeStyle = '#ffadcb'
+    ctx.lineWidth = 1
+    if (state) {
+      ctx.beginPath()
+      ctx.arc(pos.x,pos.y,pos.radius,0,2*Math.PI)
+      ctx.stroke()
+    }
+    const t = scene.target
+    if (t) ctx.strokeRect(t.x-t.width/2,t.y,t.width,t.height)
+    for (const edge of scene.edges) line(edge.a,edge.b,'#ffadcb')
+  }
+  if (state && flags.Velocity.checked) arrow(pos,pos.vx,pos.vy,'#76eaff')
+  if (state && flags.Acceleration.checked) {
+    const { ax,ay } = acceleration(state,scene.environment)
+    arrow(pos,4*ax,4*ay,'#ff9d86')
+  }
+  if (hit && flags['Surface normal'].checked) arrow(point,hit.normal.x*85,hit.normal.y*85,'#cbb0ff')
+  if (hit && flags['Contact point'].checked) dot(point,'#ff7676')
+  if (flags['Penetration path'].checked && hit?.exit) line(point,hit.exit,'#f7b4e3')
+  ctx.restore()
+  return samples
+}

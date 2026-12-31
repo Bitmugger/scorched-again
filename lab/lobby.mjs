@@ -8,6 +8,7 @@ import { makeTarget, strike, drawTarget } from './target.mjs'
 import { createClock } from './motion.mjs'
 import { createSweep } from './contact.mjs'
 import { G } from '../state.js'
+import { drawOverlays, setupOverlays } from './diagnostics.mjs'
 import { elevation, terrain, presets } from './terrain.mjs'
 
 // Mount the physics-lab section inside the Proving Ground tab panel (#624)
@@ -73,6 +74,7 @@ function draw() {
   for (let x = 100; x < 1000; x += 200) ctx.fillText(x + ' m', x - 30, 581)
   drawTarget(ctx, scene.target)
   drawShot()
+  drawOverlays(ctx, scene, overlays, 20)
 }
 
 const controls = lab.querySelector('aside')
@@ -116,6 +118,9 @@ const projectile = panel('Round')
 const contact = panel('Impact')
 const world = panel('World')
 const targets = panel('Target')
+const overlays = setupOverlays(panel('View'), draw)
+overlays['Penetration path'].disabled = true
+overlays['Penetration path'].parentElement.prepend('Phase 3 · ')
 const modeRow = document.createElement('label')
 const mode = document.createElement('select')
 mode.id = 'lab-target'
@@ -222,7 +227,7 @@ function drawShot() {
   for (const point of trail) ctx.lineTo(point.x, 600 - point.y)
   ctx.strokeStyle = '#ffda80'
   ctx.lineWidth = 3
-  ctx.stroke()
+  if (overlays.Trajectory.checked) ctx.stroke()
   const last = trail.at(-1)
   ctx.beginPath()
   ctx.arc(last.x, 600 - last.y, 8, 0, 2 * Math.PI)
@@ -242,6 +247,8 @@ function place(event) {
   const x = Math.max(0, Math.min(1000, (event.clientX - rect.left) * 1000 / rect.width))
   const floor = elevation(scene.ground, x)
   const y = Math.min(600, Math.max(floor + 3, (rect.bottom - event.clientY) * 600 / rect.height))
+  scene.hit = null
+  scene.target = makeTarget(scene.ground, targetValues())
   scene.origin = { x, y }
   scene.trail = []
   message.textContent = 'Cannon at ' + x.toFixed(1) + ' m, ' + y.toFixed(1) + ' m'
@@ -274,6 +281,7 @@ fire.onclick = () => {
   const advance = createClock(initial, environment, sweep)
   scene.trail = []
   scene.hit = null
+  scene.environment = environment
   message.textContent = 'In flight'
   let previous = performance.now()
   function animate(now) {
