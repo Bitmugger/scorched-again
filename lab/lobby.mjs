@@ -8,6 +8,7 @@ import { makeTarget, strike, drawTarget } from './target.mjs'
 import { createClock } from './motion.mjs'
 import { createSweep } from './contact.mjs'
 import { G } from '../state.js'
+import { presetControls } from './presets.mjs'
 import { createHistory } from './history.mjs'
 import { drawOverlays, setupOverlays, createReadout } from './diagnostics.mjs'
 import { elevation, terrain, presets } from './terrain.mjs'
@@ -313,6 +314,22 @@ canvas.onpointerdown = event => {
 canvas.onpointermove = event => {
   if (scene && canvas.hasPointerCapture(event.pointerId)) place(event)
 }
+
+function accepts(config) {
+  if (!config || !presets.includes(config.terrain) ||
+      !Array.from(mode.options).some(option => option.value === config.targetMode)) return false
+  if (!Number.isFinite(config.x) || config.x < 0 || config.x > 1000 ||
+      !Number.isFinite(config.y) || config.y < 0 || config.y > 600) return false
+  for (const [key, input] of Object.entries(fields)) {
+    if (!Number.isFinite(config[key])) return false
+    const copy = input.cloneNode()
+    copy.value = config[key]
+    if (!copy.validity.valid) return false
+  }
+  return config.y >= elevation(terrain(config.terrain, config.seed), config.x) + 3
+}
+
+presetControls(panel('Presets'), snapshot, restore, accepts)
 
 function snapshot() {
   const values = settings()
