@@ -211,8 +211,6 @@ Use `python3 -m tools.ticket_eligibility <N>` from the repository root before cl
 **Reviewing ownership before work:**
 Recheck ownership before writing code. When closing or releasing your verified claim, explicitly remove both labels together with `gh issue edit <N> --remove-label "claimed,agent:codex"` for Codex or `--remove-label "claimed,agent:claude"` for Claude. Closing alone does not guarantee cleanup.
 
-**Keep all existing title rules.** The `hold:` and `blocked:` prefixes remain valid during this rollout. Do not convert titles to use the new label model — that is deferred to ticket #729.
-
 ### Cache busting
 After any change to JS or CSS files, increment `?v=N` in `index.html`:
 - The `style.css?v=N` link tag
