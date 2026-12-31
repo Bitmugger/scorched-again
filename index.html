@@ -9,6 +9,10 @@
   <script type="importmap">
   {
     "imports": {
+      "./lab/lobby.mjs": "./lab/lobby.mjs?v=271",
+      "./lab/motion.mjs": "./lab/motion.mjs?v=271",
+      "./lab/contact.mjs": "./lab/contact.mjs?v=271",
+      "./lab/flight.mjs": "./lab/flight.mjs?v=271",
       "./ai.js":          "./ai.js?v=271",
       "./animations.js":  "./animations.js?v=271",
       "./colours.js":     "./colours.js?v=271",
@@ -865,5 +869,8 @@
 </div>
 
 <script type="module" src="./game.js?v=271"></script>
+<script type="module">
+  if (new URLSearchParams(location.search).has('dev')) import('./lab/lobby.mjs')
+</script>
 </body>
 </html>
