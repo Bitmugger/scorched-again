@@ -82,7 +82,7 @@ _DEFAULT_LIMIT   = 100
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261231.2300.150"   # bump on every change to this file
+BUILD = "261231.2330.151"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -101,6 +101,7 @@ BUILD = "261231.2300.150"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261231.2330.151", "2026-12-31 23:30", "Rename default filter to 'Ready & In Progress', include Claimed; trim Help search section (#783, #784)"),
     ("261231.2300.150", "2026-12-31 23:00", "Config dialog (G key): --repo, --limit, --refresh-rate CLI args; Parameters help tab (#773, #774, #775, #776)"),
     ("261231.1800.143", "2026-12-31 18:00", "Builds tab: green highlight for newer builds, ● marker on current build (#754)"),
     ("261231.1700.142", "2026-12-31 17:00", "Bulk actions: T change type, O open, C close on selected tickets (#753)"),
@@ -159,7 +160,7 @@ ACTIONABLE_PREFIXES     = {"fix", "feat", "refactor", "test", "chore"}
 NON_ACTIONABLE_PREFIXES = {"blocked", "hold", "research", "disc", "idea", "epic", "docs"}
 
 # Tab modes (cycled with TAB key) (#726: added Waiting and Active views; #746: added Custom)
-TAB_READY   = 0   # Open & Ready — eligible to start (no restrictions, unclaimed, actionable)
+TAB_READY   = 0   # Ready & In Progress — actionable prefix, open or claimed
 TAB_WAITING = 1   # Waiting      — open but restricted (hold, blocked-external, needs-review, etc.)
 TAB_ACTIVE  = 2   # Active       — open and claimed (in progress)
 TAB_OPEN    = 3   # Open         — all open issues including non-actionable
@@ -167,7 +168,7 @@ TAB_ALL     = 4   # All          — open + closed
 TAB_CUSTOM  = 5   # Custom       — defined by F picker (only in cycle when picker has selections)
 
 TAB_LABELS = {
-    TAB_READY:   "Open & Ready",
+    TAB_READY:   "Ready & In Progress",
     TAB_WAITING: "Waiting",
     TAB_ACTIVE:  "In Progress",
     TAB_OPEN:    "Open",
@@ -180,7 +181,7 @@ TAB_COUNT = TAB_COUNT_BASE   # updated at runtime when picker has selections
 
 # Filter description shown beside each tab label in the status bar (#752)
 TAB_FILTER_DESC = {
-    TAB_READY:   "Type=fix|feat|refactor|test|chore · Status=Open",
+    TAB_READY:   "Type=fix|feat|refactor|test|chore · Status=Open|Claimed",
     TAB_WAITING: "Type=blocked|disc|docs|epic|hold|idea|research · Status=Open",
     TAB_ACTIVE:  "Status=Claimed",
     TAB_OPEN:    "Status=Open|Claimed",
@@ -618,20 +619,11 @@ HELP_STATUSES = [
 
 # ── Controls reference (Controls tab content) ────────────────────────────────
 HELP_CONTROLS = [
-    ("TAB",           "Change view: Ready → Waiting → In Progress → Open → All (→ Custom if F picker set)"),
+    ("TAB",           "Change view: Ready & In Progress → Waiting → Active → Open → All (→ Custom if F picker set)"),
     ("R",             "Force immediate refresh"),
     ("F",             "Open filter picker — choose Type and Status checkboxes (adds Custom view to TAB)"),
     ("S",             "Enter search mode — type to filter by title (case-insensitive)"),
-    ("  BACKSPACE",   "Delete one character in search"),
-    ("  ENTER",       "Exit search mode (keep search)"),
-    ("  ESC",         "Clear search and exit search mode"),
-    ("/",             "Enter deep search — query title + body with boolean syntax"),
-    ("  word",        "Word must appear in title or body"),
-    ("  a AND b",     "Both words must appear (space between words is also AND)"),
-    ("  a OR b",      "Either word must appear"),
-    ("  a AND (b OR c)", "a plus at least one of b/c"),
-    ("  ENTER",       "Run deep search (fetches bodies in parallel, max 8 workers)"),
-    ("  ESC",         "Clear deep search and resume auto-refresh"),
+    ("/",             "Enter deep search — query title + body with boolean syntax. Ex \"(cat OR dog) AND (black OR brown)\""),
     ("↑ / ↓",         "Move cursor up/down; ↑ at first row goes to previous page"),
     ("PgDn or >",     "Next page"),
     ("PgUp or <",     "Previous page"),
@@ -1320,11 +1312,18 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     safe_addstr(3, age_col,   f"{'Age':>{AGE_W}}",       C_LABEL | curses.A_BOLD)
 
     # ── Rows 4+: issues (filtered, sorted) ──
-    # In Open & Ready mode, exclude non-actionable prefix tickets before filtering
+    # In Ready & In Progress mode, show actionable-prefix tickets (open or claimed)
     display_issues = issues
     if tab_mode == TAB_READY:
-        # Open & Ready: actionable prefix + no restrictions + unclaimed (#726: use is_eligible_ready)
-        display_issues = [i for i in issues if is_eligible_ready(i)]
+        # Ready & In Progress: actionable prefix + no restrictions, open or claimed (#783)
+        display_issues = [
+            i for i in issues
+            if i.get("state") == "open"
+            and not any([is_idea(i), is_disc(i), is_hold(i), is_research(i),
+                         is_epic(i), is_docs(i), is_blocked(i)])
+            and not has_hold_label(i) and not has_blocked_external_label(i)
+            and not has_needs_review_label(i)
+        ]
     elif tab_mode == TAB_WAITING:
         # Waiting: open with at least one restriction but not claimed
         display_issues = [
