@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261231.0900.130"   # bump on every change to this file
+BUILD = "261231.0300.131"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261231.0900.130"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261231.0300.131", "2026-12-31 03:00", "Show readiness and epic progress: Ready/Waiting/Active views, restriction indicators, agent labels (#726)"),
     ("261231.0900.130", "2026-12-31 09:00", "Auto-normalise ticket prefix casing; prepend hold: to prefix-less open unclaimed tickets (#683)"),
     ("261231.0830.129", "2026-12-31 08:30", "Always fetch MAX_ISSUES (100) regardless of terminal height — fixes old tickets missing from list (#708)"),
     ("261230.2000.128", "2026-12-30 20:00", "Reorder status sort: Open, Claimed, Blocked, Research, Discuss, Epic, Hold, Docs, Idea, Done (#704)"),
@@ -138,16 +139,21 @@ MAX_ISSUES       = 100
 KNOWN_PREFIXES   = ["fix", "feat", "refactor", "test", "chore",
                     "blocked", "hold", "research", "disc", "idea", "epic", "docs"]
 
-# Tab modes (cycled with TAB key)
-TAB_READY = 0   # Open & Ready — open, excludes idea:, disc:, hold:, research:, epic: tickets
-TAB_OPEN  = 1   # Open         — all open including Ideas
-TAB_ALL   = 2   # All          — open + closed
+# Tab modes (cycled with TAB key) (#726: added Waiting and Active views)
+TAB_READY   = 0   # Open & Ready — eligible to start (no restrictions, unclaimed, actionable)
+TAB_WAITING = 1   # Waiting      — open but restricted (hold, blocked-external, needs-review, etc.)
+TAB_ACTIVE  = 2   # Active       — open and claimed (in progress)
+TAB_OPEN    = 3   # Open         — all open issues including non-actionable
+TAB_ALL     = 4   # All          — open + closed
 
 TAB_LABELS = {
-    TAB_READY: "Open & Ready",
-    TAB_OPEN:  "Open",
-    TAB_ALL:   "All",
+    TAB_READY:   "Open & Ready",
+    TAB_WAITING: "Waiting",
+    TAB_ACTIVE:  "Active",
+    TAB_OPEN:    "Open",
+    TAB_ALL:     "All",
 }
+TAB_COUNT = 5
 
 # ── Deep search body cache ────────────────────────────────────────────────────
 # Populated on demand; never cleared during session.
@@ -210,6 +216,58 @@ def is_docs(issue):
 def is_claimed(issue):
     """Return True if this issue has the 'claimed' label."""
     return "claimed" in [l["name"] for l in issue.get("labels", [])]
+
+def has_hold_label(issue):
+    """Return True if this issue has the 'hold' restriction label (#726)."""
+    return "hold" in [l["name"] for l in issue.get("labels", [])]
+
+def has_blocked_external_label(issue):
+    """Return True if this issue has the 'blocked-external' restriction label (#726)."""
+    return "blocked-external" in [l["name"] for l in issue.get("labels", [])]
+
+def has_needs_review_label(issue):
+    """Return True if this issue has the 'needs-review' label (#726)."""
+    return "needs-review" in [l["name"] for l in issue.get("labels", [])]
+
+def agent_label(issue):
+    """Return the first 'agent:*' label value, or '' if none (#726)."""
+    for l in issue.get("labels", []):
+        name = l.get("name", "")
+        if name.startswith("agent:"):
+            return name
+    return ""
+
+def epic_parent_number(issue):
+    """Return the [epic:N] parent number from title, or None (#726)."""
+    m = re.search(r'\[epic:(\d+)\]', issue.get("title", ""), re.IGNORECASE)
+    return int(m.group(1)) if m else None
+
+def is_eligible_ready(issue):
+    """
+    Return True if this issue passes all ready-to-work checks (#726).
+    Uses both legacy prefix convention and native restriction labels.
+    An issue is eligible when:
+      - state is open
+      - prefix is actionable (fix/feat/refactor/test/chore)
+      - no hold label
+      - no blocked-external label
+      - no needs-review label
+      - not claimed
+    (Prerequisite check requires separate API calls; excluded from live display.)
+    """
+    if issue.get("state") != "open":
+        return False
+    # Exclude non-actionable prefix types
+    if any([is_idea(issue), is_disc(issue), is_hold(issue), is_research(issue),
+            is_epic(issue), is_docs(issue), is_blocked(issue)]):
+        return False
+    # Exclude native restriction labels
+    if has_hold_label(issue) or has_blocked_external_label(issue) or has_needs_review_label(issue):
+        return False
+    # Exclude claimed issues
+    if is_claimed(issue):
+        return False
+    return True
 
 
 # ── GitHub fetch (runs in background thread) ─────────────────────────────────
@@ -474,7 +532,7 @@ HELP_STATUSES = [
 
 # ── Controls reference (Controls tab content) ────────────────────────────────
 HELP_CONTROLS = [
-    ("TAB",           "Change view + immediate refresh"),
+    ("TAB",           "Change view + immediate refresh: Ready → Waiting → Active → Open → All"),
     ("SPACE",         "Force immediate refresh"),
     ("F",             "Enter filter mode — type to filter by title (case-insensitive)"),
     ("  BACKSPACE",   "Delete one character in filter"),
@@ -492,6 +550,13 @@ HELP_CONTROLS = [
     ("H",             "Open Help on Controls tab; close Help when Help is open"),
     ("← → or 1 2 3", "Switch tabs while Help is open"),
     ("Q / X",         "Quit"),
+    ("",              ""),
+    ("Badges (title suffix):", ""),
+    ("  [H]",         "hold restriction label — user must release"),
+    ("  [X]",         "blocked-external label — external dependency"),
+    ("  [R]",         "needs-review label — awaiting verification"),
+    ("  [name]",      "agent label — e.g. [clau] = agent:claude"),
+    ("  [^N]",        "epic parent — e.g. [^715] = part of epic #715"),
 ]
 
 
@@ -723,7 +788,7 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
 
     # ── Row 1: status line or filter input ──
     mode_label = TAB_LABELS[tab_mode]
-    next_label = TAB_LABELS[(tab_mode + 1) % 3]
+    next_label = TAB_LABELS[(tab_mode + 1) % TAB_COUNT]
 
     if help_open:
         status = f" Paused (Help open)  [{mode_label}]"
@@ -779,7 +844,23 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     # In Open & Ready mode, exclude non-actionable prefix tickets before filtering
     display_issues = issues
     if tab_mode == TAB_READY:
-        display_issues = [i for i in issues if not is_idea(i) and not is_disc(i) and not is_epic(i) and not is_hold(i) and not is_research(i) and not is_docs(i)]
+        # Open & Ready: actionable prefix + no restrictions + unclaimed (#726: use is_eligible_ready)
+        display_issues = [i for i in issues if is_eligible_ready(i)]
+    elif tab_mode == TAB_WAITING:
+        # Waiting: open with at least one restriction but not claimed
+        display_issues = [
+            i for i in issues
+            if i.get("state") == "open"
+            and not is_claimed(i)
+            and (
+                is_hold(i) or is_blocked(i) or is_disc(i) or is_research(i)
+                or is_epic(i) or is_idea(i) or is_docs(i)
+                or has_hold_label(i) or has_blocked_external_label(i) or has_needs_review_label(i)
+            )
+        ]
+    elif tab_mode == TAB_ACTIVE:
+        # Active: open and claimed (in progress)
+        display_issues = [i for i in issues if i.get("state") == "open" and is_claimed(i)]
 
     # Apply deep search results when active (overrides title filter for display)
     if deep_active and deep_results is not None:
@@ -849,15 +930,41 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
                 status_colour = C_OPEN
                 title_colour  = C_NORMAL
 
-            if len(title) > max_title:
-                title = title[:max_title - 1] + "…"
+            # ── Restriction indicators suffix (#726) ──────────────────────────
+            # Append small badges to title: [H]=hold-label [X]=blocked-external
+            # [R]=needs-review [A:x]=agent label [^N]=epic parent
+            restriction_badges = []
+            if has_hold_label(issue):
+                restriction_badges.append("[H]")
+            if has_blocked_external_label(issue):
+                restriction_badges.append("[X]")
+            if has_needs_review_label(issue):
+                restriction_badges.append("[R]")
+            ag = agent_label(issue)
+            if ag:
+                short_agent = ag.replace("agent:", "")[:4]
+                restriction_badges.append(f"[{short_agent}]")
+            ep = epic_parent_number(issue)
+            if ep:
+                restriction_badges.append(f"[^{ep}]")
+
+            suffix       = " ".join(restriction_badges)
+            suffix_space = len(suffix) + (1 if suffix else 0)
+            avail_title  = max(0, max_title - suffix_space)
+
+            if len(title) > avail_title:
+                title = title[:avail_title - 1] + "…"
 
             safe_addstr(row, 2,         f"#{num:<5}",                C_NUM)
             safe_addstr(row, 9,         f"{status_text:<{STATUS_W}}", status_colour)
             draw_title_highlighted(
                 stdscr, row, TITLE_COL, title, filter_text,
-                max_title, title_colour, C_HIGHLIGHT,
+                avail_title, title_colour, C_HIGHLIGHT,
             )
+            # Draw restriction suffix after title
+            if suffix:
+                suffix_col = TITLE_COL + len(title) + 1
+                safe_addstr(row, suffix_col, suffix[:max_title - len(title) - 1], C_LABEL)
             safe_addstr(row, age_col,   f"{age:>{AGE_W}}",            C_LABEL)
             row += 1
 
@@ -984,7 +1091,7 @@ def main(stdscr):
                 pass  # An editor may briefly remove the file while replacing it.
             try:
                 with lock:
-                    include_closed = state["tab_mode"] == TAB_ALL
+                    include_closed = state["tab_mode"] in (TAB_ALL,)
                 issues, err = fetch_issues(MAX_ISSUES, include_closed=include_closed)
                 cleaned = strip_claimed_from_closed(issues, already_cleaned)
                 normalise_titles(issues, already_normalised)
@@ -1181,8 +1288,20 @@ def main(stdscr):
                     snap_now = dict(state)
                 # Reproduce the same filter/sort logic used by draw()
                 visible = list(snap_now["issues"])
-                if snap_now["tab_mode"] == TAB_READY:
-                    visible = [i for i in visible if not is_idea(i) and not is_disc(i) and not is_epic(i) and not is_hold(i) and not is_research(i) and not is_docs(i)]
+                tab_now = snap_now["tab_mode"]
+                if tab_now == TAB_READY:
+                    visible = [i for i in visible if is_eligible_ready(i)]
+                elif tab_now == TAB_WAITING:
+                    visible = [
+                        i for i in visible
+                        if i.get("state") == "open" and not is_claimed(i)
+                        and (is_hold(i) or is_blocked(i) or is_disc(i) or is_research(i)
+                             or is_epic(i) or is_idea(i) or is_docs(i)
+                             or has_hold_label(i) or has_blocked_external_label(i)
+                             or has_needs_review_label(i))
+                    ]
+                elif tab_now == TAB_ACTIVE:
+                    visible = [i for i in visible if i.get("state") == "open" and is_claimed(i)]
                 if snap_now.get("deep_active") and snap_now.get("deep_results") is not None:
                     deep_nums = {i.get("number") for i in snap_now["deep_results"]}
                     visible = [i for i in visible if i.get("number") in deep_nums]
@@ -1208,7 +1327,7 @@ def main(stdscr):
                 deep_pause.clear()                   # pause auto-refresh while in deep mode
             elif key == ord('\t'):
                 with lock:
-                    state["tab_mode"] = (state["tab_mode"] + 1) % 3
+                    state["tab_mode"] = (state["tab_mode"] + 1) % TAB_COUNT
                     state["loading"]  = True
                 trigger.set()
             elif key == ord(' ') or key == curses.KEY_RESIZE:
