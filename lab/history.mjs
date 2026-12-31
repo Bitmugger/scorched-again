@@ -87,7 +87,7 @@ export function createHistory(panel, refire, redraw, accepts, canReplay, inspect
       const stats = document.createElement('div')
       stats.dataset.labTip = 'stats'
       stats.textContent = shot.result + ' · ' + shot.range.toFixed(1) + ' m · ' +
-        shot.speed.toFixed(1) + ' m/s · Damage ' + (shot.damage ?? '—')
+        shot.speed.toFixed(1) + ' m/s · Damage ' + (shot.damage == null ? '—' : shot.damage.toFixed(1) + ' J')
       const details = document.createElement('details')
       const summary = document.createElement('summary')
       summary.textContent = shot.config.round + ' · ' + shot.config.terrain + ' · ' + shot.config.angle + '° · ' + shot.config.speed + ' m/s'

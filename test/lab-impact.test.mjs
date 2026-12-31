@@ -1,6 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { impact } from '../lab/impact.mjs'
+import { strike } from '../lab/target.mjs'
+
+test('normal absorption pays strength once and grazing energy is accounted separately', () => {
+  const target = { x:100, mass:10, vx:0,vy:0, strength:100 }
+  const settings = { targetRestitution:0, gravity:10, targetFriction:0.3, friction:0.5 }
+  const hit = { incoming:{ mass:10,vx:10,vy:10 }, normal:{x:-1,y:0} }
+  const { energy } = strike(target,hit,settings)
+  assert.deepEqual(energy, { incoming:1000,movement:125,rebound:125,slide:125,
+    friction:375,threshold:100,damage:150 })
+  hit.incoming.vx = 1
+  assert.equal(strike(target,hit,settings).energy.damage,0)
+})
 
 test('elastic exchange and external impulse at a fixed target', () => {
   const a = { mass: 2, vx: 5, vy: 0 }

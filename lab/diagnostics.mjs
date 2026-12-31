@@ -89,7 +89,9 @@ export function drawOverlays(ctx, scene, flags, offset) {
 
 export function createReadout(panel) {
   const labels = ['Time', 'Displacement', 'Distance', 'Height', 'Velocity X', 'Velocity Y',
-    'Momentum', 'Kinetic energy', 'Terrain slope', 'Bounces', 'Penetration']
+    'Momentum', 'Kinetic energy', 'Terrain slope', 'Bounces', 'Penetration',
+    'Burrow work', 'Target impact', 'Target motion', 'Rebound', 'Sliding', 'Friction loss',
+    'Strength used', 'Kinetic damage']
   const list = document.createElement('dl')
   list.id = 'lab-readings'
   panel.append(list)
@@ -113,6 +115,9 @@ export function createReadout(panel) {
       fmt(mass*speed,'kg·m/s'), fmt(mass*speed*speed/2,'J'),
       samples ? (samples.angle * 180/Math.PI).toFixed(2) + '°' : '—',
       state?.bounces ?? 0, fmt(state?.penetrationDepth ?? 0,'m'),
+      fmt(state?.penetrationWork ?? 0,'J'),
+      ...['incoming','movement','rebound','slide','friction','threshold','damage'].map(key =>
+        scene.energy ? fmt(scene.energy[key],'J') : '—'),
     ]
     cells.forEach((cell,i) => { cell.textContent = readings[i] })
   }
