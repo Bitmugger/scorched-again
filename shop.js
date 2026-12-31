@@ -165,7 +165,7 @@ export function setWeaponAvailability(avail) {
           const btn = document.createElement('button');
           btn.textContent = 'Buy';
           btn.disabled = _shopPlayer.cash < price || isUnavailable;
-          if (isUnavailable) btn.title = 'Not available in this battle';
+          if (isUnavailable) div.dataset.itemNotice = 'Not available in this battle';
           btn.addEventListener('click', () => {
             if (buy(_shopPlayer, w.id, _shopOnTx)) _shopRefresh();
           });
@@ -299,6 +299,13 @@ export function showItemTooltip(weaponId, anchorEl) {
       (w.subcategory ? `<div class="tt-cat">${w.subcategory}</div>` : '') +
       (w.desc ? `<div class="tt-desc">${w.desc}</div>` : '') +
       statHtml;
+
+    if (anchorEl.dataset.itemNotice) {
+      const notice = document.createElement('div');
+      notice.className = 'tt-name';
+      notice.textContent = anchorEl.dataset.itemNotice;
+      tt.appendChild(notice);
+    }
 
     // Position: prefer above, flip below if too close to top
     const rect = anchorEl.getBoundingClientRect();

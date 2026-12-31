@@ -4,42 +4,42 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scorched Again</title>
-  <link rel="stylesheet" href="style.css?v=307">
+  <link rel="stylesheet" href="style.css?v=308">
   <!-- importmap: versioning all ES modules so cache is busted with the game version -->
   <script type="importmap">
   {
     "imports": {
-      "./lab/smoke.mjs": "./lab/smoke.mjs?v=307",
-      "./lab/solutions.mjs": "./lab/solutions.mjs?v=307",
-      "./lab/playback.mjs": "./lab/playback.mjs?v=307",
-      "./lab/trajectory.mjs": "./lab/trajectory.mjs?v=307",
-      "./lab/gauges.mjs": "./lab/gauges.mjs?v=307",
-      "./lab/tips.mjs": "./lab/tips.mjs?v=307",
-      "./lab/recorder.mjs": "./lab/recorder.mjs?v=307",
-      "./lab/rounds.mjs": "./lab/rounds.mjs?v=307",
-      "./lab/presets.mjs": "./lab/presets.mjs?v=307",
-      "./lab/history.mjs": "./lab/history.mjs?v=307",
-      "./lab/diagnostics.mjs": "./lab/diagnostics.mjs?v=307",
-      "./lab/target.mjs": "./lab/target.mjs?v=307",
-      "./lab/terrain.mjs": "./lab/terrain.mjs?v=307",
-      "./lab/lobby.mjs": "./lab/lobby.mjs?v=307",
-      "./lab/motion.mjs": "./lab/motion.mjs?v=307",
-      "./lab/contact.mjs": "./lab/contact.mjs?v=307",
-      "./lab/flight.mjs": "./lab/flight.mjs?v=307",
-      "./ai.js":          "./ai.js?v=307",
-      "./animations.js":  "./animations.js?v=307",
-      "./colours.js":     "./colours.js?v=307",
-      "./demo.js":        "./demo.js?v=307",
-      "./entities.js":    "./entities.js?v=307",
-      "./game.js":        "./game.js?v=307",
-      "./physics.js":     "./physics.js?v=307",
-      "./renderer.js":    "./renderer.js?v=307",
-      "./shop.js":        "./shop.js?v=307",
-      "./state.js":       "./state.js?v=307",
-      "./terrain.js":     "./terrain.js?v=307",
-      "./ui.js":          "./ui.js?v=307",
-      "./weapon-info.js": "./weapon-info.js?v=307",
-      "./weapons.js":     "./weapons.js?v=307"
+      "./lab/smoke.mjs": "./lab/smoke.mjs?v=308",
+      "./lab/solutions.mjs": "./lab/solutions.mjs?v=308",
+      "./lab/playback.mjs": "./lab/playback.mjs?v=308",
+      "./lab/trajectory.mjs": "./lab/trajectory.mjs?v=308",
+      "./lab/gauges.mjs": "./lab/gauges.mjs?v=308",
+      "./lab/tips.mjs": "./lab/tips.mjs?v=308",
+      "./lab/recorder.mjs": "./lab/recorder.mjs?v=308",
+      "./lab/rounds.mjs": "./lab/rounds.mjs?v=308",
+      "./lab/presets.mjs": "./lab/presets.mjs?v=308",
+      "./lab/history.mjs": "./lab/history.mjs?v=308",
+      "./lab/diagnostics.mjs": "./lab/diagnostics.mjs?v=308",
+      "./lab/target.mjs": "./lab/target.mjs?v=308",
+      "./lab/terrain.mjs": "./lab/terrain.mjs?v=308",
+      "./lab/lobby.mjs": "./lab/lobby.mjs?v=308",
+      "./lab/motion.mjs": "./lab/motion.mjs?v=308",
+      "./lab/contact.mjs": "./lab/contact.mjs?v=308",
+      "./lab/flight.mjs": "./lab/flight.mjs?v=308",
+      "./ai.js":          "./ai.js?v=308",
+      "./animations.js":  "./animations.js?v=308",
+      "./colours.js":     "./colours.js?v=308",
+      "./demo.js":        "./demo.js?v=308",
+      "./entities.js":    "./entities.js?v=308",
+      "./game.js":        "./game.js?v=308",
+      "./physics.js":     "./physics.js?v=308",
+      "./renderer.js":    "./renderer.js?v=308",
+      "./shop.js":        "./shop.js?v=308",
+      "./state.js":       "./state.js?v=308",
+      "./terrain.js":     "./terrain.js?v=308",
+      "./ui.js":          "./ui.js?v=308",
+      "./weapon-info.js": "./weapon-info.js?v=308",
+      "./weapons.js":     "./weapons.js?v=308"
     }
   }
   </script>
@@ -74,7 +74,7 @@
 
   <!-- HUD (visible during AIM state) -->
   <div id="hud" class="invisible">
-    <div id="player-banner" title="Tank name and current health">
+    <div id="player-banner" data-tooltip="Tank name and current health">
       <span class="hud-shift-label">Tank &amp; Health</span>
       <div id="player-info">
         <div id="player-name-col">
@@ -90,7 +90,7 @@
     </div>
     <div class="hud-sep"></div><!-- #438: separator 1 — banner / wind -->
     <div id="hud-right"><!-- #438: display:contents — children flow inline in #hud -->
-    <div id="wind-display" title="Current wind speed and direction">
+    <div id="wind-display" data-tooltip="Current wind speed and direction">
       <span class="hud-shift-label">Wind Speed</span>
       <canvas id="windsock-canvas" width="70" height="50"></canvas>
       <div id="wind-readout">
@@ -100,12 +100,12 @@
     </div>
     <div class="hud-sep"></div><!-- #438: separator 2 — wind / angle -->
     <div id="aim-controls">
-      <div id="angle-group" title="Aim angle — click readout to flip direction">
+      <div id="angle-group" data-tooltip="Aim angle — click readout to flip direction">
         <span class="hud-shift-label">Angle</span>
         <div id="angle-row">
-          <canvas id="angle-arc" width="88" height="46" title="Aim angle guide"></canvas>
+          <canvas id="angle-arc" width="88" height="46" data-tooltip="Aim angle guide"></canvas>
           <div id="angle-slider-col">
-            <div id="angle-indicator" title="Click to flip direction">
+            <div id="angle-indicator" data-tooltip="Click to flip direction">
               <span id="angle-dir-l" class="dir-arrow">◀</span>
               <span id="angle-readout">45°</span>
               <span id="angle-dir-r" class="dir-arrow active">▶</span>
@@ -115,7 +115,7 @@
         </div>
       </div>
       <div class="hud-sep"></div><!-- #438: separator 3 — angle / power -->
-      <div id="power-group" title="Shot power">
+      <div id="power-group" data-tooltip="Shot power">
         <span class="hud-shift-label">Power</span>
         <div id="power-indicator">
           <span id="power-value">50</span>
@@ -126,12 +126,12 @@
       <select id="weapon-select" style="display:none"></select>
       <div class="weapon-btn-wrap">
         <span class="hud-shift-label">Weapon</span>
-        <button id="weapon-name-btn" class="weapon-name-btn" title="Open weapon picker [W]">Baby Missile</button>
+        <button id="weapon-name-btn" class="weapon-name-btn" data-tooltip="Open weapon picker [W]">Baby Missile</button>
       </div>
-      <button id="use-equipment-btn" title="Activate carried equipment [E]">Equipment [E]</button>
-      <button id="shop-btn" title="Open the Armoury to buy weapons and equipment [A]">Armoury [A]</button>
+      <button id="use-equipment-btn" data-tooltip="Activate carried equipment [E]">Equipment [E]</button>
+      <button id="shop-btn" data-tooltip="Open the Armoury to buy weapons and equipment [A]">Armoury [A]</button>
       <div class="hud-sep"></div><!-- #456: separator Armoury / Fire -->
-      <button id="fire-btn" title="Fire current weapon [Space]">Fire [Space]</button>
+      <button id="fire-btn" data-tooltip="Fire current weapon [Space]">Fire [Space]</button>
     </div>
     </div><!-- #hud-right -->
   </div>
@@ -488,8 +488,8 @@
               <label class="battle-name-label">Battle Name</label>
               <div class="battle-name-row">
                 <input type="text" id="opt-battle-name" placeholder="">
-                <button id="regen-name-btn" title="Generate a new name">↺</button>
-                <button id="battle-name-custom-btn" title="Set a custom battle name">…</button>
+                <button id="regen-name-btn" aria-label="Generate a new name" data-tooltip="Generate a new name">↺</button>
+                <button id="battle-name-custom-btn" aria-label="Set a custom battle name" data-tooltip="Set a custom battle name">…</button>
               </div>
             </div>
             <div id="game-options">
@@ -578,7 +578,7 @@
                 <option value="custom">Custom</option>
               </select>
             </label>
-            <label title="Custom gravity value in metres per second squared">Gravity (m/s²)
+            <label data-tooltip="Custom gravity value in metres per second squared">Gravity (m/s²)
               <div class="num-input-wrap">
                 <button class="num-btn num-dec" type="button">−</button>
                 <input type="number" id="opt-gravity-ms2" min="0.1" max="274" step="0.1" value="9.8">
@@ -597,14 +597,14 @@
                 <option value="custom">Custom</option>
               </select>
             </label>
-            <label title="Minimum possible wind speed each round">Min Windspeed (km/h)
+            <label data-tooltip="Minimum possible wind speed each round">Min Windspeed (km/h)
               <div class="num-input-wrap">
                 <button class="num-btn num-dec" type="button">−</button>
                 <input type="number" id="opt-wind-min" min="0" max="100" value="0">
                 <button class="num-btn num-inc" type="button">+</button>
               </div>
             </label>
-            <label title="Maximum possible wind speed each round">Max Windspeed (km/h)
+            <label data-tooltip="Maximum possible wind speed each round">Max Windspeed (km/h)
               <div class="num-input-wrap">
                 <button class="num-btn num-dec" type="button">−</button>
                 <input type="number" id="opt-wind-max" min="0" max="100" value="30">
@@ -634,7 +634,7 @@
                 <option value="off">Off</option>
               </select>
             </label>
-            <label title="Maximum wind speed before balloons are grounded">Balloon max wind (km/h)
+            <label data-tooltip="Maximum wind speed before balloons are grounded">Balloon max wind (km/h)
               <div class="num-input-wrap">
                 <button class="num-btn num-dec" type="button">−</button>
                 <input type="number" id="opt-balloon-wind" min="0" max="100" value="20">
@@ -660,7 +660,7 @@
                 <option value="bounce">Bounce back</option>
               </select>
             </label>
-            <label title="Maximum number of tanks each team can field">Max tanks per team
+            <label data-tooltip="Maximum number of tanks each team can field">Max tanks per team
               <div class="num-input-wrap">
                 <button class="num-btn num-dec" type="button">−</button>
                 <input type="number" id="opt-tanks" min="1" max="12" value="3">
@@ -684,7 +684,7 @@
                 <option value="progressive-rounds">Progressive (rounds)</option>
               </select>
             </label>
-            <label title="Interest earned on cash held between rounds">Interest rate (%)
+            <label data-tooltip="Interest earned on cash held between rounds">Interest rate (%)
               <div class="num-input-wrap">
                 <button class="num-btn num-dec" type="button">−</button>
                 <input type="number" id="opt-interest-rate" min="0" max="100" value="10">
@@ -717,7 +717,7 @@
           <div id="adv-audio-fields">
             <div class="adv-section-label">Audio</div>
             <div class="adv-volume-row" id="adv-volume-row">
-              <label title="Controls the overall volume for all game audio">Master Volume
+              <label data-tooltip="Controls the overall volume for all game audio">Master Volume
                 <input type="range" id="adv-master-volume" min="0" max="100" value="100">
               </label>
               <span id="adv-master-volume-value">100%</span>
@@ -901,7 +901,7 @@
 
 </div>
 
-<script type="module" src="./game.js?v=307"></script>
+<script type="module" src="./game.js?v=308"></script>
 <script type="module">
   if (new URLSearchParams(location.search).has('dev')) import('./lab/lobby.mjs')
 </script>
