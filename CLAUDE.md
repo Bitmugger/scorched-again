@@ -51,11 +51,12 @@ Every ticket title must start with one of these prefixes. No other formats are a
 | `refactor:` | Actionable | Code restructuring with no behaviour change | Red / Open | Yes |
 | `test:` | Actionable | Add or fix automated tests; verify existing behaviour | Red / Open | Yes |
 | `chore:` | Actionable | Maintenance: tooling, CI, dependency bumps, build scripts — no game code | Red / Open | Yes |
-| `Blocked:` | Special | Ticket that cannot proceed until an external blocker is resolved | Red bold | **No** |
-| `Hold:` | Special | Ready but intentionally deferred — not blocked on anything | White bold | **No** |
-| `Disc:` | Non-actionable | Open question or design decision that must be resolved first | Amber | **No** |
-| `Idea:` | Non-actionable | Backlog note — speculative, vague, or not yet scoped | Magenta dim | **No** |
-| `Epic:` | Non-actionable | Major feature or refactor — holds child ticket links and high-level requirements | Blue bold | **No** |
+| `blocked:` | Special | Ticket that cannot proceed until an external blocker is resolved | Red bold | **No** |
+| `hold:` | Special | Ready but intentionally deferred — not blocked on anything | White bold | **No** |
+| `research:` | Special | Needs investigation before work can begin | White bold | **No** |
+| `disc:` | Non-actionable | Open question or design decision that must be resolved first | Amber | **No** |
+| `idea:` | Non-actionable | Backlog note — speculative, vague, or not yet scoped | Magenta dim | **No** |
+| `epic:` | Non-actionable | Major feature or refactor — holds child ticket links and high-level requirements | Blue bold | **No** |
 
 #### Actionable prefixes — work can begin immediately
 
@@ -67,11 +68,12 @@ Pick up any of these without further approval. Each maps to a single focused cha
 
 | Prefix | Rule |
 |---|---|
-| `Idea:` | Ask the user to convert it to `feat:`, `fix:`, or `refactor:` before doing any work. |
-| `Disc:` | Raise the discussion, reach a decision, then convert to an actionable ticket. |
-| `Blocked:` | Do not work on this ticket. Resolve the blocker first. |
-| `Hold:` | Do not work on this ticket. It is ready but intentionally deferred — wait for the user to lift the hold. |
-| `Epic:` | Do not implement directly. Work on the child tickets listed in the Epic's description instead. An Epic is never converted — it remains open until all its child tickets are closed. |
+| `idea:` | Ask the user to convert it to `feat:`, `fix:`, or `refactor:` before doing any work. |
+| `disc:` | Raise the discussion, reach a decision, then convert to an actionable ticket. |
+| `blocked:` | Do not work on this ticket. Resolve the blocker first. |
+| `hold:` | Do not work on this ticket. It is ready but intentionally deferred — wait for the user to lift the hold. |
+| `research:` | Do not implement. Investigate and report findings; the user will create follow-up tickets. |
+| `epic:` | Do not implement directly. Work on the child tickets listed in the epic's description instead. An epic is never converted — it remains open until all its child tickets are closed. |
 
 **When browsing for work autonomously, skip all non-actionable tickets.**
 
@@ -98,14 +100,15 @@ test: Battlefield — verify parachute descent-only rule
 chore: build — bump cache versions after renderer refactor
 ```
 
-**Non-actionable tickets** (`Idea:`, `Disc:`, `Blocked:`, `Hold:`, `Epic:`):
+**Non-actionable tickets** (`idea:`, `disc:`, `blocked:`, `hold:`, `research:`, `epic:`):
 
 ```
-Idea: <free-form description>
-Disc: <free-form description>
-Blocked: <free-form description>
-Hold: <free-form description>
-Epic: <free-form description>
+idea: <free-form description>
+disc: <free-form description>
+blocked: <free-form description>
+hold: <free-form description>
+research: <free-form description>
+epic: <free-form description>
 ```
 
 No area prefix is required. Keep the description clear but do not worry about strict formatting.
