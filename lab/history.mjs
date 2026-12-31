@@ -1,5 +1,23 @@
 import { downloadReport, readReport } from './recorder.mjs'
 
+export function drawMarkers(ctx, report, time = Infinity) {
+  const colours = { apex:'#fff5b8', contact:'#ff906a', bounce:'#7ae2e9', penetration:'#efa7db' }
+  ctx.save()
+  ctx.font = '20px system-ui'
+  for (const event of report.events) {
+    if (event.time > time) break
+    const type = event.type === 'end' && report.config.round === 'Ground Hog' &&
+      report.paths.primary.at(-1).penetrationDepth > 0 ? 'penetration' : event.type
+    if (!colours[type]) continue
+    ctx.fillStyle = colours[type]
+    ctx.beginPath()
+    ctx.arc(event.x,600-event.y,6,0,Math.PI*2)
+    ctx.fill()
+    ctx.fillText(type, Math.min(event.x+8,882), 590-event.y)
+  }
+  ctx.restore()
+}
+
 async function copyReport(report, button, feedback) {
   button.disabled = true
   feedback.textContent = ''
@@ -15,9 +33,9 @@ async function copyReport(report, button, feedback) {
   }
 }
 
-export function createHistory(panel, replay, redraw, accepts, canReplay) {
+export function createHistory(panel, refire, redraw, accepts, canReplay, inspect, leaveReplay) {
   const open = document.createElement('button')
-  open.textContent = 'Replay report…'
+  open.textContent = 'Fire from JSON…'
   const file = document.createElement('input')
   file.type = 'file'
   file.accept = '.json'
@@ -37,7 +55,7 @@ export function createHistory(panel, replay, redraw, accepts, canReplay) {
         return
       }
       status.textContent = 'Replaying ' + report.id + ' with the current engine. ' + (report.observation || '')
-      replay(report.config, report.ground)
+      refire(report.config, report.ground)
     } catch {
       status.textContent = 'Cannot read this report. Select a Proving Ground JSON file.'
     }
@@ -79,7 +97,37 @@ export function createHistory(panel, replay, redraw, accepts, canReplay) {
       details.append(summary, text)
       const play = document.createElement('button')
       play.textContent = 'Replay'
-      play.onclick = () => replay(shot.config, shot.report.ground)
+      const again = document.createElement('button')
+      again.textContent = 'Fire again'
+      again.onclick = () => refire(shot.config, shot.report.ground)
+      const inspector = document.createElement('div')
+      inspector.hidden = true
+      const seek = document.createElement('input')
+      Object.assign(seek, { type:'range', min:0, max:shot.report.outcome.time, step:'any', value:0 })
+      seek.setAttribute('aria-label','Recorded flight time')
+      seek.dataset.labTip = 'seek'
+      const reading = document.createElement('div')
+      const back = document.createElement('button')
+      back.textContent = 'End replay'
+      back.onclick = () => leaveReplay()
+      inspector.append(seek, reading, back)
+      function show(time, paused) {
+        if (!canReplay()) {
+          status.textContent = 'Finish the current shot before replaying.'
+          return
+        }
+        status.textContent = ''
+        inspect(shot.report, time, paused, view => {
+          inspector.hidden = !view
+          if (!view) return
+          seek.value = view.time
+          const s = view.trail.at(-1)
+          reading.textContent = view.time.toFixed(2) + ' s · Position (' + s.x.toFixed(1) + ', ' +
+            s.y.toFixed(1) + ') m · Velocity (' + s.vx.toFixed(1) + ', ' + s.vy.toFixed(1) + ') m/s'
+        })
+      }
+      play.onclick = () => show(0,false)
+      seek.oninput = () => show(Number(seek.value),true)
       const report = document.createElement('button')
       report.textContent = 'Report Shot'
       const editor = document.createElement('div')
@@ -110,11 +158,12 @@ export function createHistory(panel, replay, redraw, accepts, canReplay) {
       const remove = document.createElement('button')
       remove.textContent = 'Remove'
       remove.onclick = () => {
+        leaveReplay()
         shots.splice(shots.indexOf(shot), 1)
         render()
         redraw()
       }
-      row.append(label, stats, details, play, report, remove, editor)
+      row.append(label, stats, details, play, again, inspector, report, remove, editor)
       panel.append(row)
     }
   }
@@ -185,6 +234,7 @@ export function createHistory(panel, replay, redraw, accepts, canReplay) {
         if (!shot.visible) continue
         ctx.strokeStyle = shot.colour
         ctx.stroke(shot.path)
+        drawMarkers(ctx, shot.report)
       }
       ctx.restore()
     },
