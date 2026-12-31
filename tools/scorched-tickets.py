@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261231.0830.129"   # bump on every change to this file
+BUILD = "261231.0900.130"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261231.0830.129"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261231.0900.130", "2026-12-31 09:00", "Auto-normalise ticket prefix casing; prepend hold: to prefix-less open unclaimed tickets (#683)"),
     ("261231.0830.129", "2026-12-31 08:30", "Always fetch MAX_ISSUES (100) regardless of terminal height — fixes old tickets missing from list (#708)"),
     ("261230.2000.128", "2026-12-30 20:00", "Reorder status sort: Open, Claimed, Blocked, Research, Discuss, Epic, Hold, Docs, Idea, Done (#704)"),
     ("261230.1945.127", "2026-12-30 19:45", "Status & Prefixes help tab — wrap Open prefixes to two lines, narrow Prefix column"),
@@ -134,6 +135,8 @@ HEADER_ROWS      = 4    # title + status + divider + column-header
 FOOTER_ROWS      = 2    # divider + message area
 MIN_ISSUES       = 5
 MAX_ISSUES       = 100
+KNOWN_PREFIXES   = ["fix", "feat", "refactor", "test", "chore",
+                    "blocked", "hold", "research", "disc", "idea", "epic", "docs"]
 
 # Tab modes (cycled with TAB key)
 TAB_READY = 0   # Open & Ready — open, excludes idea:, disc:, hold:, research:, epic: tickets
@@ -261,6 +264,53 @@ def strip_claimed_from_closed(issues, already_cleaned):
             except Exception:
                 pass   # silent — cleanup is best-effort
     return cleaned
+
+
+def normalise_titles(issues, already_normalised):
+    """
+    Silently fix ticket titles on every fetch cycle:
+    1. Wrong-case prefix — rename to canonical lowercase form (e.g. 'Fix:' → 'fix:').
+    2. Missing prefix    — prepend 'hold: ' to open, unclaimed tickets with no known prefix.
+
+    Idempotent and best-effort. already_normalised (a set) prevents re-attempting
+    the same issue number every cycle.
+    """
+    for issue in issues:
+        num    = issue.get("number")
+        title  = issue.get("title", "")
+        state  = issue.get("state", "")
+        labels = [l["name"] for l in issue.get("labels", [])]
+
+        if num is None or num in already_normalised:
+            continue
+
+        new_title = None
+
+        # Check for a known prefix in wrong case
+        for p in KNOWN_PREFIXES:
+            prefix_colon = p + ":"
+            if title.lower().startswith(prefix_colon) and not title.startswith(prefix_colon):
+                # Title starts with the prefix but in wrong case — fix it
+                new_title = prefix_colon + title[len(prefix_colon):]
+                break
+
+        # If no known prefix at all, prepend hold: to open unclaimed tickets
+        if new_title is None:
+            has_prefix = any(title.lower().startswith(p + ":") for p in KNOWN_PREFIXES)
+            if not has_prefix and state == "open" and "claimed" not in labels:
+                new_title = "hold: " + title
+
+        if new_title:
+            try:
+                subprocess.run(
+                    ["gh", "issue", "edit", str(num),
+                     "--repo", REPO, "--title", new_title],
+                    capture_output=True, timeout=10,
+                )
+                issue["title"] = new_title   # update in-memory so display is correct immediately
+                already_normalised.add(num)
+            except Exception:
+                pass   # silent — normalisation is best-effort
 
 
 def format_age(iso_str):
@@ -902,7 +952,8 @@ def main(stdscr):
     trigger          = threading.Event()
     help_pause       = threading.Event()   # set = running; clear = paused (Help open)
     deep_pause       = threading.Event()   # set = running; clear = paused (deep search active)
-    already_cleaned  = set()
+    already_cleaned     = set()
+    already_normalised  = set()
 
     # Background fetcher — re-reads terminal size each cycle
     def fetcher():
@@ -936,6 +987,7 @@ def main(stdscr):
                     include_closed = state["tab_mode"] == TAB_ALL
                 issues, err = fetch_issues(MAX_ISSUES, include_closed=include_closed)
                 cleaned = strip_claimed_from_closed(issues, already_cleaned)
+                normalise_titles(issues, already_normalised)
                 if cleaned:
                     cleaned_set = set(cleaned)
                     for issue in issues:
