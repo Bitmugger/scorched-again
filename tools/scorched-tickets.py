@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261231.1800.145"   # bump on every change to this file
+BUILD = "261231.1800.146"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -166,7 +166,7 @@ TAB_CUSTOM  = 5   # Custom       — defined by F picker (only in cycle when pic
 TAB_LABELS = {
     TAB_READY:   "Open & Ready",
     TAB_WAITING: "Waiting",
-    TAB_ACTIVE:  "Active",
+    TAB_ACTIVE:  "In Progress",
     TAB_OPEN:    "Open",
     TAB_ALL:     "All",
     TAB_CUSTOM:  "Custom",
@@ -586,7 +586,7 @@ HELP_STATUSES = [
 
 # ── Controls reference (Controls tab content) ────────────────────────────────
 HELP_CONTROLS = [
-    ("TAB",           "Change view: Ready → Waiting → Active → Open → All (→ Custom if F picker set)"),
+    ("TAB",           "Change view: Ready → Waiting → In Progress → Open → All (→ Custom if F picker set)"),
     ("R",             "Force immediate refresh"),
     ("F",             "Open filter picker — choose Type and Status checkboxes (adds Custom view to TAB)"),
     ("S",             "Enter search mode — type to filter by title (case-insensitive)"),
