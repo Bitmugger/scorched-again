@@ -978,6 +978,18 @@ button:active { opacity: 0.7; }
   width: 100%;
 }
 #physics-lab aside p { line-height: 1.45; color: #b8d8f8; margin-top: 14px; }
+#physics-lab .lab-aim label { margin-bottom: 4px; }
+#physics-lab .lab-aim p { margin-top: 6px; line-height: 1.25; }
+#physics-lab .lab-aim input[type=range] {
+  display: block;
+  width: 310px;
+  height: 24px;
+  padding: 0;
+  margin-bottom: 4px;
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+#lab-power { display: block; color: var(--accent); margin-bottom: 6px; }
 #physics-lab aside input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); }
 #physics-lab .lab-presets label { display: flex; flex-direction: column; align-items: stretch; gap: 5px; }
 #physics-lab .lab-presets button { margin: 4px 6px 14px 0; }
