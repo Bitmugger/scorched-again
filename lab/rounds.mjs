@@ -136,9 +136,12 @@ export function testFlight(initial, environment, ground, edges, target, recorder
     const hit = result.events[0]
     if (!hit || hit.bounce || hit.id === 'target') return result
     if (s.round === 'Roller') {
-      const speed = (body.vx * hit.tangent.x + body.vy * hit.tangent.y) * (1 - s.friction)
-      result.state = { ...body, stopped: false, landed: body.time, rest: 0,
-        rollingSpeed: speed * Math.sign(hit.tangent.x) }
+      // Use the same centred slope as the rolling integrator and horizon.
+      const { angle } = sampleSlope(ground, body.x, s.offset)
+      const tx = Math.cos(angle), ty = Math.sin(angle)
+      const speed = (body.vx * tx + body.vy * ty) * (1 - s.friction)
+      result.state = { ...body, stopped:false, landed:body.time, rest:0,
+        vx:speed*tx, vy:speed*ty, rollingSpeed:speed }
     } else if (s.round === 'Ground Hog' && s.penetration > 0 && Math.hypot(body.vx,body.vy) > 0) {
       result.state = { ...body, stopped: false, landed: body.time, penetrationDepth: 0 }
     }
