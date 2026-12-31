@@ -4,29 +4,29 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scorched Again</title>
-  <link rel="stylesheet" href="style.css?v=277">
+  <link rel="stylesheet" href="style.css?v=278">
   <!-- importmap: versioning all ES modules so cache is busted with the game version -->
   <script type="importmap">
   {
     "imports": {
-      "./lab/lobby.mjs": "./lab/lobby.mjs?v=277",
-      "./lab/motion.mjs": "./lab/motion.mjs?v=277",
-      "./lab/contact.mjs": "./lab/contact.mjs?v=277",
-      "./lab/flight.mjs": "./lab/flight.mjs?v=277",
-      "./ai.js":          "./ai.js?v=277",
-      "./animations.js":  "./animations.js?v=277",
-      "./colours.js":     "./colours.js?v=277",
-      "./demo.js":        "./demo.js?v=277",
-      "./entities.js":    "./entities.js?v=277",
-      "./game.js":        "./game.js?v=277",
-      "./physics.js":     "./physics.js?v=277",
-      "./renderer.js":    "./renderer.js?v=277",
-      "./shop.js":        "./shop.js?v=277",
-      "./state.js":       "./state.js?v=277",
-      "./terrain.js":     "./terrain.js?v=277",
-      "./ui.js":          "./ui.js?v=277",
-      "./weapon-info.js": "./weapon-info.js?v=277",
-      "./weapons.js":     "./weapons.js?v=277"
+      "./lab/lobby.mjs": "./lab/lobby.mjs?v=278",
+      "./lab/motion.mjs": "./lab/motion.mjs?v=278",
+      "./lab/contact.mjs": "./lab/contact.mjs?v=278",
+      "./lab/flight.mjs": "./lab/flight.mjs?v=278",
+      "./ai.js":          "./ai.js?v=278",
+      "./animations.js":  "./animations.js?v=278",
+      "./colours.js":     "./colours.js?v=278",
+      "./demo.js":        "./demo.js?v=278",
+      "./entities.js":    "./entities.js?v=278",
+      "./game.js":        "./game.js?v=278",
+      "./physics.js":     "./physics.js?v=278",
+      "./renderer.js":    "./renderer.js?v=278",
+      "./shop.js":        "./shop.js?v=278",
+      "./state.js":       "./state.js?v=278",
+      "./terrain.js":     "./terrain.js?v=278",
+      "./ui.js":          "./ui.js?v=278",
+      "./weapon-info.js": "./weapon-info.js?v=278",
+      "./weapons.js":     "./weapons.js?v=278"
     }
   }
   </script>
@@ -432,77 +432,98 @@
   <!-- Menu overlay -->
   <div id="menu-overlay">
     <div id="menu-panel">
-      <!-- Fixed header (#609) -->
+      <!-- Fixed header — placeholder for #625 title/motto (#624) -->
       <div id="lobby-header" class="dialog-chrome">
         <div class="dialog-battle-name">Scorched Again</div>
         <div class="dialog-title-line">The mother of all web games</div>
       </div>
-      <!-- Scrollable content area (#609) -->
-      <div id="lobby-content">
-      <div id="main-opts">
-        <div id="player-setup">
-          <h3>Teams</h3>
-          <div id="player-rows"></div>
-          <div id="team-action-row">
-            <button id="add-player-btn" class="game-btn">+ Add Team</button>
-          </div>
-        </div>
-        <!-- Battle name (#422 moved above game-options) -->
-        <div id="battle-name-section">
-          <label class="battle-name-label">Battle Name</label>
-          <div class="battle-name-row">
-            <input type="text" id="opt-battle-name" placeholder="">
-            <button id="regen-name-btn" title="Generate a new name">↺</button>
-            <button id="battle-name-custom-btn" title="Set a custom battle name">…</button>
-          </div>
-        </div>
-        <div id="game-options">
-          <label>World
-            <select id="opt-environment">
-              <option value="random" selected>Random</option>
-              <option value="classic">Classic</option>
-              <option value="mountain-siege">Mountain Siege</option>
-              <option value="canyon-duel">Canyon Duel</option>
-              <option value="night-raid">Night Raid</option>
-              <option value="wasteland">Wasteland</option>
-              <option value="chaos">Chaos</option>
-              <option value="alien-front">Alien Front</option>
-              <option value="rolling-thunder">Rolling Thunder</option>
-              <option value="dead-zone">Dead Zone</option>
-              <option value="custom">Custom</option>
-            </select>
-          </label>
-          <label>Scoring
-            <select id="opt-score-mode">
-              <option value="kills" selected>Kills</option>
-              <option value="damage">Damage</option>
-              <option value="money">Money</option>
-            </select>
-          </label>
-          <label>Starting Money
-            <select id="opt-starting-cash">
-              <option value="0">None ($0)</option>
-              <option value="1000" selected>Basic ($1,000)</option>
-              <option value="2500">Armed ($2,500)</option>
-              <option value="5000">Loaded ($5,000)</option>
-              <option value="10000">Rich ($10,000)</option>
-              <option value="25000">Flush ($25,000)</option>
-              <option value="50000">Megabucks ($50,000)</option>
-            </select>
-          </label>
-          <label>Weapons Pack
-            <select id="opt-weapon-pack">
-              <option value="0">None</option>
-              <option value="500" selected>Small</option>
-              <option value="1500">Medium</option>
-              <option value="3000">Large</option>
-            </select>
-          </label>
-        </div>
-        <div id="settings-summary"></div>
+      <!-- Tab bar (#624) — horizontal underline style -->
+      <div id="lobby-tabs" class="ts-tabs ts-underline">
+        <button class="ts-tab ts-tab-active" data-lobby-tab="players">Players</button>
+        <button class="ts-tab" data-lobby-tab="battle">Battle</button>
+        <!-- Proving Ground tab injected by JS in Dev Mode (#624) -->
       </div>
+      <!-- Tab panels (#624) — #lobby-content is display:contents so panels
+           are direct flex children of #menu-panel -->
+      <div id="lobby-content">
+
+        <!-- Players tab (#624) -->
+        <div id="ltab-players" class="lobby-tab-panel">
+          <div id="player-setup">
+            <h3>Teams</h3>
+            <div id="player-rows"></div>
+            <div id="team-action-row">
+              <button id="add-player-btn" class="game-btn">+ Add Team</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Battle tab (#624) -->
+        <div id="ltab-battle" class="lobby-tab-panel hidden">
+          <div id="main-opts">
+            <!-- Battle name (#422 moved above game-options) -->
+            <div id="battle-name-section">
+              <label class="battle-name-label">Battle Name</label>
+              <div class="battle-name-row">
+                <input type="text" id="opt-battle-name" placeholder="">
+                <button id="regen-name-btn" title="Generate a new name">↺</button>
+                <button id="battle-name-custom-btn" title="Set a custom battle name">…</button>
+              </div>
+            </div>
+            <div id="game-options">
+              <label>World
+                <select id="opt-environment">
+                  <option value="random" selected>Random</option>
+                  <option value="classic">Classic</option>
+                  <option value="mountain-siege">Mountain Siege</option>
+                  <option value="canyon-duel">Canyon Duel</option>
+                  <option value="night-raid">Night Raid</option>
+                  <option value="wasteland">Wasteland</option>
+                  <option value="chaos">Chaos</option>
+                  <option value="alien-front">Alien Front</option>
+                  <option value="rolling-thunder">Rolling Thunder</option>
+                  <option value="dead-zone">Dead Zone</option>
+                  <option value="custom">Custom</option>
+                </select>
+              </label>
+              <label>Scoring
+                <select id="opt-score-mode">
+                  <option value="kills" selected>Kills</option>
+                  <option value="damage">Damage</option>
+                  <option value="money">Money</option>
+                </select>
+              </label>
+              <label>Starting Money
+                <select id="opt-starting-cash">
+                  <option value="0">None ($0)</option>
+                  <option value="1000" selected>Basic ($1,000)</option>
+                  <option value="2500">Armed ($2,500)</option>
+                  <option value="5000">Loaded ($5,000)</option>
+                  <option value="10000">Rich ($10,000)</option>
+                  <option value="25000">Flush ($25,000)</option>
+                  <option value="50000">Megabucks ($50,000)</option>
+                </select>
+              </label>
+              <label>Weapons Pack
+                <select id="opt-weapon-pack">
+                  <option value="0">None</option>
+                  <option value="500" selected>Small</option>
+                  <option value="1500">Medium</option>
+                  <option value="3000">Large</option>
+                </select>
+              </label>
+            </div>
+            <div id="settings-summary"></div>
+          </div>
+        </div>
+
+        <!-- Proving Ground tab — injected content by lab/lobby.mjs (#624) -->
+        <div id="ltab-proving-ground" class="lobby-tab-panel hidden">
+          <!-- #physics-lab section appended here by lab/lobby.mjs -->
+        </div>
+
       </div><!-- #lobby-content -->
-      <!-- Fixed footer (#609) -->
+      <!-- Fixed footer (#609) — Help + Load lower-left, Advanced Settings + Start lower-right -->
       <div id="lobby-footer">
         <div id="menu-actions">
           <button id="help-btn" class="game-btn">Help</button>
@@ -868,7 +889,7 @@
 
 </div>
 
-<script type="module" src="./game.js?v=277"></script>
+<script type="module" src="./game.js?v=278"></script>
 <script type="module">
   if (new URLSearchParams(location.search).has('dev')) import('./lab/lobby.mjs')
 </script>
