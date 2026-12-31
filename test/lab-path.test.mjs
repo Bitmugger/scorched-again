@@ -4,6 +4,21 @@ import { predict, sampleAt, launchState, edgesOf, conditions } from '../lab/traj
 import { rounds, testFlight } from '../lab/rounds.mjs'
 import { terrain } from '../lab/terrain.mjs'
 import { playback } from '../lab/playback.mjs'
+import { solve } from '../lab/solutions.mjs'
+
+test('both arcs hit with calm air and opposing wind from the other side', async () => {
+  for (const x of [70,930]) {
+    const settings = { ...config, x, targetMode:'Anchored', targetX:500, targetMass:100,
+      targetRestitution:0.2, targetFriction:0.3, width:40, height:60, wind:x===70 ? 0 : 10 }
+    const { solutions } = await solve(settings,flat)
+    assert.equal(solutions.length,2)
+    for (const {angle,speed,time} of solutions) {
+      const shot = predict({ ...settings,angle,speed }, flat)
+      assert.equal(shot.events.find(e=>e.type==='contact').id,'target')
+      assert.equal(shot.outcome.time,time)
+    }
+  }
+})
 
 test('playback rates cross the same events once and finish on the recorded tick', () => {
   const shot = predict({ ...config, ...rounds.MIRV, round:'MIRV' }, flat)

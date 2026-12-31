@@ -8,6 +8,7 @@ import { makeTarget, drawTarget } from './target.mjs'
 import { rounds } from './rounds.mjs'
 import { predict } from './trajectory.mjs'
 import { playback } from './playback.mjs'
+import { solutionControls } from './solutions.mjs'
 import { G } from '../state.js'
 import { installTips } from './tips.mjs'
 
@@ -97,6 +98,7 @@ function setTerrain() {
 }
 
 function buildRange(ground) {
+  clearSolutions()
   stop()
   const edges = ground.slice(1).map((b, i) => ({ a: ground[i], b, id: i }))
   const x = scene?.origin.x ?? 70
@@ -227,6 +229,14 @@ function reviseRange() {
   if (seed.validity.valid && !targets.querySelector(':invalid')) running.revise()
 }
 targets.oninput = reviseRange
+const clearSolutions = solutionControls(targets, snapshot, () => scene.ground, shot => {
+  fields.angle.value = shot.angle
+  fields.speed.value = shot.speed
+  syncAim()
+  draw()
+  message.textContent = shot.arc + ' arc selected · Press Fire'
+})
+controls.addEventListener('input', clearSolutions)
 numberField(world, 'gravity', 'Gravity (m/s²)', 9.81, 0, 274)
 numberField(world, 'wind', 'Wind (m/s)', 0, -100, 100)
 numberField(world, 'airDensity', 'Air density (kg/m³)', 1.225, 0, 20)
@@ -394,6 +404,7 @@ function drawShot() {
 }
 
 function place(event) {
+  clearSolutions()
   stop()
   const rect = canvas.getBoundingClientRect()
   const x = Math.max(0, Math.min(1000, (event.clientX - rect.left) * 1000 / rect.width))
@@ -569,6 +580,7 @@ function onEntry() {
 }
 
 function onExit() {
+  clearSolutions()
   hideTip()
   // Stop any in-flight animation; release canvas state
   stop()
