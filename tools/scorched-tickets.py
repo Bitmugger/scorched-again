@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261230.1200.119"   # bump on every change to this file
+BUILD = "261230.1300.120"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261230.1200.119"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261230.1300.120", "2026-12-30 13:00", "Footer: auto-clear messages after 10s; message > Fetching > countdown priority; rename to 'Refresh in:' (#656)"),
     ("261230.1200.119", "2026-12-30 12:00", "New-version notice: hard right-justified, green, independent of Fetching/countdown (#652)"),
     ("261231.0800.118", "2026-12-31 08:00", "Countdown progress bar in footer while waiting between fetches (#651)"),
     ("261230.2300.117", "2026-12-30 23:00", "Exclude Disc: tickets from Open & Ready view, same as Idea: tickets (#650)"),
@@ -721,18 +722,18 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     # #647: "Fetching…" moved here so row-1 always shows the help hints.
     safe_addstr(height - FOOTER_ROWS, 0, "─" * width, C_LABEL)
 
-    # Left side: Fetching…, clipboard message, or countdown bar
-    if loading:
-        left_text = "  Fetching…"
-    elif snap.get("message", ""):
+    # Left side: message takes priority; Fetching next; countdown last (#656)
+    if snap.get("message", ""):
         left_text = snap.get("message", "")
+    elif loading:
+        left_text = "  Fetching…"
     else:
         # Countdown bar: filled blocks drain left-to-right as time elapses (#651)
         BAR_W   = 20
         elapsed = time.time() - last_refresh_t if last_refresh_t else 0
         filled  = max(0, min(BAR_W, round((REFRESH_INTERVAL - elapsed) / REFRESH_INTERVAL * BAR_W)))
         bar     = "▪" * filled + "▫" * (BAR_W - filled)
-        left_text = f"  Fetching in: {bar}"
+        left_text = f"  Refresh in: {bar}"
     safe_addstr(height - 1, 0, left_text.ljust(width), C_NOTICE)
 
     # Right side: new-version notice — hard right, green, independent of left (#651)
@@ -777,6 +778,7 @@ def main(stdscr):
         "filter_text":     "",
         "filter_mode":     False,
         "message":         "",
+        "message_time":    0.0,    # time.time() when message was set; 0 = none
         "new_version":     "",     # build string of a newer version on disk (empty = none)
         # Deep search state
         "deep_mode":       False,   # True while user is typing the query
@@ -1028,13 +1030,11 @@ def main(stdscr):
                     with lock:
                         if ok:
                             n = len(nums)
-                            state["message"] = (
-                                f"  \u2713  Copied {n} ticket{'s' if n != 1 else ''} to clipboard"
-                            )
+                            state["message"]      = f"  \u2713  Copied {n} ticket{'s' if n != 1 else ''} to clipboard"
+                            state["message_time"] = time.time()
                         else:
-                            state["message"] = (
-                                "  \u26a0  Clipboard unavailable (pbcopy / xclip / xsel not found)"
-                            )
+                            state["message"]      = "  \u26a0  Clipboard unavailable (pbcopy / xclip / xsel not found)"
+                            state["message_time"] = time.time()
             elif key == ord('/'):                    # / — enter deep search mode
                 with lock:
                     state["deep_mode"]    = True
@@ -1052,7 +1052,11 @@ def main(stdscr):
                     state["loading"] = True
                 trigger.set()
 
+        # Auto-clear transient status messages after 10 seconds (#656)
         with lock:
+            if state["message"] and state["message_time"] and time.time() - state["message_time"] > 10:
+                state["message"]      = ""
+                state["message_time"] = 0.0
             snap = dict(state)
 
         # #644: only one draw per tick — Help and main view are mutually exclusive.
