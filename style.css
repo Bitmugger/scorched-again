@@ -1116,6 +1116,15 @@ button:active { opacity: 0.7; }
   justify-content: center;
   gap: 2px;
 }
+/* Title grow-in and motto fade-in keyframes (#764) */
+@keyframes title-grow {
+  from { opacity: 0; transform: scale(0.6); }
+  to   { opacity: 1; transform: scale(1);   }
+}
+@keyframes motto-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
 /* Big Font — 2em bold gold (#625) */
 #lobby-title {
   font-size: 2em;
@@ -1124,7 +1133,6 @@ button:active { opacity: 0.7; }
   letter-spacing: 0.06em;
   line-height: 1.2;
   opacity: 0;
-  transition: opacity 0.8s ease;
 }
 /* Normal Font — 1.0em italic (#625) */
 #lobby-motto {
@@ -1132,17 +1140,20 @@ button:active { opacity: 0.7; }
   font-style: italic;
   font-weight: normal;
   opacity: 0;
-  transition: opacity 0.8s ease;
 }
 /* Visible state — applied by JS on Lobby entry (#625) */
-#lobby-header-text.visible #lobby-title,
+/* Title: scale up from 60% while fading in over 1.2 s (#764) */
+#lobby-header-text.visible #lobby-title {
+  animation: title-grow 1.2s ease-out forwards;
+}
+/* Motto: fade in over 1.2 s, delayed until title animation finishes (#764) */
 #lobby-header-text.visible #lobby-motto {
-  opacity: 1;
+  animation: motto-fade 1.2s ease-out 1.2s forwards;
 }
 /* Reduced motion — skip animation, show final state immediately (#625) */
 @media (prefers-reduced-motion: reduce) {
   #lobby-header-overlay { transition: none; }
-  #lobby-title, #lobby-motto { transition: none; }
+  #lobby-title, #lobby-motto { animation: none !important; opacity: 1 !important; }
 }
 
 /* #lobby-content kept for Proving Ground integration (#624) — no longer a
