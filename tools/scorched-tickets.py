@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261231.0300.131"   # bump on every change to this file
+BUILD = "261231.0800.132"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261231.0300.131"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261231.0800.132", "2026-12-31 08:00", "Split Status into Type + Status columns; add Agent and Epic columns; strip prefix and [epic:N] from displayed title (#738)"),
     ("261231.0300.131", "2026-12-31 03:00", "Show readiness and epic progress: Ready/Waiting/Active views, restriction indicators, agent labels (#726)"),
     ("261231.0900.130", "2026-12-31 09:00", "Auto-normalise ticket prefix casing; prepend hold: to prefix-less open unclaimed tickets (#683)"),
     ("261231.0830.129", "2026-12-31 08:30", "Always fetch MAX_ISSUES (100) regardless of terminal height — fixes old tickets missing from list (#708)"),
@@ -241,6 +242,31 @@ def epic_parent_number(issue):
     """Return the [epic:N] parent number from title, or None (#726)."""
     m = re.search(r'\[epic:(\d+)\]', issue.get("title", ""), re.IGNORECASE)
     return int(m.group(1)) if m else None
+
+def issue_type(issue):
+    """Return the prefix type of an issue (lowercase), or '' if none (#738)."""
+    t = _title_prefix(issue)
+    for p in KNOWN_PREFIXES:
+        if t.startswith(p + ":"):
+            return p
+    return ""
+
+def display_title(issue):
+    """Return title with prefix and [epic:N] suffix stripped for display (#738).
+
+    The Type and Epic columns already show this information, so repeating
+    them in the Title column adds noise.  Does not modify the GitHub title.
+    """
+    t = issue.get("title", "")
+    # Strip known prefix (case-insensitive match, preserve rest of title)
+    for p in KNOWN_PREFIXES:
+        prefix_colon = p + ":"
+        if t.lower().startswith(prefix_colon):
+            t = t[len(prefix_colon):].lstrip()
+            break
+    # Strip trailing [epic:N] suffix (case-insensitive)
+    t = re.sub(r'\s*\[epic:\d+\]\s*$', '', t, flags=re.IGNORECASE)
+    return t
 
 def is_eligible_ready(issue):
     """
@@ -555,8 +581,11 @@ HELP_CONTROLS = [
     ("  [H]",         "hold restriction label — user must release"),
     ("  [X]",         "blocked-external label — external dependency"),
     ("  [R]",         "needs-review label — awaiting verification"),
-    ("  [name]",      "agent label — e.g. [clau] = agent:claude"),
-    ("  [^N]",        "epic parent — e.g. [^715] = part of epic #715"),
+    ("Columns:", ""),
+    ("  Type",        "ticket prefix — fix/feat/chore/blocked/hold/etc."),
+    ("  Status",      "lifecycle state — Open, Claimed, Done"),
+    ("  Agent",       "active agent label — e.g. claude, codex"),
+    ("  Epic",        "parent epic — e.g. #715"),
 ]
 
 
@@ -827,18 +856,29 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     # ── Row 2: divider ──
     safe_addstr(2, 0, "─" * width, C_LABEL)
 
-    # Layout constants
-    AGE_W    = 4
-    STATUS_W = 8
-    TITLE_COL = 9 + STATUS_W   # col 17
+    # Layout constants — Id | Type | Status | Agent | Epic | Title | Age (#738)
+    AGE_W     = 4
+    TYPE_W    = 9    # "refactor" = 8 → 9 with trailing space
+    STAT_W    = 8    # "Research" = 8
+    AGENT_W   = 6    # short agent slug
+    EPIC_W    = 6    # "#NNNN" = 5
+    ID_COL    = 2
+    TYPE_COL  = 9
+    STAT_COL  = 19
+    AGENT_COL = 28
+    EPIC_COL  = 35
+    TITLE_COL = 42
     age_col   = width - AGE_W - 1
-    max_title = age_col - TITLE_COL - 1
+    max_title = max(10, age_col - TITLE_COL - 1)
 
     # ── Row 3: column headers ──
-    safe_addstr(3, 2,          f"{'Id':<6}",              C_LABEL | curses.A_BOLD)
-    safe_addstr(3, 9,          f"{'Status':<{STATUS_W}}", C_LABEL | curses.A_BOLD)
-    safe_addstr(3, TITLE_COL,  "Title",                   C_LABEL | curses.A_BOLD)
-    safe_addstr(3, age_col,    f"{'Age':>{AGE_W}}",       C_LABEL | curses.A_BOLD)
+    safe_addstr(3, ID_COL,    f"{'Id':<6}",              C_LABEL | curses.A_BOLD)
+    safe_addstr(3, TYPE_COL,  f"{'Type':<{TYPE_W}}",     C_LABEL | curses.A_BOLD)
+    safe_addstr(3, STAT_COL,  f"{'Status':<{STAT_W}}",   C_LABEL | curses.A_BOLD)
+    safe_addstr(3, AGENT_COL, f"{'Agent':<{AGENT_W}}",   C_LABEL | curses.A_BOLD)
+    safe_addstr(3, EPIC_COL,  f"{'Epic':<{EPIC_W}}",     C_LABEL | curses.A_BOLD)
+    safe_addstr(3, TITLE_COL, "Title",                   C_LABEL | curses.A_BOLD)
+    safe_addstr(3, age_col,   f"{'Age':>{AGE_W}}",       C_LABEL | curses.A_BOLD)
 
     # ── Rows 4+: issues (filtered, sorted) ──
     # In Open & Ready mode, exclude non-actionable prefix tickets before filtering
@@ -884,55 +924,62 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
                 break
 
             num    = issue.get("number", 0)
-            title  = issue.get("title", "")
             state  = issue.get("state", "")
             labels = [l["name"] for l in issue.get("labels", [])]
             age    = format_age(issue.get("updated_at", ""))
 
-            if state == "closed":
-                status_text   = "Done"
-                status_colour = C_DONE
-                title_colour  = C_DONE
-            elif is_blocked(issue):
-                status_text   = "Blocked"
-                status_colour = C_BLOCKED | curses.A_BOLD
-                title_colour  = C_BLOCKED | curses.A_BOLD
-            elif is_research(issue):
-                status_text   = "Research"
-                status_colour = C_RESEARCH | curses.A_BOLD
-                title_colour  = C_RESEARCH | curses.A_BOLD
-            elif is_disc(issue):
-                status_text   = "Discuss"
-                status_colour = C_DISCUSS
-                title_colour  = C_DISCUSS
-            elif is_epic(issue):
-                status_text   = "Epic"
-                status_colour = C_EPIC | curses.A_BOLD
-                title_colour  = C_EPIC | curses.A_BOLD
-            elif is_hold(issue):
-                status_text   = "Hold"
-                status_colour = C_HOLD | curses.A_BOLD
-                title_colour  = C_HOLD | curses.A_BOLD
-            elif is_docs(issue):
-                status_text   = "Docs"
-                status_colour = C_DOCS | curses.A_BOLD
-                title_colour  = C_DOCS | curses.A_BOLD
-            elif is_idea(issue):
-                status_text   = "Idea"
-                status_colour = C_IDEA
-                title_colour  = C_IDEA
-            elif "claimed" in labels:
-                status_text   = "Claimed"
-                status_colour = C_CLAIMED | curses.A_BOLD
-                title_colour  = C_CLAIMED | curses.A_BOLD
-            else:
-                status_text   = "Open"
-                status_colour = C_OPEN
-                title_colour  = C_NORMAL
+            # ── Type column (#738): ticket prefix ─────────────────────────────
+            itype = issue_type(issue)   # e.g. "fix", "blocked", ""
 
-            # ── Restriction indicators suffix (#726) ──────────────────────────
-            # Append small badges to title: [H]=hold-label [X]=blocked-external
-            # [R]=needs-review [A:x]=agent label [^N]=epic parent
+            # ── Status column (#738): lifecycle state ──────────────────────────
+            if state == "closed":
+                lstatus        = "Done"
+                lstatus_colour = C_DONE
+                title_colour   = C_DONE
+            elif "claimed" in labels:
+                lstatus        = "Claimed"
+                lstatus_colour = C_CLAIMED | curses.A_BOLD
+                title_colour   = C_CLAIMED | curses.A_BOLD
+            else:
+                lstatus        = "Open"
+                lstatus_colour = C_OPEN
+                title_colour   = C_NORMAL
+
+            # ── Type colour and title colour override for non-actionable types ─
+            if itype == "blocked":
+                type_colour  = C_BLOCKED | curses.A_BOLD
+                title_colour = C_BLOCKED | curses.A_BOLD
+            elif itype in ("hold", "research"):
+                type_colour  = C_HOLD | curses.A_BOLD
+                title_colour = C_HOLD | curses.A_BOLD
+            elif itype == "disc":
+                type_colour  = C_DISCUSS
+                title_colour = C_DISCUSS
+            elif itype in ("epic", "docs"):
+                type_colour  = C_EPIC | curses.A_BOLD
+                title_colour = C_EPIC | curses.A_BOLD
+            elif itype == "idea":
+                type_colour  = C_IDEA
+                title_colour = C_IDEA
+            elif state == "closed":
+                type_colour  = C_DONE
+            elif "claimed" in labels:
+                type_colour  = C_CLAIMED | curses.A_BOLD
+            else:
+                type_colour  = C_OPEN
+
+            # ── Agent column (#738) ────────────────────────────────────────────
+            ag          = agent_label(issue)
+            short_agent = ag.replace("agent:", "")[:AGENT_W - 1] if ag else ""
+
+            # ── Epic column (#738) ─────────────────────────────────────────────
+            ep       = epic_parent_number(issue)
+            epic_str = f"#{ep}" if ep else ""
+
+            # ── Display title: strip prefix and [epic:N] suffix (#738) ─────────
+            dtitle = display_title(issue)
+
+            # ── Restriction badges: H/X/R only — agent and epic now in columns ─
             restriction_badges = []
             if has_hold_label(issue):
                 restriction_badges.append("[H]")
@@ -940,32 +987,27 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
                 restriction_badges.append("[X]")
             if has_needs_review_label(issue):
                 restriction_badges.append("[R]")
-            ag = agent_label(issue)
-            if ag:
-                short_agent = ag.replace("agent:", "")[:4]
-                restriction_badges.append(f"[{short_agent}]")
-            ep = epic_parent_number(issue)
-            if ep:
-                restriction_badges.append(f"[^{ep}]")
 
             suffix       = " ".join(restriction_badges)
             suffix_space = len(suffix) + (1 if suffix else 0)
             avail_title  = max(0, max_title - suffix_space)
 
-            if len(title) > avail_title:
-                title = title[:avail_title - 1] + "…"
+            if len(dtitle) > avail_title:
+                dtitle = dtitle[:avail_title - 1] + "…"
 
-            safe_addstr(row, 2,         f"#{num:<5}",                C_NUM)
-            safe_addstr(row, 9,         f"{status_text:<{STATUS_W}}", status_colour)
+            safe_addstr(row, ID_COL,    f"#{num:<5}",                  C_NUM)
+            safe_addstr(row, TYPE_COL,  f"{itype:<{TYPE_W}}",           type_colour)
+            safe_addstr(row, STAT_COL,  f"{lstatus:<{STAT_W}}",         lstatus_colour)
+            safe_addstr(row, AGENT_COL, f"{short_agent:<{AGENT_W}}",    C_LABEL)
+            safe_addstr(row, EPIC_COL,  f"{epic_str:<{EPIC_W}}",        C_LABEL)
             draw_title_highlighted(
-                stdscr, row, TITLE_COL, title, filter_text,
+                stdscr, row, TITLE_COL, dtitle, filter_text,
                 avail_title, title_colour, C_HIGHLIGHT,
             )
-            # Draw restriction suffix after title
             if suffix:
-                suffix_col = TITLE_COL + len(title) + 1
-                safe_addstr(row, suffix_col, suffix[:max_title - len(title) - 1], C_LABEL)
-            safe_addstr(row, age_col,   f"{age:>{AGE_W}}",            C_LABEL)
+                suffix_col = TITLE_COL + len(dtitle) + 1
+                safe_addstr(row, suffix_col, suffix[:max_title - len(dtitle) - 1], C_LABEL)
+            safe_addstr(row, age_col, f"{age:>{AGE_W}}", C_LABEL)
             row += 1
 
     # Show match count in bottom-right corner when filter is active
