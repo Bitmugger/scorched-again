@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261231.1800.146"   # bump on every change to this file
+BUILD = "261231.1800.147"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -687,15 +687,14 @@ def draw_help(stdscr, help_tab):
         except curses.error:
             pass
 
-    # ── Title bar (#744: compact left + right-justified build) ──
-    left_label_h = f" Issue Monitor  |  {REPO}  |  Help"
-    build_str_h  = f"build {BUILD} "
-    gap_h = width - len(left_label_h) - len(build_str_h)
-    if gap_h < 1:
-        bar_h = (left_label_h[:max(0, width - len(build_str_h) - 1)]).ljust(width - len(build_str_h)) + build_str_h
-    else:
-        bar_h = left_label_h + " " * gap_h + build_str_h
-    safe(0, 0, bar_h[:width], C_HEADER | curses.A_BOLD)
+    # ── Title bar (#744: compact left + right-justified build; #767: two-colour header) ──
+    im_prefix_h   = " Issue Monitor \u2014 "
+    repo_suffix_h = f"{REPO}  |  Help"
+    build_str_h   = f"build {BUILD} "
+    gap_h = max(1, width - len(im_prefix_h) - len(repo_suffix_h) - len(build_str_h))
+    safe(0, 0, " " * width, C_HEADER | curses.A_BOLD)
+    safe(0, 0, im_prefix_h[:width], curses.A_BOLD)
+    safe(0, len(im_prefix_h), (repo_suffix_h + " " * gap_h + build_str_h)[:max(0, width - len(im_prefix_h))], C_HEADER | curses.A_BOLD)
 
     # ── Tab bar ──
     TAB_NAMES = ["Controls", "Builds", "Status & Prefixes"]
@@ -852,15 +851,14 @@ def draw_picker(stdscr, picker_state):
         except curses.error:
             pass
 
-    # ── Title bar ──
-    left_label_p = f" Issue Monitor  |  {REPO}  |  Filter Picker"
-    build_str_p  = f"build {BUILD} "
-    gap_p = width - len(left_label_p) - len(build_str_p)
-    if gap_p < 1:
-        bar_p = left_label_p[:max(0, width - len(build_str_p) - 1)].ljust(width - len(build_str_p)) + build_str_p
-    else:
-        bar_p = left_label_p + " " * gap_p + build_str_p
-    safe(0, 0, bar_p[:width], C_HEADER | curses.A_BOLD)
+    # ── Title bar (#767: two-colour header) ──
+    im_prefix_p   = " Issue Monitor \u2014 "
+    repo_suffix_p = f"{REPO}  |  Filter Picker"
+    build_str_p   = f"build {BUILD} "
+    gap_p = max(1, width - len(im_prefix_p) - len(repo_suffix_p) - len(build_str_p))
+    safe(0, 0, " " * width, C_HEADER | curses.A_BOLD)
+    safe(0, 0, im_prefix_p[:width], curses.A_BOLD)
+    safe(0, len(im_prefix_p), (repo_suffix_p + " " * gap_p + build_str_p)[:max(0, width - len(im_prefix_p))], C_HEADER | curses.A_BOLD)
 
     # ── Divider ──
     safe(1, 0, "─" * width, C_LABEL)
@@ -969,15 +967,14 @@ def draw_type_picker(stdscr, cursor_idx):
         except curses.error:
             pass
 
-    # Title bar
-    left_label = f" Issue Monitor  |  {REPO}  |  Bulk: Change Type"
-    build_str  = f"build {BUILD} "
-    gap = width - len(left_label) - len(build_str)
-    if gap < 1:
-        bar = left_label[:max(0, width - len(build_str) - 1)].ljust(width - len(build_str)) + build_str
-    else:
-        bar = left_label + " " * gap + build_str
-    safe(0, 0, bar[:width], C_HEADER | curses.A_BOLD)
+    # Title bar (#767: two-colour header)
+    im_prefix_b   = " Issue Monitor \u2014 "
+    repo_suffix_b = f"{REPO}  |  Bulk: Change Type"
+    build_str     = f"build {BUILD} "
+    gap = max(1, width - len(im_prefix_b) - len(repo_suffix_b) - len(build_str))
+    safe(0, 0, " " * width, C_HEADER | curses.A_BOLD)
+    safe(0, 0, im_prefix_b[:width], curses.A_BOLD)
+    safe(0, len(im_prefix_b), (repo_suffix_b + " " * gap + build_str)[:max(0, width - len(im_prefix_b))], C_HEADER | curses.A_BOLD)
     safe(1, 0, "─" * width, C_LABEL)
 
     items    = list(KNOWN_PREFIXES)   # 12 prefixes
@@ -1046,16 +1043,14 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
         except curses.error:
             pass
 
-    # ── Row 0: title bar (#744: compact left label + right-justified build) ──
-    left_label = f" Issue Monitor  |  {REPO}"
+    # ── Row 0: title bar (#744: compact left label + right-justified build; #767: two-colour header) ──
+    im_prefix  = " Issue Monitor \u2014 "
+    repo_label = f"{REPO}"
     build_str  = f"build {BUILD} "
-    gap = width - len(left_label) - len(build_str)
-    if gap < 1:
-        # Tight terminal: just show build, truncate left label
-        bar = (left_label[:max(0, width - len(build_str) - 1)] + " " * max(0, gap)).ljust(width - len(build_str)) + build_str
-    else:
-        bar = left_label + " " * gap + build_str
-    safe_addstr(0, 0, bar[:width], C_HEADER | curses.A_BOLD)
+    gap = max(1, width - len(im_prefix) - len(repo_label) - len(build_str))
+    safe_addstr(0, 0, " " * width, C_HEADER | curses.A_BOLD)
+    safe_addstr(0, 0, im_prefix[:width], curses.A_BOLD)
+    safe_addstr(0, len(im_prefix), (repo_label + " " * gap + build_str)[:max(0, width - len(im_prefix))], C_HEADER | curses.A_BOLD)
 
     # ── Row 1: status line or filter input ──
     mode_label = TAB_LABELS[tab_mode]
@@ -1126,7 +1121,7 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
                 _dnums = {i.get("number") for i in deep_results}
                 _vis = [i for i in _vis if i.get("number") in _dnums]
             _vis = apply_filter(_vis, filter_text)
-            count_note = f"  \u2502  {len(_vis)}/{len(snap.get('issues', []))}"
+            count_note = f"  \u2014  {len(_vis)}/{len(snap.get('issues', []))}"
         # Base status: view label + minimal hints
         active_str = ("  \u2502  " + "  \u2502  ".join(active_parts)) if active_parts else ""
         if selected_nums:
