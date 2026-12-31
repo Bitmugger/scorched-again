@@ -23,6 +23,7 @@ import {
   _drawCpPreview,
   enterLetterboxMode, initRestoredPlayers,
   refreshHpHUD,
+  resetLobbyHeaderFade,
 } from './game.js';
 import {
   COLOUR_PALETTE, paletteVariants, resolvedColour,
@@ -598,6 +599,7 @@ function doLoadGame(save) {
 
   document.getElementById('menu-overlay').classList.add('hidden');
   document.getElementById('save-list').classList.add('hidden');
+  resetLobbyHeaderFade(); // allow fade to replay on next Lobby entry (#625)
   enterLetterboxMode();
   startGameLoop();
   startRound();

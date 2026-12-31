@@ -984,13 +984,68 @@ button:active { opacity: 0.7; }
   gap: 12px;
   align-items: center;
 }
+/* ── Lobby header — background artwork + fade-in title (#625) ── */
 #lobby-header {
   position: relative;
   flex-shrink: 0;
-  padding: 20px 36px 14px;
-  margin-bottom: 0;           /* dialog-chrome has margin-bottom: 14px — reset for flex layout */
+  height: 90px;              /* artwork banner height */
+  overflow: hidden;
   border-bottom: 1px solid var(--ui-border);
+  background-image: url('assets/lobby-header-bg.png');
+  background-size: cover;
+  background-position: center;
+  background-color: #1a1a2e; /* fallback if image fails to load */
 }
+/* Semi-transparent dark overlay — fades in on Lobby entry (#625) */
+#lobby-header-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0);
+  transition: background 0.8s ease;
+}
+#lobby-header-overlay.faded {
+  background: rgba(0, 0, 0, 0.55);
+}
+/* Title + motto text — above overlay, vertically centred (#625) */
+#lobby-header-text {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+/* Big Font — 2em bold gold (#625) */
+#lobby-title {
+  font-size: 2em;
+  font-weight: bold;
+  color: var(--accent);
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+/* Normal Font — 1.0em italic (#625) */
+#lobby-motto {
+  font-size: 1.0em;
+  font-style: italic;
+  font-weight: normal;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+/* Visible state — applied by JS on Lobby entry (#625) */
+#lobby-header-text.visible #lobby-title,
+#lobby-header-text.visible #lobby-motto {
+  opacity: 1;
+}
+/* Reduced motion — skip animation, show final state immediately (#625) */
+@media (prefers-reduced-motion: reduce) {
+  #lobby-header-overlay { transition: none; }
+  #lobby-title, #lobby-motto { transition: none; }
+}
+
 /* #lobby-content kept for Proving Ground integration (#624) — no longer a
    scrollable wrapper; .lobby-tab-panel handles per-tab scrolling. */
 #lobby-content {
@@ -1000,12 +1055,6 @@ button:active { opacity: 0.7; }
   flex-shrink: 0;
   padding: 14px 36px 20px;
   border-top: 1px solid var(--ui-border);
-}
-/* Lobby motto — Normal Font, italic (#614) */
-#lobby-header .dialog-title-line {
-  font-size: 1.0em;
-  font-style: italic;
-  font-weight: normal;
 }
 
 h1 { color: var(--accent); font-size: 2.2em; margin-bottom: 4px; }
