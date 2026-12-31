@@ -7,6 +7,7 @@ import { launch } from './flight.mjs'
 import { createClock } from './motion.mjs'
 import { createSweep } from './contact.mjs'
 import { G } from '../state.js'
+import { elevation, terrain, presets } from './terrain.mjs'
 
 // Mount the physics-lab section inside the Proving Ground tab panel (#624)
 const tabPanel = document.querySelector('#ltab-proving-ground')
@@ -33,12 +34,16 @@ const ctx = canvas.getContext('2d')
 let scene
 let frame
 
-// Local seed keeps the profile repeatable without consuming game randomness.
-function terrain(seed) {
-  return Array.from({ length: 51 }, (_, i) => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    return { x: i * 20, y: i < 10 ? 60 : 60 + 75 * Math.sin((i - 9) / 9) ** 2 + seed / 2 ** 29 }
-  })
+function setTerrain() {
+  if (!seed.checkValidity()) return
+  cancelAnimationFrame(frame)
+  const ground = terrain(profile.value, seed.valueAsNumber)
+  const sweep = createSweep(ground.slice(1).map((b, i) => ({ a: ground[i], b, id: i })))
+  const x = scene?.origin.x ?? 70
+  const y = Math.max(scene?.origin.y ?? 85, elevation(ground, x) + 3)
+  scene = { ground, sweep, origin: { x, y }, trail: [] }
+  message.textContent = 'Ready · 100 m grid'
+  draw()
 }
 
 function draw() {
@@ -147,6 +152,14 @@ numberField(launcher, 'angle', 'Angle (°)', 42, -180, 180)
 numberField(launcher, 'speed', 'Speed (m/s)', 80, 0, 500)
 const hint = document.createElement('p')
 hint.textContent = 'Click or drag to place the cannon. Aim at 0° for right, 90° for up or 180° for left.'
+const terrainRow = document.createElement('label')
+const profile = document.createElement('select')
+profile.id = 'lab-terrain'
+for (const name of presets) profile.add(new Option(name, name))
+terrainRow.append('Terrain', profile)
+launcher.append(terrainRow)
+const seed = numberField(launcher, 'seed', 'Terrain seed', 659, 0, 4294967295, 1)
+profile.onchange = seed.oninput = setTerrain
 launcher.append(hint)
 fields.angle.oninput = () => { if (fields.angle.validity.valid) draw() }
 
@@ -205,9 +218,7 @@ function place(event) {
   cancelAnimationFrame(frame)
   const rect = canvas.getBoundingClientRect()
   const x = Math.max(0, Math.min(1000, (event.clientX - rect.left) * 1000 / rect.width))
-  const i = Math.min(49, Math.floor(x / 20))
-  const a = scene.ground[i], b = scene.ground[i + 1]
-  const floor = a.y + (b.y - a.y) * (x - a.x) / 20
+  const floor = elevation(scene.ground, x)
   const y = Math.min(600, Math.max(floor + 3, (rect.bottom - event.clientY) * 600 / rect.height))
   scene.origin = { x, y }
   scene.trail = []
@@ -257,13 +268,12 @@ fire.onclick = () => {
 
 function reset() {
   cancelAnimationFrame(frame)
-  for (const input of Object.values(fields)) input.value = input.defaultValue
+  for (const input of Object.values(fields)) {
+    if (input !== seed || !input.validity.valid) input.value = input.defaultValue
+  }
   updateArea()
-  const ground = terrain(659)
-  const sweep = createSweep(ground.slice(1).map((b, i) => ({ a: ground[i], b, id: i })))
-  scene = { ground, sweep, origin: { x: 70, y: 85 }, trail: [] }
-  message.textContent = 'Ready · 100 m grid'
-  draw()
+  scene = null
+  setTerrain()
 }
 lab.querySelector('#lab-reset').onclick = reset
 

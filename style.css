@@ -954,6 +954,9 @@ button:active { opacity: 0.7; }
 #physics-lab h2 { margin: 0; }
 #physics-lab aside { overflow: hidden auto; }
 #lab-field { cursor: crosshair; touch-action: none; }
+.lab-workspace > div { min-height: 0; container-type: size; }
+#physics-lab #lab-field { width: min(100%, (100cqh - 42px) * 5 / 3); margin-inline: auto; }
+#lab-status { text-align: center; }
 #lab-status { margin-top: 10px; color: #b8d8f8; }
 #physics-lab aside label {
   display: grid;
@@ -961,6 +964,7 @@ button:active { opacity: 0.7; }
   align-items: center;
   margin-bottom: 7px;
 }
+#physics-lab aside select,
 #physics-lab aside input {
   font: inherit;
   background: #101b2a;
