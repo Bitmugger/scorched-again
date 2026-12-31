@@ -88,6 +88,7 @@ export function predict(config, ground, previous, time = 0) {
   const result = paths.child1 ? 'MIRV · centre'
     : knockback != null ? 'Target · ' + knockback.toFixed(1) + ' m/s'
     : state.penetrationDepth != null ? 'Burrow ' + state.penetrationDepth.toFixed(1) + ' m'
+    : state.stopReason === 'settled' ? 'Roller settled'
     : state.landed != null ? 'Roller'
     : state.stopped ? 'Impact' : state.time >= 60 - 1e-9 ? 'Time limit' : 'Outside range'
   events.push({ type: 'end', time: state.time, x: state.x, y: state.y })

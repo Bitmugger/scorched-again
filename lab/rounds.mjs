@@ -70,7 +70,9 @@ function burrow(s, env, dt, ground) {
 }
 
 function roll(s, env, dt, ground) {
-  const { angle } = sampleSlope(ground, s.x, s.offset)
+  // Don't average across a vertical wall. Stay on the supporting shelf up to its lip.
+  const wall = ground.find((p,i) => i && p.x === ground[i-1].x && Math.abs(p.x-s.x) <= s.offset)
+  const { angle } = sampleSlope(ground, s.x, wall ? Math.max(1e-6, Math.abs(wall.x-s.x)*0.99) : s.offset)
   const downhill = -env.gravity * Math.sin(angle)
   const v = s.rollingSpeed + downhill * dt
   const drag = env.gravity * s.rolling * Math.cos(angle)
@@ -78,8 +80,34 @@ function roll(s, env, dt, ground) {
   const vx = speed * Math.cos(angle)
   const x = Math.max(0, Math.min(1000, s.x + vx * dt))
   const y = elevation(ground, x) + s.radius
-  const blocked = Math.abs(y - s.y) > Math.abs(speed * dt) + 3
-  const rest = Math.abs(speed) < 0.3 ? s.rest + dt : 0
+  // Normal support per unit mass is g cos(angle) + speed² × signed curvature.
+  // A convex crest cannot pull the ball down. A vertical drop also loses support.
+  const span = Math.min(s.offset, s.x, 1000-s.x)
+  const from = elevation(ground,s.x)
+  const left = elevation(ground,s.x-span), right = elevation(ground,s.x+span)
+  const curvature = span > 0 ? (left + right - 2*from) * Math.cos(angle)**3 / span**2 : 0
+  const gap = s.y-y > Math.abs(speed*dt)+3
+  if (gap || speed*speed*curvature + env.gravity*Math.cos(angle) < -1e-6) {
+    // Each segment is straight. Leave at the bend, never mid-segment where
+    // gravity would immediately put the sphere back on the same face.
+    const dir = Math.sign(vx)
+    const lip = ground.find(p => (p.x-s.x)*dir >= 0 && (x-p.x)*dir > 0)
+    if (lip) {
+      const height = elevation(ground, lip.x)
+      const launch = Math.atan((height-elevation(ground,lip.x-dir*0.01))/(dir*0.01))
+      const ahead = elevation(ground,lip.x+dir*0.01)
+      if (ahead < height + dir*0.01*Math.tan(launch) - 1e-8) {
+        const elapsed = (lip.x-s.x)/vx
+        return { ...s, landed:undefined, rollingSpeed:undefined, rest:0, rollingDiagnostics:undefined,
+          x:lip.x-s.radius*Math.sin(launch), y:height+s.radius*Math.cos(launch)+1e-5,
+          time:s.time+elapsed,
+          vx:speed*Math.cos(launch), vy:speed*Math.sin(launch) }
+      }
+    }
+  }
+  const blocked = y - s.y > Math.abs(speed * dt) + 3
+  const canRest = Math.abs(downhill) <= drag && Math.abs(speed) < 0.3
+  const rest = canRest ? s.rest + dt : 0
   const stopReason = blocked ? 'terrain discontinuity' : rest >= 0.5 ? 'settled'
     : x === 0 || x === 1000 ? 'edge' : null
   const stopped = Boolean(stopReason)
@@ -114,6 +142,10 @@ export function testFlight(initial, environment, ground, edges, target, recorder
     }
     if (s.landed != null) {
       const next = s.round === 'Roller' ? roll(s,env,dt,ground) : burrow(s,env,dt,ground)
+      if (next.landed == null) {
+        recorder?.departure?.(next)
+        return integrate(next, env, Math.max(1e-10, dt-(next.time-s.time)))
+      }
       const hit = targetOnly(s,next)
       if (!hit) return { state: next, events: [] }
       const incoming = { ...s, x: s.x + (next.x-s.x)*hit.fraction,

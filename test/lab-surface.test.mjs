@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { rebound, testFlight } from '../lab/rounds.mjs'
+import { rebound, testFlight, rounds } from '../lab/rounds.mjs'
 import { terrain } from '../lab/terrain.mjs'
-import { edgesOf } from '../lab/trajectory.mjs'
+import { edgesOf, predict } from '../lab/trajectory.mjs'
 
 const env = { gravity:9.81 }
 const body = { x:100,y:62,vx:10,vy:-10,mass:10,radius:0.2,offset:20,friction:0.2,
@@ -31,4 +31,17 @@ test('vertical impacts mirror on hills and stop on flat ground', () => {
   const uphill = {...roller,vx:18,vy:0}
   assert.ok(fire(uphill,terrain('Uphill'),1).state.vx > 0)
   assert.ok(fire(uphill,terrain('Uphill'),6).state.vx < 0)
+})
+
+test('a Roller leaves a cliff, crosses a crest and settles only after sustained rest', () => {
+  const cliff = fire({...roller, time:0, x:490, y:310.2, landed:0, rest:0, rollingSpeed:30,
+    vx:30,vy:0},terrain('Cliff'),1)
+  assert.equal(cliff.state.landed,undefined)
+  assert.ok(cliff.state.y > 300 && cliff.state.vy < 0)
+  const shot = predict({ ...rounds.Roller, round:'Roller', x:70, y:348, speed:55,
+    targetMode:'Off', offset:20, wind:0, gravity:9.81, airDensity:1.225 },terrain('Peaks'))
+  const types = shot.events.map(e=>e.type)
+  assert.equal(types.filter(t=>t==='contact').length,2)
+  assert.ok(types.includes('takeoff') && types.includes('reversal') && types.includes('rest'))
+  assert.ok(shot.paths.primary.at(-1).rest >= 0.5)
 })

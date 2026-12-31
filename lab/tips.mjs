@@ -28,7 +28,7 @@ const tips = {
   angle: 'Barrel direction in degrees. 0 aims right, 90 straight up and 180 left. Negative angles point down.',
   speed: 'Initial speed along the barrel in m/s. Higher speed increases kinetic energy with the square of speed.',
   power: 'Equivalent game Power. At present 45 m/s is 50 and 90 m/s is 100. The range also allows speeds outside that scale.',
-  terrain: 'Try Peaks with a Roller for steep descents, a small launch crest and a shallow settling basin.',
+  terrain: 'Try Peaks with a Roller at 28° and 55 m/s from the left plateau to jump the lower crest and settle in the basin.',
   seed: 'Sets the repeatable pattern of bumps on Rolling and Rough terrain. Fixed profiles ignore it.',
   offset: 'Distance to sample on each side of contact. Larger values smooth the slope used for rolling without changing the terrain.',
   slope: 'Average incline between the two samples. Positive rises to the right. Near an edge the sample span is shorter.',

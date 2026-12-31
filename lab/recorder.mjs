@@ -32,6 +32,7 @@ export function recordShot(config, environment, ground, target) {
       slope: slope?.angle, penetrationDepth, rollingSpeed,
     }
     if (rollingSpeed != null) {
+      if (body.stopReason === 'settled') report.events.push({ type:'rest', time, x, y })
       row.rest = body.rest
       row.rolling = body.rollingDiagnostics
       const sign = Math.sign(rollingSpeed)
@@ -61,6 +62,9 @@ export function recordShot(config, environment, ground, target) {
   }
   return {
     paths, events: report.events, sample, contacts,
+    departure({ time,x,y,vx,vy }) {
+      report.events.push({ type:'takeoff', time,x,y,vx,vy })
+    },
     split(apex, children) {
       sample(apex)
       report.events.push({ type: 'split', time: apex.time, x: apex.x, y: apex.y })

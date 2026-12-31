@@ -1,7 +1,8 @@
 import { downloadReport, readReport } from './recorder.mjs'
 
 export function drawMarkers(ctx, report, time = Infinity) {
-  const colours = { apex:'#fff5b8', contact:'#ff906a', bounce:'#7ae2e9', penetration:'#efa7db' }
+  const colours = { apex:'#fff5b8', contact:'#ff906a', bounce:'#7ae2e9', penetration:'#efa7db',
+    takeoff:'#7ae2e9', rest:'#bded91' }
   ctx.save()
   ctx.font = '20px system-ui'
   for (const event of report.events) {
