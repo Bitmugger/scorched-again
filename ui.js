@@ -403,7 +403,7 @@ function executeSurrender(fullTeam) {
       } else {
         evolveWind();
         G.activeIdx = (G.activeIdx + 1) % G.players.length;
-        advanceToLivingPlayer();
+        if (!advanceToLivingPlayer()) return;
         G.state = 'AIM';
         showHUD();
       }
@@ -414,7 +414,7 @@ function executeSurrender(fullTeam) {
       snapTanksToTerrain();
       evolveWind();
       G.activeIdx = (G.activeIdx + 1) % G.players.length;
-      advanceToLivingPlayer();
+      if (!advanceToLivingPlayer()) return;
       G.state = 'AIM';
       showHUD();
     });

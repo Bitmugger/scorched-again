@@ -415,7 +415,7 @@ function loadGame(mockBrowser, rngSeed) {
   const ctx = vm.createContext(sandbox);
 
   // Load all source files in order (state.js before renderer.js before game.js)
-  const files = ['weapons.js', 'terrain.js', 'physics.js', 'ai.js', 'shop.js', 'state.js', 'renderer.js', 'animations.js', 'entities.js', 'ui.js', 'game.js'];
+  const files = ['colours.js', 'weapons.js', 'terrain.js', 'physics.js', 'ai.js', 'shop.js', 'state.js', 'renderer.js', 'animations.js', 'entities.js', 'ui.js', 'game.js'];
   for (const f of files) {
     let code = fs.readFileSync(path.join(ROOT, f), 'utf8');
     // Strip ES module syntax for vm compatibility
@@ -464,6 +464,54 @@ function setInputValue(elements, id, value) {
 
 // ── Integration Tests ───────────────────────────────────────────────────────
 console.log('=== Integration Tests ===\n');
+
+console.log('Practice Target turn selection (#621, #655):');
+
+function checkTurn(players, start, expected) {
+  const { vmContext: game } = loadGame(createMockBrowser());
+  game.G.players = players;
+  game.G.activeIdx = start;
+  const winners = [];
+  game.endRound = winner => winners.push(winner);
+  const selected = game.advanceToLivingPlayer();
+  assert.strictEqual(selected, expected !== null);
+  assert.deepStrictEqual(winners, expected === null ? [null] : []);
+  if (selected) assert.strictEqual(game.G.activeIdx, expected);
+}
+
+const target = { alive: true, lives: 1, aiType: 'practice-target' };
+const human = { alive: true, lives: 1, aiType: null };
+const dead = { ...human, alive: false, lives: 0 };
+
+test('skip a target and select a computer team', () => {
+  checkTurn([target, { ...human, aiType: 'grunt' }], 0, 1);
+});
+test('wrap past consecutive targets to the human team', () => {
+  checkTurn([human, target, target], 1, 0);
+});
+test('skip dead teams and targets together', () => {
+  checkTurn([dead, target, human], 0, 2);
+});
+test('end the battle without a winner when only targets survive', () => {
+  checkTurn([dead, target, target], 0, null);
+  checkTurn([target, target], 0, null);
+});
+
+test('a human cycles tanks and starts the next round immediately past targets', () => {
+  const { vmContext: game } = loadGame(createMockBrowser());
+  const tankRoster = [100, 100].map(hp => ({ alive: true, hp }));
+  const player = { ...human, activeTankIdx: 0, tankRoster };
+  Object.assign(game.G, {
+    players: [player, target, target], activeIdx: 0, turnCycle: 1, turnsThisCycle: 0,
+  });
+  game.redraw = game.maybeSpawnBalloon = game.decrementMineLifespans = () => {};
+  const turns = [];
+  game.showHUD = () => turns.push(game.G.activeIdx);
+  game.continueNextTurn();
+  assert.deepStrictEqual(turns, [0]);
+  assert.strictEqual(player.activeTankIdx, 1);
+  assert.strictEqual(game.G.turnCycle, 2);
+});
 
 console.log('Game loading:');
 
