@@ -6,8 +6,23 @@ export function launch(power, angleDeg, multiplier = 1) {
   return { vx: speed * Math.cos(radians), vy: speed * Math.sin(radians) }
 }
 
-export function acceleration(state, { wind = 0, gravity = 9.81 }) {
-  const { density = 1 } = state
+export function acceleration(state, environment, dt = 1 / 120) {
+  const { wind = 0, gravity = 9.81 } = environment
+  const { density = 1, mass = 1, area = 0, dragCoefficient = 0, parachute } = state
   if (!Number.isFinite(density) || density <= 0) throw new RangeError('Invalid density')
-  return { ax: 0.12 * wind / density, ay: -gravity }
+  // Compatibility wind and air-relative drag are mutually exclusive.
+  const chuteOpen = Boolean(parachute && state.vy < 0)
+  if (!chuteOpen && !state.aerodynamic)
+    return { ax: 0.12 * wind / density, ay: -gravity }
+
+  const { airDensity = 1.225 } = environment
+  const surface = chuteOpen ? parachute : { area, dragCoefficient }
+  if (![airDensity, surface.area, surface.dragCoefficient, mass].every(v => Number.isFinite(v) && v >= 0) || mass === 0)
+    throw new RangeError('Invalid drag settings')
+  const relativeX = state.vx - wind
+  const speed = Math.hypot(relativeX, state.vy)
+  const rate = airDensity * surface.dragCoefficient * surface.area * speed / (2 * mass)
+  // A large canopy must not reverse the airflow in a single tick.
+  const drag = Math.min(rate, 1 / dt)
+  return { ax: -relativeX * drag, ay: -gravity - state.vy * drag, chuteOpen }
 }

@@ -6,9 +6,10 @@ import { acceleration } from './flight.mjs'
 export function step(state, environment, dt, sweep) {
   if (!(dt > 0 && Number.isFinite(dt))) throw new RangeError('Invalid time step')
   if (state.stopped) return { state, events: [] }
-  const { ax, ay } = acceleration(state, environment)
+  const { ax, ay, chuteOpen = false } = acceleration(state, environment, dt)
   const at = t => ({
     ...state,
+    chuteOpen,
     time: (state.time ?? 0) + t,
     x: state.x + state.vx * t + ax * t * t / 2,
     y: state.y + state.vy * t + ay * t * t / 2,
