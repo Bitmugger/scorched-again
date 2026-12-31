@@ -7,6 +7,7 @@ import { launchAtSpeed, equivalentPower } from './flight.mjs'
 import { makeTarget, strike, drawTarget } from './target.mjs'
 import { rounds, testFlight } from './rounds.mjs'
 import { G } from '../state.js'
+import { installTips } from './tips.mjs'
 import { recordShot } from './recorder.mjs'
 import { presetControls } from './presets.mjs'
 import { createHistory } from './history.mjs'
@@ -38,6 +39,7 @@ lab.innerHTML = `
     <button class="game-btn" id="lab-done">Done</button>
   </footer>`
 tabPanel.appendChild(lab)
+const hideTip = installTips(lab)
 
 const canvas = lab.querySelector('canvas')
 const ctx = canvas.getContext('2d')
@@ -167,6 +169,7 @@ const history = createHistory(panel('History'), (config, ground) => {
   fire.click()
 }, draw, accepts, () => Boolean(scene) && !running)
 overlays['Penetration path'].disabled = true
+overlays['Penetration path'].parentElement.dataset.labTip = 'Penetration path'
 overlays['Penetration path'].parentElement.prepend('Phase 3 · ')
 const modeRow = document.createElement('label')
 const mode = document.createElement('select')
@@ -205,6 +208,7 @@ numberField(projectile, 'exposure', 'Wind exposure', 1, 0, 10)
 numberField(projectile, 'dragCoefficient', 'Drag coefficient', 0.47, 0, 5)
 numberField(projectile, 'spin', 'Spin (rad/s)', 0, -1000, 1000)
 const area = document.createElement('p')
+area.dataset.labTip = 'area'
 projectile.append(area)
 function updateArea() {
   const value = Math.PI * (diameter.valueAsNumber / 2) ** 2
@@ -268,6 +272,7 @@ const seed = numberField(launcher, 'seed', 'Terrain seed', 659, 0, 4294967295, 1
 profile.onchange = seed.oninput = setTerrain
 const offset = numberField(launcher, 'offset', 'Slope offset (m)', 20, 0.1, 500)
 const slopeText = document.createElement('p')
+slopeText.dataset.labTip = 'slope'
 launcher.append(slopeText)
 offset.oninput = () => {
   if (!offset.validity.valid) return
@@ -543,6 +548,7 @@ function onEntry() {
 }
 
 function onExit() {
+  hideTip()
   // Stop any in-flight animation; release canvas state
   stop()
   scene = null
