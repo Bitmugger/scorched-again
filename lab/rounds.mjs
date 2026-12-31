@@ -175,7 +175,8 @@ export function testFlight(initial, environment, ground, edges, target, recorder
   recorder?.sample(initial)
   let sweep = createSweep([...edges, ...(target?.edges ?? [])])
   const targetOnly = createSweep(target?.edges ?? [])
-  const branches = []
+  // A range change after a MIRV split resumes both outer trails mid-flight.
+  const branches = resumeChildren ? [[resumeChildren[0]], [resumeChildren[2]]] : []
   let children = resumeChildren
   let apex
 

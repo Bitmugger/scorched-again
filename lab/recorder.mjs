@@ -1,4 +1,4 @@
-import { sampleSlope } from './terrain.mjs'
+import { presets, sampleSlope, terrain } from './terrain.mjs'
 
 const format = 'proving-ground/1'
 const engine = new URL(import.meta.url).searchParams.get('v') ?? 'development'
@@ -86,6 +86,38 @@ export function recordShot(config, environment, ground, target) {
   }
 }
 
+// A shot fired from an older file can have terrain that the current preset
+// no longer generates. In that case even Compact needs the original vertices.
+function compactGround(ground, config) {
+  if (presets.includes(config.terrain) && Number.isInteger(config.seed)) {
+    const generated = terrain(config.terrain, config.seed)
+    if (ground.length === generated.length &&
+        ground.every(({x,y}, i) => x === generated[i].x && y === generated[i].y)) return undefined
+  }
+  return ground
+}
+
+function position(target) {
+  if (target) return { x: target.x, y: target.y }
+}
+
+// Project the clipboard copy only. History and playback always own full paths.
+export function reportForCopy(report, detail) {
+  if (detail === 'full') return report
+  const { paths, ...summary } = report
+  if (detail === 'normal') return { ...summary, detail }
+  if (detail !== 'compact') throw new Error('Unknown report detail')
+  const { environment, target, ground, events, outcome, revisions, ...info } = summary
+  return {
+    ...info, detail, ground: compactGround(ground, report.config),
+    events: events.map(e => e.target ? { ...e, target: position(e.target) } : e),
+    outcome: { ...outcome, finalTarget: position(outcome.finalTarget) },
+    revisions: revisions?.map(({ time, changes, ground }) => ({
+      time, changes, ground: compactGround(ground, { ...report.config, ...changes }),
+    })),
+  }
+}
+
 export function downloadReport(report) {
   const link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob([JSON.stringify(report)], { type: 'application/json' }))
@@ -94,18 +126,63 @@ export function downloadReport(report) {
   setTimeout(() => URL.revokeObjectURL(link.href), 10000)
 }
 
-// Only validated initial conditions and geometry enter the running simulation.
-// Recorded events are evidence for comparison, never commands to execute.
-export function readReport(text, accepts) {
-  const report = JSON.parse(text)
-  const ground = report?.ground
-  if (report?.format !== format || !/^PG-[0-9a-f]{12}$/.test(report.id) ||
-      !Array.isArray(ground) || ground.length < 2 || ground.length > 1000 ||
+function readGround(ground, config, detail) {
+  if (ground === undefined && detail === 'compact' && presets.includes(config?.terrain) &&
+      Number.isInteger(config.seed)) return terrain(config.terrain, config.seed)
+  if (!Array.isArray(ground) || ground.length < 2 || ground.length > 1000 ||
       ground[0]?.x !== 0 || ground.at(-1)?.x !== 1000 ||
       !ground.every(({x,y},i) => Number.isFinite(x) && Number.isFinite(y) && y >= 0 && y <= 597 &&
-        (!i || x >= ground[i-1].x)) ||
-      !report.paths?.primary?.length || !report.outcome || !accepts(report.config, ground)) {
+        (!i || x >= ground[i-1].x))) throw new Error('Invalid terrain')
+  return ground
+}
+
+// These are the only settings that can change during flight. Each revision
+// describes its differences from launch so several edits on one tick collapse.
+const rangeKeys = ['terrain', 'seed', 'targetMode', 'targetX', 'targetMass', 'width',
+  'height', 'strength', 'targetFriction', 'targetRestitution']
+
+export function rangeChanges(initial, current) {
+  return Object.fromEntries(rangeKeys.filter(key => initial[key] !== current[key])
+    .map(key => [key, current[key]]))
+}
+
+// Older full reports stored the revised geometry without the editable fields.
+function previousTarget(target) {
+  if (!target) return { targetMode: 'Off' }
+  return { targetMode: target.anchored ? 'Anchored' : 'Movable', targetX: target.x,
+    targetMass: target.mass, width: target.width, height: target.height, strength: target.strength }
+}
+
+// Rebuild from validated inputs only. Recorded events are evidence for comparison.
+export function readReport(text, accepts) {
+  const report = JSON.parse(text)
+  const { detail = 'full' } = report ?? {}
+  if (report?.format !== format || !/^PG-[0-9a-f]{12}$/.test(report.id) ||
+      !['full', 'normal', 'compact'].includes(detail) ||
+      (detail === 'full' && (!Array.isArray(report.paths?.primary) || !report.paths.primary.length)) ||
+      !Array.isArray(report.events) || !report.outcome ||
+      (report.revisions !== undefined && !Array.isArray(report.revisions)))
     throw new Error('Incompatible shot report')
+
+  const { config } = report
+  report.ground = readGround(report.ground, config, detail)
+  if (!accepts(config, report.ground)) throw new Error('Invalid shot settings')
+  let last = -1
+  for (const revision of report.revisions ?? []) {
+    const { time } = revision
+    if (detail === 'full' && revision.changes === undefined)
+      revision.changes = previousTarget(revision.target)
+    const { changes } = revision
+    if (!Number.isFinite(time) || time < 0 || time >= 60 || time <= last ||
+        Math.abs(time * 120 - Math.round(time * 120)) > 1e-8 ||
+        !changes || typeof changes !== 'object' || Array.isArray(changes) ||
+        !Object.keys(changes).every(key => rangeKeys.includes(key)))
+      throw new Error('Invalid range change')
+    last = time
+    const settings = { ...config, ...changes }
+    // The cannon must clear the original ground only at launch.
+    if (!accepts(settings, report.ground)) throw new Error('Invalid range settings')
+    revision.ground = readGround(revision.ground, settings, detail)
   }
   return report
 }

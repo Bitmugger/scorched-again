@@ -1,4 +1,10 @@
-import { downloadReport, readReport } from './recorder.mjs'
+import { downloadReport, readReport, reportForCopy } from './recorder.mjs'
+
+const descriptions = {
+  full: 'Exact terrain and every simulation step',
+  normal: 'Settings, events, result and exact terrain',
+  compact: 'Settings, events and result for tickets',
+}
 
 export function drawMarkers(ctx, report, time = Infinity) {
   const colours = { apex:'#fff5b8', contact:'#ff906a', bounce:'#7ae2e9', penetration:'#efa7db',
@@ -55,7 +61,7 @@ export function createHistory(panel, refire, redraw, accepts, canReplay, inspect
         return
       }
       status.textContent = 'Replaying ' + report.id + ' with the current engine. ' + (report.observation || '')
-      refire(report.config, report.ground)
+      refire(report.config, report.ground, report.revisions)
     } catch {
       status.textContent = 'Cannot read this report. Select a Proving Ground JSON file.'
     }
@@ -173,12 +179,14 @@ export function createHistory(panel, refire, redraw, accepts, canReplay, inspect
       quick = button
       dialog = prompt
       const note = dialog.querySelector('textarea')
+      const detail = dialog.querySelector('[role=radiogroup]')
+      const size = dialog.querySelector('#lab-report-size')
       const feedback = dialog.querySelector('[role=status]')
       const [cancel, copy] = dialog.querySelectorAll('button')
       cancel.onclick = () => dialog.close()
       dialog.onclose = () => {
         if (dialog.open) return
-        copy.onclick = null
+        copy.onclick = detail.onchange = note.oninput = null
         note.value = ''
       }
       quick.onclick = () => {
@@ -188,10 +196,25 @@ export function createHistory(panel, refire, redraw, accepts, canReplay, inspect
         dialog.querySelector('p').textContent = 'Shot ' + shot.id + ' · ' + shot.config.round + ' · ' + shot.report.id
         note.value = shot.report.observation
         feedback.textContent = ''
+        detail.querySelector('[value=compact]').checked = true
+        let selected
+        function updateDetail() {
+          const level = detail.querySelector(':checked').value
+          selected = reportForCopy(shot.report, level)
+          // Count the large, fixed part once per selection, even when typing a long note.
+          const bytes = new Blob([JSON.stringify({ ...selected, observation: '' })]).size - 2
+          note.oninput = () => {
+            const total = bytes + new Blob([JSON.stringify(note.value)]).size
+            size.textContent = (total / 1000).toFixed(1) + ' kB · ' + descriptions[level]
+          }
+          note.oninput()
+        }
+        detail.onchange = updateDetail
+        updateDetail()
         copy.onclick = async () => {
           shot.note.value = note.value
           shot.note.dispatchEvent(new Event('input'))
-          const copied = await copyReport(shot.report, copy, feedback)
+          const copied = await copyReport({ ...selected, observation: note.value }, copy, feedback)
           if (!copied || !dialog.open) return
           dialog.close()
           quick.textContent = 'Copied!'

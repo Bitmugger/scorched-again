@@ -1037,7 +1037,13 @@ button:active { opacity: 0.7; }
   color: white;
   border: 1px solid #536786;
 }
-#lab-report textarea { margin-top: 8px; height: 190px; resize: none; }
+#lab-report > label { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+#lab-report textarea { margin-top: 8px; flex: 1; min-height: 0; resize: none; }
+#lab-report [role=radiogroup] { display: flex; align-items: center; gap: 24px; }
+#lab-report [role=radiogroup] label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+#lab-report [role=radiogroup] input { width: 20px; height: 20px; accent-color: var(--accent); cursor: pointer; }
+#lab-report [role=radiogroup] label:has(:checked) { color: var(--accent); }
+#lab-report [role=status]:empty { display: none; }
 #app-tooltip, #lab-tip {
   position: fixed;
   z-index: 100000;
