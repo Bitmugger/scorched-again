@@ -24,7 +24,7 @@ export function recordShot(config, environment, ground, target) {
     const slope = sampleSlope(ground, x, config.offset)
     const row = {
       time, x, y, vx, vy, mass, radius: body.radius, stopped: body.stopped,
-      landed: body.landed, stopReason: body.stopReason,
+      landed: body.landed, stopReason: body.stopReason, bounces: body.bounces,
       distance: previous ? previous.distance + Math.hypot(x-previous.x, y-previous.y) : body.distance ?? 0,
       ax: dt > 0 ? (vx - previous.vx) / dt : null,
       ay: dt > 0 ? (vy - previous.vy) / dt : null,
@@ -51,10 +51,12 @@ export function recordShot(config, environment, ground, target) {
     }
   }
   function contacts(events) {
-    for (const { id, normal, tangent, incoming, child } of events) {
+    for (const { id, normal, tangent, incoming, child, bounce } of events) {
       const { x,y,time,vx,vy,radius } = incoming
       report.events.push({ type: 'contact', path: child == null ? 'primary' : 'child' + child,
         id, time, vx, vy, normal, tangent, x: x-normal.x*radius, y: y-normal.y*radius })
+      if (bounce) report.events.push({ type:'bounce', path:child == null ? 'primary' : 'child'+child,
+        time, x, y, ...bounce })
     }
   }
   return {

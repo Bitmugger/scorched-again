@@ -289,6 +289,12 @@ function updateArea() {
 }
 diameter.oninput = updateArea
 
+const ricochet = document.createElement('input')
+ricochet.type = 'checkbox'
+ricochet.id = 'lab-ricochet'
+const bounceRow = document.createElement('label')
+bounceRow.append('Ricochet', ricochet)
+contact.append(bounceRow)
 numberField(contact, 'restitution', 'Restitution', 0.5, 0, 1)
 numberField(contact, 'friction', 'Friction', 0.1, 0, 1)
 numberField(contact, 'rolling', 'Rolling resistance', 0.025, 0, 1)
@@ -296,7 +302,7 @@ numberField(contact, 'penetration', 'Penetration', 1, 0, 100)
 numberField(contact, 'maxAngle', 'Bounce angle (°)', 30, 0, 90)
 numberField(contact, 'maxBounces', 'Bounce limit', 5, 0, 100, 1)
 const note = document.createElement('p')
-note.textContent = 'Roller uses friction and rolling resistance. Ground Hog uses penetration. Bounce settings are reserved for Phase 3.'
+note.textContent = 'Enable Ricochet for shallow terrain hits. Roller uses rolling resistance. Ground Hog uses penetration.'
 contact.append(note)
 numberField(launcher, 'angle', 'Angle (°)', 42, -180, 180)
 numberField(launcher, 'speed', 'Speed (m/s)', 80, 0, 500)
@@ -503,6 +509,7 @@ const selectors = [launcher, saved].map((parent, i) => {
 })
 
 function selectRound(name) {
+  ricochet.checked = false
   for (const select of selectors) select.value = name
   hint.textContent = ({
     MIRV: 'Splits into three at the apex. Data follows the centre round.',
@@ -516,13 +523,15 @@ function snapshot() {
   if (!values) return null
   const trail = smoke.read()
   if (!trail) return null
-  return { ...values, smoke: trail, round: selectors[0].value, terrain: profile.value, override: override.value, ...scene.origin }
+  return { ...values, ricochet:ricochet.checked, smoke: trail, round: selectors[0].value,
+    terrain: profile.value, override: override.value, ...scene.origin }
 }
 
 function restore(config, ground) {
   leaveReplay()
   for (const [key, input] of Object.entries(fields)) input.value = config[key]
   selectRound(config.round ?? 'Standard')
+  ricochet.checked = config.ricochet === true
   override.value = config.override ?? ''
   smoke.select(selectors[0].value, config.smoke)
   profile.value = config.terrain
