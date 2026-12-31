@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261230.1300.120"   # bump on every change to this file
+BUILD = "261230.1400.121"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261230.1300.120"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261230.1400.121", "2026-12-30 14:00", "Widen countdown bar to 30 segments — one block per second (#658)"),
     ("261230.1300.120", "2026-12-30 13:00", "Footer: auto-clear messages after 10s; message > Fetching > countdown priority; rename to 'Refresh in:' (#656)"),
     ("261230.1200.119", "2026-12-30 12:00", "New-version notice: hard right-justified, green, independent of Fetching/countdown (#652)"),
     ("261231.0800.118", "2026-12-31 08:00", "Countdown progress bar in footer while waiting between fetches (#651)"),
@@ -729,7 +730,7 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
         left_text = "  Fetching…"
     else:
         # Countdown bar: filled blocks drain left-to-right as time elapses (#651)
-        BAR_W   = 20
+        BAR_W   = REFRESH_INTERVAL   # one block per second (#658)
         elapsed = time.time() - last_refresh_t if last_refresh_t else 0
         filled  = max(0, min(BAR_W, round((REFRESH_INTERVAL - elapsed) / REFRESH_INTERVAL * BAR_W)))
         bar     = "▪" * filled + "▫" * (BAR_W - filled)
