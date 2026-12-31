@@ -98,7 +98,7 @@ export function start(canvas, weaponId) {
     Physics.simulate({
       x: atkX, y: tankY_atk,
       angleDeg, power,
-      wind: 0, gravity: GRAVITY,
+      wind: 0, gravity: GRAVITY, options: weapon, groundAt,
       canvasWidth: W, canvasHeight: H,
       onStep(px, py) {
         if (py >= groundAt(px)) { landX = px; return false; }
@@ -223,7 +223,7 @@ export function start(canvas, weaponId) {
     Physics.simulate({
       x: atkX, y: tankY_atk,
       angleDeg, power,
-      wind: 0, gravity: GRAVITY,
+      wind: 0, gravity: GRAVITY, options: weapon, groundAt,
       canvasWidth: W, canvasHeight: H,
       onStep(px, py) {
         pts.push({ x: px, y: py });

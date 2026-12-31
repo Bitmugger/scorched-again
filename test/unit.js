@@ -67,7 +67,7 @@ function loadCore() {
   const ctx = vm.createContext(sandbox);
 
   // Load in dependency order
-  const files = ['weapons.js', 'terrain.js', 'physics.js', 'ai.js', 'shop.js'];
+  const files = ['weapons.js', 'terrain.js', 'lab/flight.mjs', 'lab/motion.mjs', 'physics.js', 'ai.js', 'shop.js'];
   for (const f of files) {
     let code = loadModule(f);
     // Append namespace shim so game.js-style Weapons.get() calls work in sandbox

@@ -3774,7 +3774,8 @@ import {
         gravity:     G.gravity,
         canvasWidth:  G.canvas.width,
         canvasHeight: G.canvas.height,
-        groundAt:    Terrain.groundAt,
+        groundAt:    Terrain.groundAt, shotWrap: G.shotWrap,
+        options: Weapons.get(document.getElementById('weapon-select').value),
       });
 
       // Apply solution — write to G.aimInternal (runtime angle) and the active
@@ -7631,33 +7632,7 @@ import {
       return;
     }
 
-    // Tracer round: fire a harmless shot that leaves a persistent trail (#219)
-    if (weapon.tracer) {
-      const colour = player.colour || '#88ffcc';
-      const tracerPts = [];
-      // Bug fix #608: use player.y (not player.y - 11) to match animateShot barrel-tip origin
-      Physics.simulate({
-        x: player.x, y: player.y,
-        angleDeg, power,
-        wind: G.wind, gravity: G.gravity,
-        canvasWidth: G.canvas.width, canvasHeight: G.canvas.height,
-        onStep(px, py) {
-          tracerPts.push({ x: px, y: py });
-          if (py > G.canvas.height + 50) return false;
-          if (tracerPts.length > 8 && py >= Terrain.groundAt(px)) return false;
-        },
-      });
-      if (tracerPts.length) {
-        // Bug fix #608: include startTime so fade logic in drawTracerTrails() works
-        const trail = { pts: tracerPts, colour, startTime: Date.now() };
-        // Save the trail so this team can recall it with SHIFT (#608)
-        player.lastTracerTrail = { pts: tracerPts.slice(), colour };
-        G.tracerTrails.push(trail);
-      }
-      // Animate the shot visually (no explosion — tracer has radius=0, damage=0)
-      animateShot(player, angleDeg, power, weapon);
-      return;
-    }
+
 
     // Debris Sweeper activates in-place at the tank's base, no projectile (#221)
     if (weapon.sweepHemi) {

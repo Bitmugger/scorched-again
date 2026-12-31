@@ -2,9 +2,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-// Load the unchanged browser ES modules independently of the CommonJS package.
-const load = file => import('data:text/javascript;base64,' +
-  readFileSync(new URL('../' + file, import.meta.url)).toString('base64'))
+import { load } from './browser-module.mjs'
 const { simulate, splitAtApex } = await load('physics.js')
 const { get } = await load('weapons.js')
 
@@ -19,7 +17,8 @@ function shot(id, windKmh) {
   const record = { id, density: weapon.density, windKmh, gravity: env.gravity,
     x: 100, y: 0, ground: 0, power: 70, angleDeg: 45, impacts: [] }
   let tick = 0
-  simulate({ ...env, ...record, y: 600, options: weapon,
+  // Request the historic compatibility path, even after this weapon migrates.
+  simulate({ ...env, ...record, y: 600, options: { density: weapon.density },
     onStep(x, y, vx, vy) {
       const sample = { time: ++tick / 10, x, y: 600 - y, vx, vy }
       if (!record.apex || sample.y > record.apex.y) record.apex = sample

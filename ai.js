@@ -7,6 +7,9 @@
 // Personalities: Grunt, Ricochet, Recruit, Wildcard, Berserker, Wrecker, Marksman
 // Plus: Random Computer (resolves to one of the 7 types at game start)
 
+import * as Physics from './physics.js';
+import * as Weapons from './weapons.js';
+
   // ── Shared helpers ────────────────────────────────────────────────────────
 
   function pickTarget(state, player) {
@@ -65,11 +68,13 @@
     // Wind noise: convert km/h noise to internal wind units (70 = 100 km/h)
     const windNoisy = state.env.wind + (noiseWindKmh / 100 * 70);
 
+    const weapon = Weapons.get(weaponId || 'baby-missile');
     function landX(angleDeg, power) {
       var result = player.x;
       Physics.simulate({
         x: player.x, y: player.y, angleDeg: angleDeg, power: power,
         wind: windNoisy, gravity: state.env.gravity,
+        options: weapon, groundAt: state.terrain.groundAt, shotWrap: state.shotWrap,
         canvasWidth: state.canvasWidth, canvasHeight: state.canvasHeight,
         onStep: function(px, py) {
           if (py >= state.terrain.groundAt(px)) { result = px; return false; }
@@ -88,9 +93,10 @@
       }
     }
 
+    const jitter = () => noisePosM || noiseWindKmh ? (Math.random() - 0.5) * 4 : 0;
     return {
-      angleDeg: best ? best.a + (Math.random() - 0.5) * 4 : 90,
-      power:    best ? best.p + (Math.random() - 0.5) * 4 : 50,
+      angleDeg: best ? best.a + jitter() : 90,
+      power:    best ? best.p + jitter() : 50,
       weaponId: weaponId || 'baby-missile'
     };
   }

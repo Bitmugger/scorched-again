@@ -38,6 +38,7 @@ function mimeType(filePath) {
   const map = {
     '.html': 'text/html',
     '.js':   'application/javascript',
+    '.mjs':  'application/javascript',
     '.css':  'text/css',
     '.png':  'image/png',
     '.jpg':  'image/jpeg',

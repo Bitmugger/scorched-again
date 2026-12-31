@@ -46,6 +46,20 @@ function animateBalloonFall(balloon, done) {
 
   requestAnimationFrame(step);
 }
+// Keep the original 60 Hz playback pace (two samples per frame) on
+// different displays. Never skip a physics calculation or a landing.
+function shotPlayback() {
+  let last, fraction = 0;
+  return now => {
+    const elapsed = last == null ? 1000 / 60 : Math.min(100, now - last);
+    last = now;
+    fraction += elapsed * 120 / 1000;
+    const samples = Math.floor(fraction);
+    fraction -= samples;
+    return samples;
+  };
+}
+
 function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
   const px0 = startX ?? shooter.x;
   const py0 = startY ?? shooter.y;
@@ -66,15 +80,15 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
     x: px0, y: py0, angleDeg, power,
     wind: G.wind, gravity: G.gravity,
     canvasWidth: G.canvas.width, canvasHeight: G.canvas.height,
-    options: { density: weapon?.density ?? 1.0 },
-    onStep(px, py, vx_ms, vy_ms) {
+    options: weapon, groundAt: Terrain.groundAt, shotWrap: G.shotWrap,
+    onStep(px, py, vx_ms, vy_ms, event) {
       stepCount++;
 
       // Shot edge modes: wrap, bounce, or fall off
-      if (G.shotWrap === 'wrap') {
+      if (!weapon.flight && G.shotWrap === 'wrap') {
         while (px < 0) px += G.canvas.width;
         while (px > G.canvas.width) px -= G.canvas.width;
-      } else if (G.shotWrap === 'bounce') {
+      } else if (!weapon.flight && G.shotWrap === 'bounce') {
         if (px <= 0 || px >= G.canvas.width) {
           vx_ms = -vx_ms;
           px = px <= 0 ? -px : 2 * G.canvas.width - px;
@@ -95,11 +109,16 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
       if (G.shotWrap === 'off' && (px < 0 || px > G.canvas.width)) return false;
       if (py > G.canvas.height + 50) return false;
 
-      // Skip all impact checks until the projectile has cleared the launch point.
+      // The engine has already swept the terrain, even on a short shot.
+      if (event === 'ground') {
+        impact = { x: px, y: py, vx: vx_ms, vy: vy_ms };
+        return false;
+      }
+      // Skip other impact checks until the projectile has cleared the launch point.
       if (stepCount < ARM_STEPS) return;
 
       // Ground impact
-      if (py >= Terrain.groundAt(px)) {
+      if (!weapon.flight && py >= Terrain.groundAt(px)) {
         impact = { x: px, y: py, vx: vx_ms, vy: vy_ms };
         return false;
       }
@@ -185,12 +204,12 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
 
   // Animate trail frame by frame
   let trailIdx = 0;
-  const STEP = 2;  // frames advanced per rAF tick — reduced for slower visual flight
+  const advance = weapon.flight ? shotPlayback() : () => 2;
   const RENDER_START = 4;  // skip rendering for first N steps — hides barrel-exit overlap (#308)
   const isTracer = !!weapon.tracer;
   const trailColour = isTracer ? '#00e8ff' : '#ffcc44';
 
-  function frame() {
+  function frame(now) {
     redraw();
 
     if (trailIdx >= RENDER_START) {
@@ -215,7 +234,7 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
       G.ctx.fill();
     }
 
-    trailIdx = Math.min(trailIdx + STEP, trail.length - 1);
+    trailIdx = Math.min(trailIdx + advance(now), trail.length - 1);
 
     // Mine Field: split at apex
     if (weapon.mineField && apexIdx >= 0 && trailIdx >= apexIdx) {
@@ -246,7 +265,10 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
     } else {
       // Tracer: persist the full path before calling onImpact (#219)
       if (isTracer && trail.length > 1) {
-        G.tracerTrails.push({ pts: trail.slice(), startTime: Date.now(), colour: trailColour });
+        // Save exactly what was drawn, including early contact and edge rules.
+        const colour = shooter.colour || trailColour;
+        shooter.lastTracerTrail = { pts: trail.slice(), colour };
+        G.tracerTrails.push({ pts: trail.slice(), startTime: Date.now(), colour });
       }
       onImpact(weapon, impact, shooter, power);
     }

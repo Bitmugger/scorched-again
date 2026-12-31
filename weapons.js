@@ -48,14 +48,14 @@ const REGISTRY = {
     'baby-missile': {
       name: 'Sabot Tank Round', subcategory: 'Direct Fire', desc: 'Standard kinetic tank round (unlimited supply)',
       cost: 0, unlimited: true, category: 'weapons',
-      density: 2.0,
+      density: 2.0, flight: { mass: 8, speed: 1 },
       radius: 18, damage: 25,
       ejecta: { count: 28, maxHeightM: 120, dustFraction: 0.6 }
     },
     'missile': {
       name: 'HEAT Tank Round', subcategory: 'Direct Fire', desc: 'High Explosive Anti Tank round',
       cost: 10, category: 'weapons',
-      density: 1.0,
+      density: 1.0, flight: { mass: 12, speed: 1 },
       radius: 28, damage: 50
     },
     'nuke-sm': {
