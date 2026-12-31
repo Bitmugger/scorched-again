@@ -64,7 +64,7 @@ const tips = {
   'Terrain slope': 'Incline in degrees across the sample span. Positive means the ground rises to the right.',
   Bounces: 'Number of rebounds so far. This stays at zero until projectile bouncing is active.',
   Penetration: 'Distance travelled through terrain in metres. The Ground Hog preview leaves the terrain intact.',
-  rate: 'Changes animation speed only. At 5×, five simulated seconds pass in about one real second.',
+  rate: 'Changes animation speed only. At the default 4×, four simulated seconds pass in about one real second.',
   fire: 'Launch from the current cannon position. Firing again replaces an unfinished shot.',
   pause: 'Pause or resume the current shot. Open Data to inspect it while paused.',
   step: 'Pause and advance by one simulation tick, about 8.33 milliseconds.',
