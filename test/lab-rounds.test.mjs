@@ -4,14 +4,16 @@ import { rounds, testFlight } from '../lab/rounds.mjs'
 import { terrain } from '../lab/terrain.mjs'
 import { launch } from '../lab/flight.mjs'
 
-function fire(round) {
+import { recordShot, readReport } from '../lab/recorder.mjs'
+
+function fire(round, recorder) {
   const preset = rounds[round]
   const radius = preset.diameter/2
   const initial = { x: 70, y: 85, ...preset, round, offset: 20, radius,
     ...launch(100, preset.angle, preset.speed/90), aerodynamic: true, area: Math.PI*radius**2 }
   const ground = terrain('Rolling',659)
   const edges = ground.slice(1).map((b,i) => ({ a: ground[i], b, id: i }))
-  return testFlight(initial, { gravity: 9.81, surface: { resistance: 1000 } }, ground, edges)
+  return testFlight(initial, { gravity: 9.81, surface: { resistance: 1000 } }, ground, edges, null, recorder)
 }
 
 test('MIRV splits once at the apex and all three children land independently', () => {
@@ -33,5 +35,19 @@ test('contact previews continue past impact while direct rounds stop', () => {
     if (name === 'Ground Hog') assert.ok(state.penetrationDepth > 0)
     else if (name === 'Roller') assert.ok(state.time > state.landed)
     else assert.equal(state.time,events[0].incoming.time)
+  }
+})
+
+test('reports retain fixed-step samples, Roller stop reason and independent MIRV tracks', () => {
+  for (const round of ['Roller','MIRV']) {
+    const recorder = recordShot({round, offset:20}, {}, terrain('Rolling',659), null)
+    const { state } = fire(round, recorder)(30)
+    const data = JSON.stringify(recorder.finish(round,state))
+    const report = readReport(data, () => true)
+    assert.equal(report.paths.primary[1].time,1/120)
+    assert.deepEqual(state,fire(round)(30).state)
+    assert.throws(() => readReport(data, () => false))
+    if (round === 'Roller') assert.equal(report.events.at(-1).reason, 'rolling time limit')
+    else assert.equal(report.events.filter(e => e.type === 'contact').length,3)
   }
 })

@@ -37,9 +37,10 @@ function burrow(s, env, dt, ground) {
   const x = s.x + s.vx / speed * travel
   const y = s.y + s.vy / speed * travel
   const factor = Math.max(0, 1 - deceleration * time / speed)
+  const stopReason = speed * factor < 1e-6 ? 'energy exhausted' : depth >= 100 ? 'burrow limit'
+    : y <= 0 ? 'floor' : y > elevation(ground, x) + s.radius ? 'terrain exit' : null
   return { ...s, x, y, vx: s.vx * factor, vy: s.vy * factor, time: s.time + time,
-    penetrationDepth: depth, stopped: speed * factor < 1e-6 || depth >= 100 ||
-      y <= 0 || y > elevation(ground, x) + s.radius }
+    penetrationDepth: depth, stopped: Boolean(stopReason), stopReason }
 }
 
 function roll(s, env, dt, ground) {
@@ -53,13 +54,17 @@ function roll(s, env, dt, ground) {
   const y = elevation(ground, x) + s.radius
   const blocked = Math.abs(y - s.y) > Math.abs(speed * dt) + 3
   const rest = Math.abs(speed) < 0.3 ? s.rest + dt : 0
-  const stopped = blocked || rest >= 0.5 || x === 0 || x === 1000 || s.time - s.landed >= 12
+  const stopReason = blocked ? 'terrain discontinuity' : rest >= 0.5 ? 'settled'
+    : x === 0 || x === 1000 ? 'edge' : s.time - s.landed >= 12 ? 'rolling time limit' : null
+  const stopped = Boolean(stopReason)
   return { ...s, x: blocked ? s.x : x, y: blocked ? s.y : y, time: s.time + dt,
     vx: stopped ? 0 : vx, vy: stopped ? 0 : speed * Math.sin(angle),
-    rollingSpeed: speed, rest, stopped }
+    rollingSpeed: speed, rest, stopped, stopReason,
+    rollingDiagnostics: { angle, downhill, resistance: drag, blocked } }
 }
 
-export function testFlight(initial, environment, ground, edges, target) {
+export function testFlight(initial, environment, ground, edges, target, recorder) {
+  recorder?.sample(initial)
   const sweep = createSweep([...edges, ...(target?.edges ?? [])])
   const targetOnly = createSweep(target?.edges ?? [])
   const branches = []
@@ -72,6 +77,7 @@ export function testFlight(initial, environment, ground, edges, target) {
       children = children.map((child,i) => {
         if (child.stopped || finished(child)) return child
         const next = step(child, env, dt, sweep)
+        recorder?.sample(next.state, 'child' + i)
         for (const event of next.events) events.push({ ...event, child: i })
         if (i !== 1) branches[i/2].push({ x: next.state.x, y: next.state.y })
         return next.state
@@ -97,6 +103,7 @@ export function testFlight(initial, environment, ground, edges, target) {
       if (top.state.stopped) return top
       apex = { ...top.state, vy: 0 }
       children = split(apex)
+      recorder?.split(apex, children)
       branches.push([apex], [apex])
       return toApex < dt ? integrate(apex, env, dt - toApex) : top
     }
@@ -112,8 +119,14 @@ export function testFlight(initial, environment, ground, edges, target) {
     return result
   }
 
+  function recordedStep(s, env, dt) {
+    const result = integrate(s, env, dt)
+    if (!children) recorder?.sample(result.state)
+    recorder?.contacts(result.events)
+    return result
+  }
   const advance = createClock(initial, environment, sweep, 120,
-    s => children ? s.time >= 60 : finished(s), integrate)
+    s => children ? s.time >= 60 : finished(s), recordedStep)
   return seconds => {
     const result = advance(seconds)
     const splitPoint = apex

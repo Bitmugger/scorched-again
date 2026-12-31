@@ -7,6 +7,7 @@ import { launch } from './flight.mjs'
 import { makeTarget, strike, drawTarget } from './target.mjs'
 import { rounds, testFlight } from './rounds.mjs'
 import { G } from '../state.js'
+import { recordShot } from './recorder.mjs'
 import { presetControls } from './presets.mjs'
 import { createHistory } from './history.mjs'
 import { drawOverlays, setupOverlays, createReadout } from './diagnostics.mjs'
@@ -72,8 +73,11 @@ single.onclick = () => {
 
 function setTerrain() {
   if (!seed.checkValidity()) return
+  buildRange(terrain(profile.value, seed.valueAsNumber))
+}
+
+function buildRange(ground) {
   stop()
-  const ground = terrain(profile.value, seed.valueAsNumber)
   const edges = ground.slice(1).map((b, i) => ({ a: ground[i], b, id: i }))
   const x = scene?.origin.x ?? 70
   const y = Math.max(scene?.origin.y ?? 85, elevation(ground, x) + 3)
@@ -158,10 +162,10 @@ const world = panel('World')
 const targets = panel('Target')
 const overlays = setupOverlays(panel('View'), draw)
 const readout = createReadout(panel('Data'))
-const history = createHistory(panel('History'), config => {
-  restore(config)
+const history = createHistory(panel('History'), (config, ground) => {
+  restore(config, ground)
   fire.click()
-}, draw)
+}, draw, accepts, () => Boolean(scene) && !running)
 overlays['Penetration path'].disabled = true
 overlays['Penetration path'].parentElement.prepend('Phase 3 · ')
 const modeRow = document.createElement('label')
@@ -337,7 +341,7 @@ canvas.onpointermove = event => {
   if (scene && canvas.hasPointerCapture(event.pointerId)) place(event)
 }
 
-function accepts(config) {
+function accepts(config, ground) {
   if (!config || (config.round !== undefined && config.round !== 'Standard' &&
       (typeof config.round !== 'string' || !Object.hasOwn(rounds, config.round))) ||
       !presets.includes(config.terrain) ||
@@ -350,7 +354,7 @@ function accepts(config) {
     copy.value = config[key]
     if (!copy.validity.valid) return false
   }
-  return config.y >= elevation(terrain(config.terrain, config.seed), config.x) + 3
+  return config.y >= elevation(ground ?? terrain(config.terrain, config.seed), config.x) + 3
 }
 
 const saved = panel('Presets')
@@ -395,14 +399,15 @@ function snapshot() {
   return { ...values, round: selectors[0].value, terrain: profile.value, ...scene.origin }
 }
 
-function restore(config) {
+function restore(config, ground) {
   for (const [key, input] of Object.entries(fields)) input.value = config[key]
   selectRound(config.round ?? 'Standard')
   profile.value = config.terrain
   mode.value = config.targetMode
   scene.origin = { x: config.x, y: config.y }
   updateArea()
-  setTerrain()
+  if (ground) buildRange(ground)
+  else setTerrain()
 }
 
 function describe(config) {
@@ -428,7 +433,9 @@ fire.onclick = () => {
   }
   const target = makeTarget(scene.ground, values)
   scene.target = target
-  const advance = testFlight(initial, environment, scene.ground, scene.edges, target)
+  const recorder = recordShot(values, environment, scene.ground, target)
+  const advance = testFlight(initial, environment, scene.ground, scene.edges, target, recorder)
+  scene.knockback = undefined
   scene.branches = []
   scene.trail = [initial]
   scene.hit = null
@@ -462,7 +469,8 @@ fire.onclick = () => {
         : state.penetrationDepth != null ? 'Burrow ' + state.penetrationDepth.toFixed(1) + ' m'
         : state.landed != null ? 'Roller'
         : state.stopped ? 'Impact' : state.time >= 60 - 1e-9 ? 'Time limit' : 'Outside range'
-      history.record(values, scene.trail, result, describe(values), branches)
+      const report = recorder.finish(result, state, scene.target, scene.knockback)
+      history.record(report, scene.trail, describe(values), branches)
       message.textContent = result + ' · ' + Math.abs(state.x - initial.x).toFixed(1) + ' m horizontal · ' + state.time.toFixed(2) + ' s'
     }
   }

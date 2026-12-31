@@ -1,12 +1,39 @@
-// Retain compact paths and launch settings only, without simulation callbacks.
-export function createHistory(panel, replay, redraw) {
+import { downloadReport, readReport } from './recorder.mjs'
+
+export function createHistory(panel, replay, redraw, accepts, canReplay) {
+  const open = document.createElement('button')
+  open.textContent = 'Replay report…'
+  const file = document.createElement('input')
+  file.type = 'file'
+  file.accept = '.json'
+  file.hidden = true
+  const status = document.createElement('p')
+  status.setAttribute('role', 'status')
+  open.onclick = () => file.click()
+  file.onchange = async () => {
+    const selected = file.files[0]
+    if (!selected) return
+    file.value = ''
+    try {
+      if (selected.size > 32 * 1024 * 1024) throw new Error('Oversized report')
+      const report = readReport(await selected.text(), accepts)
+      if (!canReplay()) {
+        status.textContent = 'Finish the current shot before replaying.'
+        return
+      }
+      status.textContent = 'Replaying ' + report.id + ' with the current engine. ' + (report.observation || '')
+      replay(report.config, report.ground)
+    } catch {
+      status.textContent = 'Cannot read this report. Select a Proving Ground JSON file.'
+    }
+  }
   let serial = 0
   const shots = []
   const colours = ['#7ae2e9', '#efa7db', '#bded91', '#efad7b']
   function render() {
-    panel.replaceChildren()
+    panel.replaceChildren(open, file, status)
     if (!shots.length) {
-      panel.textContent = 'Fire a shot to record its path and settings. The last 12 results stay here until you leave.'
+      panel.append('Fire a shot to record it. Download reports before leaving. History keeps the last 12 shots.')
       return
     }
     for (const shot of shots) {
@@ -33,7 +60,25 @@ export function createHistory(panel, replay, redraw) {
       details.append(summary, text)
       const play = document.createElement('button')
       play.textContent = 'Replay'
-      play.onclick = () => replay(shot.config)
+      play.onclick = () => replay(shot.config, shot.report.ground)
+      const report = document.createElement('button')
+      report.textContent = 'Report Shot'
+      const editor = document.createElement('div')
+      editor.hidden = true
+      const note = document.createElement('textarea')
+      note.setAttribute('aria-label','Shot observation')
+      note.placeholder = 'What happened? What did you expect?'
+      note.maxLength = 4000
+      note.value = shot.report.observation
+      note.oninput = () => { shot.report.observation = note.value }
+      const save = document.createElement('button')
+      save.textContent = 'Download JSON'
+      save.onclick = () => downloadReport(shot.report)
+      editor.append(shot.report.id, note, save)
+      report.onclick = () => {
+        editor.hidden = !editor.hidden
+        if (!editor.hidden) note.focus()
+      }
       const remove = document.createElement('button')
       remove.textContent = 'Remove'
       remove.onclick = () => {
@@ -41,7 +86,7 @@ export function createHistory(panel, replay, redraw) {
         render()
         redraw()
       }
-      row.append(label, stats, details, play, remove)
+      row.append(label, stats, details, play, report, remove, editor)
       panel.append(row)
     }
   }
@@ -50,9 +95,11 @@ export function createHistory(panel, replay, redraw) {
     clear() {
       shots.length = 0
       serial = 0
+      status.textContent = ''
       render()
     },
-    record(config, trail, result, description, branches = []) {
+    record(report, trail, description, branches = []) {
+      const { config, outcome: { result } } = report
       const end = trail.at(-1)
       const path = new Path2D()
       path.moveTo(config.x, 600 - config.y)
@@ -62,7 +109,7 @@ export function createHistory(panel, replay, redraw) {
         for (const point of branch) path.lineTo(point.x, 600 - point.y)
       }
       const colour = colours[serial % colours.length]
-      shots.unshift({ id: ++serial, config, path, result, description, colour, visible: false,
+      shots.unshift({ id: ++serial, config, report, path, result, description, colour, visible: false,
         range: Math.abs(end.x-config.x), speed: Math.hypot(end.vx,end.vy), damage: end.damage })
       if (shots.length > 12) shots.pop()
       render()
