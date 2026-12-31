@@ -152,10 +152,10 @@ export function windKmh(wind) {
 export function splitAtApex({ apexX, apexY, numProjectiles, parentVx, parentVy,
                          spreadDeg, kickSpeed,
                          wind, gravity, canvasWidth, canvasHeight,
-                         terrainGroundAt, onLand, onStep }) {
+                         terrainGroundAt, onLand, onStep, options, shotWrap }) {
     const PX_PER_M = canvasWidth / FIELD_WIDTH_M;
     const spread = spreadDeg || (numProjectiles >= 5 ? 55 : 40);
-    const kick   = kickSpeed || 18; // m/s
+    const kick   = kickSpeed ?? options?.flight?.kick ?? 18; // m/s
     const centreIdx = Math.floor(numProjectiles / 2); // centre warhead for odd N
 
     const trails = [];
@@ -178,7 +178,28 @@ export function splitAtApex({ apexX, apexY, numProjectiles, parentVx, parentVy,
         vy = vy_ms;
       }
 
-      // Simulate from apex using raw physics
+      if (options?.flight) {
+        // Split the mass evenly. Each warhead inherits the parent's wind
+        // response so the centre continues along the predicted trajectory.
+        const child = { density: options.density, flight: { mass: options.flight.mass / numProjectiles } };
+        const trail = [{ x: apexX, y: apexY }];
+        let landed = false;
+        flyProjectile({ x: apexX, y: apexY, velocity: { vx, vy }, wind, gravity,
+          canvasWidth, canvasHeight, groundAt: terrainGroundAt, options: child, shotWrap,
+          onStep(x, y, vx, vy, event) {
+            trail.push({ x, y });
+            onStep?.(x, y, i);
+            if (event === 'ground') {
+              landed = true;
+              onLand?.(x, y, i);
+            }
+          },
+        });
+        trails.push({ trail, landed, idx: i });
+        continue;
+      }
+
+      // Legacy scatter weapons and reference recordings.
       const DT = 0.1;
       const MAX_TICKS = 1500;
       let xm = apexX / PX_PER_M;

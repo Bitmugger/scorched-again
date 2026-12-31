@@ -81,6 +81,7 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
     wind: G.wind, gravity: G.gravity,
     canvasWidth: G.canvas.width, canvasHeight: G.canvas.height,
     options: weapon, groundAt: Terrain.groundAt, shotWrap: G.shotWrap,
+    stopAtApex: weapon.warheads,
     onStep(px, py, vx_ms, vy_ms, event) {
       stepCount++;
 
@@ -98,7 +99,7 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
       trail.push({ x: px, y: py });
 
       // Detect apex (vy crosses from positive to negative in metre-space)
-      if (prevVy !== null && prevVy > 0 && vy_ms <= 0 && apexIdx < 0) {
+      if (event === 'apex' || (!weapon.flight && prevVy !== null && prevVy > 0 && vy_ms <= 0 && apexIdx < 0)) {
         apexIdx = trail.length - 1;
         apexVx  = vx_ms;
         apexVy  = vy_ms;
@@ -283,7 +284,8 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy) {
     numProjectiles: weapon.warheads,
     parentVx, parentVy,
     spreadDeg: weapon.warheads >= 5 ? 55 : 40,
-    kickSpeed: 18,
+    kickSpeed: weapon.flight?.kick ?? 18,
+    options: weapon, shotWrap: G.shotWrap,
     wind: G.wind, gravity: G.gravity,
     canvasWidth: G.canvas.width,
     canvasHeight: G.canvas.height,
@@ -293,10 +295,10 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy) {
   // Animate all sub-projectile trails simultaneously
   let subIdx = 0;
   const maxLen = Math.max(...subTrails.map(s => s.trail.length));
-  let pending = weapon.warheads;
+  const advance = weapon.flight ? shotPlayback() : () => 2;
   const resolved = new Array(weapon.warheads).fill(false);
 
-  function subFrame() {
+  function subFrame(now) {
     redraw();
 
     // Draw all sub-trails
@@ -329,21 +331,16 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy) {
         }
         // #613: launch floating tanks via airborne physics; snap only settled tanks.
         snapTanksToTerrainExcludingFallers();
-        pending--;
       }
     });
 
-    subIdx += 2; // FIX #346: match primary trail STEP=2 — sub-warheads at step 3 animated 50% faster, causing visual super-acceleration
-    if (subIdx < maxLen || pending > 0) {
-      if (subIdx >= maxLen && pending > 0) {
-        // All trails done but some didn't land — finish
-        checkFallDamage(nextTurn);
-      } else {
-        requestAnimationFrame(subFrame);
-      }
-    } else {
+    // Process the last point even if this frame crossed several samples.
+    if (subIdx >= maxLen - 1) {
       checkFallDamage(nextTurn);
+      return;
     }
+    subIdx = Math.min(subIdx + advance(now), maxLen - 1);
+    requestAnimationFrame(subFrame);
   }
   requestAnimationFrame(subFrame);
 }

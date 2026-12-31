@@ -225,8 +225,9 @@ export function start(canvas, weaponId) {
       angleDeg, power,
       wind: 0, gravity: GRAVITY, options: weapon, groundAt,
       canvasWidth: W, canvasHeight: H,
-      onStep(px, py) {
-        pts.push({ x: px, y: py });
+      stopAtApex: weapon.warheads,
+      onStep(px, py, vx, vy, event) {
+        pts.push({ x: px, y: py, vx, vy, event });
         if (py >= groundAt(px)) return false;
         if (px > W + 40 || px < -40) return false;
       },
@@ -625,7 +626,15 @@ export function start(canvas, weaponId) {
         }
 
         // MIRV: split at apex (#296 fix — record split index, don't jump trailIdx)
-        if (weapon.warheads && trailIdx > 3) {
+        if (pt?.event === 'apex') {
+          mirvSplitDone = true;
+          mirvSplitIdx = trailIdx;
+          mirvTrails = Physics.splitAtApex({
+            apexX: pt.x, apexY: pt.y, parentVx: pt.vx, parentVy: 0,
+            numProjectiles: weapon.warheads, options: weapon,
+            wind: 0, gravity: GRAVITY, canvasWidth: W, canvasHeight: H, terrainGroundAt: groundAt,
+          }).map(({ trail, landed }) => ({ pts: trail, landed, idx: 0, exploded: false }));
+        } else if (weapon.warheads && !weapon.flight && trailIdx > 3) {
           const prev = trailPts[trailIdx - 1];
           const curr = trailPts[trailIdx];
           const pastApex = prev && curr && prev.y < curr.y;
@@ -703,7 +712,8 @@ export function start(canvas, weaponId) {
         }
 
         // Normal weapon: explode when trail ends
-        if (trailIdx >= trailPts.length - 1 && !weapon.warheads && !weapon.mineField && !weapon.dirtyDan) {
+        if (trailIdx >= trailPts.length - 1 && (!weapon.warheads || (weapon.flight && !mirvSplitDone)) &&
+            !weapon.mineField && !weapon.dirtyDan) {
           explosionX   = pt ? pt.x : defX;
           explosionY   = pt ? pt.y : (terrainStrip[defX] || BASE_GROUND_Y);
           explosionAge = 0;
@@ -732,6 +742,7 @@ export function start(canvas, weaponId) {
             ctx.fill();
             if (mt.idx >= mt.pts.length - 1) {
               mt.exploded = true;
+              if (mt.landed === false) { mt.age = 21; return; }
               mt.x = p.x; mt.y = p.y; mt.age = 0;
               const dist = Math.abs(p.x - defX);
               if (dist < explosionRadius * 1.5) {

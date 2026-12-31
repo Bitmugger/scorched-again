@@ -53,3 +53,22 @@ test('sweeps narrow ridges, reflects velocity at a bounce and wraps without reve
   assert.ok(fire('missile',{ x:990,shotWrap:'wrap' }).at(-1).vx > 0)
   assert.equal(fire('missile',{ x:990 }).at(-1).event,'outside')
 })
+
+test('MIRV stops exactly at the apex and launches all children there in calm air and wind', () => {
+  for (const wind of [0, 35, -35]) for (const id of ['mirv-3-light','mirv-3-heavy','mirv-5-light','mirv-5-heavy']) {
+    const options = Weapons.get(id)
+    const apex = fire(id, { wind, stopAtApex:true }).at(-1)
+    assert.equal(apex.event,'apex')
+    assert.ok(Math.abs(apex.vy) < 1e-12)
+    const contacts = []
+    const children = Physics.splitAtApex({ ...field, wind, options, terrainGroundAt:field.groundAt,
+      apexX:apex.x, apexY:apex.y, parentVx:apex.vx, parentVy:0, numProjectiles:options.warheads,
+      onLand:(x,y,i)=>contacts.push(i) })
+    assert.equal(children.length,options.warheads)
+    assert.deepEqual(contacts,children.map(c=>c.idx))
+    for (const { trail } of children) assert.deepEqual(trail[0],{ x:apex.x, y:apex.y })
+    const centre = children[Math.floor(children.length/2)].trail
+    const expected = fire(id, { wind }).at(-1)
+    assert.ok(Math.abs(centre.at(-1).x-expected.x) < 0.03)
+  }
+})

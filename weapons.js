@@ -75,25 +75,25 @@ const REGISTRY = {
     'mirv-3-light': {
       name: 'MIRV-3', subcategory: 'MIRV', desc: 'Splits at apex into 3 warheads',
       cost: 180, category: 'weapons',
-      density: 1.5,
+      density: 1.5, flight: { mass: 18, speed: 1, kick: 18 },
       warheads: 3, radius: 22, damage: 40
     },
     'mirv-3-heavy': {
       name: 'Heavy MIRV-3', subcategory: 'MIRV', desc: 'Splits at apex into 3 heavy warheads',
       cost: 320, category: 'weapons',
-      density: 1.5,
+      density: 1.5, flight: { mass: 30, speed: 1, kick: 18 },
       warheads: 3, radius: 32, damage: 70
     },
     'mirv-5-light': {
       name: 'MIRV-5', subcategory: 'MIRV', desc: 'Splits at apex into 5 warheads',
       cost: 280, category: 'weapons',
-      density: 1.5,
+      density: 1.5, flight: { mass: 30, speed: 1, kick: 18 },
       warheads: 5, radius: 20, damage: 35
     },
     'mirv-5-heavy': {
       name: 'Heavy MIRV-5', subcategory: 'MIRV', desc: 'Splits at apex into 5 heavy warheads',
       cost: 480, category: 'weapons',
-      density: 1.5,
+      density: 1.5, flight: { mass: 50, speed: 1, kick: 18 },
       warheads: 5, radius: 30, damage: 65
     },
     'napalm-s': {
