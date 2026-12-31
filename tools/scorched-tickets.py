@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261231.1500.140"   # bump on every change to this file
+BUILD = "261231.1600.141"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261231.1500.140"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261231.1600.141", "2026-12-31 16:00", "Remove G prefix filter; each tab shows its implicit filter description in the status bar (#752)"),
     ("261231.1500.140", "2026-12-31 15:00", "Pagination: PgDn/PgUp/>/< page keys, page indicator in footer, cursor resets on page (#741)"),
     ("261231.1400.139", "2026-12-31 14:00", "Cursor navigation, multi-select, R refresh, ● selection marker (#742)"),
     ("261231.1300.138", "2026-12-31 13:00", "F picker dialog with Type/Status checkboxes; Custom TAB view (#746)"),
@@ -151,7 +152,15 @@ KNOWN_PREFIXES   = ["fix", "feat", "refactor", "test", "chore",
 # Prefix groups for G-key filter (#743)
 ACTIONABLE_PREFIXES     = {"fix", "feat", "refactor", "test", "chore"}
 NON_ACTIONABLE_PREFIXES = {"blocked", "hold", "research", "disc", "idea", "epic", "docs"}
-PREFIX_GROUP_LABELS     = {0: "", 1: "actionable", 2: "non-actionable"}
+
+# Filter description shown beside each tab label in the status bar (#752)
+TAB_FILTER_DESC = {
+    TAB_READY:   "Type=fix|feat|refactor|test|chore · Status=Open",
+    TAB_WAITING: "Type=blocked|disc|docs|epic|hold|idea|research · Status=Open",
+    TAB_ACTIVE:  "Status=Claimed",
+    TAB_OPEN:    "Status=Open|Claimed",
+    TAB_ALL:     "",   # no restriction
+}
 
 # Tab modes (cycled with TAB key) (#726: added Waiting and Active views; #746: added Custom)
 TAB_READY   = 0   # Open & Ready — eligible to start (no restrictions, unclaimed, actionable)
@@ -579,7 +588,6 @@ HELP_CONTROLS = [
     ("R",             "Force immediate refresh"),
     ("F",             "Open filter picker — choose Type and Status checkboxes (adds Custom view to TAB)"),
     ("S",             "Enter search mode — type to filter by title (case-insensitive)"),
-    ("G",             "Cycle prefix group: none → actionable → non-actionable → none"),
     ("  BACKSPACE",   "Delete one character in search"),
     ("  ENTER",       "Exit search mode (keep search)"),
     ("  ESC",         "Clear search and exit search mode"),
@@ -953,7 +961,6 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     filter_text      = snap.get("filter_text", "")
     filter_mode      = snap.get("filter_mode", False)
     tab_mode         = snap.get("tab_mode", TAB_READY)
-    prefix_group     = snap.get("prefix_group", 0)   # #743
     picker_types     = snap.get("picker_types",    set())   # #746
     picker_statuses  = snap.get("picker_statuses", set())   # #746
     deep_mode        = snap.get("deep_mode", False)
@@ -1015,15 +1022,16 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
         # ── Row 1: status bar (#744: idle = minimal; active filters shown inline) ──
         # Build active-state annotations
         active_parts = []
+        # Tab filter description — always shown beside the view label (#752)
         if tab_mode == TAB_CUSTOM and picker_active:
-            # Build "filter: feat fix · Open Claimed" style label (#744 / #746)
-            type_part   = " ".join(sorted(picker_types))   if picker_types   else ""
-            status_part = " ".join(sorted(picker_statuses)) if picker_statuses else ""
+            type_part   = "Type="  + "|".join(sorted(picker_types))    if picker_types    else ""
+            status_part = "Status=" + "|".join(sorted(picker_statuses)) if picker_statuses else ""
             filter_parts = [p for p in [type_part, status_part] if p]
-            combined = " · ".join(filter_parts) if filter_parts else "all"
-            active_parts.append(f'filter: {combined}')
-        elif prefix_group:
-            active_parts.append(f'filter: {PREFIX_GROUP_LABELS[prefix_group]}')
+            active_parts.append("filter: " + (" AND ".join(filter_parts) if filter_parts else "all"))
+        else:
+            tab_desc = TAB_FILTER_DESC.get(tab_mode, "")
+            if tab_desc:
+                active_parts.append(f"filter: {tab_desc}")
         if filter_text:
             active_parts.append(f'search: \u201c{filter_text}\u201d')
         if deep_active and deep_results is not None:
@@ -1049,10 +1057,6 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
                 ]
             elif tab_mode == TAB_ACTIVE:
                 _vis = [i for i in _vis if i.get("state") == "open" and is_claimed(i)]
-            if prefix_group == 1:
-                _vis = [i for i in _vis if issue_type(i) in ACTIONABLE_PREFIXES]
-            elif prefix_group == 2:
-                _vis = [i for i in _vis if issue_type(i) in NON_ACTIONABLE_PREFIXES]
             if deep_active and deep_results is not None:
                 _dnums = {i.get("number") for i in deep_results}
                 _vis = [i for i in _vis if i.get("number") in _dnums]
@@ -1131,12 +1135,6 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
             status_ok = (not picker_statuses) or (lstatus in picker_statuses)
             if type_ok and status_ok:
                 display_issues.append(i)
-
-    # Apply prefix group filter (#743): further narrow by actionable / non-actionable
-    if prefix_group == 1:
-        display_issues = [i for i in display_issues if issue_type(i) in ACTIONABLE_PREFIXES]
-    elif prefix_group == 2:
-        display_issues = [i for i in display_issues if issue_type(i) in NON_ACTIONABLE_PREFIXES]
 
     # Apply deep search results when active (overrides title filter for display)
     if deep_active and deep_results is not None:
@@ -1353,7 +1351,6 @@ def main(stdscr):
         "deep_results":    None,    # list of matching issues (None = no search yet)
         "deep_fetching":   "",      # progress string shown in status bar
         # Prefix group filter (#743): 0=none, 1=actionable, 2=non-actionable
-        "prefix_group":    0,
         # F picker filter (#746)
         "picker_types":    set(),    # set of prefix strings — empty = all types
         "picker_statuses": set(),    # set of "Open"/"Claimed"/"Done" — empty = all statuses
@@ -1751,18 +1748,11 @@ def main(stdscr):
                     _has_custom = bool(state["picker_types"] or state["picker_statuses"])
                     _tab_count  = TAB_COUNT_CUSTOM if _has_custom else TAB_COUNT_BASE
                     state["tab_mode"]      = (state["tab_mode"] + 1) % _tab_count
-                    state["prefix_group"]  = 0    # reset prefix group on view change (#743)
                     state["cursor_idx"]    = -1   # reset cursor on view change (#742)
                     state["selected_nums"] = set()
                     state["page"]          = 0    # reset page on view change (#741)
                     state["loading"]       = True
                 trigger.set()
-            elif key in (ord('g'), ord('G')):            # G — cycle prefix group (#743)
-                with lock:
-                    state["prefix_group"]  = (state["prefix_group"] + 1) % 3
-                    state["cursor_idx"]    = -1   # reset cursor on G change (#742)
-                    state["selected_nums"] = set()
-                    state["page"]          = 0    # reset page on G change (#741)
             elif key in (ord('r'), ord('R')):             # R — force refresh (#742)
                 with lock:
                     state["loading"] = True
@@ -1775,7 +1765,6 @@ def main(stdscr):
                     _tab = state["tab_mode"]
                     _pt  = state["picker_types"]
                     _ps  = state["picker_statuses"]
-                    _pg  = state["prefix_group"]
                     _da  = state["deep_active"]
                     _dr  = state["deep_results"]
                     _ft  = state["filter_text"]
@@ -1805,10 +1794,6 @@ def main(stdscr):
                                 _vis2.append(i)
                     else:
                         _vis2 = list(_all)
-                    if _pg == 1:
-                        _vis2 = [i for i in _vis2 if issue_type(i) in ACTIONABLE_PREFIXES]
-                    elif _pg == 2:
-                        _vis2 = [i for i in _vis2 if issue_type(i) in NON_ACTIONABLE_PREFIXES]
                     if _da and _dr is not None:
                         _dns = {i.get("number") for i in _dr}
                         _vis2 = [i for i in _vis2 if i.get("number") in _dns]
