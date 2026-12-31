@@ -2322,7 +2322,14 @@ import {
         document.querySelectorAll('#log-tabs .ts-tab').forEach(b => b.classList.remove('ts-tab-active'));
         btn.classList.add('ts-tab-active');
         const sub = document.getElementById('log-subtitle');
-        if (sub) sub.textContent = btn.dataset.tab === 'scoreboard' ? 'Scoreboard' : btn.dataset.tab === 'statistics' ? 'Statistics' : 'Battle Log';
+        if (sub) {
+          if (btn.dataset.tab === 'scoreboard' && G.battleOver) {
+            const winner = G.players.filter(p => p.lives > 0)[0] || null;  // #806
+            sub.textContent = winner ? `Round Winner  -  ${winner.name}!` : 'Scoreboard';
+          } else {
+            sub.textContent = btn.dataset.tab === 'scoreboard' ? 'Scoreboard' : btn.dataset.tab === 'statistics' ? 'Statistics' : 'Battle Log';
+          }
+        }
         if (btn.dataset.tab === 'statistics') renderStatisticsTab._teamIdx = G.activeIdx ?? 0;
         renderLogTab(btn.dataset.tab);
       });
@@ -5894,7 +5901,14 @@ import {
     pauseGame();
     document.getElementById('log-battle-title').textContent = G.battleName || 'Battle Log';
     const sub = document.getElementById('log-subtitle');
-    if (sub) sub.textContent = tab === 'scoreboard' ? 'Scoreboard' : tab === 'statistics' ? 'Statistics' : 'Battle Log';
+    if (sub) {
+      if (tab === 'scoreboard' && G.battleOver) {
+        const winner = G.players.filter(p => p.lives > 0)[0] || null;  // #806
+        sub.textContent = winner ? `Round Winner  -  ${winner.name}!` : 'Scoreboard';
+      } else {
+        sub.textContent = tab === 'scoreboard' ? 'Scoreboard' : tab === 'statistics' ? 'Statistics' : 'Battle Log';
+      }
+    }
     // Show export buttons only when battle is over
     document.getElementById('log-export').classList.toggle('hidden', !G.battleOver);
     // Activate requested tab
