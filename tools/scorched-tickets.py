@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261231.1400.139"   # bump on every change to this file
+BUILD = "261231.1500.140"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261231.1400.139"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261231.1500.140", "2026-12-31 15:00", "Pagination: PgDn/PgUp/>/< page keys, page indicator in footer, cursor resets on page (#741)"),
     ("261231.1400.139", "2026-12-31 14:00", "Cursor navigation, multi-select, R refresh, ● selection marker (#742)"),
     ("261231.1300.138", "2026-12-31 13:00", "F picker dialog with Type/Status checkboxes; Custom TAB view (#746)"),
     ("261231.1200.137", "2026-12-31 12:00", "G key cycles prefix group filter: none → actionable → non-actionable → none (#743)"),
@@ -589,7 +590,9 @@ HELP_CONTROLS = [
     ("  a AND (b OR c)", "a plus at least one of b/c"),
     ("  ENTER",       "Run deep search (fetches bodies in parallel, max 8 workers)"),
     ("  ESC",         "Clear deep search and resume auto-refresh"),
-    ("↑ / ↓",         "Move cursor up/down through visible rows"),
+    ("↑ / ↓",         "Move cursor up/down; ↑ at first row goes to previous page"),
+    ("PgDn or >",     "Next page"),
+    ("PgUp or <",     "Previous page"),
     ("SPACE",         "Toggle selection on the focused row"),
     ("ESC",           "Clear filter / deep search / selections (priority order)"),
     ("C",             "Copy selected tickets to clipboard; falls back to all visible"),
@@ -961,6 +964,7 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     picker_active    = bool(picker_types or picker_statuses)   # #746: Custom view available
     cursor_idx       = snap.get("cursor_idx", -1)           # #742: cursor position
     selected_nums    = snap.get("selected_nums", set())      # #742: selected issue numbers
+    page             = snap.get("page", 0)                   # #741: current page index
 
     def safe_addstr(row, col, text, attr=0):
         if not (0 <= row < height and 0 <= col < width):
@@ -1140,8 +1144,16 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
         display_issues = [i for i in display_issues if i.get("number") in deep_nums]
 
     display_issues = sort_issues(apply_filter(display_issues, filter_text))
+    total_issues = len(display_issues)
 
-    issue_end = height - FOOTER_ROWS
+    # ── Pagination (#741): slice to current page ──────────────────────────────
+    issue_end   = height - FOOTER_ROWS
+    page_size   = max(1, issue_end - HEADER_ROWS)
+    total_pages = max(1, (total_issues + page_size - 1) // page_size)
+    cur_page    = max(0, min(page, total_pages - 1))
+    page_start  = cur_page * page_size
+    page_slice  = display_issues[page_start : page_start + page_size]
+
     row = HEADER_ROWS
     if not display_issues and not loading:
         if filter_text and issues:
@@ -1151,11 +1163,7 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
         if row < issue_end:
             safe_addstr(row, 4, msg, C_LABEL)
     else:
-        # Clamp cursor to valid range after refresh (#742)
-        if cursor_idx >= len(display_issues):
-            # Caller will update state; draw uses whatever is in snap
-            pass
-        for row_idx, issue in enumerate(display_issues):
+        for row_idx, issue in enumerate(page_slice):
             if row >= issue_end:
                 break
 
@@ -1286,6 +1294,12 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
         left_text = f"  Refresh in: {bar}"
     safe_addstr(height - 1, 0, left_text.ljust(width), C_NOTICE)
 
+    # Page indicator (#741): show when more than one page exists
+    if total_pages > 1:
+        page_badge     = f" page {cur_page + 1}/{total_pages} "
+        page_badge_col = max(0, width - len(page_badge) - 2)   # leave room for new_version if any
+        safe_addstr(height - 1, page_badge_col, page_badge, C_LABEL)
+
     # Right side: new-version notice — hard right, green, independent of left (#651)
     new_version = snap.get("new_version", "")
     if new_version:
@@ -1346,6 +1360,8 @@ def main(stdscr):
         # Cursor and multi-select (#742)
         "cursor_idx":      -1,       # -1 = no cursor; 0-based index into display_issues page slice
         "selected_nums":   set(),    # set of issue numbers currently selected
+        # Pagination (#741)
+        "page":            0,        # 0-based current page index
     }
 
     # Help overlay state (local to main loop — not in shared state)
@@ -1462,6 +1478,7 @@ def main(stdscr):
                 with lock:
                     state["picker_types"]    = set(picker_state["types"])
                     state["picker_statuses"] = set(picker_state["statuses"])
+                    state["page"]            = 0   # reset page on picker change (#741)
                     # If selections cleared, exit Custom view
                     if not picker_state["types"] and not picker_state["statuses"]:
                         if state["tab_mode"] == TAB_CUSTOM:
@@ -1677,6 +1694,7 @@ def main(stdscr):
                     state["filter_mode"]   = True
                     state["selected_nums"] = set()   # clear selection on search change (#742)
                     state["cursor_idx"]    = -1
+                    state["page"]          = 0       # reset page on search change (#741)
             elif key in (ord('c'), ord('C')):        # C — copy selected or visible list (#742/#643)
                 with lock:
                     snap_now = dict(state)
@@ -1725,6 +1743,7 @@ def main(stdscr):
                     state["deep_results"]  = None
                     state["selected_nums"] = set()   # clear selection on deep search change (#742)
                     state["cursor_idx"]    = -1
+                    state["page"]          = 0       # reset page on deep search change (#741)
                 deep_pause.clear()                   # pause auto-refresh while in deep mode
             elif key == ord('\t'):
                 with lock:
@@ -1735,6 +1754,7 @@ def main(stdscr):
                     state["prefix_group"]  = 0    # reset prefix group on view change (#743)
                     state["cursor_idx"]    = -1   # reset cursor on view change (#742)
                     state["selected_nums"] = set()
+                    state["page"]          = 0    # reset page on view change (#741)
                     state["loading"]       = True
                 trigger.set()
             elif key in (ord('g'), ord('G')):            # G — cycle prefix group (#743)
@@ -1742,6 +1762,7 @@ def main(stdscr):
                     state["prefix_group"]  = (state["prefix_group"] + 1) % 3
                     state["cursor_idx"]    = -1   # reset cursor on G change (#742)
                     state["selected_nums"] = set()
+                    state["page"]          = 0    # reset page on G change (#741)
             elif key in (ord('r'), ord('R')):             # R — force refresh (#742)
                 with lock:
                     state["loading"] = True
@@ -1799,17 +1820,56 @@ def main(stdscr):
                                 state["selected_nums"].discard(num_at_cursor)
                             else:
                                 state["selected_nums"].add(num_at_cursor)
-            elif key == curses.KEY_UP:                    # ↑ — move cursor up (#742)
-                with lock:
-                    cur = state["cursor_idx"]
-                    new_cur = max(0, cur - 1) if cur > 0 else 0
-                    state["cursor_idx"] = new_cur
-            elif key == curses.KEY_DOWN:                  # ↓ — move cursor down (#742)
+            elif key == curses.KEY_UP:                    # ↑ — cursor up / prev page (#741/#742)
                 with lock:
                     cur      = state["cursor_idx"]
-                    # Determine display length (approximate with current issues count)
-                    new_cur  = cur + 1 if cur >= 0 else 0
-                    state["cursor_idx"] = new_cur   # clamped in draw()
+                    pg       = state["page"]
+                if cur > 0:
+                    with lock:
+                        state["cursor_idx"] = cur - 1
+                elif cur == 0 and pg > 0:
+                    # At first row of a page > 0 — go to previous page, cursor to last row
+                    with lock:
+                        state["page"]       = pg - 1
+                        state["cursor_idx"] = -1   # will be set to last row on next tick
+                        state["selected_nums"] = set()
+                else:
+                    with lock:
+                        if cur < 0:
+                            state["cursor_idx"] = 0
+            elif key == curses.KEY_DOWN:                  # ↓ — cursor down / next page (#741/#742)
+                with lock:
+                    cur = state["cursor_idx"]
+                    pg  = state["page"]
+                # We need to know page_size to decide if we wrap to next page.
+                # Approximate: use terminal height minus chrome.
+                try:
+                    term_h = os.get_terminal_size().lines
+                except OSError:
+                    term_h = 24
+                _ps = max(1, term_h - HEADER_ROWS - FOOTER_ROWS)
+                new_cur = cur + 1 if cur >= 0 else 0
+                if new_cur >= _ps:
+                    # At last row of page — advance to next page if one exists
+                    # (draw() will determine if next page has content)
+                    with lock:
+                        state["page"]          = pg + 1
+                        state["cursor_idx"]    = 0
+                        state["selected_nums"] = set()
+                else:
+                    with lock:
+                        state["cursor_idx"] = new_cur
+            elif key in (curses.KEY_NPAGE, ord('>')):     # PgDn or > — next page (#741)
+                with lock:
+                    state["page"]          = state["page"] + 1
+                    state["cursor_idx"]    = 0
+                    state["selected_nums"] = set()
+            elif key in (curses.KEY_PPAGE, ord('<')):     # PgUp or < — previous page (#741)
+                with lock:
+                    new_pg = max(0, state["page"] - 1)
+                    state["page"]          = new_pg
+                    state["cursor_idx"]    = 0
+                    state["selected_nums"] = set()
             elif key == curses.KEY_RESIZE:
                 with lock:
                     state["loading"] = True
