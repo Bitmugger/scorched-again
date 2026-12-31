@@ -72,3 +72,35 @@ test('MIRV stops exactly at the apex and launches all children there in calm air
     assert.ok(Math.abs(centre.at(-1).x-expected.x) < 0.03)
   }
 })
+
+test('all three Rollers project steep hits, reverse, leave crests and cliffs, and settle in valleys', async () => {
+  const { createRoller } = await import('../battle-roller.mjs')
+  const { terrain, elevation } = await import('../lab/terrain.mjs')
+  for (const id of ['roller-s','roller-m','roller-l']) {
+    const weapon = Weapons.get(id)
+    function rollOn(name, x, vx, vy) {
+      const vertices = terrain(name)
+      const groundAt = x => 600 - elevation(vertices,x)
+      return createRoller({ ...field, wind:0, weapon, groundAt, impact:{x, y:groundAt(x), vx, vy} })
+    }
+    assert.ok(rollOn('Downhill',250,0,-60)().vx > 10)
+    const atRest = rollOn('Flat',300,0,0)
+    for (let i=0; i<59; i++) assert.equal(atRest().stopped,false)
+    assert.equal(atRest().stopped,true)
+    for (const [name,x,vx,vy] of [['Uphill',300,20,-5],['Valley',300,40,-40],
+        ['Cliff',490,30,0],['Crest',390,75,-2]]) {
+      const next = rollOn(name,x,vx,vy)
+      let airborne=false, reversed=false, point
+      for (let i=0; i<36000; i++) {
+        point = next()
+        if (point.airborne) airborne=true
+        if (point.vx<0) reversed=true
+        if (point.stopped) break
+      }
+      assert.ok(point.stopped, id+' on '+name)
+      if (name==='Uphill') assert.ok(reversed && point.x <= 2)
+      if (name==='Valley') assert.ok(Math.abs(point.x-500)<3)
+      if (name==='Crest'||name==='Cliff') assert.ok(airborne && !point.airborne)
+    }
+  }
+})

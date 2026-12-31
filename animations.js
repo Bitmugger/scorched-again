@@ -7,6 +7,7 @@
 import * as Weapons from './weapons.js';
 import * as Terrain from './terrain.js';
 import * as Physics from './physics.js';
+import { createRoller } from './battle-roller.mjs';
 import { G } from './state.js';
 import { redraw, spawnMushroomCloud, spawnShockwave, spawnDamageNumber, drawTankBody, showTargetingBanner, hideTargetingBanner, showDropMessage, hideDropMessage } from './renderer.js';
 import {
@@ -693,22 +694,12 @@ function animateGopherBurrow(startX, startY, endX, endY, weapon, shooter) {
 // ── Roller weapon — terrain-following rolling physics ─────────────────────
 function animateRolling(weapon, impact, shooter) {
   const PX_PER_M   = G.canvas.width / 1000;
-  const DT         = 0.1;    // seconds per physics tick (matches ballistic)
-  const STEPS_PER_FRAME = 2; // physics steps per animation frame
-  const RADIUS_PX  = Math.max(5, Math.round(weapon.radius * PX_PER_M * 0.07));  // visual radius
-
-  // Convert ballistic impact velocity to canvas-pixel rolling velocity
-  let vx = (impact.vx || 0) * PX_PER_M * DT;  // px per tick
-  let x  = impact.x;
-
-  const friction = weapon.rollerFriction || 0.015;
-  const gravAccPx = G.gravity * PX_PER_M * DT * DT;  // px per tick²
-
-  let rotAngle         = 0;
-  let prevDir          = Math.sign(vx) || 1;
-  let reversals        = 0;
-  let reversalCooldown = 0;  // suppress stall check while physics builds post-reversal speed
-  const STOP_SPEED = 0.3;  // px per tick — below this speed, explode
+  const RADIUS_PX = Math.max(5, Math.round(weapon.radius * PX_PER_M * 0.07));
+  const advance = shotPlayback();
+  const tick = createRoller({ weapon, impact, gravity:G.gravity, wind:G.wind,
+    canvasWidth:G.canvas.width, canvasHeight:G.canvas.height, groundAt:Terrain.groundAt });
+  let { x, y } = impact;
+  let rotAngle = 0, speed = 0;
 
   // Rolling sound: persistent oscillator whose pitch/gain tracks |vx|
   let _rollOsc = null, _rollGain = null;
@@ -748,7 +739,7 @@ function animateRolling(weapon, impact, shooter) {
 
   function explode() {
     _stopRollSound();
-    const gy = Terrain.groundAt(x);
+    const gy = y;
     Terrain.carve(x, gy, weapon.radius * PX_PER_M);
     checkMineSupport();
     applySplashDamage(x, gy, weapon, shooter);
@@ -759,54 +750,23 @@ function animateRolling(weapon, impact, shooter) {
     });
   }
 
-  function step() {
-    let shouldExplode = false;
+  function step(now) {
+    const steps = advance(now) * 12; // 120 Hz motion, 10 Hz trail samples
+    for (let i = 0; i < steps; i++) {
+      const point = tick();
+      rotAngle += (point.x - x) / RADIUS_PX;
+      x = point.x;
+      y = point.y;
+      speed = point.airborne ? 0 : Math.abs(point.vx) * PX_PER_M * 0.1;
 
-    for (let i = 0; i < STEPS_PER_FRAME; i++) {
-      // Slope: canvas y increases downward, so slope>0 means terrain drops to the right
-      const dy = (Terrain.groundAt(x + 1) - Terrain.groundAt(x - 1)) / 2;
-      // Gravity component along slope (positive slope → acceleration in +x direction)
-      const slopeForce = gravAccPx * dy / PX_PER_M;
-      vx += slopeForce;
-
-      // Extra uphill drag — climbing should cost momentum aggressively (#214)
-      const isClimbing = (vx > 0 && dy < 0) || (vx < 0 && dy > 0);
-      if (isClimbing) {
-        const extraDrag = Math.min(0.20, Math.abs(dy) * 0.12);
-        vx *= (1 - extraDrag);
-      }
-
-      // Friction (reversal-penalty applied)
-      const eff = friction * (1 + reversals * 0.4);
-      vx *= (1 - eff);
-
-      x += vx;
-
-      // Clamp to canvas edges with energy loss
-      if (x < 2) { x = 2; vx = Math.abs(vx) * 0.4; }
-      if (x > G.canvas.width - 2) { x = G.canvas.width - 2; vx = -Math.abs(vx) * 0.4; }
-
-      // Direction reversal tracking
-      const newDir = Math.sign(vx);
-      if (newDir !== 0 && newDir !== prevDir) {
-        reversals++;
-        prevDir = newDir;
-      }
-
-      // Visual spin
-      rotAngle += vx * 0.15;
-
-      // Tank hit check (at ground level, small detection radius)
-      const gy = Terrain.groundAt(x);
-      const hitResult = findTankAt(x, gy - RADIUS_PX, RADIUS_PX + 8);
-      if (hitResult) { shouldExplode = true; break; }
+      if (findTankAt(x, y - RADIUS_PX, RADIUS_PX + 8)) return explode();
 
       // Mine proximity check — roller triggers any mine it rolls over
       if (G.activeMines && G.activeMines.length > 0) {
         const triggered = [];
         G.activeMines = G.activeMines.filter(mine => {
           const trigR = (mine.mineRadius || 20) * PX_PER_M;
-          if (Math.hypot(mine.x - x, mine.y - gy) < trigR) {
+          if (Math.hypot(mine.x - x, mine.y - y) < trigR) {
             triggered.push(mine);
             return false;
           }
@@ -831,34 +791,13 @@ function animateRolling(weapon, impact, shooter) {
             spawnEjecta(mine.x, mine.y, mineEjecta, () => {});
           }, 'explosion-sm');
         });
+        if (triggered.length) return explode();
       }
-
-      // Stall check — reverse direction if uphill; let gravity/physics take over (#217)
-      if (reversalCooldown > 0) {
-        reversalCooldown--;
-      } else if (Math.abs(vx) < STOP_SPEED) {
-        const aheadX   = x + (Math.sign(vx) || 1) * 3;
-        const isUphill = Terrain.groundAt(Math.round(aheadX)) < Terrain.groundAt(Math.round(x));
-        if (isUphill && reversals < 5) {
-          vx = -vx;  // pure physics reversal — slope force will accelerate it downhill
-          prevDir = Math.sign(vx);
-          reversals++;
-          reversalCooldown = 20; // suppress re-check while momentum rebuilds
-        } else {
-          shouldExplode = true; break;
-        }
-      }
+      if (point.stopped) return explode();
     }
 
-    if (shouldExplode) {
-      explode();
-      return;
-    }
-
-    // Draw
     redraw();
-    const gy = Terrain.groundAt(x);
-    const cy = gy - RADIUS_PX;
+    const cy = y - RADIUS_PX;
 
     G.ctx.save();
     G.ctx.translate(x, cy);
@@ -883,7 +822,7 @@ function animateRolling(weapon, impact, shooter) {
 
     G.ctx.restore();
 
-    _updateRollSound(Math.abs(vx));
+    _updateRollSound(speed);
     requestAnimationFrame(step);
   }
 

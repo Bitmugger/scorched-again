@@ -21,7 +21,7 @@
 //   digger      : terrain carve only; dud on tank hit
 //   gopher/gopherTravel : underground burrow + detonation
 //   dirtyDan/dirtBombCount/dirtBombRadius : explosion + dirt bomb ejecta
-//   roller/rollerFriction : rolls downhill after impact
+//   roller      : follows the terrain after impact using flight.friction and flight.rolling
 //   bounce      : bounces off terrain rather than detonating on impact
 //   betty/bettyP : bouncing betty — bettyP is per-bounce continuation probability
 //   sweep/sweepRadius : mine sweeper — no terrain damage
@@ -135,19 +135,22 @@ const REGISTRY = {
       name: 'Basic Roller', subcategory: 'Rollers', desc: 'A basic tank round that rolls downhill until it hits something or stops',
       cost: 30, category: 'weapons',
       density: 1.0,
-      radius: 18, damage: 25, roller: true, rollerFriction: 0.025
+      radius: 18, damage: 25, roller: true,
+      flight: { mass: 5, speed: 1, friction: 0.1, rolling: 0.12, offset: 8 }
     },
     'roller-m': {
       name: 'HEAT Roller', subcategory: 'Rollers', desc: 'High Explosive Anti Tank round, but it rolls downhill',
       cost: 75, category: 'weapons',
       density: 1.0,
-      radius: 28, damage: 50, roller: true, rollerFriction: 0.015
+      radius: 28, damage: 50, roller: true,
+      flight: { mass: 15, speed: 1, friction: 0.15, rolling: 0.09, offset: 8 }
     },
     'roller-l': {
       name: 'Lite Nuke Roller', subcategory: 'Rollers', desc: 'Just a rolling nuclear bomb, nothing crazy right?',
       cost: 180, category: 'weapons',
       density: 1.0,
-      radius: 55, damage: 90, roller: true, rollerFriction: 0.008
+      radius: 55, damage: 90, roller: true,
+      flight: { mass: 40, speed: 1, friction: 0.2, rolling: 0.06, offset: 8 }
     },
     'bounce-round': {
       name: 'Bank Shot', subcategory: 'Direct Fire', desc: 'HEAT Round the ricochets off walls and ceiling; detonates on terrain or tank hit',
