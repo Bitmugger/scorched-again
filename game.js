@@ -6794,7 +6794,7 @@ import {
   // ── Aim phase ─────────────────────────────────────────────────────────────
   function beginAimPhase() {
     G.state = 'AIM';
-    advanceToLivingPlayer();
+    if (!advanceToLivingPlayer()) return;
     showHUD();
     G.shiftReleaseTime = Date.now(); // #318: trigger 2+1s label fade after drop phase
     G.dropEndTime = Date.now();      // #642: record drop-end so getLabelOpacity can ignore SHIFT key-repeat
@@ -6819,33 +6819,30 @@ import {
     }
   }
 
-  function advanceToLivingPlayer() {
-    // #621: skip dead players AND practice-target teams (passive — never shoot)
-    let tries = 0;
-    while (
-      tries < G.players.length &&
-      (!G.players[G.activeIdx].alive ||
-       G.players[G.activeIdx].lives <= 0 ||
-       G.players[G.activeIdx].type === 'practice-target')
-    ) {
+  function canTakeTurn(player) {
+    return player.alive && player.lives > 0 && player.aiType !== 'practice-target';
+  }
+
+  function advanceToLivingPlayer(cycleTank = false) {
+    for (let tries = 0; tries < G.players.length; tries++) {
+      const p = G.players[G.activeIdx];
+      if (canTakeTurn(p)) {
+        if (cycleTank) advanceActiveTank(p);
+        if (p.tankRoster) {
+          const curTank = p.tankRoster[p.activeTankIdx];
+          if (!curTank || !curTank.alive || curTank.hp <= 0) {
+            const firstAlive = p.tankRoster.findIndex(t => t.alive && t.hp > 0);
+            if (firstAlive >= 0) p.activeTankIdx = firstAlive;
+          }
+        }
+        return true;
+      }
       G.activeIdx = (G.activeIdx + 1) % G.players.length;
-      tries++;
     }
 
-    // #621: if every living player is a practice-target, the battle is over
-    const p = G.players[G.activeIdx];
-    if (p && p.type === 'practice-target') {
-      const winner = G.players.find(pl => pl.alive && pl.lives > 0 && pl.type !== 'practice-target') || null;
-      endRound(winner);
-      return;
-    }
-    if (p && p.tankRoster) {
-      const curTank = p.tankRoster[p.activeTankIdx];
-      if (!curTank || !curTank.alive || curTank.hp <= 0) {
-        const firstAlive = p.tankRoster.findIndex(t => t.alive && t.hp > 0);
-        if (firstAlive >= 0) p.activeTankIdx = firstAlive;
-      }
-    }
+    // Only passive teams remain, or no team survived.
+    endRound(null);
+    return false;
   }
 
   function showHUD() {
@@ -6930,11 +6927,7 @@ import {
     updateTopBar();
     drawAngleArc();
 
-    // AI takes its turn automatically after a short delay;
-    // Practice Target always skips immediately.
-    if (player.aiType === 'practice-target') {
-      setTimeout(() => skipTurn(), 600);
-    } else if (player.aiType) {
+    if (player.aiType && canTakeTurn(player)) {
       setTimeout(() => aiTakeTurn(player), 800);
     }
   }
@@ -7744,20 +7737,19 @@ import {
       return;
     }
 
-    // Track turn cycle
+    G.activeIdx = (G.activeIdx + 1) % G.players.length;
+    if (!advanceToLivingPlayer(true)) return;
+
+    // Passive teams remain on the Battlefield but have no turn in the cycle.
+    const participants = living.filter(canTakeTurn).length;
     G.turnsThisCycle++;
-    if (G.turnsThisCycle >= living.length) {
+    if (G.turnsThisCycle >= participants) {
       G.turnCycle++;
       G.turnsThisCycle = 0;
-      G.livingAtCycleStart = living.length;
+      G.livingAtCycleStart = participants;
       // Decrement mine lifespans at end of full round
       decrementMineLifespans();
     }
-
-    G.activeIdx = (G.activeIdx + 1) % G.players.length;
-    // #636: cycle to the next alive tank for the incoming player before showing HUD
-    advanceActiveTank(G.players[G.activeIdx]);
-    advanceToLivingPlayer();
     G.state = 'AIM';
     showHUD();
   }
