@@ -48,6 +48,10 @@ export function recordShot(config, environment, ground, target) {
     if (body.stopped && penetrationDepth > 0)
       report.events.push({ type:'penetration', time,x,y, penetrationDepth, work:body.penetrationWork,
         remaining:row.energy, reason:body.stopReason })
+    if (body.stopReason === 'airburst') {
+      row.clearance = body.clearance
+      report.events.push({ type:'airburst', time, path, x,y, clearance:body.clearance })
+    }
     samples.push(row)
     if (body.stopped || x < 0 || x > 1000 || y < 0 || time >= 60 - 1e-9) {
       const reason = body.stopReason ?? (body.stopped ? 'contact' : time >= 60 - 1e-9 ? 'time limit' : 'outside range')

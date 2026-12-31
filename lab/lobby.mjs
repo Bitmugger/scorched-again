@@ -158,6 +158,15 @@ function drawRange(scene) {
   drawSmoke(ctx, scene.paths, scene.smokeTime, scene.smoke, scene.wind)
   drawTarget(ctx, scene.target)
   drawShot(scene)
+  for (const path of Object.values(scene.paths ?? {})) {
+    const end = path.at(-1)
+    if (end.stopReason !== 'airburst') continue
+    ctx.strokeStyle = '#ffb453'
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.arc(end.x,600-end.y,14,0,2*Math.PI)
+    ctx.stroke()
+  }
   if (replayView) drawMarkers(ctx, replayView.report, scene.time)
   const span = replayView?.report.config.offset ?? (offset.validity.valid ? offset.valueAsNumber : 20)
   const samples = drawOverlays(ctx, scene, overlays, span)
@@ -287,6 +296,7 @@ function updateArea() {
 }
 diameter.oninput = updateArea
 
+numberField(contact, 'airburst', 'Airburst (m)', 0, 0, 1000)
 const ricochet = document.createElement('input')
 ricochet.type = 'checkbox'
 ricochet.id = 'lab-ricochet'
@@ -468,6 +478,7 @@ function accepts(config, ground) {
   if (!Number.isFinite(config.x) || config.x < 0 || config.x > 1000 ||
       !Number.isFinite(config.y) || config.y < 0 || config.y > 600) return false
   for (const [key, input] of Object.entries(fields)) {
+    if (key === 'airburst' && config[key] === undefined) continue
     if (!Number.isFinite(config[key])) return false
     const copy = input.cloneNode()
     copy.value = config[key]
@@ -527,7 +538,7 @@ function snapshot() {
 
 function restore(config, ground) {
   leaveReplay()
-  for (const [key, input] of Object.entries(fields)) input.value = config[key]
+  for (const [key, input] of Object.entries(fields)) input.value = config[key] ?? input.defaultValue
   selectRound(config.round ?? 'Standard')
   ricochet.checked = config.ricochet === true
   override.value = config.override ?? ''

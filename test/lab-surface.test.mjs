@@ -59,3 +59,21 @@ test('penetration spends energy per metre and clips at the exit, cap or floor', 
   assert.equal(exit.y,60)
   assert.equal(exit.penetrationWork + 5*exit.vy**2,18000)
 })
+
+test('airburst crosses relative height once, respects nearer targets and leaves low shots alone', () => {
+  const settings = { ...rounds.Sabot, round:'Sabot', angle:25, speed:80, airburst:10,
+    targetMode:'Off', x:70, y:85, gravity:9.81, wind:0, offset:20, airDensity:1.225 }
+  for (const name of ['Flat','Uphill']) {
+    const shot = predict(settings,terrain(name))
+    const bursts = shot.events.filter(e=>e.type==='airburst')
+    assert.equal(bursts.length,1)
+    assert.ok(Math.abs(bursts[0].clearance-10)<1e-7)
+    assert.equal(shot.outcome.time,bursts[0].time)
+  }
+  const low = predict({...settings, y:63, angle:0},terrain('Flat'))
+  assert.equal(low.outcome.result,'Impact')
+  const blocked = predict({...settings, targetMode:'Anchored', targetX:120,
+    width:20,height:100,targetMass:50,strength:1,targetRestitution:0,targetFriction:0},terrain('Flat'))
+  assert.ok(blocked.events.some(e=>e.type==='target'))
+  assert.ok(!blocked.events.some(e=>e.type==='airburst'))
+})
