@@ -4186,28 +4186,29 @@ import {
   const FIXED_STEP = 1 / 60;
   let _loopAccumulator = 0;
   let _loopLastTime    = 0;
-  let _fpsFrameCount   = 0;
-  let _fpsAccTime      = 0;
-
   function startGameLoop() {
     if (G.gameLoopId) return;
     _loopLastTime    = performance.now();
     _loopAccumulator = 0;
+    const fps = G.devMode && document.getElementById('fps-overlay');
+    let frames = 0, since = _loopLastTime;
     (function loop(now) {
       const rawDt = Math.min((now - _loopLastTime) / 1000, 0.1); // cap at 100 ms
       _loopLastTime = now;
       _loopAccumulator += rawDt;
 
-      // FPS overlay (#780) — Dev Mode only; update every ~30 frames
-      if (G.devMode) {
-        _fpsFrameCount++;
-        _fpsAccTime += rawDt;
-        if (_fpsFrameCount >= 30) {
-          const fps = Math.round(_fpsFrameCount / _fpsAccTime);
-          const overlay = document.getElementById('fps-overlay');
-          if (overlay) { overlay.style.display = ''; overlay.textContent = fps + ' fps'; }
-          _fpsFrameCount = 0;
-          _fpsAccTime    = 0;
+      // Measure display frames against real elapsed time, including slow frames.
+      if (fps && now > since) {
+        frames++;
+        if (now - since >= 1000) {
+          const field = G.canvas.getBoundingClientRect();
+          const bar = document.getElementById('top-bar').getBoundingClientRect();
+          fps.style.top = (Math.max(field.top, bar.bottom) + 8) + 'px';
+          fps.style.right = (window.innerWidth - field.right + 12) + 'px';
+          fps.textContent = Math.round(frames * 1000 / (now - since)) + ' fps';
+          fps.style.display = '';
+          since = now;
+          frames = 0;
         }
       }
 
@@ -4266,6 +4267,7 @@ import {
 
   function stopGameLoop() {
     if (G.gameLoopId) { cancelAnimationFrame(G.gameLoopId); G.gameLoopId = null; }
+    if (G.devMode) document.getElementById('fps-overlay').style.display = 'none';
   }
 
   // ── Options modal ────────────────────────────────────────────────────────
