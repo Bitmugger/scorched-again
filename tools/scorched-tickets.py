@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261230.1400.121"   # bump on every change to this file
+BUILD = "261230.1500.122"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261230.1400.121"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261230.1500.122", "2026-12-30 15:00", "Add Epic: prefix — non-actionable, blue bold, sorted to bottom, excluded from Open & Ready (#680)"),
     ("261230.1400.121", "2026-12-30 14:00", "Widen countdown bar to 30 segments — one block per second (#658)"),
     ("261230.1300.120", "2026-12-30 13:00", "Footer: auto-clear messages after 10s; message > Fetching > countdown priority; rename to 'Refresh in:' (#656)"),
     ("261230.1200.119", "2026-12-30 12:00", "New-version notice: hard right-justified, green, independent of Fetching/countdown (#652)"),
@@ -179,6 +180,10 @@ def is_disc(issue):
 def is_blocked(issue):
     """Return True if this issue is a Blocked: ticket (case-insensitive)."""
     return _title_prefix(issue).startswith("blocked:")
+
+def is_epic(issue):
+    """Return True if this issue is an Epic: ticket (case-insensitive)."""
+    return _title_prefix(issue).startswith("epic:")
 
 
 # ── GitHub fetch (runs in background thread) ─────────────────────────────────
@@ -267,12 +272,12 @@ def apply_filter(issues, filter_text):
 def sort_issues(issues):
     """Sort issues into groups, preserving original order within each group.
 
-    Order: normal open/closed → Disc:/Blocked: → Idea:
+    Order: normal open/closed → Blocked: → Disc:/Idea:/Epic:
     """
-    normal      = [i for i in issues if not is_idea(i) and not is_disc(i) and not is_blocked(i)]
-    disc_blocked = [i for i in issues if is_disc(i) or is_blocked(i)]
-    ideas       = [i for i in issues if is_idea(i)]
-    return normal + disc_blocked + ideas
+    normal      = [i for i in issues if not is_idea(i) and not is_disc(i) and not is_blocked(i) and not is_epic(i)]
+    blocked     = [i for i in issues if is_blocked(i)]
+    bottom      = [i for i in issues if is_disc(i) or is_idea(i) or is_epic(i)]
+    return normal + blocked + bottom
 
 
 # ── Deep search parser ────────────────────────────────────────────────────────
@@ -559,6 +564,7 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     C_IDEA      = curses.color_pair(8)   # magenta dim — Idea: tickets
     C_DISCUSS   = curses.color_pair(9)   # amber — Disc: tickets
     C_BLOCKED   = curses.color_pair(10)  # red bold — Blocked: tickets
+    C_EPIC      = curses.color_pair(11)  # blue bold — Epic: tickets
     C_NORMAL    = curses.color_pair(0)   # default terminal colours
     C_NOTICE    = curses.color_pair(1)   # amber / terminal yellow — footer notices
 
@@ -641,7 +647,7 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     # In Open & Ready mode, exclude Idea: and Disc: tickets before filtering
     display_issues = issues
     if tab_mode == TAB_READY:
-        display_issues = [i for i in issues if not is_idea(i) and not is_disc(i)]
+        display_issues = [i for i in issues if not is_idea(i) and not is_disc(i) and not is_epic(i)]
 
     # Apply deep search results when active (overrides title filter for display)
     if deep_active and deep_results is not None:
@@ -682,6 +688,10 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
                 status_text   = "Discuss"
                 status_colour = C_DISCUSS
                 title_colour  = C_DISCUSS
+            elif is_epic(issue):
+                status_text   = "Epic"
+                status_colour = C_EPIC | curses.A_BOLD
+                title_colour  = C_EPIC | curses.A_BOLD
             elif is_idea(issue):
                 status_text   = "Idea"
                 status_colour = C_IDEA
@@ -763,6 +773,7 @@ def main(stdscr):
     curses.init_pair(8, curses.COLOR_MAGENTA, -1)  # Idea tickets (no bold — dimmer than Claimed)
     curses.init_pair(9, curses.COLOR_YELLOW,  -1)  # Discuss (Disc:) tickets — amber, no bold
     curses.init_pair(10, curses.COLOR_RED,    -1)  # Blocked: tickets — red bold
+    curses.init_pair(11, curses.COLOR_BLUE,   -1)  # Epic: tickets — blue bold
 
     curses.curs_set(0)
     stdscr.nodelay(True)  # non-blocking getch
@@ -1019,7 +1030,7 @@ def main(stdscr):
                 # Reproduce the same filter/sort logic used by draw()
                 visible = list(snap_now["issues"])
                 if snap_now["tab_mode"] == TAB_READY:
-                    visible = [i for i in visible if not is_idea(i) and not is_disc(i)]
+                    visible = [i for i in visible if not is_idea(i) and not is_disc(i) and not is_epic(i)]
                 if snap_now.get("deep_active") and snap_now.get("deep_results") is not None:
                     deep_nums = {i.get("number") for i in snap_now["deep_results"]}
                     visible = [i for i in visible if i.get("number") in deep_nums]

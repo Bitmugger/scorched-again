@@ -42,28 +42,36 @@ Always create a GitHub issue before writing any code. Even small tweaks get a ti
 
 Every ticket title must start with one of these prefixes. No other formats are acceptable.
 
+#### All prefixes at a glance
+
+| Prefix | Category | Use for | Issue Monitor | Can implement? |
+|---|---|---|---|---|
+| `fix:` | Actionable | Bug fix — something is broken or behaves incorrectly | Red / Open | Yes |
+| `feat:` | Actionable | New feature or capability | Red / Open | Yes |
+| `refactor:` | Actionable | Code restructuring with no behaviour change | Red / Open | Yes |
+| `test:` | Actionable | Add or fix automated tests; verify existing behaviour | Red / Open | Yes |
+| `chore:` | Actionable | Maintenance: tooling, CI, dependency bumps, build scripts — no game code | Red / Open | Yes |
+| `Blocked:` | Special | Ticket that cannot proceed until an external blocker is resolved | Red bold | **No** |
+| `Disc:` | Non-actionable | Open question or design decision that must be resolved first | Amber | **No** |
+| `Idea:` | Non-actionable | Backlog note — speculative, vague, or not yet scoped | Magenta dim | **No** |
+| `Epic:` | Non-actionable | Major feature or refactor — holds child ticket links and high-level requirements | Blue bold | **No** |
+
 #### Actionable prefixes — work can begin immediately
 
-| Prefix | Use for | Can implement? |
-|---|---|---|
-| `fix:` | Bug fix — something is broken or behaves incorrectly | Yes |
-| `feat:` | New feature or capability | Yes |
-| `refactor:` | Code restructuring with no behaviour change | Yes |
-| `test:` | Add or fix automated tests; verify existing behaviour | Yes |
-| `chore:` | Maintenance: tooling, CI, dependency bumps, build scripts — no game code | Yes |
+`fix:` `feat:` `refactor:` `test:` `chore:`
 
-#### Non-actionable prefixes — require conversion before any code is written
+Pick up any of these without further approval. Each maps to a single focused change.
 
-| Prefix | Use for | Can implement? |
-|---|---|---|
-| `Idea:` | Backlog note — speculative, vague, or not yet scoped | **No** |
-| `Disc:` | Open question or design decision that must be resolved first | **No** |
+#### Non-actionable prefixes — do not write code on these
 
-**Rules for non-actionable tickets:**
-- **Never make code changes** on an `Idea:` or `Disc:` ticket.
-- If directed to an `Idea:` ticket: ask the user to convert it to `feat:`, `fix:`, or `refactor:` first.
-- If directed to a `Disc:` ticket: raise the discussion, resolve it, then convert before implementing.
-- When browsing for work autonomously, skip all `Idea:` and `Disc:` tickets.
+| Prefix | Rule |
+|---|---|
+| `Idea:` | Ask the user to convert it to `feat:`, `fix:`, or `refactor:` before doing any work. |
+| `Disc:` | Raise the discussion, reach a decision, then convert to an actionable ticket. |
+| `Blocked:` | Do not work on this ticket. Resolve the blocker first. |
+| `Epic:` | Do not implement directly. Work on the child tickets listed in the Epic's description instead. An Epic is never converted — it remains open until all its child tickets are closed. |
+
+**When browsing for work autonomously, skip all non-actionable tickets.**
 
 ---
 
@@ -88,14 +96,31 @@ test: Battlefield — verify parachute descent-only rule
 chore: build — bump cache versions after renderer refactor
 ```
 
-**Non-actionable tickets** (`Idea:`, `Disc:`):
+**Non-actionable tickets** (`Idea:`, `Disc:`, `Blocked:`, `Epic:`):
 
 ```
 Idea: <free-form description>
 Disc: <free-form description>
+Blocked: <free-form description>
+Epic: <free-form description>
 ```
 
-No area prefix is required. These are open-ended notes — keep them descriptive but don't worry about strict formatting.
+No area prefix is required. Keep the description clear but do not worry about strict formatting.
+
+**Epic body format:**
+
+```
+## Goal
+One paragraph — what this epic delivers and why.
+
+## Child tickets
+- #123 feat: … 
+- #124 fix: …
+- #125 refactor: …
+
+## High-level requirements
+- Bullet list of requirements that apply across all child tickets.
+```
 
 When closing a ticket, post the commit SHA(s) as a comment before closing:
 ```
