@@ -3,6 +3,8 @@ const tips = {
   Smoke: 'Configure a visual trail for the selected test round. These settings do not change flight.',
   'Smoke trail': 'Enable smoke for the next shot with this test round.',
   'smoke-colour': 'Colour of the smoke emitted behind the round.',
+  'smoke-coreColour': 'Colour of the narrow trail inside the smoke. Increase core length to see it.',
+  'smoke-coreLength': 'Percentage of the smoke lifetime. At 50% the core lasts half as long as the smoke. Zero turns it off.',
   'smoke-density': 'Opacity from transparent to opaque. Independent of physical density.',
   'smoke-persistence': 'Lifetime in simulated seconds after each puff is emitted.',
   'smoke-dissipation': 'Higher values make the trail fade sooner within its lifetime.',
