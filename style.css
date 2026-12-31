@@ -1563,6 +1563,41 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   transition: opacity 0.15s;
 }
 #fullscreen-btn:hover::after { opacity: 1; transition: opacity 0.15s 1.5s; }
+
+/* Fullscreen icon button — Top Bar (#750) */
+.top-bar-icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  min-height: 32px;
+  padding: 0;
+  color: rgba(255,255,255,0.55);
+}
+.top-bar-icon-btn:hover {
+  color: var(--accent);
+}
+/* Tooltip above and right of button */
+.top-bar-icon-btn { position: relative; }
+.top-bar-icon-btn::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 12px;
+  white-space: nowrap;
+  background: rgba(0,0,0,0.88);
+  color: var(--ui-text);
+  font-size: 12px;
+  padding: 4px 10px;
+  border: 1px solid var(--ui-border);
+  border-radius: 4px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+  z-index: 10;
+}
+.top-bar-icon-btn:hover::after { opacity: 1; transition: opacity 0.15s 1.5s; }
+
 #load-game-btn { opacity: 0.75; }
 #load-game-btn:hover { opacity: 1; background: var(--btn-hover); }
 
