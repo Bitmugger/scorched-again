@@ -48,6 +48,7 @@ REPO
   Hardcoded in REPO constant below. Change it to monitor a different repository.
 """
 
+import argparse
 import curses
 import json
 import os
@@ -58,8 +59,9 @@ import threading
 import time
 from datetime import datetime, timezone
 
-REPO             = "Bitmugger/scorched-again"
-REFRESH_INTERVAL = 30
+_DEFAULT_REPO    = "Bitmugger/scorched-again"
+_DEFAULT_REFRESH = 60
+_DEFAULT_LIMIT   = 100
 
 # ── Build number ──────────────────────────────────────────────────────────────
 # Format: {yy}{mm}{dd}.{HHMM}.{seq}
@@ -80,7 +82,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261231.1800.149"   # bump on every change to this file
+BUILD = "261231.2300.150"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +101,7 @@ BUILD = "261231.1800.149"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261231.2300.150", "2026-12-31 23:00", "Config dialog (G key): --repo, --limit, --refresh-rate CLI args; Parameters help tab (#773, #774, #775, #776)"),
     ("261231.1800.143", "2026-12-31 18:00", "Builds tab: green highlight for newer builds, ● marker on current build (#754)"),
     ("261231.1700.142", "2026-12-31 17:00", "Bulk actions: T change type, O open, C close on selected tickets (#753)"),
     ("261231.1600.141", "2026-12-31 16:00", "Remove G prefix filter; each tab shows its implicit filter description in the status bar (#752)"),
@@ -189,20 +192,49 @@ TAB_FILTER_DESC = {
 _body_cache: dict = {}   # issue_number (int) → body text (str)
 
 
-# Optional fixed count from command line (None = auto-size to terminal)
-_fixed_count = None
-if len(sys.argv) > 1:
-    try:
-        _fixed_count = max(MIN_ISSUES, min(MAX_ISSUES, int(sys.argv[1])))
-    except ValueError:
-        pass
+# ── Command-line arguments ────────────────────────────────────────────────────
+_parser = argparse.ArgumentParser(
+    prog="scorched-tickets",
+    description="Live terminal issue monitor for GitHub repositories.",
+    add_help=True,
+)
+_parser.add_argument(
+    "count", nargs="?", type=int, metavar="limit",
+    help=f"Issues to fetch, 10–{MAX_ISSUES} (legacy positional; --limit takes precedence)",
+)
+_parser.add_argument(
+    "--limit", type=int, dest="limit_opt", metavar="N",
+    help=f"Issues to fetch, 10–{MAX_ISSUES} (default: {_DEFAULT_LIMIT})",
+)
+_parser.add_argument(
+    "--repo", type=str, default=_DEFAULT_REPO, metavar="OWNER/REPO",
+    help="GitHub repository to monitor (default: %(default)s)",
+)
+_parser.add_argument(
+    "--refresh-rate", type=int, default=_DEFAULT_REFRESH, dest="refresh_rate",
+    metavar="SECONDS",
+    help=f"Auto-refresh interval in seconds, 10–3600 (default: %(default)s)",
+)
+_args = _parser.parse_args()
+
+# Named --limit takes precedence over legacy positional count
+_cli_limit = _args.limit_opt if _args.limit_opt is not None else _args.count
+if _cli_limit is not None:
+    _cli_limit = max(MIN_ISSUES, min(MAX_ISSUES, _cli_limit))
+
+# Mutable session config — updated by config dialog at runtime
+_config = {
+    "repo":    _args.repo,
+    "refresh": max(10, min(3600, _args.refresh_rate)),
+    "limit":   _cli_limit,   # None = auto-size to terminal height
+}
 
 
 def desired_count():
-    """Return how many issues to fetch: fixed override, or terminal rows minus chrome.
+    """Return how many issues to fetch: config override, or terminal rows minus chrome.
     Uses os.get_terminal_size() — thread-safe, no curses dependency."""
-    if _fixed_count is not None:
-        return _fixed_count
+    if _config["limit"] is not None:
+        return _config["limit"]
     try:
         height = os.get_terminal_size().lines
     except OSError:
@@ -333,7 +365,7 @@ def fetch_issues(count, include_closed=False):
         result = subprocess.run(
             [
                 "gh", "api",
-                f"repos/{REPO}/issues"
+                f"repos/{_config['repo']}/issues"
                 f"?state={state_param}&per_page={count}&sort=created&direction=desc",
             ],
             capture_output=True, text=True, timeout=15,
@@ -368,7 +400,7 @@ def strip_claimed_from_closed(issues, already_cleaned):
             try:
                 subprocess.run(
                     ["gh", "issue", "edit", str(num),
-                     "--repo", REPO, "--remove-label", "claimed"],
+                     "--repo", _config["repo"], "--remove-label", "claimed"],
                     capture_output=True, timeout=10,
                 )
                 already_cleaned.add(num)
@@ -416,7 +448,7 @@ def normalise_titles(issues, already_normalised):
             try:
                 subprocess.run(
                     ["gh", "issue", "edit", str(num),
-                     "--repo", REPO, "--title", new_title],
+                     "--repo", _config["repo"], "--title", new_title],
                     capture_output=True, timeout=10,
                 )
                 issue["title"] = new_title   # update in-memory so display is correct immediately
@@ -517,7 +549,7 @@ def fetch_body(number):
     """Fetch the body text for a single issue. Returns empty string on error."""
     try:
         result = subprocess.run(
-            ["gh", "api", f"repos/{REPO}/issues/{number}"],
+            ["gh", "api", f"repos/{_config['repo']}/issues/{number}"],
             capture_output=True, text=True, timeout=15,
         )
         if result.returncode != 0:
@@ -608,8 +640,9 @@ HELP_CONTROLS = [
     ("C",             "Copy visible tickets to clipboard; with selection: Close all selected tickets"),
     ("O",             "With selection: Reopen all selected tickets (clears claimed labels)"),
     ("T",             "With selection: Open type picker to bulk-rename all selected tickets"),
+    ("G",             "Open Config dialog — set repo, fetch limit, refresh rate"),
     ("H",             "Open Help on Controls tab; close Help when Help is open"),
-    ("← → or 1 2 3", "Switch tabs while Help is open"),
+    ("← → or 1 2 3 4", "Switch tabs while Help is open"),
     ("Q / X",         "Quit"),
     ("",              ""),
     ("Badges (title suffix):", ""),
@@ -621,6 +654,14 @@ HELP_CONTROLS = [
     ("  Status",      "lifecycle state — Open, Claimed, Done"),
     ("  Agent",       "active agent label — e.g. claude, codex"),
     ("  [#N] badge",  "epic parent in title — e.g. [#715] = child of epic #715"),
+]
+
+# ── Parameters reference (Parameters tab content) (#774, #775, #776) ─────────
+HELP_PARAMS = [
+    ("--repo",         "string",  _DEFAULT_REPO,        "GitHub repository to monitor (owner/repo)"),
+    ("--limit",        "integer", str(_DEFAULT_LIMIT),  f"Issues to fetch per refresh (10\u2013{MAX_ISSUES})"),
+    ("--refresh-rate", "integer", str(_DEFAULT_REFRESH), "Auto-refresh interval in seconds (10\u20133600)"),
+    ("[limit]",        "integer", "(auto)",              "Legacy positional alias for --limit"),
 ]
 
 
@@ -689,7 +730,7 @@ def draw_help(stdscr, help_tab):
 
     # ── Title bar (#744: compact left + right-justified build; #767: two-colour header) ──
     im_prefix_h   = " Issue Monitor \u2014 "
-    repo_suffix_h = f"{REPO}  |  Help"
+    repo_suffix_h = f"{_config['repo']}  |  Help"
     build_str_h   = f"build {BUILD} "
     gap_h = max(1, width - len(im_prefix_h) - len(repo_suffix_h) - len(build_str_h))
     safe(0, 0, " " * width, C_HEADER | curses.A_BOLD)
@@ -697,7 +738,7 @@ def draw_help(stdscr, help_tab):
     safe(0, len(im_prefix_h), (repo_suffix_h + " " * gap_h + build_str_h)[:max(0, width - len(im_prefix_h))], C_HEADER | curses.A_BOLD)
 
     # ── Tab bar ──
-    TAB_NAMES = ["Controls", "Builds", "Status & Prefixes"]
+    TAB_NAMES = ["Controls", "Builds", "Status & Prefixes", "Parameters"]
     tab_row = 1
     x = 2
     for i, name in enumerate(TAB_NAMES):
@@ -788,7 +829,7 @@ def draw_help(stdscr, help_tab):
             safe(row, DESC_COL,  desc[:max_desc],                       attr)
             row += 1
 
-    else:
+    elif help_tab == 2:
         # ── Status & Prefixes tab ──
         STATUS_W = 10
         PREFIX_W = 25
@@ -817,8 +858,35 @@ def draw_help(stdscr, help_tab):
                 safe(row, L_PREFIX, extra[:PREFIX_W], C_LABEL)
                 row += 1
 
+    else:
+        # ── Parameters tab (#773, #774, #775, #776) ──
+        NAME_W   = 16
+        TYPE_W   = 10
+        DEF_W    = 22
+        L_NAME   = 4
+        L_TYPE   = L_NAME + NAME_W + 1   # 21
+        L_DEF    = L_TYPE + TYPE_W + 1   # 32
+        L_DESC   = L_DEF  + DEF_W  + 1   # 55
+        max_desc = max(0, width - L_DESC - 2)
+
+        safe(content_start,     L_NAME, "Parameter",   C_LABEL | curses.A_BOLD)
+        safe(content_start,     L_TYPE, "Type",        C_LABEL | curses.A_BOLD)
+        safe(content_start,     L_DEF,  "Default",     C_LABEL | curses.A_BOLD)
+        safe(content_start,     L_DESC, "Description", C_LABEL | curses.A_BOLD)
+        safe(content_start + 1, 1, "\u2500" * max(0, width - 2), C_LABEL)
+
+        row = content_start + 2
+        for pname, ptype, pdefault, pdesc in HELP_PARAMS:
+            if row >= content_end:
+                break
+            safe(row, L_NAME, pname[:NAME_W],    C_NUM)
+            safe(row, L_TYPE, ptype[:TYPE_W],    C_LABEL)
+            safe(row, L_DEF,  pdefault[:DEF_W],  C_LABEL)
+            safe(row, L_DESC, pdesc[:max_desc],  C_NORMAL)
+            row += 1
+
     # ── Footer hint (inside the box) ──
-    hint = "  ← →  or  1 2 3  switch tabs     ESC  or  H  close"
+    hint = "  \u2190 \u2192  or  1 2 3 4  switch tabs     ESC  or  H  close"
     safe(height - 1, 0, hint.ljust(width), C_LABEL)
 
     stdscr.refresh()
@@ -853,7 +921,7 @@ def draw_picker(stdscr, picker_state):
 
     # ── Title bar (#767: two-colour header) ──
     im_prefix_p   = " Issue Monitor \u2014 "
-    repo_suffix_p = f"{REPO}  |  Filter Picker"
+    repo_suffix_p = f"{_config['repo']}  |  Filter Picker"
     build_str_p   = f"build {BUILD} "
     gap_p = max(1, width - len(im_prefix_p) - len(repo_suffix_p) - len(build_str_p))
     safe(0, 0, " " * width, C_HEADER | curses.A_BOLD)
@@ -969,7 +1037,7 @@ def draw_type_picker(stdscr, cursor_idx):
 
     # Title bar (#767: two-colour header)
     im_prefix_b   = " Issue Monitor \u2014 "
-    repo_suffix_b = f"{REPO}  |  Bulk: Change Type"
+    repo_suffix_b = f"{_config['repo']}  |  Bulk: Change Type"
     build_str     = f"build {BUILD} "
     gap = max(1, width - len(im_prefix_b) - len(repo_suffix_b) - len(build_str))
     safe(0, 0, " " * width, C_HEADER | curses.A_BOLD)
@@ -996,6 +1064,126 @@ def draw_type_picker(stdscr, cursor_idx):
 
     hint = "  \u2191\u2193\u2190\u2192 move  ENTER confirm  ESC cancel"
     safe(height - 1, 0, hint.ljust(width), C_LABEL)
+    stdscr.refresh()
+
+
+def validate_repo(repo):
+    """Return None if repo is reachable, or an error string."""
+    try:
+        result = subprocess.run(
+            ["gh", "api", f"repos/{repo}"],
+            capture_output=True, text=True, timeout=10,
+        )
+        if result.returncode != 0:
+            msg = result.stderr.strip() or "Repository not found or inaccessible."
+            return msg[:80]
+        return None
+    except FileNotFoundError:
+        return "gh CLI not found."
+    except subprocess.TimeoutExpired:
+        return "Timed out validating repository."
+    except Exception as exc:
+        return str(exc)[:80]
+
+
+def draw_config(stdscr, cfg_state):
+    """Draw the full-screen Config overlay (#773, #774, #776).
+
+    cfg_state keys:
+      field_idx    — 0=limit, 1=refresh, 2=repo
+      buffers      — list[str] of edit buffers for each field
+      error        — validation error string (empty = none)
+      validating   — True while repo check is in progress
+    """
+    stdscr.erase()
+    height, width = stdscr.getmaxyx()
+
+    C_HEADER  = curses.color_pair(1)
+    C_LABEL   = curses.color_pair(5)
+    C_NUM     = curses.color_pair(4)
+    C_OPEN    = curses.color_pair(3)
+    C_NORMAL  = curses.color_pair(0)
+    C_ACTIVE  = curses.A_REVERSE | curses.A_BOLD
+
+    def safe(row, col, text, attr=0):
+        if not (0 <= row < height and 0 <= col < width):
+            return
+        try:
+            stdscr.addstr(row, col, text[:max(0, width - col)], attr)
+        except curses.error:
+            pass
+
+    # ── Title bar ──
+    im_prefix_c   = " Issue Monitor \u2014 "
+    repo_suffix_c = f"{_config['repo']}  |  Config"
+    build_str_c   = f"build {BUILD} "
+    gap_c = max(1, width - len(im_prefix_c) - len(repo_suffix_c) - len(build_str_c))
+    safe(0, 0, " " * width, C_HEADER | curses.A_BOLD)
+    safe(0, 0, im_prefix_c[:width], curses.A_BOLD)
+    safe(0, len(im_prefix_c), (repo_suffix_c + " " * gap_c + build_str_c)[:max(0, width - len(im_prefix_c))], C_HEADER | curses.A_BOLD)
+
+    # ── Divider + box ──
+    safe(1, 0, "\u2500" * width, C_LABEL)
+    box_top    = 1
+    box_bottom = height - 2
+    C_BOX = C_HEADER | curses.A_BOLD
+    safe(box_bottom, 0, "\u2500" * width, C_BOX)
+    safe(box_top, 0,  "\u250c", C_BOX)
+    if width > 1:
+        safe(box_top, width - 1, "\u2510", C_BOX)
+    safe(box_bottom, 0, "\u2514", C_BOX)
+    if width > 1:
+        safe(box_bottom, width - 1, "\u2518", C_BOX)
+    for r in range(box_top + 1, box_bottom):
+        safe(r, 0, "\u2502", C_BOX)
+        if width > 1:
+            safe(r, width - 1, "\u2502", C_BOX)
+
+    # ── Fields ──
+    LABEL_COL  = 4
+    SEP_COL    = 32
+    INPUT_COL  = SEP_COL + 2
+    input_w    = max(10, width - INPUT_COL - 4)
+
+    FIELD_LABELS = [
+        f"Issues to fetch (10\u2013{MAX_ISSUES})",
+        "Refresh interval (sec, 10\u20133600)",
+        "Repository (owner/repo)",
+    ]
+
+    field_idx = cfg_state["field_idx"]
+    buffers   = cfg_state["buffers"]
+
+    row = box_top + 2
+    safe(row, LABEL_COL, "Config", C_LABEL | curses.A_BOLD)
+    row += 1
+    safe(row, LABEL_COL, "\u2500" * min(60, width - LABEL_COL - 2), C_LABEL)
+    row += 2
+
+    for i, label in enumerate(FIELD_LABELS):
+        is_active = (i == field_idx)
+        attr = C_ACTIVE if is_active else C_LABEL
+        safe(row, LABEL_COL, label[:SEP_COL - LABEL_COL - 1], attr)
+        safe(row, SEP_COL, "\u2502", C_LABEL)
+        buf = buffers[i]
+        display = buf[:input_w - 1]
+        if is_active:
+            display_str = display + "\u25ae"
+        else:
+            display_str = display
+        safe(row, INPUT_COL, display_str[:input_w], C_NUM if is_active else C_NORMAL)
+        row += 2   # one blank line between fields
+
+    # ── Error / validating message ──
+    if cfg_state.get("validating"):
+        safe(row + 1, LABEL_COL, "  Validating repository\u2026", C_LABEL)
+    elif cfg_state.get("error"):
+        safe(row + 1, LABEL_COL, f"  \u26a0  {cfg_state['error'][:width - LABEL_COL - 6]}", C_OPEN)
+
+    # ── Footer hint ──
+    hint = "  \u2191\u2193 move   ENTER confirm   ESC cancel"
+    safe(height - 1, 0, hint.ljust(width), C_LABEL)
+
     stdscr.refresh()
 
 
@@ -1045,7 +1233,7 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
 
     # ── Row 0: title bar (#744: compact left label + right-justified build; #767: two-colour header) ──
     im_prefix  = " Issue Monitor \u2014 "
-    repo_label = f"{REPO}"
+    repo_label = f"{_config['repo']}"
     build_str  = f"build {BUILD} "
     gap = max(1, width - len(im_prefix) - len(repo_label) - len(build_str))
     safe_addstr(0, 0, " " * width, C_HEADER | curses.A_BOLD)
@@ -1325,9 +1513,10 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
         left_text = "  Fetching…"
     else:
         # Countdown bar: filled blocks drain left-to-right as time elapses (#651)
-        BAR_W   = REFRESH_INTERVAL   # one block per second (#658)
+        _refresh_cfg = _config["refresh"]
+        BAR_W   = min(_refresh_cfg, 30)   # cap at 30 blocks (#658)
         elapsed = time.time() - last_refresh_t if last_refresh_t else 0
-        filled  = max(0, min(BAR_W, round((REFRESH_INTERVAL - elapsed) / REFRESH_INTERVAL * BAR_W)))
+        filled  = max(0, min(BAR_W, round((_refresh_cfg - elapsed) / _refresh_cfg * BAR_W)))
         bar     = "▪" * filled + "▫" * (BAR_W - filled)
         left_text = f"  Refresh in: {bar}"
     safe_addstr(height - 1, 0, left_text.ljust(width), C_NOTICE)
@@ -1359,7 +1548,7 @@ def bulk_rename_type(selected_nums, new_prefix, issues_snap, state, lock, trigge
         old_title = issue.get("title", "")
         new_title = re.sub(r'^[A-Za-z]+:', f'{new_prefix}:', old_title)
         subprocess.run(
-            ["gh", "issue", "edit", str(num), "--repo", REPO, "--title", new_title],
+            ["gh", "issue", "edit", str(num), "--repo", _config["repo"], "--title", new_title],
             capture_output=True,
         )
     with lock:
@@ -1380,7 +1569,7 @@ def bulk_open_issues(selected_nums, issues_snap, state, lock, trigger):
             state["message"]      = f"  Opening {i + 1}/{total}\u2026"
             state["message_time"] = time.time()
         subprocess.run(
-            ["gh", "issue", "reopen", str(num), "--repo", REPO],
+            ["gh", "issue", "reopen", str(num), "--repo", _config["repo"]],
             capture_output=True,
         )
         issue = next((x for x in issues_snap if x.get("number") == num), None)
@@ -1388,7 +1577,7 @@ def bulk_open_issues(selected_nums, issues_snap, state, lock, trigger):
             labels = [l["name"] for l in issue.get("labels", [])]
             if "claimed" in labels:
                 subprocess.run(
-                    ["gh", "issue", "edit", str(num), "--repo", REPO,
+                    ["gh", "issue", "edit", str(num), "--repo", _config["repo"],
                      "--remove-label", "claimed"],
                     capture_output=True,
                 )
@@ -1410,7 +1599,7 @@ def bulk_close_issues(selected_nums, state, lock, trigger):
             state["message"]      = f"  Closing {i + 1}/{total}\u2026"
             state["message_time"] = time.time()
         subprocess.run(
-            ["gh", "issue", "close", str(num), "--repo", REPO, "--reason", "completed"],
+            ["gh", "issue", "close", str(num), "--repo", _config["repo"], "--reason", "completed"],
             capture_output=True,
         )
     with lock:
@@ -1481,21 +1670,34 @@ def main(stdscr):
     picker_open       = False   # #746: F picker overlay
     type_picker_open  = False   # #753: bulk rename type picker
     type_picker_cursor = 0      # cursor index into KNOWN_PREFIXES
+    config_open  = False   # #773: Config dialog overlay
+    config_state = {       # #773: config dialog working state
+        "field_idx":  0,
+        "buffers":    [
+            str(_config["limit"]) if _config["limit"] is not None else str(_DEFAULT_LIMIT),
+            str(_config["refresh"]),
+            _config["repo"],
+        ],
+        "error":      "",
+        "validating": False,
+    }
 
     trigger          = threading.Event()
     help_pause       = threading.Event()   # set = running; clear = paused (Help open)
     deep_pause       = threading.Event()   # set = running; clear = paused (deep search active)
     picker_pause     = threading.Event()   # set = running; clear = paused (F picker open)
+    config_pause     = threading.Event()   # set = running; clear = paused (Config dialog open)
     already_cleaned     = set()
     already_normalised  = set()
 
     # Background fetcher — re-reads terminal size each cycle
     def fetcher():
         while True:
-            # Pause while the Help overlay, picker, or deep search is active.
+            # Pause while the Help overlay, picker, deep search, or config dialog is active.
             help_pause.wait()    # blocks until Help closes (event is set = running)
             picker_pause.wait()  # blocks while F picker is open (#746)
             deep_pause.wait()    # blocks while deep search is active
+            config_pause.wait()  # blocks while Config dialog is open (#773)
 
             # Keep the notice until restart, even if a later fetch fails.
             try:
@@ -1520,7 +1722,7 @@ def main(stdscr):
             try:
                 with lock:
                     include_closed = state["tab_mode"] in (TAB_ALL,)
-                issues, err = fetch_issues(MAX_ISSUES, include_closed=include_closed)
+                issues, err = fetch_issues(desired_count(), include_closed=include_closed)
                 cleaned = strip_claimed_from_closed(issues, already_cleaned)
                 normalise_titles(issues, already_normalised)
                 if cleaned:
@@ -1549,7 +1751,7 @@ def main(stdscr):
                 with lock:
                     state["error"]   = f"fetcher crashed: {exc}"
                     state["loading"] = False
-            trigger.wait(REFRESH_INTERVAL)
+            trigger.wait(_config["refresh"])
             trigger.clear()
             with lock:
                 state["loading"] = True
@@ -1558,6 +1760,7 @@ def main(stdscr):
     help_pause.set()
     picker_pause.set()
     deep_pause.set()
+    config_pause.set()
     threading.Thread(target=fetcher, daemon=True).start()
 
     # Picker working state (local to main loop — copied from state on open)
@@ -1678,21 +1881,88 @@ def main(stdscr):
                 if type_picker_cursor % COLS < COLS - 1 and type_picker_cursor + 1 < len(items):
                     type_picker_cursor += 1
             # Ignore other keys while type picker is open
+        elif config_open:
+            # ── Config dialog input mode (#773) ──
+            fi   = config_state["field_idx"]
+            if key == 27:                               # ESC — cancel
+                config_open = False
+                config_pause.set()
+            elif key in (10, 13, curses.KEY_ENTER):    # ENTER — validate and confirm
+                # Parse numeric fields
+                try:
+                    new_limit = int(config_state["buffers"][0])
+                    new_limit = max(MIN_ISSUES, min(MAX_ISSUES, new_limit))
+                except ValueError:
+                    config_state["error"] = f"Issues to fetch must be an integer (10\u2013{MAX_ISSUES})."
+                    goto_next = False
+                else:
+                    try:
+                        new_refresh = int(config_state["buffers"][1])
+                        new_refresh = max(10, min(3600, new_refresh))
+                    except ValueError:
+                        config_state["error"] = "Refresh interval must be an integer (10\u20133600)."
+                        goto_next = False
+                    else:
+                        new_repo = config_state["buffers"][2].strip()
+                        if not new_repo:
+                            config_state["error"] = "Repository must not be empty."
+                        elif new_repo != _config["repo"]:
+                            # Validate new repo
+                            config_state["validating"] = True
+                            err = validate_repo(new_repo)
+                            config_state["validating"] = False
+                            if err:
+                                config_state["error"] = err
+                            else:
+                                config_state["error"] = ""
+                                _config["repo"]    = new_repo
+                                _config["limit"]   = new_limit
+                                _config["refresh"] = new_refresh
+                                config_state["buffers"][0] = str(new_limit)
+                                config_state["buffers"][1] = str(new_refresh)
+                                config_open = False
+                                config_pause.set()
+                                with lock:
+                                    state["loading"] = True
+                                trigger.set()
+                        else:
+                            config_state["error"] = ""
+                            _config["limit"]   = new_limit
+                            _config["refresh"] = new_refresh
+                            config_open = False
+                            config_pause.set()
+                            with lock:
+                                state["loading"] = True
+                            trigger.set()
+            elif key == curses.KEY_UP:
+                config_state["field_idx"] = (fi - 1) % 3
+                config_state["error"] = ""
+            elif key == curses.KEY_DOWN:
+                config_state["field_idx"] = (fi + 1) % 3
+                config_state["error"] = ""
+            elif key in (curses.KEY_BACKSPACE, 127, 8):
+                if config_state["buffers"][fi]:
+                    config_state["buffers"][fi] = config_state["buffers"][fi][:-1]
+            elif 32 <= key <= 126:
+                config_state["buffers"][fi] += chr(key)
+            # Ignore other keys in config mode
         elif help_open:
             # ── Help overlay mode ──
             if key in (27, ord('h'), ord('H')):        # ESC or H — close
                 help_open = False
                 help_pause.set()                        # resume auto-refresh
             elif key == curses.KEY_LEFT:                 # ← — previous tab (wraps)
-                help_tab = (help_tab - 1) % 3
+                help_tab = (help_tab - 1) % 4
             elif key == curses.KEY_RIGHT:                # → — next tab (wraps)
-                help_tab = (help_tab + 1) % 3
+                help_tab = (help_tab + 1) % 4
             elif key == ord('1'):                        # 1 — Controls tab
                 help_tab = 0
             elif key == ord('2'):                        # 2 — Builds tab
                 help_tab = 1
             elif key == ord('3'):                        # 3 — Status & Prefixes tab
                 help_tab = 2
+            elif key == ord('4'):                        # 4 — Parameters tab
+                help_tab = 3
             # Ignore other keys while Help is open
         elif deep_mode:
             # ── Deep search input mode ──
@@ -1818,6 +2088,19 @@ def main(stdscr):
                 help_open = True
                 help_tab  = 0
                 help_pause.clear()                   # pause auto-refresh
+            elif key in (ord('g'), ord('G')):        # G — open Config dialog (#773)
+                config_state = {
+                    "field_idx":  0,
+                    "buffers":    [
+                        str(_config["limit"]) if _config["limit"] is not None else str(_DEFAULT_LIMIT),
+                        str(_config["refresh"]),
+                        _config["repo"],
+                    ],
+                    "error":      "",
+                    "validating": False,
+                }
+                config_open = True
+                config_pause.clear()                 # pause auto-refresh
             elif key in (ord('f'), ord('F')):        # F — open filter picker (#746)
                 with lock:
                     cur_types    = set(state["picker_types"])
@@ -2046,6 +2329,8 @@ def main(stdscr):
             draw_picker(stdscr, picker_state)
         elif type_picker_open:
             draw_type_picker(stdscr, type_picker_cursor)
+        elif config_open:
+            draw_config(stdscr, config_state)
         elif help_open:
             draw_help(stdscr, help_tab)
         else:
