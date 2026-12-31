@@ -80,7 +80,7 @@ REFRESH_INTERVAL = 30
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261231.1000.135"   # bump on every change to this file
+BUILD = "261231.1100.136"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -99,6 +99,7 @@ BUILD = "261231.1000.135"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261231.1100.136", "2026-12-31 11:00", "Rename F→S quick search; show AND/OR example hint in deep search prompt (#745)"),
     ("261231.1000.135", "2026-12-31 10:00", "Header bar redesign: compact title bar with right-justified build, simplified idle status bar (#744)"),
     ("261231.0903.134", "2026-12-31 09:03", "Show full agent names and Claimed for unidentified claims (#740)"),
     ("261231.0900.133", "2026-12-31 09:00", "Remove Epic column; show epic parent as [#N] badge in title area; TITLE_COL moved from 42 to 35 (#739)"),
@@ -563,10 +564,10 @@ HELP_STATUSES = [
 HELP_CONTROLS = [
     ("TAB",           "Change view + immediate refresh: Ready → Waiting → Active → Open → All"),
     ("SPACE",         "Force immediate refresh"),
-    ("F",             "Enter filter mode — type to filter by title (case-insensitive)"),
-    ("  BACKSPACE",   "Delete one character in filter"),
-    ("  ENTER",       "Exit filter mode (keep filter)"),
-    ("  ESC",         "Clear filter and exit filter mode"),
+    ("S",             "Enter search mode — type to filter by title (case-insensitive)"),
+    ("  BACKSPACE",   "Delete one character in search"),
+    ("  ENTER",       "Exit search mode (keep search)"),
+    ("  ESC",         "Clear search and exit search mode"),
     ("/",             "Enter deep search — query title + body with boolean syntax"),
     ("  word",        "Word must appear in title or body"),
     ("  a AND b",     "Both words must appear (space between words is also AND)"),
@@ -838,12 +839,19 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
         status = f" Paused (Help open)  [{mode_label}]"
         safe_addstr(1, 0, status.ljust(width), C_LABEL)
     elif deep_mode:
+        # Show prompt on the left; show AND/OR example hint right-justified when
+        # the user has not started typing yet (#745)
         cursor = "▮"
         prompt = f" Deep: {deep_text}{cursor}"
         safe_addstr(1, 0, prompt.ljust(width), C_HIGHLIGHT | curses.A_BOLD)
+        hint_text = "(cat OR dog) AND (black OR brown)"
+        min_gap = 2   # at least 2 spaces between cursor and hint
+        if not deep_text and len(prompt) + min_gap + len(hint_text) < width:
+            hint_col = width - len(hint_text)
+            safe_addstr(1, hint_col, hint_text, C_LABEL)
     elif filter_mode:
         cursor = "▮"
-        prompt = f" Filter: {filter_text}{cursor}"
+        prompt = f" Search: {filter_text}{cursor}"
         safe_addstr(1, 0, prompt.ljust(width), C_HIGHLIGHT | curses.A_BOLD)
     elif deep_fetching:
         safe_addstr(1, 0, f" {deep_fetching}", C_LABEL)
@@ -1352,7 +1360,7 @@ def main(stdscr):
                 help_open = True
                 help_tab  = 0
                 help_pause.clear()                   # pause auto-refresh
-            elif key in (ord('f'), ord('F')):
+            elif key in (ord('s'), ord('S')):            # S — enter search/filter mode (#745)
                 with lock:
                     state["filter_mode"] = True
             elif key in (ord('c'), ord('C')):        # C — copy visible list to clipboard (#643)
