@@ -3,7 +3,7 @@
 // This module only manages the physics engine, canvas, and controls.
 // It registers entry/exit hooks on G so game.js can call them when
 // the Proving Ground tab is activated or left.
-import { launch } from './flight.mjs'
+import { launchAtSpeed, equivalentPower } from './flight.mjs'
 import { makeTarget, strike, drawTarget } from './target.mjs'
 import { rounds, testFlight } from './rounds.mjs'
 import { G } from '../state.js'
@@ -224,6 +224,38 @@ note.textContent = 'Roller uses friction and rolling resistance. Ground Hog uses
 contact.append(note)
 numberField(launcher, 'angle', 'Angle (°)', 42, -180, 180)
 numberField(launcher, 'speed', 'Speed (m/s)', 80, 0, 500)
+launcher.className = 'lab-aim'
+const power = document.createElement('output')
+power.id = 'lab-power'
+power.htmlFor.add('lab-speed')
+function slider(field, label) {
+  const range = document.createElement('input')
+  range.type = 'range'
+  range.id = field.id + '-slider'
+  range.setAttribute('aria-label', label)
+  range.min = field.min
+  range.max = field.max
+  field.parentElement.after(range)
+  range.oninput = () => {
+    field.value = range.value
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+  return range
+}
+const angleSlider = slider(fields.angle, 'Launch angle in degrees')
+const speedSlider = slider(fields.speed, 'Launch speed in metres per second')
+speedSlider.after(power)
+function syncAim() {
+  if (fields.angle.validity.valid) angleSlider.value = fields.angle.value
+  if (!fields.speed.validity.valid) {
+    power.textContent = 'Power —'
+    return
+  }
+  speedSlider.value = fields.speed.value
+  const value = equivalentPower(fields.speed.valueAsNumber)
+  power.textContent = 'Power ' + (value > 100 ? '>100' : value < 1 ? '<1' : Number(value.toFixed(1)))
+}
+fields.speed.oninput = syncAim
 const hint = document.createElement('p')
 hint.textContent = 'Click or drag to place the cannon. Aim at 0° for right, 90° for up or 180° for left.'
 const terrainRow = document.createElement('label')
@@ -243,7 +275,10 @@ offset.oninput = () => {
   draw()
 }
 launcher.append(hint)
-fields.angle.oninput = () => { if (fields.angle.validity.valid) draw() }
+fields.angle.oninput = () => {
+  syncAim()
+  if (fields.angle.validity.valid) draw()
+}
 
 function settings() {
   const values = { targetMode: mode.value }
@@ -377,6 +412,7 @@ const selectors = [launcher, saved].map((parent, i) => {
     }
     for (const key of ['angle','speed']) fields[key].value = fields[key].defaultValue
     for (const [key,value] of Object.entries(rounds[name] ?? {})) fields[key].value = value
+    syncAim()
     updateArea()
     setTerrain()
     message.textContent = name + ' ready · Select Fire'
@@ -405,6 +441,7 @@ function restore(config, ground) {
   profile.value = config.terrain
   mode.value = config.targetMode
   scene.origin = { x: config.x, y: config.y }
+  syncAim()
   updateArea()
   if (ground) buildRange(ground)
   else setTerrain()
@@ -424,7 +461,7 @@ fire.onclick = () => {
   if (!values) return
   stop()
   const initial = {
-    ...values, ...scene.origin, ...launch(100, values.angle, values.speed / 90),
+    ...values, ...scene.origin, ...launchAtSpeed(values.speed, values.angle),
     aerodynamic: true, radius: values.diameter / 2, area: updateArea(),
   }
   const environment = {
@@ -491,6 +528,7 @@ function reset() {
   for (const input of Object.values(fields)) {
     if ((!targets.contains(input) && input !== seed) || !input.validity.valid) input.value = input.defaultValue
   }
+  syncAim()
   updateArea()
   scene = null
   setTerrain()

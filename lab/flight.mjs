@@ -1,7 +1,17 @@
+const fullPowerSpeed = 90
+
+// The lab accepts velocities outside the live game's 1–100 Power range.
+export function equivalentPower(speed) {
+  return speed * 100 / fullPowerSpeed
+}
+
 export function launch(power, angleDeg, multiplier = 1) {
   if (![power, angleDeg, multiplier].every(Number.isFinite) || power < 0 || power > 100 || multiplier < 0)
     throw new RangeError('Invalid launch settings')
-  const speed = 0.9 * power * multiplier
+  return launchAtSpeed(fullPowerSpeed * power / 100 * multiplier, angleDeg)
+}
+
+export function launchAtSpeed(speed, angleDeg) {
   const radians = angleDeg * Math.PI / 180
   return { vx: speed * Math.cos(radians), vy: speed * Math.sin(radians) }
 }
