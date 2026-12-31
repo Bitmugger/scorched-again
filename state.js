@@ -151,6 +151,9 @@ export const G = {
   // ── Repair-kit / fuel turn-lock (#364, #365) ──
   tankLockedThisTurn: false,  // true after repair kit used — blocks TAB/SHIFT-TAB
   enforceTurnOrder:   false,  // true when Enforce Turn Order is enabled — also blocks TAB/SHIFT-TAB (#760)
+  playingOrder:    'random',  // 'random' or 'fixed' — playing order per round (#769)
+  roundPlayOrder:  [],        // player indices in play order for current round (#769)
+  roundPlayIdx:    0,         // current position in roundPlayOrder (#769)
   fuelUsedThisTurn: 0,        // count of fuel cans used this turn (#365)
 
   // ── Per-player battle statistics (#382) ──
