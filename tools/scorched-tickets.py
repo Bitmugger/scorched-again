@@ -82,7 +82,7 @@ _DEFAULT_LIMIT   = 100
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "270101.0000.154"   # bump on every change to this file
+BUILD = "270101.0100.155"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -101,6 +101,7 @@ BUILD = "270101.0000.154"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("270101.0100.155", "2027-01-01 01:00", "Help: remove X quit key, Badges/Columns sections; group Controls tab; scrollable overlay with scrollbar (#793, #794, #795, #796)"),
     ("270101.0000.154", "2027-01-01 00:00", "Show time since last update beside agent label in Agent column (#788)"),
     ("261231.2359.153", "2026-12-31 23:59", "Rename Config to Preferences; change hotkey from G to P (#787)"),
     ("261231.2345.152", "2026-12-31 23:45", "Config dialog: fix label truncation, refresh default/range, limit persistence; add ▲▼ adjust; remove legacy [limit] positional arg (#785, #786)"),
@@ -637,33 +638,35 @@ HELP_STATUSES = [
 
 # ── Controls reference (Controls tab content) ────────────────────────────────
 HELP_CONTROLS = [
-    ("TAB",           "Change view: Ready & In Progress → Waiting → Active → Open → All (→ Custom if F picker set)"),
-    ("R",             "Force immediate refresh"),
-    ("F",             "Open filter picker — choose Type and Status checkboxes (adds Custom view to TAB)"),
-    ("S",             "Enter search mode — type to filter by title (case-insensitive)"),
-    ("/",             "Enter deep search — query title + body with boolean syntax. Ex \"(cat OR dog) AND (black OR brown)\""),
-    ("↑ / ↓",         "Move cursor up/down; ↑ at first row goes to previous page"),
-    ("PgDn or >",     "Next page"),
-    ("PgUp or <",     "Previous page"),
-    ("SPACE",         "Toggle selection on the focused row"),
-    ("ESC",           "Clear filter / deep search / selections (priority order)"),
-    ("C",             "Copy visible tickets to clipboard; with selection: Close all selected tickets"),
-    ("O",             "With selection: Reopen all selected tickets (clears claimed labels)"),
-    ("T",             "With selection: Open type picker to bulk-rename all selected tickets"),
-    ("P",             "Open Preferences dialog — set repo, fetch limit, refresh rate"),
-    ("H",             "Open Help on Controls tab; close Help when Help is open"),
-    ("← → or 1 2 3 4", "Switch tabs while Help is open"),
-    ("Q / X",         "Quit"),
-    ("",              ""),
-    ("Badges (title suffix):", ""),
-    ("  [H]",         "hold restriction label — user must release"),
-    ("  [X]",         "blocked-external label — external dependency"),
-    ("  [R]",         "needs-review label — awaiting verification"),
-    ("Columns:", ""),
-    ("  Type",        "ticket prefix — fix/feat/chore/blocked/hold/etc."),
-    ("  Status",      "lifecycle state — Open, Claimed, Done"),
-    ("  Agent",       "active agent label — e.g. claude, codex"),
-    ("  [#N] badge",  "epic parent in title — e.g. [#715] = child of epic #715"),
+    # Navigation
+    ("Navigation",        ""),
+    ("  TAB",             "Change view: Ready & In Progress → Waiting → Active → Open → All (→ Custom if F picker set)"),
+    ("  ↑ / ↓",           "Move cursor up/down; ↑ at first row goes to previous page"),
+    ("  (in Help) ↑↓",    "Scroll Help content when it exceeds the dialog height"),
+    ("  PgDn or >",       "Next page"),
+    ("  PgUp or <",       "Previous page"),
+    ("",                  ""),
+    # Search & Filter
+    ("Search & Filter",   ""),
+    ("  S",               "Enter search mode — type to filter by title (case-insensitive)"),
+    ("  /",               "Enter deep search — query title + body with boolean syntax. Ex \"(cat OR dog) AND (black OR brown)\""),
+    ("  F",               "Open filter picker — choose Type and Status checkboxes (adds Custom view to TAB)"),
+    ("  ESC",             "Clear filter / deep search / selections (priority order)"),
+    ("",                  ""),
+    # Selection
+    ("Selection",         ""),
+    ("  SPACE",           "Toggle selection on the focused row"),
+    ("  C",               "Copy visible tickets to clipboard; with selection: Close all selected tickets"),
+    ("  O",               "With selection: Reopen all selected tickets (clears claimed labels)"),
+    ("  T",               "With selection: Open type picker to bulk-rename all selected tickets"),
+    ("",                  ""),
+    # App
+    ("App",               ""),
+    ("  R",               "Force immediate refresh"),
+    ("  P",               "Open Preferences dialog — set repo, fetch limit, refresh rate"),
+    ("  H",               "Open Help on Controls tab; close Help when Help is open"),
+    ("  ← → or 1 2 3 4",  "Switch tabs while Help is open"),
+    ("  Q",               "Quit"),
 ]
 
 # ── Parameters reference (Parameters tab content) (#774, #775, #776) ─────────
@@ -713,10 +716,11 @@ def scrape_build_history():
         return BUILD_HISTORY
 
 
-def draw_help(stdscr, help_tab):
+def draw_help(stdscr, help_tab, help_scroll=0):
     """Draw the full-screen Help overlay over the main view.
 
-    help_tab: 0 = Controls, 1 = Builds, 2 = Status & Prefixes
+    help_tab:    0 = Controls, 1 = Builds, 2 = Status & Prefixes, 3 = Parameters
+    help_scroll: number of lines scrolled down in the Controls tab (#796)
     Returns the new help_tab (unchanged — caller decides when to close).
     """
     stdscr.erase()          # clear full screen so main view does not bleed through
@@ -799,13 +803,45 @@ def draw_help(stdscr, help_tab):
         safe(content_start, ACTION_COL, "Action",        C_LABEL | curses.A_BOLD)
         safe(content_start + 1, 1, "─" * max(0, width - 2), C_LABEL)
 
+        all_rows = HELP_CONTROLS
+        total_lines   = len(all_rows)
+        visible_lines = max(0, content_end - (content_start + 2))
+        max_scroll    = max(0, total_lines - visible_lines)
+        help_scroll   = min(help_scroll, max_scroll)
+
         row = content_start + 2
-        for key_text, action_text in HELP_CONTROLS:
+        for key_text, action_text in all_rows[help_scroll:help_scroll + visible_lines]:
             if row >= content_end:
                 break
-            safe(row, KEY_COL,    key_text[:ACTION_COL - KEY_COL - 1], C_NUM)
-            safe(row, ACTION_COL, action_text[:max_action],             C_NORMAL)
+            is_heading = (key_text != "" and not key_text.startswith(" ") and action_text == "")
+            if is_heading:
+                # Group heading — gold/accent, bold, full width
+                safe(row, KEY_COL, key_text[:max(0, width - KEY_COL - 2)], C_NUM | curses.A_BOLD)
+            elif key_text == "" and action_text == "":
+                pass   # blank spacer row
+            else:
+                safe(row, KEY_COL,    key_text[:ACTION_COL - KEY_COL - 1], C_NUM)
+                safe(row, ACTION_COL, action_text[:max_action],             C_NORMAL)
             row += 1
+
+        # Scrollbar
+        if total_lines > visible_lines and visible_lines > 0:
+            track_top    = content_start + 2
+            track_height = visible_lines
+            thumb_height = max(1, int(visible_lines / total_lines * track_height))
+            if max_scroll > 0:
+                thumb_pos = int(help_scroll / max_scroll * (track_height - thumb_height))
+            else:
+                thumb_pos = 0
+            scroll_col = width - 2   # inside right border
+            for tr in range(track_height):
+                abs_row = track_top + tr
+                if abs_row >= content_end:
+                    break
+                if thumb_pos <= tr < thumb_pos + thumb_height:
+                    safe(abs_row, scroll_col, "\u2588", C_LABEL | curses.A_BOLD)
+                else:
+                    safe(abs_row, scroll_col, "\u2502", C_LABEL)
 
     elif help_tab == 1:
         # ── Builds tab ──
@@ -1693,6 +1729,7 @@ def main(stdscr):
     # Help overlay state (local to main loop — not in shared state)
     help_open         = False
     help_tab          = 0   # 0 = Controls, 1 = Builds
+    help_scroll       = 0   # lines scrolled in Controls tab (#796)
     picker_open       = False   # #746: F picker overlay
     type_picker_open  = False   # #753: bulk rename type picker
     type_picker_cursor = 0      # cursor index into KNOWN_PREFIXES
@@ -1998,20 +2035,31 @@ def main(stdscr):
         elif help_open:
             # ── Help overlay mode ──
             if key in (27, ord('h'), ord('H')):        # ESC or H — close
-                help_open = False
+                help_open   = False
+                help_scroll = 0
                 help_pause.set()                        # resume auto-refresh
+            elif key == curses.KEY_DOWN:                 # ↓ — scroll content down (#796)
+                help_scroll += 1                        # clamped in draw_help
+            elif key == curses.KEY_UP:                   # ↑ — scroll content up (#796)
+                help_scroll = max(0, help_scroll - 1)
             elif key == curses.KEY_LEFT:                 # ← — previous tab (wraps)
-                help_tab = (help_tab - 1) % 4
+                help_tab    = (help_tab - 1) % 4
+                help_scroll = 0
             elif key == curses.KEY_RIGHT:                # → — next tab (wraps)
-                help_tab = (help_tab + 1) % 4
+                help_tab    = (help_tab + 1) % 4
+                help_scroll = 0
             elif key == ord('1'):                        # 1 — Controls tab
-                help_tab = 0
+                help_tab    = 0
+                help_scroll = 0
             elif key == ord('2'):                        # 2 — Builds tab
-                help_tab = 1
+                help_tab    = 1
+                help_scroll = 0
             elif key == ord('3'):                        # 3 — Status & Prefixes tab
-                help_tab = 2
+                help_tab    = 2
+                help_scroll = 0
             elif key == ord('4'):                        # 4 — Parameters tab
-                help_tab = 3
+                help_tab    = 3
+                help_scroll = 0
             # Ignore other keys while Help is open
         elif deep_mode:
             # ── Deep search input mode ──
@@ -2119,7 +2167,7 @@ def main(stdscr):
             # Ignore other keys while in filter mode
         else:
             # ── Normal mode ──
-            if key in (ord('q'), ord('Q'), ord('x'), ord('X')):
+            if key in (ord('q'), ord('Q')):
                 break
             elif key == 27:                          # ESC — clear filter / deep search / selection (#742)
                 with lock:
@@ -2134,8 +2182,9 @@ def main(stdscr):
                         state["selected_nums"] = set()
                         state["cursor_idx"]    = -1
             elif key in (ord('h'), ord('H')):        # H — open Help on Controls tab
-                help_open = True
-                help_tab  = 0
+                help_open   = True
+                help_tab    = 0
+                help_scroll = 0
                 help_pause.clear()                   # pause auto-refresh
             elif key in (ord('p'), ord('P')):        # P — open Preferences dialog (#787)
                 config_state = {
@@ -2382,7 +2431,7 @@ def main(stdscr):
         elif config_open:
             draw_config(stdscr, config_state)
         elif help_open:
-            draw_help(stdscr, help_tab)
+            draw_help(stdscr, help_tab, help_scroll)
         else:
             draw(
                 stdscr,
