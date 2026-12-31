@@ -1,5 +1,6 @@
 // Use stable control IDs for settings and the displayed names for tabs and metrics.
 const tips = {
+  airburst: 'Zero disables airbursts. Once above this height, the round stops when clearance falls back through it, including over rising ground. The orange ring marks the burst.',
   Ricochet: 'Allow shallow terrain hits to rebound before normal contact behaviour. Targets still stop the round.',
   Smoke: 'Configure a visual trail for the selected test round. These settings do not change flight.',
   'Smoke trail': 'Enable smoke for the next shot with this test round.',

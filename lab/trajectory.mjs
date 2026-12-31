@@ -88,6 +88,7 @@ export function predict(config, ground, previous, time = 0) {
   const { state } = advance(Math.ceil((60 - initial.time) * 120 + 1e-8) / 120)
   const result = paths.child1 ? 'MIRV · centre'
     : knockback != null ? 'Target · ' + knockback.toFixed(1) + ' m/s'
+    : state.stopReason === 'airburst' ? 'Airburst ' + state.clearance.toFixed(1) + ' m'
     : state.penetrationDepth != null ? 'Burrow ' + state.penetrationDepth.toFixed(1) + ' m'
     : state.stopReason === 'settled' ? 'Roller settled'
     : state.landed != null ? 'Roller'
