@@ -82,7 +82,7 @@ _DEFAULT_LIMIT   = 100
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261231.2359.153"   # bump on every change to this file
+BUILD = "270101.0000.154"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -101,6 +101,7 @@ BUILD = "261231.2359.153"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("270101.0000.154", "2027-01-01 00:00", "Show time since last update beside agent label in Agent column (#788)"),
     ("261231.2359.153", "2026-12-31 23:59", "Rename Config to Preferences; change hotkey from G to P (#787)"),
     ("261231.2345.152", "2026-12-31 23:45", "Config dialog: fix label truncation, refresh default/range, limit persistence; add ▲▼ adjust; remove legacy [limit] positional arg (#785, #786)"),
     ("261231.2330.151", "2026-12-31 23:30", "Rename default filter to 'Ready & In Progress', include Claimed; trim Help search section (#783, #784)"),
@@ -473,6 +474,26 @@ def format_age(iso_str):
     if sec < 365 * 86400:
         return f"{sec // (30 * 86400)}mo"
     return f"{sec // (365 * 86400)}y"
+
+
+def fmt_age(iso_str):
+    """Return a parenthesised elapsed-time suffix for the agent column (#788).
+
+    Returns '(15s)', '(12m)', or '(2h)' depending on elapsed time.
+    Returns '' if iso_str is None or unparseable.
+    """
+    if not iso_str:
+        return ""
+    try:
+        dt  = datetime.fromisoformat(iso_str.replace("Z", "+00:00"))
+        sec = int((datetime.now(timezone.utc) - dt).total_seconds())
+    except Exception:
+        return ""
+    if sec < 60:
+        return f"({sec}s)"
+    if sec < 3600:
+        return f"({sec // 60}m)"
+    return f"({sec // 3600}h)"
 
 
 def apply_filter(issues, filter_text):
@@ -1293,7 +1314,7 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     AGE_W     = 4
     TYPE_W    = 9    # "refactor" = 8 → 9 with trailing space
     STAT_W    = 8    # "Research" = 8
-    AGENT_W   = 7    # fits "Claimed"
+    AGENT_W   = 14   # fits "Claimed (12m)" — widened for age suffix (#788)
     ID_COL    = 2
     TYPE_COL  = 9
     STAT_COL  = 19
@@ -1432,7 +1453,14 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
                 type_colour  = C_OPEN
 
             # ── Agent column ───────────────────────────────────────────────────
-            short_agent = agent_display(issue)[:AGENT_W]
+            # Append elapsed time since last update when an agent is assigned (#788)
+            _agent_base = agent_display(issue)
+            if _agent_base and _agent_base != "Claimed":
+                _agent_suffix = fmt_age(issue.get("updated_at", ""))
+                _agent_str = f"{_agent_base} {_agent_suffix}".strip() if _agent_suffix else _agent_base
+            else:
+                _agent_str = _agent_base
+            short_agent = _agent_str[:AGENT_W]
 
             # ── Display title: strip prefix and [epic:N] suffix (#738) ─────────
             dtitle = display_title(issue)
