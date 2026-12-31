@@ -186,4 +186,12 @@ export const G = {
   // Set while the user is dragging a tank in Dev Mode.
   // { tank, offsetX, offsetY } or null when not dragging.
   devDrag: null,
+
+  // ── Campaign state (#807, #808) ──
+  // Array of completed campaign battles. Each entry:
+  //   { num, battleName, results: [{ rank, name, colour, score, totalRewards, finalCash }] }
+  campaign:           [],
+  campaignActive:     false,
+  campaignStartCash:  0,       // saved from startGame() for use in continueCampaign()
+  campaignPackBudget: 0,       // saved from startGame() for use in continueCampaign()
 };

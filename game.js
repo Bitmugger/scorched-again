@@ -2327,7 +2327,7 @@ import {
             const winner = G.players.filter(p => p.lives > 0)[0] || null;  // #806
             sub.textContent = winner ? `Round Winner  -  ${winner.name}!` : 'Scoreboard';
           } else {
-            sub.textContent = btn.dataset.tab === 'scoreboard' ? 'Scoreboard' : btn.dataset.tab === 'statistics' ? 'Statistics' : 'Battle Log';
+            sub.textContent = btn.dataset.tab === 'scoreboard' ? 'Scoreboard' : btn.dataset.tab === 'statistics' ? 'Statistics' : btn.dataset.tab === 'campaign' ? 'Campaign' : 'Battle Log';
           }
         }
         if (btn.dataset.tab === 'statistics') renderStatisticsTab._teamIdx = G.activeIdx ?? 0;
@@ -2344,6 +2344,17 @@ import {
     });
     document.getElementById('log-copy-md').addEventListener('click', () => {
       navigator.clipboard?.writeText(buildLogMarkdown()).catch(() => {});
+    });
+
+    // ── Campaign continue buttons (#807) ──────────────────────────────────
+    document.getElementById('campaign-next-btn').addEventListener('click', openCampaignContinueDialog);
+    document.getElementById('campaign-yes-btn').addEventListener('click', () => {
+      const name = document.getElementById('campaign-yes-btn').dataset.battleName || generateBattleName(G.terrainProfile);
+      continueCampaign(name);
+    });
+    document.getElementById('campaign-no-btn').addEventListener('click', () => {
+      document.getElementById('campaign-cont-overlay').classList.add('hidden');
+      endGameFromScoreboard();
     });
 
     // ── Quit Battle ────────────────────────────────────────────────────────
@@ -4480,6 +4491,12 @@ import {
       if (vis('preset-save-modal')) { e.preventDefault(); closeSavePresetModal(); return; }
       if (vis('preset-edit-modal')) { e.preventDefault(); document.getElementById('preset-edit-modal').classList.add('hidden'); return; }
       if (vis('ai-restrict-dialog')) { e.preventDefault(); document.getElementById('ai-restrict-cancel-btn').click(); return; }
+      // Campaign continue dialog — ESC closes it (keeps scoreboard visible) (#807)
+      if (vis('campaign-cont-overlay')) {
+        e.preventDefault();
+        document.getElementById('campaign-cont-overlay').classList.add('hidden');
+        return;
+      }
       if (vis('log-overlay')) {
         e.preventDefault();
         if (G.battleOver) endGameFromScoreboard();
@@ -5730,6 +5747,12 @@ import {
     const startCash  = parseInt(document.getElementById('opt-starting-cash').value, 10) || 0;
     const packValue  = document.getElementById('opt-weapon-pack').value;
     const packBudget = packValue === 'all' ? 'all' : (parseInt(packValue, 10) || 0);
+    // Save for campaign continuation (#807)
+    G.campaignStartCash  = startCash;
+    G.campaignPackBudget = packBudget;
+    // Reset campaign state — fresh game from Lobby always starts a new campaign (#807)
+    G.campaign       = [];
+    G.campaignActive = false;
     generateBackground();
     G.staticBgClouds = generateStaticBgClouds(G.canvas);  // #407 — large fixed clouds for stormy sky
     G.windMinKmh  = Math.max(0, parseInt(document.getElementById('opt-wind-min').value, 10) || 0);
@@ -5858,11 +5881,19 @@ import {
     }));
     saveLastConfig(); // persist settings for next session (#278)
     giveStarterPack(packBudget);
-    document.getElementById('menu-overlay').classList.add('hidden');
-    resetLobbyHeaderFade(); // allow fade to replay on next Lobby entry (#625)
-    enterLetterboxMode();   // lock canvas dims and enable CSS letterboxing (#401)
-    startGameLoop();
-    startRound();
+
+    // Fade lobby to black, then start the battle (#810, #809)
+    const _fadeEl = document.getElementById('fade-overlay');
+    _fadeEl.classList.add('fading-out');
+    setTimeout(() => {
+      document.getElementById('menu-overlay').classList.add('hidden');
+      resetLobbyHeaderFade(); // allow fade to replay on next Lobby entry (#625)
+      enterLetterboxMode();   // lock canvas dims and enable CSS letterboxing (#401)
+      startGameLoop();
+      startRound();
+      // Fade battlefield in
+      requestAnimationFrame(() => _fadeEl.classList.remove('fading-out'));
+    }, 2000);
   }
 
   // Give every player the same randomly-assembled weapon pack worth up to `budget`.
@@ -5932,6 +5963,9 @@ import {
     }
     // Show export buttons only when battle is over
     document.getElementById('log-export').classList.toggle('hidden', !G.battleOver);
+    // Show "Next >>" only at game end; show Campaign tab only when campaign records exist (#807, #808)
+    document.getElementById('campaign-next-btn').classList.toggle('hidden', !G.battleOver);
+    document.getElementById('log-campaign-tab').classList.toggle('hidden', G.campaign.length === 0);
     // Activate requested tab
     document.querySelectorAll('#log-tabs .ts-tab').forEach(b => {
       b.classList.toggle('ts-tab-active', b.dataset.tab === tab);
@@ -5965,6 +5999,9 @@ import {
       });
       html += '</tbody></table>';
       el.innerHTML = sorted.length ? html : '<p style="opacity:0.5">No players</p>';
+    } else if (tab === 'campaign') {
+      // ── Campaign tab (#808) ──
+      renderCampaignTab(el);
     } else if (tab === 'statistics') {
       el.innerHTML = renderStatisticsTab();
       // Wire up vertical team tab buttons (#504 — replaces ◀▶ arrows)
@@ -5999,6 +6036,181 @@ import {
       });
       el.innerHTML = html || '<p style="opacity:0.5">No events yet.</p>';
     }
+  }
+
+  // ── Campaign tab renderer (#808) ─────────────────────────────────────────
+  function renderCampaignTab(el) {
+    if (!G.campaign || G.campaign.length === 0) {
+      el.innerHTML = '<p style="opacity:0.5">No campaign battles yet.</p>';
+      return;
+    }
+    renderCampaignTab._subIdx = renderCampaignTab._subIdx ?? 0;
+    const idx = Math.min(renderCampaignTab._subIdx, G.campaign.length - 1);
+
+    // Sub-tab buttons: "Campaign 1", "Campaign 2", …
+    let subTabHtml = `<div id="campaign-sub-tabs" class="ts-tabs ts-underline">`;
+    G.campaign.forEach((_, i) => {
+      subTabHtml += `<button class="ts-tab${i === idx ? ' ts-tab-active' : ''}" data-cidx="${i}">Campaign ${i + 1}</button>`;
+    });
+    subTabHtml += `</div>`;
+
+    // Table for the selected campaign battle
+    const rec = G.campaign[idx];
+    let tableHtml = `<div style="font-size:0.85em;opacity:0.7;margin-bottom:6px">${rec.battleName}</div>
+      <table class="scoreboard-table"><thead><tr>
+        <th>#</th><th>Team</th><th>Score</th><th>Rewards</th><th>Final Cash</th>
+      </tr></thead><tbody>`;
+    rec.results.forEach(r => {
+      const rankLabel = r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : r.rank;
+      tableHtml += `<tr>
+        <td style="text-align:center">${rankLabel}</td>
+        <td style="color:${r.colour};font-weight:bold">${r.name}</td>
+        <td>${r.score}</td>
+        <td>$${(r.totalRewards || 0).toLocaleString()}</td>
+        <td>$${r.finalCash.toLocaleString()}</td>
+      </tr>`;
+    });
+    tableHtml += '</tbody></table>';
+
+    el.innerHTML = subTabHtml + tableHtml;
+
+    // Wire sub-tab clicks
+    el.querySelectorAll('#campaign-sub-tabs .ts-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        renderCampaignTab._subIdx = parseInt(btn.dataset.cidx, 10);
+        renderCampaignTab(el);
+      });
+    });
+  }
+
+  // ── Campaign continue dialog (#807) ──────────────────────────────────────
+  function openCampaignContinueDialog() {
+    const nextName = generateBattleName(G.terrainProfile);
+    document.getElementById('campaign-cont-name').textContent = nextName;
+    // Store generated name so "Yes" can use it
+    document.getElementById('campaign-yes-btn').dataset.battleName = nextName;
+    document.getElementById('campaign-cont-overlay').classList.remove('hidden');
+  }
+
+  function continueCampaign(nextBattleName) {
+    // 1. Record the completed battle
+    const sorted = G.players.slice().sort((a, b) => b.score - a.score);
+    G.campaign.push({
+      num:        G.campaign.length + 1,
+      battleName: G.battleName,
+      results:    sorted.map((p, rank) => ({
+        rank:         rank + 1,
+        name:         p.name,
+        colour:       p.colour,
+        score:        p.score,
+        totalRewards: p.totalRewards || 0,
+        finalCash:    p.cash,
+      })),
+    });
+    G.campaignActive = true;
+    renderCampaignTab._subIdx = G.campaign.length - 1;  // show newest when Campaign tab opens
+
+    // 2. Close both overlays
+    document.getElementById('campaign-cont-overlay').classList.add('hidden');
+    document.getElementById('log-overlay').classList.add('hidden');
+
+    // 3. Stop current loop, clear pause
+    stopGameLoop();
+    resumeGame();
+
+    // 4. Fade to black (#807)
+    const fadeEl = document.getElementById('fade-overlay');
+    fadeEl.classList.add('fading-out');
+
+    setTimeout(() => {
+      // 5. Reset game state for new campaign battle
+      G.battleName  = nextBattleName;
+      G.round       = 1;
+      G.battleLog   = [];
+      G.battleOver  = false;
+      G.killedThisRound = [];
+      G.activeMines = [];
+      G.destroyedHulls = [];
+      G.supplyCrates   = [];
+      G.lootBoxes      = [];
+      G.killCount      = 0;
+      G.killReward     = 1000;
+      G.roundPurchases = {};
+      G.priceInflationRound = 0;
+
+      // Reinitialise players from same playerDefs — fresh cash and inventory
+      const nPlayers = playerDefs.length;
+      G.maxTanksOnScreen = Math.floor(12 / nPlayers) * nPlayers;
+      const spriteIds  = Object.keys(TANK_SPRITES);
+      const totalSlots = playerDefs.reduce((s, def) => s + (def.tanks || G.tanksPerPlayer), 0);
+      const namePool   = shuffleArray(TANK_NAMES).slice(0, Math.min(totalSlots, TANK_NAMES.length));
+      let nameIdx = 0;
+
+      G.players = playerDefs.map((def, i) => {
+        const pi    = def.primaryIdx ?? i % COLOUR_PALETTE.length;
+        const vi    = def.variantIdx ?? 0;
+        const slots = def.tanks || G.tanksPerPlayer;
+        const p = {
+          id:              i,
+          name:            def.name || `Team ${i + 1}`,
+          aiType:          def.type !== 'human' ? def.type : null,
+          primaryIdx:      pi,
+          variantIdx:      vi,
+          colour:          resolvedColour(pi, vi),
+          lives:           slots,
+          totalTanks:      slots,
+          cash:            G.campaignStartCash,
+          inventory:       Shop.initialInventory(),
+          score:           0,
+          totalRewards:    0,
+          killHistory:     [],
+          aiMemory:        {},
+          lastAttacker:    null,
+          _preferredTarget: null,
+          activeChuteId:   null,
+          chuteUsedThisTurn: false,
+          canBuyWeapons:   def.canBuyWeapons !== false,
+          canBuyEquipment: def.canBuyEquipment !== false,
+          shield:          0,
+          deflector:       false,
+          shieldStrength:  0,
+          activeShieldId:  null,
+          burning:         false,
+          tankRoster:      [{ x: 0, y: 0, hp: 100, alive: true, angle: 90, power: 50,
+                              weaponId: 'baby-missile', shieldStrength: 0, activeShieldId: null, shield: 0 }],
+          activeTankIdx:   0,
+          tankNames:       Array.from({ length: slots }, () => namePool[nameIdx++ % namePool.length]),
+          tankSpriteId:    spriteIds[Math.floor(Math.random() * spriteIds.length)],
+        };
+        wirePlayerAccessors(p);
+        return p;
+      });
+
+      G.battleStats = G.players.map((p, i) => ({
+        playerId: i,
+        shotsFired: 0, shotsDealtDamage: 0, shotsSelfDamage: 0,
+        totalDamageDealt: 0, totalSelfDamage: 0,
+        highestSingleShot: 0, overkillDamage: 0,
+        humanKills: 0, aiKills: 0,
+        turnsPlayed: 0, moneySpent: 0,
+        interestEarned: 0, killEarnings: 0,
+        weaponUseCounts: {}, weaponDamageTotals: {},
+        fallDamageReceived: 0, distanceDriven: 0,
+        parachutesDeployed: 0, longestKillDistance: 0,
+      }));
+      giveStarterPack(G.campaignPackBudget);
+
+      // Fresh background
+      generateBackground();
+      G.staticBgClouds = generateStaticBgClouds(G.canvas);
+
+      // 6. Start the new battle
+      startGameLoop();
+      startRound();
+
+      // 7. Fade battlefield in (#809)
+      requestAnimationFrame(() => fadeEl.classList.remove('fading-out'));
+    }, 2000);
   }
 
   // ── Statistics tab renderer (#432) ───────────────────────────────────────

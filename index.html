@@ -423,6 +423,7 @@
         <button class="ts-tab ts-tab-active" data-tab="scoreboard">Scoreboard</button>
         <button class="ts-tab" data-tab="statistics">Statistics</button>
         <button class="ts-tab" data-tab="log">Battle Log</button>
+        <button class="ts-tab hidden" data-tab="campaign" id="log-campaign-tab">Campaign</button>
       </div>
       <div id="log-content"></div>
       <div id="log-export" class="hidden">
@@ -430,7 +431,34 @@
         <button id="log-copy-md">Copy to Clipboard</button>
       </div>
       <div id="log-footer">
-        <button id="log-footer-close-btn" class="game-btn">Done</button>
+        <div id="log-footer-left">
+          <button id="campaign-next-btn" class="game-btn hidden">Next &gt;&gt;</button>
+        </div>
+        <div id="log-footer-right">
+          <button id="log-footer-close-btn" class="game-btn">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Campaign continue dialog (#807) -->
+  <div id="campaign-cont-overlay" class="hidden">
+    <div id="campaign-cont-panel">
+      <div class="dialog-chrome">
+        <div class="dialog-battle-name">Scorched Again</div>
+        <div class="dialog-title-line" style="font-size:1.3em">The campaign continues?</div>
+      </div>
+      <div id="campaign-cont-body">
+        <p id="campaign-cont-q">Do you want to continue the campaign and start a new battle?</p>
+        <p id="campaign-cont-name"></p>
+      </div>
+      <div id="campaign-cont-footer">
+        <div id="campaign-cont-footer-left">
+          <button id="campaign-yes-btn" class="game-btn">Yes — To war!!</button>
+        </div>
+        <div id="campaign-cont-footer-right">
+          <button id="campaign-no-btn" class="game-btn">No — Quit</button>
+        </div>
       </div>
     </div>
   </div>
