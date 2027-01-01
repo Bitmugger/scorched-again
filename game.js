@@ -3257,6 +3257,10 @@ import {
 
     // ── Tank Context Menu (#535) — right-click any tank in AIM state ─────────
     initDevContextMenu();
+
+    // Default to Target Practice layout in dev mode
+    playerDefs = devBuildTargetPractice();
+    buildMenu();
   }
 
   // ── Dev drag-and-drop tank repositioning (#596) ──────────────────────────
