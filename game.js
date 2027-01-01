@@ -5857,6 +5857,7 @@ import {
       G.destroyedHulls = [];
       G.supplyCrates   = [];
       G.lootBoxes      = [];
+      G.floatingDamageNumbers = [];
       G.killCount      = 0;
       G.killReward     = 1000;
       G.roundPurchases = {};
@@ -6194,6 +6195,7 @@ import {
     G.nextCraftSpawnAt = 0;         // first craft of each round appears promptly (#273)
     G.dropCrates      = [];
     G.floatingMessages = [];
+    G.floatingDamageNumbers = [];
 
     // Build tank rosters for each living player
     const numLivingPlayers = G.players.filter(p => p.lives > 0).length;
