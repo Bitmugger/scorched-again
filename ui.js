@@ -1319,14 +1319,16 @@ function openEquipmentOverlay(player) {
         });
       } else if (w.shieldStrength) {
         // Per-tank shield system (#271): apply to the active tank
-        const activeTank = player.tankRoster[player.activeTankIdx];
-        const hasShield = !!(activeTank?.activeShieldId && activeTank.shieldStrength > 0);
-        const isFullStrength = hasShield && activeTank.shieldStrength >= 100;
-        const isDamagedShield = hasShield && activeTank.shieldStrength < 100;
+        // useBtn.disabled uses render-time state for display; click handler re-evaluates (#827)
+        const _activeTankNow = player.tankRoster[player.activeTankIdx];
         useBtn.disabled = qty <= 0;
         useBtn.addEventListener('click', () => {
+          // Re-evaluate state at click time — activeTankIdx may have changed (#827)
           const tank = player.tankRoster[player.activeTankIdx];
           if (!tank) return;
+          const hasShield      = !!(tank.activeShieldId && tank.shieldStrength > 0);
+          const isFullStrength  = hasShield && tank.shieldStrength >= 100;
+          const isDamagedShield = hasShield && tank.shieldStrength < 100;
           if (!hasShield || isFullStrength) {
             // No shield or shield at 100%: apply immediately (return old one if swapping at 100%)
             if (isFullStrength && tank.activeShieldId !== id) {
@@ -1366,9 +1368,11 @@ function openEquipmentOverlay(player) {
           }
         });
       } else if (w.recharge) {
-        const activeTank = player.tankRoster[player.activeTankIdx];
-        useBtn.disabled = qty <= 0 || !(activeTank?.activeShieldId && activeTank.shieldStrength < 100);
+        // useBtn.disabled uses render-time state; click handler re-evaluates activeTankIdx (#827)
+        const _rechargeTankNow = player.tankRoster[player.activeTankIdx];
+        useBtn.disabled = qty <= 0 || !(_rechargeTankNow?.activeShieldId && _rechargeTankNow.shieldStrength < 100);
         useBtn.addEventListener('click', () => {
+          // Re-evaluate at click time — activeTankIdx may have changed (#827)
           const tank = player.tankRoster[player.activeTankIdx];
           if (!tank?.activeShieldId) return;
           tank.shieldStrength = Math.min(100, tank.shieldStrength + w.recharge);
