@@ -1,3 +1,5 @@
+import { mountExplosionLab } from './lab/explosion-lab.mjs';
+
 // Scorched Again — main game controller
 //
 // State machine:
@@ -1461,6 +1463,14 @@ import {
 
     // ── Lobby tabs (#624) ────────────────────────────────────────────────────
     // Wire up the Players / Battle / Proving Ground tab bar.
+    let showExplosions;
+    if (G.devMode) {
+      const button = document.createElement('button');
+      button.className = 'ts-tab';
+      button.dataset.lobbyTab = 'explosions';
+      button.textContent = 'Explosion Lab';
+      document.getElementById('lobby-tabs').appendChild(button);
+    }
     // activateLobbyTab is also called by lab/lobby.mjs entry/exit hooks.
     function activateLobbyTab(name) {
       document.querySelectorAll('#lobby-tabs .ts-tab').forEach(btn => {
@@ -1474,9 +1484,12 @@ import {
         buildWeaponsAvailabilityList();
         G._weaponsListBuilt = true;
       }
-      // Hide Start button while Proving Ground is active (#624)
+      if (name === 'explosions' && !showExplosions) {
+        showExplosions = mountExplosionLab(document.getElementById('ltab-explosions'));
+      }
+      if (showExplosions) showExplosions(name === 'explosions');
       const startBtn = document.getElementById('start-btn');
-      if (startBtn) startBtn.style.display = name === 'proving-ground' ? 'none' : '';
+      if (startBtn) startBtn.style.display = ['proving-ground', 'explosions'].includes(name) ? 'none' : '';
       G._activeLobbyTab = name;
     }
     // Expose for lab/lobby.mjs to call (#624)
