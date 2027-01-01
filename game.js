@@ -3297,7 +3297,6 @@ import {
       });
       layoutBar.appendChild(layoutLabel);
       layoutBar.appendChild(layoutSelect);
-      paneProto.appendChild(layoutBar);
 
       // ── Dual textarea areas ───────────────────────────────────────────────
       const areasContainer = document.createElement('div');
@@ -3396,6 +3395,7 @@ import {
       controls.appendChild(ex2Btn);
       controls.appendChild(play2Btn);
       controls.appendChild(copy2Btn);
+      controls.appendChild(layoutBar); // layout toggle right-aligned via margin-left:auto (#903)
       paneProto.appendChild(controls);
 
     })();

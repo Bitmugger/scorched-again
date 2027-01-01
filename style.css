@@ -3990,6 +3990,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   gap: 8px;
   flex: 1;
   min-height: 0;
+  padding-bottom: 44px; /* compensates for layout bar moved to controls bar; net -10px area height (#903) */
 }
 /* Dropdown selector (#866) */
 #sound-lab-effects-select {
@@ -4055,13 +4056,13 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   min-width: max-content;
 }
 /* Prototyping pane — dual-area layout (#903) */
-/* Layout toggle bar */
+/* Layout toggle — right-aligned in controls bar (#903) */
 .sl-proto-layout-bar {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
-  padding-bottom: 4px;
+  margin-left: auto;
 }
 .sl-proto-layout-label {
   font-size: 0.85em;
