@@ -2464,6 +2464,18 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 
 /* ── Advanced settings fields (now in Lobby tabs #707) ── */
 
+.flying-craft-group {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.flying-craft-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 #advanced-opts-fields {
   display: flex;
   gap: 16px;
