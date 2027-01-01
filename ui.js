@@ -221,6 +221,17 @@ function openVariantPicker({ player, onChoose }) {
 // ── In-game settings panel ────────────────────────────────────────────────
 const WIND_PRESETS_S = { none: [0,0], mild: [0,25], strong: [25,60], gale: [50,100] };
 
+// Shot speed slider — label map and display helper (#843)
+const SHOT_SPEED_LABELS = ['Slower', '', 'Normal', '', 'Fast'];
+const SHOT_SPEED_MULTS_UI = [2, 3, 4, 6, 8];
+function updateShotSpeedDisplay(sliderEl, valueEl) {
+  if (!sliderEl || !valueEl) return;
+  const pos = parseInt(sliderEl.value, 10) || 3;
+  const label = SHOT_SPEED_LABELS[pos - 1] || '';
+  const mult  = SHOT_SPEED_MULTS_UI[pos - 1] ?? 4;
+  valueEl.textContent = label ? `${label} (${mult}×)` : `${mult}×`;
+}
+
 function openSettingsPanel() {
   if (G.state !== 'AIM') return;
 
@@ -305,6 +316,15 @@ function openSettingsPanel() {
   document.getElementById('settings-gravity-custom')
     .classList.toggle('hidden', gravSel.value !== 'custom');
 
+  // Sync shot speed slider with current multiplier (#843)
+  const currentMult = G.shotSpeedMult ?? 4;
+  const stabSpeedEl = document.getElementById('stab-shot-speed');
+  if (stabSpeedEl) {
+    const pos = SHOT_SPEED_MULTS_UI.indexOf(currentMult);
+    stabSpeedEl.value = pos >= 0 ? pos + 1 : 3;
+    updateShotSpeedDisplay(stabSpeedEl, document.getElementById('stab-shot-speed-value'));
+  }
+
   // Reset to first tab (Teams) on open (#585)
   document.querySelectorAll('#settings-tabs .ts-tab').forEach((b, i) => b.classList.toggle('ts-tab-active', i === 0));
   document.querySelectorAll('.settings-tab-panel').forEach((p, i) => p.classList.toggle('hidden', i !== 0));
@@ -362,6 +382,13 @@ function applySettings() {
   // Apply flying craft toggle
   const craftSel = document.getElementById('settings-flying-craft');
   if (craftSel) G.flyingCraftEnabled = craftSel.value !== 'off';
+
+  // Apply shot speed (#843)
+  const stabSpeedEl = document.getElementById('stab-shot-speed');
+  if (stabSpeedEl) {
+    const pos = parseInt(stabSpeedEl.value, 10) || 3;
+    G.shotSpeedMult = SHOT_SPEED_MULTS_UI[pos - 1] ?? 4;
+  }
 
   document.getElementById('settings-overlay').classList.add('hidden');
   resumeGame();

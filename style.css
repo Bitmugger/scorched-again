@@ -2899,6 +2899,20 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 #settings-volume { accent-color: var(--accent); width: 100%; }
 #settings-volume-value { font-size: 0.85em; min-width: 36px; white-space: nowrap; }
 
+/* ── Shot speed rows — Lobby Battle tab and in-game Conditions tab (#843) ── */
+#opt-shot-speed-row,
+#stab-shot-speed-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+.shot-speed-label { font-size: 0.95em; white-space: nowrap; }
+#opt-shot-speed,
+#stab-shot-speed  { accent-color: var(--accent); width: 140px; }
+#opt-shot-speed-value,
+#stab-shot-speed-value { font-size: 0.85em; white-space: nowrap; min-width: 90px; }
+
 /* ── Advanced Settings volume row (#492) ── */
 #adv-audio-fields {
   display: flex;
