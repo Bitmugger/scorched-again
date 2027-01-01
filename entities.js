@@ -301,6 +301,11 @@ function maybeSpawnCraft() {
       spriteId: alienSpriteId,
     });
   }
+  // Set cooldown immediately on spawn so the per-turn 25% check cannot queue
+  // another craft before this one leaves the screen. Without this, balloon
+  // spawns never set nextCraftSpawnAt (only the off-screen exit in updateBalloons
+  // did), so multiple balloons could pile up at round start (#818).
+  G.nextCraftSpawnAt = Date.now() + 120_000 + Math.random() * 180_000; // 2–5 min
 }
 
 // Keep old name as alias for backward compat
