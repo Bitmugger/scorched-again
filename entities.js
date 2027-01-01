@@ -473,6 +473,7 @@ function updateBalloons() {
             if (proj <= 0 || proj > beamDist) return;
             const perp = Math.abs(dx * cosA - dy * sinA);
             if (perp > proj * Math.tan(CONE_HALF_RAD)) return;
+            const _hpBefore = tank.hp;
             tank.hp = Math.max(0, tank.hp - LASER_DAMAGE);
             if (tank.hp <= 0) {
               tank.hp = 0;
@@ -481,6 +482,8 @@ function updateBalloons() {
             }
             if (!G.floatingMessages) G.floatingMessages = [];
             G.floatingMessages.push({ text: `-${LASER_DAMAGE}`, x: tank.x, y: tank.y - 30, age: 0, maxAge: 90, colour: '#80ffcc' });
+            // Battle log: alien craft damage (#814)
+            G.battleLog.push({ type: 'craft-damage', ts: Date.now(), round: G.round, turn: G.turnNum, hpLost: _hpBefore - tank.hp, victimPlayer: p.name, victimTank: tank.name || '', victimColour: p.colour });
           });
         });
       }

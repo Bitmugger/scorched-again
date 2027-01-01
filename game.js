@@ -194,6 +194,17 @@ import {
       if (actualDmg > 0) {
         const isSelf = !!(shooter && shooter.id === p.id);
         spawnDamageNumber(tank.x, tank.y - 20, actualDmg, isSelf);
+        // Battle log: record damage event (#814)
+        const _hitType = dist < TANK_PROFILE.directHitRadius ? 'direct' : 'splash';
+        logEvent('damage', {
+          hitType:      _hitType,
+          hpLost:       actualDmg,
+          victimPlayer: p.name,
+          victimTank:   tank.name || '',
+          victimColour: p.colour,
+          shooterName:  shooter ? shooter.name : '',
+          weaponName:   weapon?.name || '',
+        });
       }
       if (tank.hp <= 0) {
         // ── Spawn Destroyed Tank Hull if overkill is small (#369) ──────────
@@ -5947,7 +5958,7 @@ import {
 
   // ── Battle log helpers ────────────────────────────────────────────────────
   function logEvent(type, data) {
-    G.battleLog.push({ type, ts: Date.now(), round: G.round, ...data });
+    G.battleLog.push({ type, ts: Date.now(), round: G.round, turn: G.turnNum, ...data });
   }
 
   function openBattleLog(tab) {
@@ -6452,6 +6463,7 @@ import {
     // Reset turn cycle tracking
     G.turnCycle          = 1;
     G.turnsThisCycle     = 0;
+    G.turnNum            = 0;   // reset per-round turn counter (#814)
     G.livingAtCycleStart = G.players.filter(p => p.lives > 0).length;
 
     Terrain.generate(G.canvas.width, G.canvas.height, G.terrainProfile);
@@ -6959,6 +6971,7 @@ import {
             if (actualFallDmg > 0) {
               spawnDamageNumber(tank.x, tank.y - 20, actualFallDmg, false);
               if (f.p === G.players[G.activeIdx]) refreshHpHUD(tank.hp);
+              logEvent('fall-damage', { playerName: f.p.name, playerColour: f.p.colour, tankName: tank.name || '', hpLost: actualFallDmg, fallDistM: Math.round((groundY - f.apexY) / (G.canvas.width / 1000)) }); // #814
             }
             if (tank.hp <= 0) {
               tank.hp = 0;
@@ -7087,6 +7100,7 @@ import {
             if (actualFallDmg > 0) {
               spawnDamageNumber(tank.x, tank.y - 20, actualFallDmg, false);
               if (p === G.players[G.activeIdx]) refreshHpHUD(tank.hp);
+              logEvent('fall-damage', { playerName: p.name, playerColour: p.colour, tankName: tank.name || '', hpLost: actualFallDmg, fallDistM: Math.round((groundY - ab.apexY) / (G.canvas.width / 1000)) }); // #814
             }
             if (tank.hp <= 0) {
               tank.hp    = 0;
@@ -7240,6 +7254,14 @@ import {
     G.fuelUsedThisTurn   = 0;     // reset fuel use count (#365)
     // ── Turn stat (#382) ─────────────────────────────────────────────────────
     trackStat(player.id, 'turnsPlayed');
+    // ── Battle log: record turn start (#814) ─────────────────────────────────
+    G.turnNum++;
+    const _activeTankForLog = player.tankRoster[player.activeTankIdx];
+    logEvent('turn-start', {
+      playerName:   player.name,
+      playerColour: player.colour,
+      tankName:     _activeTankForLog?.name || '',
+    });
     // Re-enable top-bar buttons on every AIM start (#341 regression fix)
     document.getElementById('log-btn').disabled = false;
     document.getElementById('settings-btn').disabled = false;
@@ -7317,7 +7339,7 @@ import {
     G.state = 'FIRE';
     document.getElementById('hud').inert = true;
     // Log the skip then advance to the next turn
-    logBattle('shot', {
+    logEvent('shot', {
       playerName: G.players[G.activeIdx].name,
       playerColour: G.players[G.activeIdx].colour,
       weaponName: 'Skip',
@@ -7759,16 +7781,21 @@ import {
     // AI uses repair kits if HP < 60
     if (player.hp < 60) {
       // Try super repair kit first
+      const _rTank = player.tankRoster[player.activeTankIdx];
       if (player.inventory['repair-kit-super'] > 0) {
+        const _hpBefore = player.hp;
         player.hp = Math.min(100, player.hp + 100);
         Shop.consume(player, 'repair-kit-super');
         document.getElementById('player-health').textContent = `Health: ${player.hp}`;
         updatePowerCap(player);
+        logEvent('repair-kit', { kitId: 'repair-kit-super', playerName: player.name, playerColour: player.colour, tankName: _rTank?.name || '', hpGained: player.hp - _hpBefore }); // #814
       } else if (player.inventory['repair-kit'] > 0) {
+        const _hpBefore = player.hp;
         player.hp = Math.min(100, player.hp + 5);
         Shop.consume(player, 'repair-kit');
         document.getElementById('player-health').textContent = `Health: ${player.hp}`;
         updatePowerCap(player);
+        logEvent('repair-kit', { kitId: 'repair-kit', playerName: player.name, playerColour: player.colour, tankName: _rTank?.name || '', hpGained: player.hp - _hpBefore }); // #814
       }
     }
 
@@ -7784,6 +7811,7 @@ import {
             tank.shield = 100;
             playSound('shield-up', shieldId);
             Shop.consume(player, shieldId);
+            logEvent('shield-raise', { playerName: player.name, playerColour: player.colour, tankName: tank.name || '', shieldId }); // #814
           }
           break;
         }
@@ -8658,4 +8686,5 @@ export {
   initRestoredPlayers,
   refreshHpHUD,
   resetLobbyHeaderFade,
+  logEvent,   // #814: exported so ui.js can record equipment-use events
 };

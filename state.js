@@ -51,6 +51,7 @@ export const G = {
   turnCycle: 1,
   turnsThisCycle: 0,
   livingAtCycleStart: 0,
+  turnNum: 0,            // monotonically increasing turn counter within current round (#814)
 
   // ── Audio ──
   audioCtx: null,

@@ -24,6 +24,7 @@ import {
   enterLetterboxMode, initRestoredPlayers,
   refreshHpHUD,
   resetLobbyHeaderFade,
+  logEvent,   // #814: record equipment-use events from equipment screen
 } from './game.js';
 import {
   COLOUR_PALETTE, paletteVariants, resolvedColour,
@@ -1273,11 +1274,14 @@ function openEquipmentOverlay(player) {
             playSound('whump-whump');
             return;
           }
+          const _hpBefore = player.hp;
           player.hp = Math.min(100, player.hp + w.repairHp);
           Shop.consume(player, id);
           document.getElementById('player-health').textContent = `Health: ${player.hp}`;
           updatePowerCap(player);
           G.tankLockedThisTurn = true; // lock tank switching after repair (#364)
+          const _activeTank = player.tankRoster[player.activeTankIdx];
+          logEvent('repair-kit', { kitId: id, playerName: player.name, playerColour: player.colour, tankName: _activeTank?.name || '', hpGained: player.hp - _hpBefore }); // #814
           refresh();
         });
       } else if (w.movesM) {
@@ -1308,6 +1312,7 @@ function openEquipmentOverlay(player) {
             tank.shield = 100;
             playSound('shield-up', id);
             Shop.consume(player, id);
+            logEvent('shield-raise', { playerName: player.name, playerColour: player.colour, tankName: tank.name || '', shieldId: id }); // #814
             if (!player.aiType) {
               document.getElementById('equipment-overlay').classList.add('hidden');
               resumeGame();
@@ -1323,6 +1328,7 @@ function openEquipmentOverlay(player) {
               tank.shield = 100;
               playSound('shield-up', id);
               Shop.consume(player, id);
+              logEvent('shield-raise', { playerName: player.name, playerColour: player.colour, tankName: tank.name || '', shieldId: id }); // #814
               if (!player.aiType) {
                 document.getElementById('equipment-overlay').classList.add('hidden');
                 resumeGame();
