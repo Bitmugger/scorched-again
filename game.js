@@ -647,7 +647,23 @@ import {
 
       const header = document.createElement('div');
       header.className = 'adv-weapon-category';
-      header.textContent = cat;
+
+      const catLabel = document.createElement('span');
+      catLabel.textContent = cat;
+
+      const catToggleLabel = document.createElement('label');
+      catToggleLabel.className = 'avail-toggle';
+      const catCheckbox = document.createElement('input');
+      catCheckbox.type = 'checkbox';
+      catCheckbox.className = 'cat-bulk-toggle';
+      catCheckbox.dataset.cat = cat;
+      const catTrack = document.createElement('span');
+      catTrack.className = 'avail-toggle-track';
+      catToggleLabel.appendChild(catCheckbox);
+      catToggleLabel.appendChild(catTrack);
+
+      header.appendChild(catLabel);
+      header.appendChild(catToggleLabel);
       group.appendChild(header);
 
       items.forEach(w => {
@@ -661,9 +677,27 @@ import {
             `<span class="avail-toggle-track"></span>` +
           `</label>` +
           `<label for="avail-${w.id}" class="avail-weapon-name">${w.name}</label>`;
-        // Attach save listener to the hidden checkbox inside the row
-        row.querySelector('input[type=checkbox]').addEventListener('change', saveWeaponAvailability);
+        // Attach save listener — also syncs category pill (#892)
+        row.querySelector('input[type=checkbox]').addEventListener('change', () => {
+          saveWeaponAvailability();
+          const allOn = [...group.querySelectorAll('.adv-weapon-item input[type=checkbox]')]
+            .every(cb => cb.checked);
+          catCheckbox.checked = allOn;
+        });
         group.appendChild(row);
+      });
+
+      // Set initial category pill state (#892)
+      const allChecked = items.every(w => saved[w.id] !== false);
+      catCheckbox.checked = allChecked;
+
+      // Category pill click handler (#892)
+      catCheckbox.addEventListener('change', () => {
+        const on = catCheckbox.checked;
+        group.querySelectorAll('.adv-weapon-item input[type=checkbox]').forEach(cb => {
+          cb.checked = on;
+        });
+        saveWeaponAvailability();
       });
 
       listEl.appendChild(group);

@@ -3405,11 +3405,12 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 }
 .adv-weapon-category {
   grid-column: 1 / -1;
-  font-size: 0.75em;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  opacity: 0.55;
-  margin: 10px 0 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  margin-bottom: 2px;
 }
 .adv-weapon-item {
   display: flex;
