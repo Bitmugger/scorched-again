@@ -8,6 +8,7 @@ import * as Terrain from './terrain.js';
 import { G } from './state.js';
 import * as Weapons from './weapons.js';
 import { BALLOON_SPRITES, AIRPLANE_SPRITES, ALIEN_SPRITES } from './renderer.js';
+import { planeMotorStart, planeMotorStop } from './audio.js';
 
 // ── Alien audio helpers (use G.audioCtx directly — can't import playSound from
 //    game.js without creating a circular dependency) ────────────────────────────
@@ -96,73 +97,6 @@ function _safeCraftY(minY, maxY) {
   }
   const safeMin = Math.min(maxTerrainY - 30, maxY);
   return Math.max(minY, Math.min(maxY, safeMin - Math.random() * (maxY - minY) * 0.3));
-}
-
-// Continuous plane motor: start once when plane enters float, stop when it leaves.
-// Using persistent oscillator + looping noise so there are no gaps or buzzer artefacts.
-function _planeMotorStart(b) {
-  if (!G.audioCtx || !G.masterVolume) return;
-  if (b._motorNodes) return; // already running
-  try {
-    const ctx = G.audioCtx;
-
-    // Sawtooth engine drone at 40 Hz — warm, distant prop sound
-    const engine = ctx.createOscillator();
-    engine.type = 'sawtooth';
-    engine.frequency.value = 40;
-
-    // Looping white-noise prop wash (2 s buffer)
-    const bufSize = ctx.sampleRate * 2;
-    const noiseBuf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
-    const nd = noiseBuf.getChannelData(0);
-    for (let i = 0; i < bufSize; i++) nd[i] = Math.random() * 2 - 1;
-    const noise = ctx.createBufferSource();
-    noise.buffer = noiseBuf;
-    noise.loop = true;
-
-    // 150 Hz lowpass — muffles the harsh synth content, makes it sound distant
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value = 150;
-
-    // Very slow LFO (0.15 Hz) wobbles engine pitch by ±0.75 Hz — slight air-pocket feel
-    const lfo = ctx.createOscillator();
-    const lfoDepth = ctx.createGain();
-    lfo.frequency.value = 0.15;
-    lfoDepth.gain.value = 0.75;
-    lfo.connect(lfoDepth);
-    lfoDepth.connect(engine.frequency);
-
-    // Balance noise against engine
-    const noiseGain = ctx.createGain();
-    noiseGain.gain.value = 0.35;
-
-    // Master — very quiet background ambience
-    const master = ctx.createGain();
-    master.gain.value = G.masterVolume * 0.022;
-
-    engine.connect(filter);
-    noise.connect(noiseGain);
-    noiseGain.connect(filter);
-    filter.connect(master);
-    master.connect(ctx.destination);
-
-    engine.start();
-    noise.start();
-    lfo.start();
-
-    b._motorNodes = { engine, noise, lfo };
-  } catch (_) {}
-}
-
-function _planeMotorStop(b) {
-  if (!b._motorNodes) return;
-  try {
-    b._motorNodes.engine.stop();
-    b._motorNodes.noise.stop();
-    b._motorNodes.lfo.stop();
-  } catch (_) {}
-  b._motorNodes = null;
 }
 
 // Colour schemes for plane passes — each entry: { body, accent }
@@ -350,7 +284,7 @@ function updateBalloons() {
       }
     } else if (b.type === 'plane') {
       // Start continuous motor sound as soon as audio context is available (no-op if already running)
-      _planeMotorStart(b);
+      planeMotorStart(b);
 
       // Propeller spin
       b.propAngle = (b.propAngle || 0) + 0.35;
@@ -407,7 +341,7 @@ function updateBalloons() {
 
       // Off-screen: remove immediately and set 2–5 min cooldown (#515) // FIX #515
       if ((b.dir > 0 && b.x > G.canvas.width + 80) || (b.dir < 0 && b.x < -80)) {
-        _planeMotorStop(b);
+        planeMotorStop(b);
         G.balloons.splice(G.balloons.indexOf(b), 1);
         G.nextCraftSpawnAt = Date.now() + 120_000 + Math.random() * 180_000; // 2–5 min
         return;
