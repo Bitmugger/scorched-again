@@ -82,7 +82,7 @@ _DEFAULT_LIMIT   = 100
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "270101.1030.164"   # bump on every change to this file
+BUILD = "270101.1200.165"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -101,6 +101,7 @@ BUILD = "270101.1030.164"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("270101.1200.165", "2027-01-01 12:00", "Preferences: slider end arrows ◀/▶, Issues to Fetch range 10–500, arrow-key step 10 for limit and 5 for refresh (#845)"),
     ("270101.1030.164", "2027-01-01 10:30", "Promote [Epics] to built-in TAB_EPICS tab (TAB=5); remove from PICKER_PRESETS (#822)"),
     ("270101.1020.163", "2027-01-01 10:20", "Filter dialog: styled border title 'Filter' in black-on-blue, matching Help/Preferences style (#824)"),
     ("270101.1010.162", "2027-01-01 10:10", "Remove redundant '| Help' suffix from Help dialog title bar (#823)"),
@@ -163,8 +164,8 @@ BUILD_HISTORY = [
 ]
 HEADER_ROWS      = 4    # title + status + divider + column-header
 FOOTER_ROWS      = 2    # divider + message area
-MIN_ISSUES       = 5
-MAX_ISSUES       = 100
+MIN_ISSUES       = 10
+MAX_ISSUES       = 500
 KNOWN_PREFIXES   = ["fix", "feat", "refactor", "test", "chore",
                     "blocked", "hold", "research", "disc", "idea", "epic", "docs"]
 
@@ -1295,7 +1296,7 @@ def draw_config(stdscr, cfg_state):
                 sv = lo
             filled = round((sv - lo) / (hi - lo) * 10)
             slider = "\u25b0" * filled + "\u25b1" * (10 - filled)
-            safe(row, arrow_col + 2, " " + slider, C_ACTIVE if is_active else C_LABEL)
+            safe(row, arrow_col + 2, " \u25c4" + slider + "\u25ba", C_ACTIVE if is_active else C_LABEL)
         row += 2   # one blank line between fields
 
     # ── Error / validating message ──
@@ -2151,19 +2152,21 @@ def main(stdscr):
                 except ValueError:
                     config_state["buffers"][fi] = str(_lo)
                 config_state["clear_on_type"] = False
-            elif key == curses.KEY_RIGHT and fi < 2:       # → increment numeric field (#803)
-                _lo, _hi = (MIN_ISSUES, MAX_ISSUES) if fi == 0 else (10, 300)
+            elif key == curses.KEY_RIGHT and fi < 2:       # → increment numeric field (#803, #845)
+                _lo, _hi  = (MIN_ISSUES, MAX_ISSUES) if fi == 0 else (10, 300)
+                _step = 10 if fi == 0 else 5               # step 10 for limit, 5 for refresh (#845)
                 try:
                     _v = int(config_state["buffers"][fi])
-                    config_state["buffers"][fi] = str(max(_lo, min(_hi, _v + 1)))
+                    config_state["buffers"][fi] = str(max(_lo, min(_hi, _v + _step)))
                 except ValueError:
                     config_state["buffers"][fi] = str(_lo)
                 config_state["clear_on_type"] = False
-            elif key == curses.KEY_LEFT and fi < 2:        # ← decrement numeric field (#803)
-                _lo, _hi = (MIN_ISSUES, MAX_ISSUES) if fi == 0 else (10, 300)
+            elif key == curses.KEY_LEFT and fi < 2:        # ← decrement numeric field (#803, #845)
+                _lo, _hi  = (MIN_ISSUES, MAX_ISSUES) if fi == 0 else (10, 300)
+                _step = 10 if fi == 0 else 5               # step 10 for limit, 5 for refresh (#845)
                 try:
                     _v = int(config_state["buffers"][fi])
-                    config_state["buffers"][fi] = str(max(_lo, min(_hi, _v - 1)))
+                    config_state["buffers"][fi] = str(max(_lo, min(_hi, _v - _step)))
                 except ValueError:
                     config_state["buffers"][fi] = str(_lo)
                 config_state["clear_on_type"] = False
