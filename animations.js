@@ -60,6 +60,21 @@ function shotPlayback(legacyStep = 0) {
   };
 }
 
+// MIRV warheads use the same tail and projectile dot as the main round.
+function drawProjectileTrail(trail, end, colour, renderStart = 0, isTracer = false) {
+  const ctx = G.ctx;
+  const start = isTracer ? 0 : Math.max(renderStart, end - 30);
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = isTracer ? 1.5 : 2;
+  if (isTracer) ctx.setLineDash([6, 4]);
+  const tip = strokeShotTrail(trail, start, end);
+  if (isTracer) ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.arc(tip.x, tip.y, 3, 0, Math.PI * 2);
+  ctx.fillStyle = colour;
+  ctx.fill();
+}
+
 function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
   const px0 = startX ?? shooter.x;
   const py0 = startY ?? shooter.y;
@@ -232,20 +247,7 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
     redraw();
 
     if (trailIdx >= renderStart) {
-      // Tracer: draw the FULL path from start to current position
-      // Regular shot: draw only a short tail (last 30 pts)
-      const start = isTracer ? 0 : Math.max(renderStart, trailIdx - 30);
-      G.ctx.strokeStyle = trailColour;
-      G.ctx.lineWidth = isTracer ? 1.5 : 2;
-      if (isTracer) G.ctx.setLineDash([6, 4]);
-      const tip = strokeShotTrail(trail, start, trailIdx);
-      if (isTracer) G.ctx.setLineDash([]);
-
-      // Draw projectile dot
-      G.ctx.beginPath();
-      G.ctx.arc(tip.x, tip.y, 3, 0, Math.PI * 2);
-      G.ctx.fillStyle = trailColour;
-      G.ctx.fill();
+      drawProjectileTrail(trail, trailIdx, trailColour, renderStart, isTracer);
     }
 
     if (trailIdx < lastIdx) {
@@ -310,6 +312,7 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy) {
   const maxLen = Math.max(...subTrails.map(s => s.trail.length));
   const advance = shotPlayback(weapon.flight ? 0 : 2);
   const resolved = new Array(weapon.warheads).fill(false);
+  const splitColour = weapon.flight?.warheadColour;
 
   function subFrame(now) {
     redraw();
@@ -318,11 +321,18 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy) {
     subTrails.forEach((s, si) => {
       const end = Math.min(subIdx, s.trail.length - 1);
       if (end <= 0) return;
-      G.ctx.strokeStyle = weapon.spike ? '#44ffaa' : '#ff8844';
-      G.ctx.globalAlpha = 0.7;
-      G.ctx.lineWidth = 1.5;
-      strokeShotTrail(s.trail, Math.max(0, end - 20), end);
-      G.ctx.globalAlpha = 1;
+      if (splitColour) {
+        // Show the impact frame once. A spent warhead must not hover above its crater.
+        if (resolved[si]) return;
+        drawProjectileTrail(s.trail, end, splitColour);
+      } else {
+        // Keep the original Spike Strip and Dirty Dan trails.
+        G.ctx.strokeStyle = weapon.spike ? '#44ffaa' : '#ff8844';
+        G.ctx.globalAlpha = 0.7;
+        G.ctx.lineWidth = 1.5;
+        strokeShotTrail(s.trail, Math.max(0, end - 20), end);
+        G.ctx.globalAlpha = 1;
+      }
 
       // Check if this sub-projectile just landed
       if (!resolved[si] && end >= s.trail.length - 1 && s.landed) {
