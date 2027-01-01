@@ -82,7 +82,7 @@ _DEFAULT_LIMIT   = 100
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "270101.1600.169"   # bump on every change to this file
+BUILD = "270101.1700.170"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -101,6 +101,7 @@ BUILD = "270101.1600.169"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("270101.1700.170", "2027-01-01 17:00", "Issue Monitor: F picker ENTER with selections now switches to Custom view (#859)"),
     ("270101.1600.169", "2027-01-01 16:00", "Preferences: restrict numeric fields (limit, refresh) to digit input only (#851)"),
     ("270101.1500.168", "2027-01-01 15:00", "Preferences: slider bar always uses C_LABEL — only label row highlights on ↑↓ selection (#852)"),
     ("270101.1400.167", "2027-01-01 14:00", "Preferences: remove ▲▼ buttons, fix slider to pointer style (one filled segment at value), widen to 11 segments, replace ◄► with ◀▶ (#850)"),
@@ -1959,10 +1960,12 @@ def main(stdscr):
                     state["picker_statuses"] = set(picker_state["statuses"])
                     state["picker_preset"]   = picker_state["active_preset"]   # #817
                     state["page"]            = 0   # reset page on picker change (#741)
-                    # If selections cleared, exit Custom view
+                    # If selections cleared, exit Custom view; otherwise enter it
                     if not picker_state["types"] and not picker_state["statuses"]:
                         if state["tab_mode"] == TAB_CUSTOM:
                             state["tab_mode"] = TAB_READY
+                    else:
+                        state["tab_mode"] = TAB_CUSTOM
                 picker_open = False
                 picker_pause.set()
             elif key == curses.KEY_UP:
