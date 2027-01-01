@@ -729,7 +729,7 @@ function playShot({ id, x, angle, mode = 'off', hz = 60, rate }) {
     arc(x, y) { tip = { x, y }; },
   };
   const G = { canvas:{ width:1000, height:600 }, ctx, shotWrap:mode, gravity:9.8,
-    devMode:rate != null, shotPlaybackRate:rate ?? 12, wind:0, balloons:[], tracerTrails:[] };
+    devMode:false, shotPlaybackRate:rate ?? 4, wind:0, balloons:[], tracerTrails:[] };
   const { animateShot } = vm.runInNewContext(shotAnimationSource() + '\n({ animateShot })', {
     G, Physics, Terrain:{ groundAt:()=>500 }, forEachTank:noop, findTankAt:noop,
     redraw:()=>{ tip = null; },
@@ -790,7 +790,7 @@ test('slow playback interpolates consecutive frames and reads rate changes live 
   assert.ok(shot.painted.length > 400);
   assert.ok(shot.painted.every((p, i, points) => !i || p.x > points[i-1].x));
   const G = { devMode:true, shotPlaybackRate:4 };
-  const advance = vm.runInNewContext(shotAnimationSource() + '\nshotPlayback(2)', { G });
+  const advance = vm.runInNewContext(shotAnimationSource() + '\nshotPlayback()', { G });
   advance(0);
   assert.strictEqual(advance(50), 2);
   G.shotPlaybackRate = 1;

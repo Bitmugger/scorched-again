@@ -13,7 +13,6 @@
 
 import { launch } from './lab/flight.mjs';
 import { step } from './lab/motion.mjs';
-import { G } from './state.js';
 
 export const FIELD_WIDTH_M  = 1000;   // metres
 export const FIELD_HEIGHT_M = 600;
@@ -105,7 +104,7 @@ export function simulate({ x, y, angleDeg, power, wind, gravity,
     let xm =  x / PX_PER_M;
     let ym  = (canvasHeight - y) / PX_PER_M;
 
-    const SPEED_MS = MAX_SPEED_MS * power / 100 * (G.shotSpeedMult ?? 4);
+    const SPEED_MS = MAX_SPEED_MS * power / 100;
     const rad      = angleDeg * Math.PI / 180;
     let vx =  Math.cos(rad) * SPEED_MS;  // m/s, positive = rightward
     let vy =  Math.sin(rad) * SPEED_MS;  // m/s, positive = upward

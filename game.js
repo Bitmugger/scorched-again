@@ -63,7 +63,7 @@ import {
   updateLootBoxes, decayLootBoxes,
 } from './entities.js';
 import {
-  openSettingsPanel, applySettings, executeSurrender,
+  openSettingsPanel, applySettings, executeSurrender, initShotSpeed, shotSpeedRate,
   saveGame, getSaves, renderSaveList, doLoadGame,
   openHelp, openEquipmentOverlay, startFuelMove, handleFuelMove, endFuelMove,
   enterFscTargetPick, runFscSolver, openPassiveEquipOverlay,
@@ -1989,32 +1989,7 @@ import {
     const savedVol = localStorage.getItem('scorched-volume');
     applyVolume(savedVol !== null ? savedVol : '100');
 
-    // ── Shot Speed slider live display (#843) ─────────────────────────────
-    // Lobby slider: update label as user drags. G.shotSpeedMult is written at startGame().
-    // In-game slider: label update; G.shotSpeedMult is written via applySettings().
-    const SHOT_SPEED_LABELS_G = ['Slower', '', 'Normal', '', 'Fast'];
-    const SHOT_SPEED_MULTS_G  = [2, 3, 4, 6, 8];
-    function shotSpeedLabel(pos) {
-      const label = SHOT_SPEED_LABELS_G[pos - 1] || '';
-      const mult  = SHOT_SPEED_MULTS_G[pos - 1] ?? 4;
-      return label ? `${label} (${mult}×)` : `${mult}×`;
-    }
-    const lobbySpeedEl = document.getElementById('opt-shot-speed');
-    const lobbySpeedVal = document.getElementById('opt-shot-speed-value');
-    if (lobbySpeedEl && lobbySpeedVal) {
-      lobbySpeedEl.addEventListener('input', () => {
-        lobbySpeedVal.textContent = shotSpeedLabel(parseInt(lobbySpeedEl.value, 10));
-      });
-      // Set initial display
-      lobbySpeedVal.textContent = shotSpeedLabel(parseInt(lobbySpeedEl.value, 10) || 3);
-    }
-    const stabSpeedElG = document.getElementById('stab-shot-speed');
-    const stabSpeedValG = document.getElementById('stab-shot-speed-value');
-    if (stabSpeedElG && stabSpeedValG) {
-      stabSpeedElG.addEventListener('input', () => {
-        stabSpeedValG.textContent = shotSpeedLabel(parseInt(stabSpeedElG.value, 10));
-      });
-    }
+    initShotSpeed();
 
     // Randomise terrain dropdown and generate initial battle name on page load
     randomizeTerrain();
@@ -5460,10 +5435,7 @@ import {
     G.tankFiringOrder      = document.getElementById('opt-tank-firing-order')?.value ?? 'free';
     G.playingOrder         = document.getElementById('opt-playing-order')?.value ?? 'random';
 
-    // Shot Speed (#843) — multiplier map: position 1–5 → [2, 3, 4, 6, 8]×
-    const SHOT_SPEED_MULTS = [2, 3, 4, 6, 8];
-    const shotSpeedPos = parseInt(document.getElementById('opt-shot-speed')?.value, 10) || 3;
-    G.shotSpeedMult = SHOT_SPEED_MULTS[shotSpeedPos - 1] ?? 4;
+    G.shotPlaybackRate = shotSpeedRate(document.getElementById('opt-shot-speed'));
 
     // Weapon availability (#445) — read from checkboxes if list exists, else fall back to localStorage
     G.weaponAvailability = {};

@@ -42,7 +42,7 @@ export function initWeaponTuning(menu, updateAimDisplay) {
       <strong></strong>
       <button aria-label="Next migrated weapon">›</button>
     </div>
-    <label class="tune-playback" data-tooltip="Animation speed for physics-engine weapons. 4× is the Battlefield default. Adjust mid-flight without changing the trajectory.">
+    <label class="tune-playback" data-tooltip="Animation speed for all weapons. 4× is the Battlefield default. Adjust mid-flight without changing the trajectory.">
       <span>Playback</span>
       <input type="range" aria-label="Playback" min="0.5" max="16" step="0.5" value="${G.shotPlaybackRate}">
       <output>${G.shotPlaybackRate}×</output>
@@ -68,9 +68,14 @@ export function initWeaponTuning(menu, updateAimDisplay) {
   const fallback = find('textarea');
   const action = name => find('[data-action="' + name + '"]');
   const playback = find('.tune-playback input');
+  function syncPlayback() {
+    playback.value = G.shotPlaybackRate;
+    find('.tune-playback output').value = playback.value + '×';
+  }
+  document.addEventListener('shot-speed-change', syncPlayback);
   function updatePlayback() {
     G.shotPlaybackRate = playback.valueAsNumber;
-    find('.tune-playback output').value = playback.value + '×';
+    syncPlayback();
   }
   playback.oninput = () => {
     updatePlayback();
@@ -105,6 +110,7 @@ export function initWeaponTuning(menu, updateAimDisplay) {
 
   function refresh() {
     if (!menu.classList.contains('tuning')) return;
+    syncPlayback();
     const id = select.value || 'baby-missile';
     const settings = Weapons.weaponSettings(id);
     const weapon = Weapons.get(id);

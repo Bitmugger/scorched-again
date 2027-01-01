@@ -223,12 +223,29 @@ const WIND_PRESETS_S = { none: [0,0], mild: [0,25], strong: [25,60], gale: [50,1
 
 // Shot speed slider — label map and display helper (#843)
 const SHOT_SPEED_LABELS = ['Slower', '', 'Normal', '', 'Fast'];
-const SHOT_SPEED_MULTS_UI = [2, 3, 4, 6, 8];
+const SHOT_SPEED_RATES = [2, 3, 4, 6, 8];
+
+export function shotSpeedRate(slider) {
+  return SHOT_SPEED_RATES[slider.valueAsNumber - 1] ?? 4;
+}
+
+export function initShotSpeed() {
+  for (const id of ['opt-shot-speed', 'stab-shot-speed']) {
+    const slider = document.getElementById(id);
+    const output = document.getElementById(id + '-value');
+    slider.addEventListener('input', () => {
+      delete slider.dataset.custom;
+      updateShotSpeedDisplay(slider, output);
+    });
+    updateShotSpeedDisplay(slider, output);
+  }
+}
+
 function updateShotSpeedDisplay(sliderEl, valueEl) {
   if (!sliderEl || !valueEl) return;
   const pos = parseInt(sliderEl.value, 10) || 3;
   const label = SHOT_SPEED_LABELS[pos - 1] || '';
-  const mult  = SHOT_SPEED_MULTS_UI[pos - 1] ?? 4;
+  const mult = shotSpeedRate(sliderEl);
   valueEl.textContent = label ? `${label} (${mult}×)` : `${mult}×`;
 }
 
@@ -316,13 +333,18 @@ function openSettingsPanel() {
   document.getElementById('settings-gravity-custom')
     .classList.toggle('hidden', gravSel.value !== 'custom');
 
-  // Sync shot speed slider with current multiplier (#843)
-  const currentMult = G.shotSpeedMult ?? 4;
-  const stabSpeedEl = document.getElementById('stab-shot-speed');
-  if (stabSpeedEl) {
-    const pos = SHOT_SPEED_MULTS_UI.indexOf(currentMult);
-    stabSpeedEl.value = pos >= 0 ? pos + 1 : 3;
-    updateShotSpeedDisplay(stabSpeedEl, document.getElementById('stab-shot-speed-value'));
+  // Preserve a custom Dev Mode rate when applying unrelated settings.
+  const slider = document.getElementById('stab-shot-speed');
+  const output = document.getElementById('stab-shot-speed-value');
+  const rate = G.shotPlaybackRate;
+  const nearest = SHOT_SPEED_RATES.reduce((a, b) => Math.abs(a - rate) <= Math.abs(b - rate) ? a : b);
+  slider.value = SHOT_SPEED_RATES.indexOf(nearest) + 1;
+  if (nearest === rate) {
+    delete slider.dataset.custom;
+    updateShotSpeedDisplay(slider, output);
+  } else {
+    slider.dataset.custom = 'true';
+    output.textContent = `Custom (${rate}×)`;
   }
 
   // Reset to first tab (Teams) on open (#585)
@@ -383,11 +405,10 @@ function applySettings() {
   const craftSel = document.getElementById('settings-flying-craft');
   if (craftSel) G.flyingCraftEnabled = craftSel.value !== 'off';
 
-  // Apply shot speed (#843)
-  const stabSpeedEl = document.getElementById('stab-shot-speed');
-  if (stabSpeedEl) {
-    const pos = parseInt(stabSpeedEl.value, 10) || 3;
-    G.shotSpeedMult = SHOT_SPEED_MULTS_UI[pos - 1] ?? 4;
+  const speed = document.getElementById('stab-shot-speed');
+  if (!speed.dataset.custom) {
+    G.shotPlaybackRate = shotSpeedRate(speed);
+    document.dispatchEvent(new Event('shot-speed-change'));
   }
 
   document.getElementById('settings-overlay').classList.add('hidden');

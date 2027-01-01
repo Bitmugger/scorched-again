@@ -48,10 +48,8 @@ function animateBalloonFall(balloon, done) {
   requestAnimationFrame(step);
 }
 // Trails have one sample per 100 ms of simulated flight. Read the rate each
-// frame so a live adjustment affects only the remaining animation. Preserve
-// frame-based timing for original weapons outside Dev Mode.
-function shotPlayback(legacyStep = 0) {
-  if (legacyStep && !G.devMode) return () => legacyStep;
+// frame so a live adjustment affects only the remaining animation.
+function shotPlayback() {
   let last;
   return now => {
     const elapsed = last == null ? 1000 / 60 : Math.min(100, now - last);
@@ -233,7 +231,7 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
 
   // Animate trail frame by frame
   let trailIdx = 0;
-  const advance = shotPlayback(weapon.flight ? 0 : 2);
+  const advance = shotPlayback();
   const splits = weapon.mineField || weapon.warheads;
   const lastIdx = splits && apexIdx >= 0 ? apexIdx : trail.length - 1;
   // Hide barrel overlap (#308), but show even a short path out of bounds.
@@ -310,7 +308,7 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy) {
   // Animate all sub-projectile trails simultaneously
   let subIdx = 0;
   const maxLen = Math.max(...subTrails.map(s => s.trail.length));
-  const advance = shotPlayback(weapon.flight ? 0 : 2);
+  const advance = shotPlayback();
   const resolved = new Array(weapon.warheads).fill(false);
   const splitColour = weapon.flight?.warheadColour;
 
@@ -638,7 +636,7 @@ function animateDirtyDanEjecta(ix, iy, weapon, shooter, onDone) {
     bombs.push({ pts, idx: 0, done: false });
   }
 
-  const advance = shotPlayback(4);
+  const advance = shotPlayback();
 
   function tick(now) {
     const delta = advance(now);
@@ -1000,7 +998,7 @@ function animateBettyChain(shooter, weapon, fromX, fromY, generation, power, las
     const { gen, trail, impact } = hop;
     const colour  = TRAIL_COLOURS[Math.min(gen - 1, TRAIL_COLOURS.length - 1)];
     const opacity = Math.max(0.45, 1 - (gen - 1) * 0.12);
-    const advance = shotPlayback(3);
+    const advance = shotPlayback();
     let idx = 0;
 
     function frame(now) {
@@ -1149,7 +1147,7 @@ function animateSub(shooter, angleDeg, power, weapon, x, y, done) {
   });
 
   let idx = 0;
-  const advance = shotPlayback(4);
+  const advance = shotPlayback();
   function frame(now) {
     idx = Math.min(idx + advance(now), trail.length - 1);
     redraw();
@@ -1425,7 +1423,7 @@ function animateBounceShot(shooter, angleDeg, power, weapon) {
   }
 
   let trailIdx = 0;
-  const advance = shotPlayback(2);
+  const advance = shotPlayback();
   function frame(now) {
     const prevIdx = Math.floor(trailIdx);
     trailIdx = Math.min(trailIdx + advance(now), trail.length - 1);
@@ -1559,7 +1557,7 @@ function runDeathSequence(player, done) {
 
     // Animate the launched projectile
     var trailIdx = 0;
-    const advance = shotPlayback(3);
+    const advance = shotPlayback();
     function launchFrame(now) {
       trailIdx = Math.min(trailIdx + advance(now), trail.length - 1);
       redraw();
@@ -1649,7 +1647,7 @@ function animateMineFieldSplit(shooter, weapon, apexX, apexY, parentVx) {
 
   let subIdx = 0;
   const maxLen = Math.max(...subTrails.map(s => s.trail.length));
-  const advance = shotPlayback(2); // FIX #346: match the primary trail.
+  const advance = shotPlayback(); // FIX #346: match the primary trail.
   const resolved = new Array(weapon.mineCount).fill(false);
 
   function subFrame(now) {
