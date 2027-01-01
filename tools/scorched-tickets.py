@@ -82,7 +82,7 @@ _DEFAULT_LIMIT   = 100
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261231.1600.160"   # bump on every change to this file
+BUILD = "270101.1030.164"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -101,6 +101,10 @@ BUILD = "261231.1600.160"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("270101.1030.164", "2027-01-01 10:30", "Promote [Epics] to built-in TAB_EPICS tab (TAB=5); remove from PICKER_PRESETS (#822)"),
+    ("270101.1020.163", "2027-01-01 10:20", "Filter dialog: styled border title 'Filter' in black-on-blue, matching Help/Preferences style (#824)"),
+    ("270101.1010.162", "2027-01-01 10:10", "Remove redundant '| Help' suffix from Help dialog title bar (#823)"),
+    ("270101.1000.161", "2027-01-01 10:00", "Fix NameError: ARROW_COL not defined in draw_config — use arrow_col + 2 for slider column (#825)"),
     ("261231.1600.160", "2026-12-31 16:00", "F picker: add [Epics] preset filter (Type=epic, Status=Open|Claimed) (#817)"),
     ("261231.1500.159", "2026-12-31 15:00", "Reorder columns: Id | Type | Status | Title | Agent | Age — Title fills middle, Age right-justified (#798)"),
     ("270101.0300.157", "2027-01-01 03:00", "Preferences: inline \u25b0\u25b1 slider and \u2190 \u2192 adjust for numeric fields (#803)"),
@@ -168,13 +172,14 @@ KNOWN_PREFIXES   = ["fix", "feat", "refactor", "test", "chore",
 ACTIONABLE_PREFIXES     = {"fix", "feat", "refactor", "test", "chore"}
 NON_ACTIONABLE_PREFIXES = {"blocked", "hold", "research", "disc", "idea", "epic", "docs"}
 
-# Tab modes (cycled with TAB key) (#726: added Waiting and Active views; #746: added Custom)
+# Tab modes (cycled with TAB key) (#726: added Waiting and Active views; #746: added Custom; #822: added Epics)
 TAB_READY   = 0   # Ready & In Progress — actionable prefix, open or claimed
 TAB_WAITING = 1   # Waiting      — open but restricted (hold, blocked-external, needs-review, etc.)
 TAB_ACTIVE  = 2   # Active       — open and claimed (in progress)
 TAB_OPEN    = 3   # Open         — all open issues including non-actionable
 TAB_ALL     = 4   # All          — open + closed
-TAB_CUSTOM  = 5   # Custom       — defined by F picker (only in cycle when picker has selections)
+TAB_EPICS   = 5   # Epics        — open epic: tickets (#822)
+TAB_CUSTOM  = 6   # Custom       — defined by F picker (only in cycle when picker has selections)
 
 TAB_LABELS = {
     TAB_READY:   "Ready & In Progress",
@@ -182,10 +187,11 @@ TAB_LABELS = {
     TAB_ACTIVE:  "In Progress",
     TAB_OPEN:    "Open",
     TAB_ALL:     "All",
+    TAB_EPICS:   "Epics",
     TAB_CUSTOM:  "Custom",
 }
-TAB_COUNT_BASE   = 5   # without Custom
-TAB_COUNT_CUSTOM = 6   # with Custom
+TAB_COUNT_BASE   = 6   # without Custom (includes Epics)
+TAB_COUNT_CUSTOM = 7   # with Custom
 TAB_COUNT = TAB_COUNT_BASE   # updated at runtime when picker has selections
 
 # Filter description shown beside each tab label in the status bar (#752)
@@ -195,11 +201,12 @@ TAB_FILTER_DESC = {
     TAB_ACTIVE:  "Status=Claimed",
     TAB_OPEN:    "Status=Open|Claimed",
     TAB_ALL:     "",   # no restriction
+    TAB_EPICS:   "Type=epic · Status=Open|Claimed",
 }
 
-# Built-in picker presets (#817): (label, frozenset of types, frozenset of statuses)
+# User-defined picker presets (#817): (label, frozenset of types, frozenset of statuses)
+# Note: [Epics] was promoted to a built-in tab (TAB_EPICS) in #822.
 PICKER_PRESETS = [
-    ("[Epics]", frozenset({"epic"}), frozenset({"Open", "Claimed"})),
 ]
 
 # ── Deep search body cache ────────────────────────────────────────────────────
@@ -755,7 +762,7 @@ def draw_help(stdscr, help_tab, help_scroll=0, builds_scroll=0):
 
     # ── Title bar (#744: compact left + right-justified build; #767: two-colour header) ──
     im_prefix_h   = " Issue Monitor \u2014 "
-    repo_suffix_h = f"{_config['repo']}  |  Help"
+    repo_suffix_h = f"{_config['repo']}"
     build_str_h   = f"build {BUILD} "
     gap_h = max(1, width - len(im_prefix_h) - len(repo_suffix_h) - len(build_str_h))
     safe(0, 0, " " * width, C_HEADER | curses.A_BOLD)
@@ -986,11 +993,12 @@ def draw_picker(stdscr, picker_state):
     stdscr.erase()
     height, width = stdscr.getmaxyx()
 
-    C_HEADER  = curses.color_pair(1)
-    C_LABEL   = curses.color_pair(5)
-    C_NUM     = curses.color_pair(4)
-    C_CHECKED = curses.color_pair(7) | curses.A_BOLD   # cyan bold for checked items
-    C_CURSOR  = curses.A_REVERSE | curses.A_BOLD
+    C_HEADER     = curses.color_pair(1)
+    C_LABEL      = curses.color_pair(5)
+    C_NUM        = curses.color_pair(4)
+    C_CHECKED    = curses.color_pair(7) | curses.A_BOLD   # cyan bold for checked items
+    C_CURSOR     = curses.A_REVERSE | curses.A_BOLD
+    C_TITLE_WORD = curses.color_pair(13) | curses.A_BOLD  # black-on-blue — dialog title word (#824)
 
     def safe(row, col, text, attr=0):
         if not (0 <= row < height and 0 <= col < width):
@@ -1002,31 +1010,34 @@ def draw_picker(stdscr, picker_state):
 
     # ── Title bar (#767: two-colour header) ──
     im_prefix_p   = " Issue Monitor \u2014 "
-    repo_suffix_p = f"{_config['repo']}  |  Filter Picker"
+    repo_suffix_p = f"{_config['repo']}  |  Filter"
     build_str_p   = f"build {BUILD} "
     gap_p = max(1, width - len(im_prefix_p) - len(repo_suffix_p) - len(build_str_p))
     safe(0, 0, " " * width, C_HEADER | curses.A_BOLD)
     safe(0, 0, im_prefix_p[:width], curses.A_BOLD)
     safe(0, len(im_prefix_p), (repo_suffix_p + " " * gap_p + build_str_p)[:max(0, width - len(im_prefix_p))], C_HEADER | curses.A_BOLD)
 
-    # ── Divider ──
-    safe(1, 0, "─" * width, C_LABEL)
-
-    # ── Box border ──
+    # ── Box border with "Filter" embedded in top edge (#824) ──
     box_top    = 1
     box_bottom = height - 2
     C_BOX = C_HEADER | curses.A_BOLD
-    safe(box_bottom, 0, "─" * width, C_BOX)
-    safe(box_top, 0,  "┌", C_BOX)
-    if width > 1:
-        safe(box_top, width - 1, "┐", C_BOX)
-    safe(box_bottom, 0, "└", C_BOX)
-    if width > 1:
-        safe(box_bottom, width - 1, "┘", C_BOX)
+
+    # Top edge: ┌── Filter ─────────────────────────────────────────────────────┐
+    _lp_f = "\u2500\u2500 "       # ── (prefix after ┌)
+    _tw_f = " Filter "            # title word with padding
+    _rd_len_f = max(0, width - 2 - len(_lp_f) - len(_tw_f))
+    safe(box_top, 0, "\u250c" + _lp_f, C_BOX)
+    safe(box_top, 1 + len(_lp_f), _tw_f, C_TITLE_WORD)
+    safe(box_top, 1 + len(_lp_f) + len(_tw_f), "\u2500" * _rd_len_f + "\u2510", C_BOX)
+
+    # Vertical side edges
     for r in range(box_top + 1, box_bottom):
-        safe(r, 0, "│", C_BOX)
+        safe(r, 0, "\u2502", C_BOX)
         if width > 1:
-            safe(r, width - 1, "│", C_BOX)
+            safe(r, width - 1, "\u2502", C_BOX)
+
+    # Bottom edge
+    safe(box_bottom, 0, "\u2514" + "\u2500" * max(0, width - 2) + "\u2518", C_BOX)
 
     # ── Content area ──
     # Type section
@@ -1284,7 +1295,7 @@ def draw_config(stdscr, cfg_state):
                 sv = lo
             filled = round((sv - lo) / (hi - lo) * 10)
             slider = "\u25b0" * filled + "\u25b1" * (10 - filled)
-            safe(row, ARROW_COL, " " + slider, C_ACTIVE if is_active else C_LABEL)
+            safe(row, arrow_col + 2, " " + slider, C_ACTIVE if is_active else C_LABEL)
         row += 2   # one blank line between fields
 
     # ── Error / validating message ──
@@ -1464,6 +1475,9 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     elif tab_mode == TAB_ACTIVE:
         # Active: open and claimed (in progress)
         display_issues = [i for i in issues if i.get("state") == "open" and is_claimed(i)]
+    elif tab_mode == TAB_EPICS:
+        # Epics: open epic: tickets (open or claimed) (#822)
+        display_issues = [i for i in issues if i.get("state") == "open" and is_epic(i)]
     elif tab_mode == TAB_CUSTOM and picker_active:
         # Custom (#746): picker-defined filter across all issues
         all_issues_pool = issues
@@ -2438,7 +2452,7 @@ def main(stdscr):
                 deep_pause.clear()                   # pause auto-refresh while in deep mode
             elif key == ord('\t'):
                 with lock:
-                    # TAB_COUNT is 6 when picker has selections (Custom view available)
+                    # TAB_COUNT is 7 when picker has selections (Custom view available)
                     _has_custom = bool(state["picker_types"] or state["picker_statuses"])
                     _tab_count  = TAB_COUNT_CUSTOM if _has_custom else TAB_COUNT_BASE
                     state["tab_mode"]      = (state["tab_mode"] + 1) % _tab_count
