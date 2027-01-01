@@ -82,7 +82,7 @@ _DEFAULT_LIMIT   = 100
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "270101.2000.173"   # bump on every change to this file
+BUILD = "270101.2100.174"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -101,6 +101,7 @@ BUILD = "270101.2000.173"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("270101.2100.174", "2027-01-01 21:00", "Issue Monitor: Epic Closer lists unclosed children in status bar (#900)"),
     ("270101.2000.173", "2027-01-01 20:00", "Issue Monitor: [E] Epic Closer — close epics whose children are all done or docs: (#898)"),
     ("270101.1900.172", "2027-01-01 19:00", "Issue Monitor: F picker ENTER triggers immediate fetch/refresh via trigger.set() (#864)"),
     ("270101.1800.171", "2027-01-01 18:00", "Issue Monitor: F picker ENTER with selections now switches to Custom view (#859)"),
@@ -1822,20 +1823,22 @@ def bulk_close_issues(selected_nums, state, lock, trigger):
 
 
 def _can_close_epic(num, issues_snap, visited=None):
-    """Return True if epic #num is eligible for auto-close.
+    """Return (eligible, blockers) for epic #num.
 
-    An epic is eligible when every child listed in its body is either:
+    eligible — True when every child listed in the body is either:
       - closed (any reason), or
       - a docs: ticket (non-blocking), or
       - itself an epic: ticket whose own children all pass this check.
 
-    Returns False when no children are listed or any child is still open
-    and not a docs:/epic: ticket.
+    blockers — list of direct child issue numbers that are still open and
+    not exempted.  Empty when eligible is True.
+
+    Returns (False, []) when no children are listed.
     """
     if visited is None:
         visited = set()
     if num in visited:
-        return False   # prevent infinite recursion on circular references
+        return False, []   # prevent infinite recursion on circular references
     visited.add(num)
 
     body = _body_cache.get(num)
@@ -1845,9 +1848,10 @@ def _can_close_epic(num, issues_snap, visited=None):
 
     children = re.findall(r'^\s*-\s*#(\d+)', body, re.MULTILINE)
     if not children:
-        return False   # no children listed — do not auto-close
+        return False, []   # no children listed — do not auto-close
 
     issues_by_num = {i.get("number"): i for i in issues_snap}
+    blockers = []
 
     for child_str in children:
         child_num = int(child_str)
@@ -1865,7 +1869,8 @@ def _can_close_epic(num, issues_snap, visited=None):
                 child_state = "open"
             if child_state == "closed":
                 continue
-            return False
+            blockers.append(child_num)
+            continue
         child_title = child.get("title", "")
         child_state = child.get("state", "open")
         if child_state == "closed":
@@ -1873,11 +1878,14 @@ def _can_close_epic(num, issues_snap, visited=None):
         if child_title.lower().startswith("docs:"):
             continue   # docs: tickets are non-blocking
         if child_title.lower().startswith("epic:"):
-            if _can_close_epic(child_num, issues_snap, visited):
+            ok, _ = _can_close_epic(child_num, issues_snap, visited)
+            if ok:
                 continue   # eligible child epic — OK
-        return False   # open, non-docs, non-eligible-epic child — not eligible
+        blockers.append(child_num)
 
-    return True
+    if blockers:
+        return False, blockers
+    return True, []
 
 
 def epic_cleanup(epic_nums, issues_snap, state, lock, trigger):
@@ -1895,7 +1903,8 @@ def epic_cleanup(epic_nums, issues_snap, state, lock, trigger):
         with lock:
             state["message"]      = f"  Checking epic #{num} ({i + 1}/{total})\u2026"
             state["message_time"] = time.time()
-        if _can_close_epic(num, issues_snap):
+        eligible, blockers = _can_close_epic(num, issues_snap)
+        if eligible:
             subprocess.run(
                 ["gh", "issue", "close", str(num), "--repo", _config["repo"],
                  "--reason", "completed"],
@@ -1903,17 +1912,23 @@ def epic_cleanup(epic_nums, issues_snap, state, lock, trigger):
             )
             closed.append(num)
         else:
-            skipped.append(num)
+            skipped.append((num, blockers))
+
+    skip_parts = [
+        f"epic #{num} ({', '.join(f'#{b}' for b in blockers)} are not closed)"
+        if blockers else f"epic #{num} (no eligible children)"
+        for num, blockers in skipped
+    ]
+    skip_str = "; ".join(skip_parts)
 
     if closed and skipped:
         msg = (f"  \u2713  Closed {len(closed)} epic{'s' if len(closed) != 1 else ''}"
-               f"; {len(skipped)} not eligible")
+               f"; {skip_str}")
     elif closed:
-        msg = f"  \u2713  Closed {len(closed)} epic{'s' if len(closed) != 1 else ''}"
-    elif skipped:
-        msg = f"  \u2014  No eligible epics (checked {total})"
+        msg = (f"  \u2713  Closed {len(closed)} epic{'s' if len(closed) != 1 else ''}"
+               f": {'  '.join(f'#{n}' for n in closed)}")
     else:
-        msg = "  \u2014  No epics checked"
+        msg = f"  \u26a0  {skip_str}" if skip_str else "  \u2014  No epics checked"
 
     with lock:
         state["message"]      = msg
