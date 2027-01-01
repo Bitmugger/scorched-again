@@ -61,8 +61,9 @@ export const G = {
   generatedBattleName: '',
 
   // ── Battle log ──
-  battleLog: [],       // array of log entries
-  battleOver: false,   // true after final round ends
+  battleLog: [],        // array of log entries
+  battleOver: false,    // true after final round ends
+  roundSnapshots: [],   // per-round player snapshots for export (#821)
 
   // ── Background ──
   bgType: 'stars',

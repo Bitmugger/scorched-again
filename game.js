@@ -5856,6 +5856,7 @@ import {
     G.round = 1;
     G.battleLog = [];
     G.battleOver = false;
+    G.roundSnapshots = [];
     // ── Initialize per-player battle stats (#382) ─────────────────────────
     G.battleStats = G.players.map((p, i) => ({
       playerId: i,
@@ -6126,8 +6127,9 @@ import {
       // 5. Reset game state for new campaign battle
       G.battleName  = nextBattleName;
       G.round       = 1;
-      G.battleLog   = [];
-      G.battleOver  = false;
+      G.battleLog       = [];
+      G.battleOver      = false;
+      G.roundSnapshots  = [];
       G.killedThisRound = [];
       G.activeMines = [];
       G.destroyedHulls = [];
@@ -6356,6 +6358,37 @@ import {
         md += `\n*${e.text}*\n`;
       }
     });
+
+    // Team statistics — per round, winner order (#821)
+    if (G.roundSnapshots && G.roundSnapshots.length > 0) {
+      md += '\n## Team Statistics\n\n';
+      // Teams listed in winner order (highest final score first)
+      const winnerOrder = G.players.slice().sort((a, b) => b.score - a.score).map(p => p.name);
+      const roundNums   = G.roundSnapshots.map(s => s.round);
+      // Header
+      md += '| Team |';
+      roundNums.forEach(r => { md += ` Rd ${r} Score | Rd ${r} Kills | Rd ${r} Lost | Rd ${r} Cash |`; });
+      md += '\n|---|';
+      roundNums.forEach(() => { md += '---|---|---|---|'; });
+      md += '\n';
+      // One row per team
+      winnerOrder.forEach(teamName => {
+        md += `| **${teamName}** |`;
+        let prevScore = 0;
+        roundNums.forEach(r => {
+          const snap  = G.roundSnapshots.find(s => s.round === r);
+          const pSnap = snap ? snap.players.find(p => p.name === teamName) : null;
+          if (pSnap) {
+            const scoreDelta = pSnap.score - prevScore;
+            prevScore = pSnap.score;
+            md += ` ${scoreDelta >= 0 ? '+' : ''}${scoreDelta} | ${pSnap.kills} | ${pSnap.tanksLost} | $${pSnap.cash.toLocaleString()} |`;
+          } else {
+            md += ' — | — | — | — |';
+          }
+        });
+        md += '\n';
+      });
+    }
 
     return md;
   }
@@ -8072,6 +8105,21 @@ import {
     G.players.forEach((p, idx) => {
       const interestGained = Math.floor(preCash[idx] * G.interestRate);
       if (interestGained > 0) trackStat(p.id, 'interestEarned', interestGained);
+    });
+
+    // ── Snapshot player state for per-round export (#821) ────────────────────
+    const thisRound = G.round;
+    G.roundSnapshots.push({
+      round: thisRound,
+      players: G.players.map(p => ({
+        id:           p.id,
+        name:         p.name,
+        score:        p.score,
+        totalRewards: p.totalRewards || 0,
+        cash:         p.cash,
+        kills:        G.battleLog.filter(e => e.type === 'kill' && e.round === thisRound && e.killerLabel && e.killerLabel.startsWith(p.name)).length,
+        tanksLost:    G.battleLog.filter(e => e.type === 'kill' && e.round === thisRound && e.victimPlayer === p.name).length,
+      })),
     });
 
     // Apply weapon price inflation
