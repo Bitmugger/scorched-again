@@ -4771,6 +4771,34 @@ import {
       }
     };
 
+    // ── "+ Add Computer" button (#848) ────────────────────────────────────────
+    // Always present beside "+ Add Team". Appends one computer team with a
+    // generated name drawn from TEAM_NAMES (same pool as the random name button).
+    {
+      const teamActionRow = document.getElementById('team-action-row');
+      // Remove any previously injected instance before re-adding.
+      const existing = teamActionRow.querySelector('.add-computer-btn');
+      if (existing) existing.remove();
+
+      const addComputerBtn = document.createElement('button');
+      addComputerBtn.textContent = '+ Add Computer';
+      addComputerBtn.dataset.tooltip = 'Add one computer-controlled team';
+      addComputerBtn.className = 'game-btn add-computer-btn';
+      addComputerBtn.onclick = () => {
+        if (playerDefs.length >= 10) return;
+        const aiChoices = devComputerAIChoices();
+        const type   = aiChoices[Math.floor(Math.random() * aiChoices.length)];
+        const pi     = _firstUnusedPrimaryIdx(playerDefs);
+        const used   = new Set(playerDefs.map(pd => pd.name));
+        const pool   = TEAM_NAMES.filter(n => !used.has(n));
+        const source = pool.length > 0 ? pool : TEAM_NAMES;
+        const name   = source[Math.floor(Math.random() * source.length)];
+        playerDefs.push({ name, type, primaryIdx: pi, variantIdx: 0, colour: resolvedColour(pi, 0) });
+        buildMenu();
+      };
+      teamActionRow.appendChild(addComputerBtn);
+    }
+
     // ── Dev Mode quick-setup buttons (#592) ───────────────────────────────────
     // Visible only when Dev Mode is active. Injected into #team-action-row so
     // all buttons sit in a single flex row beside "+ Add Team".
@@ -4778,24 +4806,6 @@ import {
       // Remove any previously injected dev buttons before re-injecting
       const teamActionRow = document.getElementById('team-action-row');
       teamActionRow.querySelectorAll('.dev-quick-btn').forEach(b => b.remove());
-
-      // ── "+ Add Computer" ─────────────────────────────────────────────────
-      // Appends one computer team (does NOT replace existing teams).
-      // Picks a random AI type from all types that are not "Random Computer".
-      const addComputerBtn = document.createElement('button');
-      addComputerBtn.textContent = '+ Add Computer';
-      addComputerBtn.dataset.tooltip = 'Add one computer-controlled team (Dev Mode)';
-      addComputerBtn.className = 'game-btn dev-quick-btn';
-      addComputerBtn.onclick = () => {
-        if (playerDefs.length >= 10) return;
-        const aiChoices = devComputerAIChoices();
-        const type = aiChoices[Math.floor(Math.random() * aiChoices.length)];
-        const pi   = _firstUnusedPrimaryIdx(playerDefs);
-        const name = devComputerName(playerDefs.length + 1);
-        playerDefs.push({ name, type, primaryIdx: pi, variantIdx: 0, colour: resolvedColour(pi, 0) });
-        buildMenu();
-      };
-      teamActionRow.appendChild(addComputerBtn);
 
       // ── "Basic Teams" ─────────────────────────────────────────────────────
       // Replaces team list with 2 human teams, 3 tanks each.
