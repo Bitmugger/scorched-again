@@ -1187,9 +1187,56 @@ function openEquipmentOverlay(player) {
   const bnEl = document.getElementById('equipment-battle-name');
   if (bnEl) bnEl.textContent = G.battleName || '';
 
-  // ── Right column: Parachutes & Passive ──────────────────────────────
-  const passiveEl = document.getElementById('passive-equip-items');
-  if (passiveEl) {
+  // ── Tab state (#828) ─────────────────────────────────────────────────
+  let equipTab = 'shields'; // default to first tab
+
+  // Wire tab bar click handlers
+  const tabBar = document.getElementById('equip-tab-bar');
+  if (tabBar) {
+    tabBar.querySelectorAll('.ts-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        equipTab = btn.dataset.equipTab;
+        tabBar.querySelectorAll('.ts-tab').forEach(b => b.classList.toggle('ts-tab-active', b === btn));
+        refresh();
+      });
+    });
+    // Reset to first tab on open
+    tabBar.querySelectorAll('.ts-tab').forEach(b =>
+      b.classList.toggle('ts-tab-active', b.dataset.equipTab === 'shields'));
+  }
+
+  // ── Category predicate (#828) ─────────────────────────────────────────
+  function _itemMatchesTab(id, tab) {
+    const w = Weapons.get(id);
+    if (!w) return false;
+    switch (tab) {
+      case 'shields':      return !!(w.shieldStrength || w.recharge);
+      case 'repair':       return !!w.repairHp;
+      case 'parachutes':   return false; // handled separately via passive panel
+      case 'fire-control': return !!w.fsc;
+      case 'misc':         return !!(w.moves || w.selfDestruct || w.teleporter);
+      default:             return false;
+    }
+  }
+
+  // Shield display order: weakest first (#829)
+  const SHIELD_ORDER = ['one-hit-wonder', 'shield', 'shield-2', 'alien-shield', 'alien-shield-2'];
+
+  function _sortUsableItems(items) {
+    return items.slice().sort((a, b) => {
+      const ai = SHIELD_ORDER.indexOf(a);
+      const bi = SHIELD_ORDER.indexOf(b);
+      const aIsShield = ai !== -1;
+      const bIsShield = bi !== -1;
+      if (aIsShield && bIsShield) return ai - bi;
+      if (aIsShield) return -1;
+      if (bIsShield) return 1;
+      return 0; // preserve existing relative order for non-shields
+    });
+  }
+
+  // ── Parachute panel renderer (shared by both column and Parachutes tab) ──
+  function _renderParachutes(passiveEl) {
     passiveEl.innerHTML = '';
     // Fixed display order: worst-to-best (#616)
     const CHUTE_DISPLAY_ORDER = [
@@ -1249,12 +1296,28 @@ function openEquipmentOverlay(player) {
   }
 
   function refresh() {
+    // ── Show/hide columns based on active tab (#828) ──────────────────
+    const activeCol  = document.getElementById('equip-active-col');
+    const passiveCol = document.getElementById('equip-passive-col');
+    const passiveEl  = document.getElementById('passive-equip-items');
+
+    if (equipTab === 'parachutes') {
+      if (activeCol)  activeCol.classList.add('hidden');
+      if (passiveCol) passiveCol.classList.remove('hidden');
+      if (passiveEl)  _renderParachutes(passiveEl);
+      return;
+    }
+
+    if (activeCol)  activeCol.classList.remove('hidden');
+    if (passiveCol) passiveCol.classList.add('hidden');
+
     itemsEl.innerHTML = '';
     // List utility items that have repairHp, fuel, shields, recharge, or FSC
-    const usableItems = Object.keys(player.inventory).filter(id => {
+    const usableItems = _sortUsableItems(Object.keys(player.inventory).filter(id => {
       const w = Weapons.get(id);
       return w && w.utility && (w.repairHp || w.moves || w.shieldStrength || w.recharge || w.fsc || w.selfDestruct || w.teleporter);
-    });
+    // Filter to current tab (#828)
+    }).filter(id => _itemMatchesTab(id, equipTab)));
 
     if (usableItems.length === 0) {
       itemsEl.innerHTML = '<p style="opacity:0.6;font-size:0.85em">No usable equipment available.</p>';
@@ -1303,14 +1366,16 @@ function openEquipmentOverlay(player) {
         });
       } else if (w.shieldStrength) {
         // Per-tank shield system (#271): apply to the active tank
-        const activeTank = player.tankRoster[player.activeTankIdx];
-        const hasShield = !!(activeTank?.activeShieldId && activeTank.shieldStrength > 0);
-        const isFullStrength = hasShield && activeTank.shieldStrength >= 100;
-        const isDamagedShield = hasShield && activeTank.shieldStrength < 100;
+        // useBtn.disabled uses render-time state for display; click handler re-evaluates (#827)
+        const _activeTankNow = player.tankRoster[player.activeTankIdx];
         useBtn.disabled = qty <= 0;
         useBtn.addEventListener('click', () => {
+          // Re-evaluate state at click time — activeTankIdx may have changed (#827)
           const tank = player.tankRoster[player.activeTankIdx];
           if (!tank) return;
+          const hasShield      = !!(tank.activeShieldId && tank.shieldStrength > 0);
+          const isFullStrength  = hasShield && tank.shieldStrength >= 100;
+          const isDamagedShield = hasShield && tank.shieldStrength < 100;
           if (!hasShield || isFullStrength) {
             // No shield or shield at 100%: apply immediately (return old one if swapping at 100%)
             if (isFullStrength && tank.activeShieldId !== id) {
@@ -1350,9 +1415,11 @@ function openEquipmentOverlay(player) {
           }
         });
       } else if (w.recharge) {
-        const activeTank = player.tankRoster[player.activeTankIdx];
-        useBtn.disabled = qty <= 0 || !(activeTank?.activeShieldId && activeTank.shieldStrength < 100);
+        // useBtn.disabled uses render-time state; click handler re-evaluates activeTankIdx (#827)
+        const _rechargeTankNow = player.tankRoster[player.activeTankIdx];
+        useBtn.disabled = qty <= 0 || !(_rechargeTankNow?.activeShieldId && _rechargeTankNow.shieldStrength < 100);
         useBtn.addEventListener('click', () => {
+          // Re-evaluate at click time — activeTankIdx may have changed (#827)
           const tank = player.tankRoster[player.activeTankIdx];
           if (!tank?.activeShieldId) return;
           tank.shieldStrength = Math.min(100, tank.shieldStrength + w.recharge);

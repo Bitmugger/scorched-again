@@ -268,13 +268,18 @@
         <div class="dialog-battle-name" id="equipment-battle-name"></div>
         <div class="dialog-title-line">Equipment</div>
       </div>
+      <div id="equip-tab-bar" class="ts-tabs ts-underline">
+        <button class="ts-tab ts-tab-active" data-equip-tab="shields">Shields</button>
+        <button class="ts-tab" data-equip-tab="repair">Repair</button>
+        <button class="ts-tab" data-equip-tab="parachutes">Parachutes</button>
+        <button class="ts-tab" data-equip-tab="fire-control">Fire Control</button>
+        <button class="ts-tab" data-equip-tab="misc">Misc</button>
+      </div>
       <div id="equipment-columns">
-        <div class="equipment-col">
-          <div class="equip-col-header">Active Equipment</div>
+        <div class="equipment-col" id="equip-active-col">
           <div id="equipment-items"></div>
         </div>
-        <div class="equipment-col">
-          <div class="equip-col-header">Parachutes</div>
+        <div class="equipment-col hidden" id="equip-passive-col">
           <div id="passive-equip-items"></div>
         </div>
       </div>
