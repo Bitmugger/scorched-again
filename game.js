@@ -3088,20 +3088,21 @@ import {
       textarea.id = 'sound-lab-textarea';
       textarea.placeholder = '// ctx = AudioContext, vol = G.masterVolume\n// Paste Web Audio API code here…';
       textarea.spellcheck = false;
-      // Pre-populate with a slide whistle sample (#854)
+      // Pre-populate with a slide whistle sample (#854, updated #855)
       textarea.value = [
-        '// Slide whistle — pitch sweeps from 800 Hz down to 300 Hz over 0.6 s',
+        '// Slide whistle — pitch rises from 300 Hz to 900 Hz then falls back to 300 Hz',
         'const osc = ctx.createOscillator();',
         'const gain = ctx.createGain();',
         'osc.type = \'sine\';',
-        'osc.frequency.setValueAtTime(800, ctx.currentTime);',
-        'osc.frequency.exponentialRampToValueAtTime(300, ctx.currentTime + 0.6);',
+        'osc.frequency.setValueAtTime(300, ctx.currentTime);',
+        'osc.frequency.exponentialRampToValueAtTime(900, ctx.currentTime + 0.4);',
+        'osc.frequency.exponentialRampToValueAtTime(300, ctx.currentTime + 0.8);',
         'gain.gain.setValueAtTime(vol * 0.6, ctx.currentTime);',
-        'gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.65);',
+        'gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.85);',
         'osc.connect(gain);',
         'gain.connect(ctx.destination);',
         'osc.start();',
-        'osc.stop(ctx.currentTime + 0.65);',
+        'osc.stop(ctx.currentTime + 0.85);',
       ].join('\n');
 
       const controls = document.createElement('div');
