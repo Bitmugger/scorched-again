@@ -44,6 +44,10 @@
 //   hitSound    : optional sound played on impact/detonation (default: 'explosion')
 // ─────────────────────────────────────────────────────────────────────────────
 
+function mirvFlight(mass) {
+  return { mass, speed: 1, kick: 18, warheadColour: '#ff8844' };
+}
+
 const REGISTRY = {
     'baby-missile': {
       name: 'Sabot Tank Round', subcategory: 'Direct Fire', desc: 'Standard kinetic tank round (unlimited supply)',
@@ -75,25 +79,25 @@ const REGISTRY = {
     'mirv-3-light': {
       name: 'MIRV-3', subcategory: 'MIRV', desc: 'Splits at apex into 3 warheads',
       cost: 180, category: 'weapons',
-      density: 1.5, flight: { mass: 18, speed: 1, kick: 18 },
+      density: 1.5, flight: mirvFlight(18),
       warheads: 3, radius: 22, damage: 40
     },
     'mirv-3-heavy': {
       name: 'Heavy MIRV-3', subcategory: 'MIRV', desc: 'Splits at apex into 3 heavy warheads',
       cost: 320, category: 'weapons',
-      density: 1.5, flight: { mass: 30, speed: 1, kick: 18 },
+      density: 1.5, flight: mirvFlight(30),
       warheads: 3, radius: 32, damage: 70
     },
     'mirv-5-light': {
       name: 'MIRV-5', subcategory: 'MIRV', desc: 'Splits at apex into 5 warheads',
       cost: 280, category: 'weapons',
-      density: 1.5, flight: { mass: 30, speed: 1, kick: 18 },
+      density: 1.5, flight: mirvFlight(30),
       warheads: 5, radius: 20, damage: 35
     },
     'mirv-5-heavy': {
       name: 'Heavy MIRV-5', subcategory: 'MIRV', desc: 'Splits at apex into 5 heavy warheads',
       cost: 480, category: 'weapons',
-      density: 1.5, flight: { mass: 50, speed: 1, kick: 18 },
+      density: 1.5, flight: mirvFlight(50),
       warheads: 5, radius: 30, damage: 65
     },
     'napalm-s': {
@@ -458,7 +462,9 @@ export function tuneWeapon(id, changes) {
   if (!settings) return;
   for (const [key, value] of Object.entries(changes)) {
     if (!Object.hasOwn(settings, key)) continue;
-    if (key === 'colour' ? !/^#[0-9a-f]{6}$/i.test(value) : !Number.isFinite(value) || value <= 0) continue;
+    if (key === 'colour' || key === 'warheadColour') {
+      if (typeof value !== 'string' || !/^#[0-9a-f]{6}$/i.test(value)) continue;
+    } else if (!Number.isFinite(value) || value <= 0) continue;
     settings[key] = value;
   }
   tuning.set(id, settings);

@@ -107,7 +107,8 @@ export function initWeaponTuning(menu, updateAimDisplay) {
     if (!menu.classList.contains('tuning')) return;
     const id = select.value || 'baby-missile';
     const settings = Weapons.weaponSettings(id);
-    find('.tune-picker strong').textContent = Weapons.get(id).name;
+    const weapon = Weapons.get(id);
+    find('.tune-picker strong').textContent = weapon.name;
     const available = Array.from(select.options, opt => opt.value).filter(key => Weapons.weaponSettings(key));
     const nav = panel.querySelectorAll('.tune-picker button');
     nav.forEach((btn, i) => {
@@ -138,14 +139,21 @@ export function initWeaponTuning(menu, updateAimDisplay) {
         });
         fields.appendChild(row);
       }
-      const trail = document.createElement('label');
-      trail.className = 'tune-colour';
-      trail.innerHTML = `<span>Trail colour</span><input type="color" aria-label="Trail colour" value="${settings.colour}"><span>Mass ${settings.mass} kg</span>`;
-      trail.querySelector('input').oninput = e => {
-        Weapons.tuneWeapon(id, { colour: e.target.value });
-        changed();
-      };
-      fields.appendChild(trail);
+      function addColour(key, label, detail, tip) {
+        const row = document.createElement('label');
+        row.className = 'tune-colour';
+        row.dataset.tooltip = tip;
+        row.innerHTML = `<span>${label}</span><input type="color" aria-label="${label}" value="${settings[key]}"><span>${detail}</span>`;
+        row.querySelector('input').oninput = e => {
+          Weapons.tuneWeapon(id, { [key]: e.target.value });
+          changed();
+        };
+        fields.appendChild(row);
+      }
+      addColour('colour', 'Trail colour', `Mass ${settings.mass} kg`, 'Trail colour of the main projectile.');
+      if (settings.warheadColour) {
+        addColour('warheadColour', 'Split colour', `${weapon.warheads} warheads`, 'Trail colour of each warhead after the MIRV splits.');
+      }
     } else {
       fields.textContent = '* Original flight model. Use the arrows to choose a migrated weapon.';
     }
