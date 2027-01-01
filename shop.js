@@ -127,6 +127,18 @@ export function setWeaponAvailability(avail) {
       grouped[cat].push(w);
     });
 
+    // Shield display order: weakest first (#829)
+    const SHIELD_ORDER = ['one-hit-wonder', 'shield', 'shield-2', 'alien-shield', 'alien-shield-2'];
+    if (grouped['Shields & Armour']) {
+      grouped['Shields & Armour'].sort((a, b) => {
+        const ai = SHIELD_ORDER.indexOf(a.id);
+        const bi = SHIELD_ORDER.indexOf(b.id);
+        const aRank = ai === -1 ? SHIELD_ORDER.length : ai;
+        const bRank = bi === -1 ? SHIELD_ORDER.length : bi;
+        return aRank - bRank;
+      });
+    }
+
     const orderedCats = subcatOrder.filter(c => grouped[c]);
     const extraCats   = Object.keys(grouped).filter(c => !subcatOrder.includes(c));
 

@@ -1248,13 +1248,29 @@ function openEquipmentOverlay(player) {
     }
   }
 
+  // Shield display order: weakest first (#829)
+  const SHIELD_ORDER = ['one-hit-wonder', 'shield', 'shield-2', 'alien-shield', 'alien-shield-2'];
+
+  function _sortUsableItems(items) {
+    return items.slice().sort((a, b) => {
+      const ai = SHIELD_ORDER.indexOf(a);
+      const bi = SHIELD_ORDER.indexOf(b);
+      const aIsShield = ai !== -1;
+      const bIsShield = bi !== -1;
+      if (aIsShield && bIsShield) return ai - bi;
+      if (aIsShield) return -1;
+      if (bIsShield) return 1;
+      return 0; // preserve existing relative order for non-shields
+    });
+  }
+
   function refresh() {
     itemsEl.innerHTML = '';
     // List utility items that have repairHp, fuel, shields, recharge, or FSC
-    const usableItems = Object.keys(player.inventory).filter(id => {
+    const usableItems = _sortUsableItems(Object.keys(player.inventory).filter(id => {
       const w = Weapons.get(id);
       return w && w.utility && (w.repairHp || w.moves || w.shieldStrength || w.recharge || w.fsc || w.selfDestruct || w.teleporter);
-    });
+    }));
 
     if (usableItems.length === 0) {
       itemsEl.innerHTML = '<p style="opacity:0.6;font-size:0.85em">No usable equipment available.</p>';
