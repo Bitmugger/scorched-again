@@ -8689,6 +8689,7 @@ import {
 
   function resolveCollisions() {
     if (G.state !== 'AIM') return;
+    if (G.devDrag) return;  // suppress all collision damage during dev drag (#839)
 
     const tanks = collectLivingTanks();
     if (tanks.length < 2) return;
