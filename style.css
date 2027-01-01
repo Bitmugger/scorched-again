@@ -3425,7 +3425,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   border-radius: 50%;
   transition: transform 0.2s;
 }
-.avail-toggle input:checked + .avail-toggle-track            { background: #ffcc44; }
+.avail-toggle input:checked + .avail-toggle-track            { background: rgba(232,192,96,0.55); }
 .avail-toggle input:checked + .avail-toggle-track::after     { transform: translateX(16px); }
 /* Unavailable items in the Armoury (#445) */
 .shop-item-unavailable {
