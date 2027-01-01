@@ -449,7 +449,7 @@ import {
     document.getElementById('opt-wind-max').value         = p.windMax;
     document.getElementById('opt-cloud-density').value    = p.cloudDensity;
     document.getElementById('opt-shot-wrap').value        = p.shotWrap;
-    document.getElementById('opt-post-apocalypse').value  = p.postApocalypse;
+    document.getElementById('opt-post-apocalypse').checked = p.postApocalypse === 'on';
     // Chaos and Dead Zone use custom gravity values absent from the planet list.
     const gravity = document.getElementById('opt-gravity');
     gravity.value = p.gravity;
@@ -746,7 +746,7 @@ import {
       windMax:        parseInt(document.getElementById('opt-wind-max').value, 10),
       cloudDensity:   document.getElementById('opt-cloud-density').value,
       shotWrap:       document.getElementById('opt-shot-wrap').value,
-      postApocalypse: document.getElementById('opt-post-apocalypse').value,
+      postApocalypse: document.getElementById('opt-post-apocalypse').checked ? 'on' : 'off',
       gravity:        document.getElementById('opt-gravity').value,
       gravityMs2:     parseFloat(document.getElementById('opt-gravity-ms2').value),
       flyingCraft:    document.getElementById('opt-flying-craft').value,
@@ -763,7 +763,7 @@ import {
     document.getElementById('opt-wind-max').value         = preset.windMax        ?? 25;
     document.getElementById('opt-cloud-density').value    = preset.cloudDensity   ?? 'light';
     document.getElementById('opt-shot-wrap').value        = preset.shotWrap       ?? 'off';
-    document.getElementById('opt-post-apocalypse').value  = preset.postApocalypse ?? 'off';
+    document.getElementById('opt-post-apocalypse').checked = (preset.postApocalypse ?? 'off') === 'on';
     document.getElementById('opt-gravity').value          = preset.gravity        ?? '9.8';
     document.getElementById('opt-gravity-ms2').value      = preset.gravityMs2     ?? 9.8;
     document.getElementById('opt-flying-craft').value     = preset.flyingCraft    ?? 'on';
@@ -5428,7 +5428,7 @@ import {
     G.balloonMaxWindKmh    = parseInt(document.getElementById('opt-balloon-wind').value, 10) || 20;
     G.shotWrap             = document.getElementById('opt-shot-wrap').value;
     G.cloudDensity         = document.getElementById('opt-cloud-density').value;
-    G.postApocalypse       = document.getElementById('opt-post-apocalypse').value === 'on';
+    G.postApocalypse       = document.getElementById('opt-post-apocalypse').checked;
     G.dropOrder            = document.getElementById('opt-drop-order').value || 'grouped';
     G.interestRate         = Math.max(0, Math.min(100, parseInt(document.getElementById('opt-interest-rate').value, 10) || 10)) / 100;
     G.priceInflation       = document.getElementById('opt-price-inflation').value || 'fixed';
