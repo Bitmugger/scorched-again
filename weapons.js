@@ -65,14 +65,14 @@ const REGISTRY = {
     'nuke-sm': {
       name: 'Lite Nuke', subcategory: 'Area Blast', desc: 'Small Nuclear warhead',
       cost: 60, category: 'weapons',
-      density: 1.0,
+      density: 1.0, flight: { mass: 40, speed: 1 },
       radius: 55, damage: 90, mushroom: true,
       ejecta: { count: 18, maxHeightM: 350, dustFraction: 0.30, bigRocks: true }
     },
     'nuke': {
       name: 'Nuke', subcategory: 'Area Blast', desc: 'Large nuclear warhead',
       cost: 200, category: 'weapons',
-      density: 1.0,
+      density: 1.0, flight: { mass: 80, speed: 1 },
       radius: 110, damage: 180, mushroom: true,
       ejecta: { count: 32, maxHeightM: 500, dustFraction: 0.25, bigRocks: true }
     },
@@ -131,7 +131,7 @@ const REGISTRY = {
     'nuke-xl': {
       name: 'Armageddon', subcategory: 'Area Blast', desc: 'Largest single-warhead in the battle. Bring your brown pants.',
       cost: 400, category: 'weapons',
-      density: 1.0,
+      density: 1.0, flight: { mass: 160, speed: 1 },
       radius: 220, damage: 400, mushroom: true,
       ejecta: { count: 55, maxHeightM: 600, dustFraction: 0.20, bigRocks: true }
     },
@@ -451,12 +451,17 @@ const tuning = new Map();
 
 export function weaponSettings(id) {
   const w = REGISTRY[id];
+  if (w?.tracer) {
+    const { mass, speed, density } = weaponSettings('missile');
+    return { mass, speed, density, colour: '#00e8ff', damage: 0, radius: 0 };
+  }
   if (!w?.flight) return null;
   return { ...w.flight, density: w.density, damage: w.damage, radius: w.radius,
     colour: '#ffcc44', ...tuning.get(id) };
 }
 
 export function tuneWeapon(id, changes) {
+  if (REGISTRY[id]?.tracer) return; // Tracer always ranges the current HEAT round.
   if (!changes) return tuning.delete(id);
   const settings = weaponSettings(id);
   if (!settings) return;
@@ -473,6 +478,10 @@ export function tuneWeapon(id, changes) {
 function effectiveWeapon(id) {
   const w = REGISTRY[id];
   if (!w || w.utility) return w;
+  if (w.tracer) {
+    const { mass, speed, density, colour } = weaponSettings(id);
+    return { ...w, density, flight: { mass, speed, colour } };
+  }
   if (!w.flight) return { ...w, name: w.name + ' *' };
   if (!tuning.has(id)) return w;
   const { density, damage, radius, ...flight } = tuning.get(id);
