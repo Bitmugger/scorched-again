@@ -2669,17 +2669,23 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   flex: 1;
 }
 #campaign-cont-q {
-  font-size: 2em;
-  font-weight: bold;
-  color: var(--accent);
+  font-size: 1em;
+  text-align: center;
   margin: 0 0 14px;
   line-height: 1.3;
+}
+#campaign-cont-next-label {
+  text-align: center;
+  font-size: 1em;
+  color: #b8d8f8;
+  margin: 0 0 4px;
 }
 #campaign-cont-name {
   font-size: 1.3em;
   color: #b8d8f8;
   margin: 0;
   font-style: italic;
+  text-align: center;
 }
 #campaign-cont-footer {
   display: flex;
