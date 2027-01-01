@@ -128,7 +128,9 @@ export function initWeaponTuning(menu, updateAimDisplay) {
       };
     });
     fields.replaceChildren();
-    if (settings) {
+    if (weapon.tracer) {
+      fields.textContent = 'Matches HEAT Tank Round flight. Adjust launch speed and density on HEAT. Tracer deals no damage.';
+    } else if (settings) {
       for (const [key, label, min, max, step, unit, tip] of sliders) {
         if (!(key in settings)) continue;
         const row = document.createElement('label');
@@ -136,6 +138,8 @@ export function initWeaponTuning(menu, updateAimDisplay) {
         row.innerHTML = `<span>${label}</span><input type="range" aria-label="${label}" min="${min}" max="${max}" step="${step}"><output></output>`;
         const slider = row.querySelector('input');
         const output = row.querySelector('output');
+        if (weapon.mushroom && key === 'damage') slider.max = 600;
+        if (weapon.mushroom && key === 'radius') slider.max = 330;
         slider.value = settings[key];
         output.value = slider.value + unit;
         slider.addEventListener('input', () => {

@@ -105,8 +105,36 @@ test('all three Rollers project steep hits, reverse, leave crests and cliffs, an
   }
 })
 
-test('only the first batch uses new profiles and only remaining munitions have a marker', () => {
-  const ids = ['baby-missile','missile','mirv-3-light','mirv-3-heavy','mirv-5-light','mirv-5-heavy','roller-s','roller-m','roller-l']
+test('Tracer follows HEAT tuning without inheriting its damage', () => {
+  try {
+    for (const speed of [1, 1.25]) {
+      Weapons.tuneWeapon('missile', { speed, density:1.7, damage:88 })
+      Weapons.tuneWeapon('tracer', { speed:2, damage:55 })
+      for (const wind of [-35, 0, 35]) {
+        assert.deepEqual(fire('tracer', { wind }), fire('missile', { wind }))
+      }
+      assert.equal(Weapons.get('tracer').damage, 0)
+      assert.equal(Weapons.get('tracer').radius, 0)
+      assert.equal(Weapons.weaponSettings('tracer').speed, speed)
+    }
+  } finally {
+    Weapons.tuneWeapon('missile', null)
+  }
+})
+
+test('nuclear rounds retain their blast settings and reach swept terrain contacts', () => {
+  for (const [id, damage, radius] of [['nuke-sm',90,55], ['nuke',180,110], ['nuke-xl',400,220]]) {
+    const w = Weapons.get(id)
+    assert.equal(w.damage, damage)
+    assert.equal(w.radius, radius)
+    assert.ok(w.mushroom)
+    assert.equal(fire(id).at(-1).event, 'ground')
+  }
+})
+
+test('both migrated batches use new profiles and only remaining munitions have a marker', () => {
+  const ids = ['baby-missile','missile','mirv-3-light','mirv-3-heavy','mirv-5-light','mirv-5-heavy','roller-s','roller-m','roller-l',
+    'nuke-sm','nuke','nuke-xl','tracer']
   const choices = [...Weapons.shopList(), { id:'baby-missile', ...Weapons.get('baby-missile') }]
   assert.deepEqual(choices.filter(w=>w.flight).map(w=>w.id).sort(),ids.sort())
   for (const w of choices) {
