@@ -77,7 +77,7 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
   const ARM_STEPS = 8;
   let stepCount = 0;
 
-  Physics.simulate({
+  const shot = Physics.simulate({
     x: px0, y: py0, angleDeg, power,
     wind: G.wind, gravity: G.gravity,
     canvasWidth: G.canvas.width, canvasHeight: G.canvas.height,
@@ -277,6 +277,7 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
   }
 
   requestAnimationFrame(frame);
+  return shot;
 }
 function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy) {
   const PX_PER_M = G.canvas.width / 1000;

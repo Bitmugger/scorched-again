@@ -438,7 +438,10 @@ import {
     document.getElementById('opt-cloud-density').value    = p.cloudDensity;
     document.getElementById('opt-shot-wrap').value        = p.shotWrap;
     document.getElementById('opt-post-apocalypse').value  = p.postApocalypse;
-    document.getElementById('opt-gravity').value          = p.gravity;
+    // Chaos and Dead Zone use custom gravity values absent from the planet list.
+    const gravity = document.getElementById('opt-gravity');
+    gravity.value = p.gravity;
+    if (!gravity.value) gravity.value = 'custom';
     document.getElementById('opt-gravity-ms2').value      = p.gravityMs2;
     document.getElementById('opt-flying-craft').value     = p.flyingCraft;
     document.getElementById('opt-balloon-wind').value     = p.balloonWind;
@@ -3803,8 +3806,6 @@ import {
       // tank's stored angle/power, then refresh all HUD readouts (#545).
       // updatePowerCap must run first so the slider max is correct before we
       // set the value; otherwise a capped max could silently override bestPower.
-      // Remove 'inactive' so the dev can see the updated readouts clearly.
-      document.getElementById('hud').classList.remove('inactive');
       // #620: bestAngle is already in G.aimInternal coords (0=right, 90=up, 180=left) —
       // same convention as Physics.simulate; no conversion needed.
       G.aimInternal = bestAngle;
@@ -5680,6 +5681,7 @@ import {
   //   - G.maxTanksOnScreen
   //   - G.battleStats reset
   function initRestoredPlayers() {
+    weaponTuning?.newBattle();
     const nPlayers = G.players.length;
     G.maxTanksOnScreen = Math.floor(12 / nPlayers) * nPlayers;  // mirrors startGame() (#559)
 
@@ -5758,7 +5760,7 @@ import {
     G.windMinKmh  = Math.max(0, parseInt(document.getElementById('opt-wind-min').value, 10) || 0);
     G.windMaxKmh  = Math.max(G.windMinKmh, parseInt(document.getElementById('opt-wind-max').value, 10) || 30);
     const gravSel = document.getElementById('opt-gravity').value;
-    G.gravity = gravSel === 'custom'
+    G.gravity = !gravSel || gravSel === 'custom'
       ? Math.max(0.1, parseFloat(document.getElementById('opt-gravity-ms2').value) || 9.8)
       : parseFloat(gravSel);
 
@@ -7221,8 +7223,10 @@ import {
   }
 
   function showHUD() {
-    // #611: remove inactive FIRST — if anything below throws, the HUD must not stay dimmed
-    document.getElementById('hud').classList.remove('invisible', 'inactive');
+    // #611: unlock the Bottom Bar before updating the turn's controls.
+    const hud = document.getElementById('hud');
+    hud.inert = false;
+    hud.classList.remove('invisible');
     const player = G.players[G.activeIdx];
     if (!player) return;  // #611: guard — should not happen, but don't lock the HUD if it does
     player.chuteUsedThisTurn = false;
@@ -7311,7 +7315,7 @@ import {
   function skipTurn() {
     if (G.state !== 'AIM') return;
     G.state = 'FIRE';
-    document.getElementById('hud').classList.add('inactive');
+    document.getElementById('hud').inert = true;
     // Log the skip then advance to the next turn
     logBattle('shot', {
       playerName: G.players[G.activeIdx].name,
@@ -7840,7 +7844,7 @@ import {
     if (G.state !== 'AIM') return;
     if (G.fscPicking || G.teleporterPicking) return; // block fire during target selection
     G.state = 'FIRE';
-    document.getElementById('hud').classList.add('inactive');
+    document.getElementById('hud').inert = true;
 
     const player    = G.players[G.activeIdx];
     const angleDeg  = G.aimInternal;
@@ -7848,7 +7852,9 @@ import {
     const weaponId  = document.getElementById('weapon-select').value;
     const weapon    = Weapons.get(weaponId) || Weapons.get('baby-missile');
 
-    if (!player.aiType) weaponTuning?.record(weaponId || 'baby-missile');
+    function recordShot(shot) {
+      if (!player.aiType) weaponTuning?.record(weaponId || 'baby-missile', shot);
+    }
 
     // Remember settings for this player's next turn
     player.lastAimInternal = G.aimInternal;
@@ -7898,18 +7904,21 @@ import {
       const tipX   = tankX  + 17 * Math.cos(rad);
       const tipY   = pivotY - 17 * Math.sin(rad);
       if (tipY >= Terrain.groundAt(tipX)) {
+        recordShot();
         onImpact(weapon, { x: tipX, y: tipY }, player, power);
         return;
       }
     }
 
     if (weapon.bounce) {
+      recordShot();
       animateBounceShot(player, angleDeg, power, weapon);
       return;
     }
 
     // Debris Sweeper activates in-place at the tank's base, no projectile (#221)
     if (weapon.sweepHemi) {
+      recordShot();
       const px     = player.x;
       const baseY  = Terrain.groundAt(px);
       const hemR   = weapon.radius * (G.canvas.width / 1000);
@@ -7938,7 +7947,8 @@ import {
       }
     }
 
-    animateShot(player, angleDeg, power, weapon);
+    const shot = animateShot(player, angleDeg, power, weapon);
+    recordShot(shot);
   }
 
   // ── Tank death explosion sequence ─────────────────────────────────────────

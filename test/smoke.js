@@ -7,7 +7,7 @@
 //   npx playwright test test/smoke.js            (using Playwright test runner)
 //   node test/smoke.js                           (standalone, starts its own server)
 //
-// Viewports tested: 1920×1080 and 1366×768.
+// Viewports tested: 1920×1080, 1366×768 and 1280×699 (Dev Mode).
 
 const { chromium } = require('playwright');
 const http = require('http');
@@ -24,6 +24,7 @@ const SCREENSHOT_DIR = path.join(__dirname, 'screenshots');
 const VIEWPORTS = [
   { width: 1920, height: 1080, label: '1920x1080' },
   { width: 1366, height: 768,  label: '1366x768'  },
+  { width: 1280, height: 699,  label: '1280x699-dev', dev: true },
 ];
 
 // Generous timeouts — the game loop and drop animation take a few seconds.
@@ -148,7 +149,7 @@ async function runSmoke(browser, viewport) {
   try {
     // ── 1. Load the Lobby ────────────────────────────────────────────────────
     console.log(`    [${label}] Loading Lobby…`);
-    await page.goto(BASE_URL, { waitUntil: 'networkidle' });
+    await page.goto(BASE_URL + (viewport.dev ? '/?dev' : ''), { waitUntil: 'networkidle' });
 
     // Inject a reference to G onto the window so our waitForState helper can poll it.
     // We do this after the game module has had a chance to run.
@@ -171,9 +172,10 @@ async function runSmoke(browser, viewport) {
     console.log(`    [${label}] Configuring 2-player match…`);
 
     // The game defaults to 2 human players — no row changes needed.
-    // Set flat terrain, zero wind, and no weapon starter pack so both tanks
-    // survive the test shot and the game state is predictable.
-    await page.evaluate(() => {
+    // Exercise a non-planet gravity preset in Dev Mode. Use the controls
+    // below in normal play without letting Random override them on Start.
+    await page.evaluate(dev => {
+      document.getElementById('opt-environment').value = dev ? 'chaos' : 'custom';
       // Terrain: plains (flattest option — reduces risk of a stray shot hitting
       // a tank hiding behind a hill).
       const terrainSel = document.getElementById('opt-terrain');
@@ -209,7 +211,7 @@ async function runSmoke(browser, viewport) {
         globalTanks.value = '1';
         globalTanks.dispatchEvent(new Event('change', { bubbles: true }));
       }
-    });
+    }, !!viewport.dev);
 
     // ── 3. Start the match ───────────────────────────────────────────────────
     console.log(`    [${label}] Starting match…`);
@@ -260,7 +262,19 @@ async function runSmoke(browser, viewport) {
     // Click the fire button (use dispatchEvent for reliability at all viewport sizes).
     await page.evaluate(() => {
       document.getElementById('fire-btn').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      const hud = document.getElementById('hud');
+      if (!hud.inert || getComputedStyle(hud).opacity !== '1') {
+        throw new Error('The Bottom Bar must stay readable and locked during FIRE');
+      }
     });
+    const panel = page.locator('#dev-weapon-panel');
+    if (await panel.isVisible() !== !!viewport.dev) throw new Error('Unexpected Weapon Tuning visibility');
+    if (viewport.dev) {
+      if (await page.evaluate(() => window.__smokeG.gravity) !== 19.6) throw new Error('Invalid Chaos gravity');
+      if (await panel.locator('.tune-flight').innerText() !== 'Proving Ground physics · 9 m/s') {
+        throw new Error('Missing Sabot launch speed in Weapon Tuning');
+      }
+    }
 
     // ── 6. Wait for FIRE to resolve and next player to receive AIM ───────────
     console.log(`    [${label}] Waiting for shot to resolve…`);
@@ -294,9 +308,13 @@ async function runSmoke(browser, viewport) {
     // Verify the HUD is still usable.
     const hudVisible2 = await page.evaluate(() => {
       const hud = document.getElementById('hud');
-      return hud && !hud.classList.contains('invisible') && !hud.classList.contains('hidden');
+      return hud && !hud.inert && !hud.classList.contains('invisible') && !hud.classList.contains('hidden');
     });
-    if (!hudVisible2) throw new Error('HUD is not visible after shot resolution');
+    if (!hudVisible2) throw new Error('HUD is not visible and unlocked after shot resolution');
+    if (viewport.dev) {
+      if (!await panel.isVisible()) throw new Error('Weapon Tuning disappeared at the turn change');
+      await page.click('#dev-menu-close-btn');
+    }
 
     // ── 7. Open the Armoury, verify contents, close it ───────────────────────
     console.log(`    [${label}] Opening Armoury…`);
