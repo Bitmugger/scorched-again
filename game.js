@@ -3196,6 +3196,11 @@ import {
       <button id="dev-ctx-aim-here">Aim Here</button>
       <button id="dev-ctx-toss">Toss</button>
       <button id="dev-ctx-big-toss">Big Toss</button>
+      <div class="dev-ctx-health">
+        <label for="dev-ctx-health-slider">Health</label>
+        <input type="range" id="dev-ctx-health-slider" min="1" max="100" value="100">
+        <span class="dev-ctx-health-val" id="dev-ctx-health-val">100</span>
+      </div>
     `;
     document.body.appendChild(menu);
 
@@ -3228,8 +3233,15 @@ import {
         : 'Have [Tank] target this tank';
       document.getElementById('dev-ctx-aim-here').textContent = _aimLabel;
 
+      // Initialise health slider to the right-clicked tank's current HP (#844).
+      const sliderEl = document.getElementById('dev-ctx-health-slider');
+      const valEl    = document.getElementById('dev-ctx-health-val');
+      const currentHp = Math.max(1, Math.min(100, Math.round(result.tank.hp)));
+      sliderEl.value      = currentHp;
+      valEl.textContent   = currentHp;
+
       // Position menu at cursor — keep it inside the viewport
-      const menuW = 180, menuH = 100;
+      const menuW = 200, menuH = 140;
       let left = e.clientX + 4;
       let top  = e.clientY + 4;
       if (left + menuW > window.innerWidth)  left = e.clientX - menuW - 4;
@@ -3428,6 +3440,20 @@ import {
       }
 
       requestAnimationFrame(step);
+    });
+
+    // ── Health slider (#844) ───────────────────────────────────────────────
+    // Live-update the right-clicked tank's HP as the slider moves.
+    document.getElementById('dev-ctx-health-slider').addEventListener('input', () => {
+      if (!_targetResult) return;
+      const newHp = parseInt(document.getElementById('dev-ctx-health-slider').value, 10);
+      document.getElementById('dev-ctx-health-val').textContent = newHp;
+      _targetResult.tank.hp = newHp;
+      // If the tank was dead (hp <= 0) and we restore HP, mark it alive again.
+      if (newHp > 0 && !_targetResult.tank.alive) {
+        _targetResult.tank.alive = true;
+      }
+      redraw();
     });
   }
 

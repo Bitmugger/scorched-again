@@ -183,6 +183,36 @@ body {
   color: #c9a227;
 }
 
+/* ── Tank Context Menu — health slider row (#844) ───────────────────────── */
+.dev-ctx-health {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px 8px;
+  border-top: 1px solid rgba(201,162,39,0.25);
+}
+.dev-ctx-health label {
+  color: #c9a227;
+  font-family: monospace;
+  font-size: 13px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.dev-ctx-health input[type="range"] {
+  width: 90px;
+  flex-shrink: 0;
+  accent-color: #c9a227;
+  cursor: pointer;
+}
+.dev-ctx-health .dev-ctx-health-val {
+  color: #eee;
+  font-family: monospace;
+  font-size: 13px;
+  min-width: 26px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
 /* ── Measure tool (#393) ────────────────────────────────────────────────── */
 #dev-measure-overlay {
   position: fixed;
