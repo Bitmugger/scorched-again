@@ -718,7 +718,7 @@ function shotAnimationSource() {
 }
 
 // Record what survives each animation frame, including the redraw on a miss.
-function playShot({ id, x, angle, mode = 'off', hz = 60 }) {
+function playShot({ id, x, angle, mode = 'off', hz = 60, rate }) {
   const frames = [], painted = [], segments = [], results = [];
   let tip, prev, tick = 0;
   const noop = () => {};
@@ -729,7 +729,7 @@ function playShot({ id, x, angle, mode = 'off', hz = 60 }) {
     arc(x, y) { tip = { x, y }; },
   };
   const G = { canvas:{ width:1000, height:600 }, ctx, shotWrap:mode, gravity:9.8,
-    wind:0, balloons:[], tracerTrails:[] };
+    devMode:rate != null, shotPlaybackRate:rate ?? 12, wind:0, balloons:[], tracerTrails:[] };
   const { animateShot } = vm.runInNewContext(shotAnimationSource() + '\n({ animateShot })', {
     G, Physics, Terrain:{ groundAt:()=>500 }, forEachTank:noop, findTankAt:noop,
     redraw:()=>{ tip = null; },
@@ -762,7 +762,7 @@ test('the final shot frame reaches either edge before the turn ends (#830)', () 
 
 test('wrap and bounce trails reach the wall without a line across the field (#830)', () => {
   for (const id of ['missile','tracer']) for (const mode of ['wrap','bounce']) {
-    const shot = playShot({ id, x:800, angle:20, mode });
+    const shot = playShot({ id, x:800, angle:20, mode, rate:1 });
     assert.ok(shot.segments.some(([, x]) => x === 1000));
     assert.ok(shot.segments.every(([a,b]) => Math.abs(a-b) < 20));
     assert.strictEqual(shot.segments.some(([x]) => x === 0), mode === 'wrap');
@@ -770,11 +770,39 @@ test('wrap and bounce trails reach the wall without a line across the field (#83
   }
 });
 
+test('Playback changes duration without changing impact or skipping the wall (#831)', () => {
+  for (const id of ['baby-missile', 'missile', 'tracer']) for (const hz of [30, 60, 144]) {
+    const config = { id, x:620, angle:20, hz };
+    const normal = playShot({ ...config, rate:12 });
+    const slow = playShot({ ...config, rate:4 });
+    assert.ok(Math.abs((slow.tick - 1) - (normal.tick - 1) * 3) <= 5);
+    assert.deepStrictEqual(slow.painted.at(-1), normal.painted.at(-1));
+    assert.strictEqual(slow.painted.at(-1).x, 1000);
+    const landing = { ...config, x:100 };
+    const hit = playShot({ ...landing, rate:16 }).hit;
+    assert.ok(hit);
+    assert.deepStrictEqual({ ...playShot({ ...landing, rate:1 }).hit }, { ...hit });
+  }
+});
+
+test('slow playback interpolates consecutive frames and reads rate changes live (#831)', () => {
+  const shot = playShot({ id:'baby-missile', x:620, angle:20, rate:0.5 });
+  assert.ok(shot.painted.length > 400);
+  assert.ok(shot.painted.every((p, i, points) => !i || p.x > points[i-1].x));
+  const G = { devMode:true, shotPlaybackRate:4 };
+  const advance = vm.runInNewContext(shotAnimationSource() + '\nshotPlayback(2)', { G });
+  advance(0);
+  assert.strictEqual(advance(50), 2);
+  G.shotPlaybackRate = 1;
+  assert.strictEqual(advance(100), 0.5);
+});
+
 test('sub-warhead animation step matches primary trail step (no visual acceleration)', () => {
   // Drive the actual animation with two equally long paths and a synthetic clock.
-  // Each phase should take a second, with one split and one turn change (#346).
+  // Each phase spans 12 simulated seconds, with one split and one turn change (#346).
   const animation = shotAnimationSource();
-  for (const hz of [60, 120, 144]) {
+  for (const hz of [60, 120, 144]) for (const rate of [4, 12]) {
+    const duration = hz * 12 / rate;
     const noop = () => {};
     const frames = [];
     let tick = 0, split = 0, turns = 0, hits = 0;
@@ -793,7 +821,8 @@ test('sub-warhead animation step matches primary trail step (no visual accelerat
       },
     };
     const { animateShot } = vm.runInNewContext(animation + '\n({ animateShot })', {
-      G: { canvas:{ width:1000, height:600 }, ctx, balloons:[], shotWrap:'off' },
+      G: { canvas:{ width:1000, height:600 }, ctx, balloons:[], shotWrap:'off',
+        devMode:rate !== 12, shotPlaybackRate:rate },
       Physics:physics, Terrain:{ groundAt:()=>500, carve:noop }, playSound:noop,
       forEachTank:noop, findTankAt:noop, redraw:noop, checkMineSupport:noop,
       snapTanksToTerrainExcludingFallers:noop, applySplashDamage:()=>hits++,
@@ -801,9 +830,9 @@ test('sub-warhead animation step matches primary trail step (no visual accelerat
       requestAnimationFrame:frame=>frames.push(frame),
     });
     animateShot({ x:100, y:350 }, 45, 70, { flight:{}, warheads:3, radius:20 });
-    while (frames.length && tick < 3*hz) frames.shift()(++tick * 1000 / hz);
-    assert.ok(Math.abs(split - hz) <= 2, hz + ' Hz primary took ' + split + ' frames');
-    assert.ok(Math.abs(tick - split - hz) <= 2, hz + ' Hz children took ' + (tick - split) + ' frames');
+    while (frames.length && tick < 3*duration) frames.shift()(++tick * 1000 / hz);
+    assert.ok(Math.abs(split - duration) <= 2, hz + ' Hz primary took ' + split + ' frames');
+    assert.ok(Math.abs(tick - split - duration) <= 2, hz + ' Hz children took ' + (tick - split) + ' frames');
     assert.strictEqual(hits, 3);
     assert.strictEqual(turns, 1);
     assert.strictEqual(frames.length, 0);

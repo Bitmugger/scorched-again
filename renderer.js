@@ -1536,23 +1536,40 @@ const TRACER_FADE_MS    = 1000;  // then fade over 1 s
 // the opposite edge at the same height, without a line across the field.
 export function strokeShotTrail(points, start = 0, end = points.length - 1) {
   const { ctx, canvas, shotWrap } = G;
+  // Interpolate the tip between samples for smooth slow-motion playback.
+  start = Math.floor(start);
+  let tip = points[start];
   ctx.beginPath();
-  ctx.moveTo(points[start].x, points[start].y);
-  for (let i = start + 1; i <= end; i++) {
+  ctx.moveTo(tip.x, tip.y);
+  for (let i = start + 1; i <= Math.ceil(end); i++) {
     const p = points[i], prev = points[i - 1];
+    const fraction = Math.min(1, end - (i - 1));
+    tip = p;
     const wrap = shotWrap === 'wrap' && Math.abs(p.x - prev.x) > canvas.width / 2;
     if (wrap || p.bounceX != null) {
       const wall = wrap ? (p.x < prev.x ? canvas.width : 0) : p.bounceX;
       const entry = wrap ? canvas.width - wall : wall;
       const before = Math.abs(wall - prev.x);
       const distance = before + Math.abs(p.x - entry);
-      const y = distance ? prev.y + (p.y - prev.y) * before / distance : prev.y;
-      ctx.lineTo(wall, y);
-      if (wrap) ctx.moveTo(entry, y);
+      const crossing = distance ? before / distance : 0;
+      if (fraction >= crossing) {
+        const y = prev.y + (p.y - prev.y) * crossing;
+        ctx.lineTo(wall, y);
+        if (wrap) ctx.moveTo(entry, y);
+      }
+      if (fraction < 1) {
+        const x = fraction < crossing
+          ? prev.x + Math.sign(wall - prev.x) * distance * fraction
+          : entry + Math.sign(p.x - entry) * (distance * fraction - before);
+        tip = { x, y: prev.y + (p.y - prev.y) * fraction };
+      }
+    } else if (fraction < 1) {
+      tip = { x: prev.x + (p.x - prev.x) * fraction, y: prev.y + (p.y - prev.y) * fraction };
     }
-    ctx.lineTo(p.x, p.y);
+    ctx.lineTo(tip.x, tip.y);
   }
   ctx.stroke();
+  return tip;
 }
 
 function drawTracerTrails() {

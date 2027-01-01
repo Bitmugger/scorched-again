@@ -274,6 +274,13 @@ async function runSmoke(browser, viewport) {
       if (await panel.locator('.tune-flight').innerText() !== 'Proving Ground physics · 9 m/s') {
         throw new Error('Missing Sabot launch speed in Weapon Tuning');
       }
+      const playback = panel.getByRole('slider', { name: 'Playback' });
+      if (await playback.inputValue() !== '12') throw new Error('Unexpected default playback rate');
+      await playback.press('ArrowLeft');
+      if (await page.evaluate(() => window.__smokeG.shotPlaybackRate) !== 11.5 ||
+          await panel.getByRole('slider', { name: 'Launch speed' }).inputValue() !== '1') {
+        throw new Error('Playback must change independently of launch speed');
+      }
     }
 
     // ── 6. Wait for FIRE to resolve and next player to receive AIM ───────────
@@ -313,6 +320,13 @@ async function runSmoke(browser, viewport) {
     if (!hudVisible2) throw new Error('HUD is not visible and unlocked after shot resolution');
     if (viewport.dev) {
       if (!await panel.isVisible()) throw new Error('Weapon Tuning disappeared at the turn change');
+      if (await panel.locator('.tune-playback output').innerText() !== '11.5×') {
+        throw new Error('Playback changed at the turn change');
+      }
+      await panel.getByRole('button', { name: 'Reset' }).click();
+      if (await page.evaluate(() => window.__smokeG.shotPlaybackRate) !== 12) {
+        throw new Error('Reset did not restore the default playback rate');
+      }
       await page.click('#dev-menu-close-btn');
     }
 
