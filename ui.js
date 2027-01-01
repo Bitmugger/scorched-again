@@ -264,7 +264,7 @@ function openSettingsPanel() {
 
   // Flying craft toggle
   const craftSel = document.getElementById('settings-flying-craft');
-  if (craftSel) craftSel.value = G.flyingCraftEnabled ? 'on' : 'off';
+  if (craftSel) craftSel.checked = G.flyingCraftEnabled;
 
   // Populate player rows
   const rows = document.getElementById('settings-player-rows');
@@ -398,7 +398,7 @@ function applySettings() {
 
   // Apply flying craft toggle
   const craftSel = document.getElementById('settings-flying-craft');
-  if (craftSel) G.flyingCraftEnabled = craftSel.value !== 'off';
+  if (craftSel) G.flyingCraftEnabled = craftSel.checked;
 
   const speed = document.getElementById('stab-shot-speed');
   if (!speed.dataset.custom) {
