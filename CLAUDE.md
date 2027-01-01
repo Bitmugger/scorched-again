@@ -33,7 +33,7 @@ instructions, explanations, status reports, and documentation.
 
 ## Workflow
 
-### Named conversations
+### Named conversations for Sessions (claude) or Threads (Codex)
 
 These rules apply to Claude Code sessions and Codex threads. Both terms mean
 the current conversation. Keep the mode local to that conversation.
@@ -47,8 +47,8 @@ workflow when no mode matches. A mention in a question does not select a mode.
 
 | Name or alias | Workflow |
 |---|---|
-| `TicketMaster` or `Ticket Master` | Manage GitHub issues, inspect repository state and answer questions. Git commits, merges and pushes are permitted when authorised. Do not edit files or implement changes. If asked to edit, explain the restriction. |
-| `QuickTickets` or `Quick Tickets` | For a simple, clearly scoped change, create or reuse an actionable ticket and implement it immediately in a worktree. For larger or unclear work, create or reuse a ticket only, unless the user explicitly requests implementation. If in doubt, stop after ticketing. |
+| `TicketMaster` or `Ticket Master` | Manage GitHub issues, inspect repository state and answer questions. Git commits, merges and pushes are permitted when authorised. Do not edit files or implement changes. If asked to edit, explain the restriction. You are allowed to alter memories, claude.md or agents.md.&#160; |
+| `QuickTickets` or `Quick Tickets` | For a simple, clearly scoped change, create or reuse an actionable ticket and implement it immediately in a worktree. For larger or unclear work, create or reuse a ticket only, unless the user explicitly requests implementation. If in doubt, stop after ticketing. If a prompt results in multiple tickets, just create them, do not implement any of them immediately. |
 
 Follow the ticket prefix rules in every mode. Response length is independent
 of the conversation mode.
@@ -79,11 +79,11 @@ Every ticket title must start with one of these prefixes. No other formats are a
 | `epic:` | Non-actionable | Major feature or refactor — holds child ticket links and high-level requirements | Blue bold | **No** |
 | `docs:` | Non-actionable | Documentation only — no code changes | Blue bold | **No** |
 
-#### Actionable prefixes — work can begin immediately
+#### Actionable prefixes — work can begin without further input from the user
 
 `fix:` `feat:` `refactor:` `test:` `chore:`
 
-Pick up any of these without further approval. Each maps to a single focused change.
+Pick up any of these without further approval. Each maps to a single focused change. Remember to follow the claim process. 
 
 #### Non-actionable prefixes — do not write code on these
 
@@ -138,7 +138,7 @@ No area prefix is required. Keep the description clear but do not worry about st
 
 **Epic children**
 
-- End every child title with `[epic:123]`. Replace 123 with the parent issue number.
+- End every child title with `[^#123]`. Replace 123 with the parent issue number.
 - Use one space before the suffix. Preserve it when changing the title or prefix.
 - Link the child as a GitHub sub-issue and list it in the parent description.
 - Read the parent requirements before starting a child. Keep sibling tickets in their current states.
@@ -150,8 +150,8 @@ No area prefix is required. Keep the description clear but do not worry about st
 One paragraph — what this epic delivers and why.
 
 ## Child tickets
-- #124 feat: Lobby — add a Physics tab [epic:123]
-- #125 hold: Physics — add a test cannon [epic:123]
+- #124 feat: Lobby — add a Physics tab [^#123]
+- #125 hold: Physics — add a test cannon [^#123]
 
 ## High-level requirements
 - Bullet list of requirements that apply across all child tickets.
@@ -198,7 +198,9 @@ Use `python3 -m tools.ticket_eligibility <N>` from the repository root before cl
 
 **Claiming:**
 1. Run `python3 -m tools.ticket_eligibility <N>` and confirm `ELIGIBLE`.
-2. Every claim requires both `claimed` and exactly one agent label in the same edit. Codex must use `gh issue edit <N> --add-label "claimed,agent:codex"`. Claude must use `gh issue edit <N> --add-label "claimed,agent:claude"`.
+2. Every claim requires both `claimed` and exactly one agent label in the same edit. 
+   1. Codex must use `gh issue edit <N> --add-label "claimed,agent:codex"`. 
+   2. Claude must use `gh issue edit <N> --add-label "claimed,agent:claude"`.
 3. Verify both labels with `gh issue view <N> --json labels`. Stop if either is missing or another agent is present. A legacy `claimed` label alone still reserves the ticket.
 4. Create a worktree and begin work.
 
@@ -209,7 +211,9 @@ Use `python3 -m tools.ticket_eligibility <N>` from the repository root before cl
 **Stale claims:** If a ticket has `claimed` but no recent activity, do not steal the claim. Report the stale claim to the user. Wait for the user to clear it.
 
 **Reviewing ownership before work:**
-Recheck ownership before writing code. When closing or releasing your verified claim, explicitly remove both labels together with `gh issue edit <N> --remove-label "claimed,agent:codex"` for Codex or `--remove-label "claimed,agent:claude"` for Claude. Closing alone does not guarantee cleanup.
+Recheck ownership before writing code. When closing or releasing your verified claim, explicitly remove both labels together with `gh issue edit <N> --remove-label "claimed,agent:codex"` for Codex or `--remove-label "claimed,agent:claude"` for Claude. Closing alone does not guarantee cleanup.  
+  
+**Presetting Agent:** During ticket creation if user requests claude or codex for the ticket set the  `agent:*` label on the ticket.
 
 ### Cache busting
 After any change to JS or CSS files, increment `?v=N` in `index.html`:
@@ -250,7 +254,7 @@ The codebase uses **Canadian/British English spelling** throughout — not US En
 When in doubt, use the Canadian/British form. No locale-switching infrastructure — one spelling, consistently applied.
 
 ### Metric units only
-All values displayed to the user must be in metric units (m, km/h, m/s²). Never expose pixels, internal scaling factors, or engine units in the UI, HUD, help text, tooltips, or documentation.
+All values displayed to the user must be in metric units (m, km/h, m/s²). Never expose pixels, internal scaling factors, or engine units in the UI, HUD, help text, tooltips, or documentation. 
 
 ---
 
@@ -267,7 +271,7 @@ Men aged 50+, often needing reading glasses. Always favour **larger** fonts, ico
 
 ### Standard button — `.game-btn`
 
-All lobby action buttons and dialog footer buttons must use the `.game-btn` CSS class. This is the standard interactive button for the game — sized for readability and consistent feel.
+All  action buttons and dialog footer buttons must use the `.game-btn` CSS class. This is the standard interactive button for the game — sized for readability and consistent feel.
 
 ```css
 .game-btn { padding: 10px 28px; font-size: 1.05em; }
@@ -276,8 +280,8 @@ All lobby action buttons and dialog footer buttons must use the `.game-btn` CSS 
 It inherits the base `button` rule (gold text, dark background, border, border-radius). Do **not** override `padding` or `font-size` on individual lobby or dialog buttons — just add the class.
 
 **Use `.game-btn` on:**
-- All Lobby footer buttons (Help, Load, Advanced Settings, Start Game)
-- All dialog footer buttons (Done, Save Preset, Next Battle, Reset to Defaults, etc.)
+- All Lobby buttons (Help, Load, Advanced Settings, Start Game)
+- Application wide, use it on dialog footer buttons (Done, Save Preset, Next Battle, Reset to Defaults, etc.)
 
 **Do NOT use `.game-btn` on:**
 - HUD controls (fire button, angle/power controls, weapon selector)
@@ -295,7 +299,7 @@ Four named tiers — always refer to these by name in code comments and tickets:
 | **Big Font** | 2em | bold · gold | Wind speed, Health, Angle, Power readouts; dialog battle-name and subtitle lines |
 | **Medium Font** | 1.3em | normal | Weapon name button, in-game secondary labels |
 | **Normal Font** | 1.0em | normal | Body text, dialog content, standard labels |
-| **Small Font** | 0.75em | normal · muted | Control labels, secondary/tertiary HUD text |
+| **Small Font** | 0.75em | normal · muted | Control labels, secondary/tertiary HUD text. Use carefully (see Target audience) |
 
 "Big Font" also refers specifically to the wind speed readout style (gold/amber colour). Dialog subtitles use Big Font in a different colour (white or light blue, not gold).
 
@@ -461,13 +465,4 @@ BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"
 
 Commit the bump in the same commit as the change — never in a separate commit.
 
----
-
-## Recurring Regression Watch
-
-These fixes have been overwritten multiple times. Any agent touching these files must check these are still intact after rebase:
-
-- **MIRV split** — primary trail must stop at apex, sub-warheads arc from split point. Mark with `// FIX #346`.
-- **Plane spawn timer** — planes must not respawn faster than the configured interval. Related: #254, #273.
-
-If you find either of these broken, do not silently fix it — reopen the relevant ticket and note the regression before fixing.
+Read code comments inside Issue Monitor code for how to maintain build history

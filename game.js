@@ -5653,7 +5653,7 @@ import {
     'Cartman':  'Respect my artillery!',
     'Thunder':  "You've been... Thunderstruck!",
     'Shady':    'Will the real heavy tank please roll up',
-    // Pets
+    // Special
     'Pharty':  'Silent but deadly',
     'Haanji':  'Yes sir!',
     'Hadji':   'Sim sim salabim',
