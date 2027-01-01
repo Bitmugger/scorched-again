@@ -331,7 +331,7 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy) {
     apexX, apexY,
     numProjectiles: weapon.warheads,
     parentVx, parentVy,
-    spreadDeg: weapon.warheads >= 5 ? 55 : 40,
+    spreadDeg: weapon.spreadDeg ?? (weapon.warheads >= 5 ? 55 : 40),
     kickSpeed: weapon.flight?.kick ?? 18,
     options: weapon, shotWrap: G.shotWrap,
     wind: G.wind, gravity: G.gravity,

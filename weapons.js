@@ -91,25 +91,25 @@ const REGISTRY = {
       name: 'MIRV-3', subcategory: 'MIRV', desc: 'Splits at apex into 3 warheads',
       cost: 180, category: 'weapons',
       density: 1.5, flight: mirvFlight(18),
-      warheads: 3, radius: 22, damage: 40, smoke: MIRV_SMOKE
+      warheads: 3, radius: 25, damage: 40, smoke: MIRV_SMOKE, spreadDeg: 20
     },
     'mirv-3-heavy': {
       name: 'Heavy MIRV-3', subcategory: 'MIRV', desc: 'Splits at apex into 3 heavy warheads',
       cost: 320, category: 'weapons',
       density: 1.5, flight: mirvFlight(30),
-      warheads: 3, radius: 32, damage: 70, smoke: MIRV_SMOKE
+      warheads: 3, radius: 50, damage: 70, smoke: MIRV_SMOKE, spreadDeg: 20
     },
     'mirv-5-light': {
       name: 'MIRV-5', subcategory: 'MIRV', desc: 'Splits at apex into 5 warheads',
       cost: 280, category: 'weapons',
       density: 1.5, flight: mirvFlight(30),
-      warheads: 5, radius: 20, damage: 35, smoke: MIRV_SMOKE
+      warheads: 5, radius: 25, damage: 35, smoke: MIRV_SMOKE, spreadDeg: 30
     },
     'mirv-5-heavy': {
       name: 'Heavy MIRV-5', subcategory: 'MIRV', desc: 'Splits at apex into 5 heavy warheads',
       cost: 480, category: 'weapons',
       density: 1.5, flight: mirvFlight(50),
-      warheads: 5, radius: 30, damage: 65, smoke: MIRV_SMOKE
+      warheads: 5, radius: 50, damage: 65, smoke: MIRV_SMOKE, spreadDeg: 30
     },
     'napalm-s': {
       name: 'Lite Napalm', subcategory: 'Incendiary', desc: 'It only burns a little. Flows downhill after impact',
