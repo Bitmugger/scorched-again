@@ -82,7 +82,7 @@ _DEFAULT_LIMIT   = 100
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "270101.1200.165"   # bump on every change to this file
+BUILD = "270101.1300.166"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -101,6 +101,7 @@ BUILD = "270101.1200.165"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("270101.1300.166", "2027-01-01 13:00", "Issue Monitor: C no-selection on Ready & In Progress copies only unclaimed tickets; exclude in-progress from clipboard (#849)"),
     ("270101.1200.165", "2027-01-01 12:00", "Preferences: slider end arrows ◀/▶, Issues to Fetch range 10–500, arrow-key step 10 for limit and 5 for refresh (#845)"),
     ("270101.1030.164", "2027-01-01 10:30", "Promote [Epics] to built-in TAB_EPICS tab (TAB=5); remove from PICKER_PRESETS (#822)"),
     ("270101.1020.163", "2027-01-01 10:20", "Filter dialog: styled border title 'Filter' in black-on-blue, matching Help/Preferences style (#824)"),
@@ -2399,7 +2400,16 @@ def main(stdscr):
                     visible = list(snap_now["issues"])
                     tab_now = snap_now["tab_mode"]
                     if tab_now == TAB_READY:
-                        visible = [i for i in visible if is_eligible_ready(i)]
+                        visible = [
+                            i for i in visible
+                            if i.get("state") == "open"
+                            and not any([is_idea(i), is_disc(i), is_hold(i), is_research(i),
+                                         is_epic(i), is_docs(i), is_blocked(i)])
+                            and not has_hold_label(i)
+                            and not has_blocked_external_label(i)
+                            and not has_needs_review_label(i)
+                            and not is_claimed(i)   # exclude in-progress tickets from clipboard copy
+                        ]
                     elif tab_now == TAB_WAITING:
                         visible = [
                             i for i in visible
