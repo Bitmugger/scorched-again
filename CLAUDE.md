@@ -453,6 +453,20 @@ Use these terms in all code comments, tickets, and communications:
 | **Demo** | Mini animated weapon/equipment preview in Armoury or Help |
 | **Issue Monitor** | CLI tool at `tools/scorched-tickets.py` — live terminal view of GitHub issues; all changes go through tickets |
 
+### Cluster weapon terminology
+
+Use these terms in discussions, tickets, code comments and technical documentation.
+
+| Term | Meaning |
+|---|---|
+| **Cluster weapon** | Any weapon that releases multiple projectiles in flight. This class includes MIRVs, Mine Fields, Spike Strip and Dirty Dan’s Carpet Bombs. |
+| **Parent projectile** | The original projectile that carries the submunitions before separation. |
+| **Submunition** | An individual projectile released by the parent projectile. |
+| **Apex split** | The release of submunitions at the highest point of the parent projectile’s trajectory. |
+| **MIRV** | The family of four explosive cluster weapons named MIRV-3, Heavy MIRV-3, MIRV-5 and Heavy MIRV-5. |
+
+Use “all cluster weapons” for the entire class. Use “all MIRVs” for only those four rounds.
+
 ### Issue Monitor build number
 
 Every change to `tools/scorched-tickets.py` **must** bump the `BUILD` constant at the top of the file:
