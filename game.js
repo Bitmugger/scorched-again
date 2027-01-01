@@ -6396,10 +6396,19 @@ import {
 
   function buildLogMarkdown() {
     const date = new Date().toLocaleString();
-    let md = `# ${G.battleName || 'Battle'}\n\n*${date}*\n\n`;
+
+    // Campaign header — wrap the whole export when a campaign is active (#816)
+    const inCampaign = G.campaignActive || G.campaign.length > 0;
+    let md = '';
+    if (inCampaign) {
+      md += `# Campaign\n\n*${date}*\n\n`;
+      md += `## Battle — ${G.battleName || 'Battle'}\n\n`;
+    } else {
+      md += `# ${G.battleName || 'Battle'}\n\n*${date}*\n\n`;
+    }
 
     // Final scoreboard — sorted by score, with rank column
-    md += '## Final Scoreboard\n\n';
+    md += '### Final Scoreboard\n\n';
     md += '| Rank | Player | Score | Kills | Cash |\n|---|---|---|---|---|\n';
     const sbSorted = G.players.slice().sort((a, b) => b.score - a.score);
     sbSorted.forEach((p, rank) => {
@@ -6407,29 +6416,69 @@ import {
       md += `| ${rank + 1} | ${p.name} | ${p.score} | ${kills} | $${p.cash} |\n`;
     });
 
-    // Battle log
-    md += '\n## Battle Log\n\n';
-    let lastRound = -1;
+    // Battle log — Campaign → Battle → Round → Turn hierarchy (#816)
+    md += '\n### Battle Log\n\n';
+
+    // Group events by round, then turn (using Map to preserve insertion order)
+    const rounds = new Map();
     G.battleLog.forEach(e => {
-      if (e.round !== lastRound) {
-        lastRound = e.round;
-        md += `\n### Round ${e.round}\n\n`;
-      }
-      if (e.type === 'shot') {
-        const tankSuffix = e.tankName ? ` (${e.tankName})` : '';
-        const params = ` · ${Math.round(e.angleDeg <= 90 ? e.angleDeg : 180 - e.angleDeg)}° · pwr ${Math.round(e.power)}`;
-        md += `- **${e.playerName}${tankSuffix}** fires ${e.weaponName}${params}\n`;
-      } else if (e.type === 'kill') {
-        const tankSuffix = e.victimTank ? ` (${e.victimTank})` : '';
-        md += `- 💥 **${e.victimPlayer}${tankSuffix}** destroyed by ${e.killerLabel}\n`;
-      } else if (e.type === 'battle-end') {
-        md += `\n*${e.text}*\n`;
-      }
+      if (e.type === 'round-start') return;
+      const r = e.round ?? 0;
+      const t = e.turn  ?? 0;
+      if (!rounds.has(r)) rounds.set(r, new Map());
+      const turns = rounds.get(r);
+      if (!turns.has(t)) turns.set(t, []);
+      turns.get(t).push(e);
     });
+
+    for (const [r, turns] of rounds) {
+      md += `#### Round ${r}\n\n`;
+      for (const [t, events] of turns) {
+        // Find the turn-start event to get the active player name
+        const tsEv = events.find(e => e.type === 'turn-start');
+        const turnLabel = tsEv ? `**${tsEv.playerName}**` : `Turn ${t}`;
+        md += `##### Turn ${t} — ${turnLabel}\n\n`;
+
+        // Render all events except turn-start
+        events.forEach(e => {
+          if (e.type === 'turn-start') return;
+          if (e.type === 'shot') {
+            const tankSuffix = e.tankName ? ` (${e.tankName})` : '';
+            const params = ` · ${Math.round(e.angleDeg <= 90 ? e.angleDeg : 180 - e.angleDeg)}° · pwr ${Math.round(e.power)}`;
+            if (e.weaponName === 'Skip') {
+              md += `- *${e.playerName}${tankSuffix} skips turn*\n`;
+            } else {
+              md += `- Shot fired: ${e.weaponName}${params}\n`;
+            }
+          } else if (e.type === 'damage') {
+            const tankSuffix = e.victimTank ? ` (${e.victimTank})` : '';
+            md += `- Hit **${e.victimPlayer}${tankSuffix}**: −${e.hpLost} HP\n`;
+          } else if (e.type === 'fall-damage') {
+            const tankSuffix = e.tankName ? ` (${e.tankName})` : '';
+            md += `- **${e.playerName}${tankSuffix}** fell ${e.fallDistM} m: −${e.hpLost} HP\n`;
+          } else if (e.type === 'craft-damage') {
+            const tankSuffix = e.victimTank ? ` (${e.victimTank})` : '';
+            md += `- **${e.victimPlayer}${tankSuffix}** hit by alien laser: −${e.hpLost} HP\n`;
+          } else if (e.type === 'kill') {
+            const tankSuffix = e.victimTank ? ` (${e.victimTank})` : '';
+            md += `- **${e.victimPlayer}${tankSuffix}** destroyed by ${e.killerLabel}\n`;
+          } else if (e.type === 'repair-kit') {
+            const tankSuffix = e.tankName ? ` (${e.tankName})` : '';
+            md += `- Repair kit used: **${e.playerName}${tankSuffix}** +${e.hpGained} HP\n`;
+          } else if (e.type === 'shield-raise') {
+            const tankSuffix = e.tankName ? ` (${e.tankName})` : '';
+            md += `- Shield raised: **${e.playerName}${tankSuffix}**\n`;
+          } else if (e.type === 'battle-end') {
+            md += `\n*${e.text}*\n`;
+          }
+        });
+        md += '\n';
+      }
+    }
 
     // Team statistics — per round, winner order (#821)
     if (G.roundSnapshots && G.roundSnapshots.length > 0) {
-      md += '\n## Team Statistics\n\n';
+      md += '\n### Team Statistics\n\n';
       // Teams listed in winner order (highest final score first)
       const winnerOrder = G.players.slice().sort((a, b) => b.score - a.score).map(p => p.name);
       const roundNums   = G.roundSnapshots.map(s => s.round);
