@@ -177,9 +177,26 @@ added that way will not be actioned.
 ### Worktrees
 All code changes happen in a git worktree — never edit directly on main.
 
-This project has no automated unit tests. Do not wait for a test suite to pass before closing a ticket.
-
 Call `/merge-worktree` as soon as a ticket is ready to close. Do not wait to be asked.
+
+### Testing before merge
+
+Run checks from your worktree root. See [test/README.md](test/README.md) for setup and numerical tolerances.
+
+1. **Reproduce the behaviour.** For a bug, add a focused regression test and confirm it fails for the expected reason before fixing it whenever practical. For a feature, cover the expected result and a meaningful boundary case. For a refactor, verify existing behaviour stays intact.
+2. **Test observable results.** Exercise the production code. Use fixed inputs, seeds and simulated time for repeatable tests. For physics, give quantities in SI units and justify tolerances. For example, verify that a slow Roller moves forward and settles, then check that a faster landing keeps its speed. Avoid assertions that only search source text.
+3. **Run the focused test while editing.** Extend the closest existing suite. Use `test/unit.js` for isolated logic, `test/integration.js` for game interactions and the relevant `test/*.test.mjs` file for Battlefield or Proving Ground physics. For example, run `node --test test/battle-physics.test.mjs`.
+4. **Run both commands before merging code changes.** They cover separate suites.
+
+   ```sh
+   npm test
+   node --test test/*.test.mjs
+   ```
+
+5. **Check player-facing changes in Chromium.** Run `npm run test:smoke` and exercise the changed interaction at 1280 × 699 and 1920 × 1080. Check the browser console. For animation or gameplay changes, try relevant playback speeds and verify the final outcome. If a visual detail needs human judgement, describe what you inspected.
+6. **Resolve regressions and report evidence.** Fix failures caused by your change and rerun the affected checks. Confirm suspected pre-existing failures against the unchanged base. Never weaken assertions or widen tolerances just to pass. In the ticket and handoff, report what ran, results, any skipped checks and why, and any remaining risks. Keep the ticket open if a regression remains or a key acceptance criterion is unverified.
+
+For documentation-only changes, check the diff and verify referenced commands, paths and links. The gameplay suites are optional.
 
 ### Agent eligibility and claiming
 
