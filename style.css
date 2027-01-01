@@ -2662,11 +2662,22 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 .log-player-stats { font-size: 0.88em; opacity: 0.8; display: flex; gap: 10px; flex-wrap: wrap; }
 
 /* Log tab */
-.log-entry { padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
+.log-entry { padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 0.88em; font-family: monospace; }
 .log-entry-round { font-weight: bold; color: var(--accent); margin-top: 6px; }
 .log-entry-shot  { opacity: 0.75; }
 .log-entry-kill  { color: #ff7755; font-weight: 600; }
 .log-entry-event { opacity: 0.65; font-style: italic; }
+
+/* Log tab — Round/Turn tree hierarchy (#815) */
+.log-round-header { font-weight: bold; color: var(--accent); margin-top: 8px; padding: 3px 0; border-bottom: 1px solid rgba(232,192,96,0.25); font-size: 0.95em; }
+.log-turn-header  { padding: 3px 0; opacity: 0.9; }
+.log-turn-label   { font-weight: 600; }
+.log-turn-num     { font-size: 0.8em; opacity: 0.55; margin-left: 4px; }
+.log-tree-branch  { opacity: 0.45; user-select: none; }
+.log-tree-vert    { opacity: 0.25; user-select: none; }
+.log-entry-skip   { opacity: 0.4; font-style: italic; }
+.log-entry-damage { color: #ffbb66; }
+.log-entry-equip  { color: #77ddaa; }
 
 /* Scoreboard table */
 .scoreboard-table { width: 100%; border-collapse: collapse; font-size: 1.05em; }
