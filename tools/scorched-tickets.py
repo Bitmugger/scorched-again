@@ -82,7 +82,7 @@ _DEFAULT_LIMIT   = 100
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "270101.1010.162"   # bump on every change to this file
+BUILD = "270101.1020.163"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -101,6 +101,7 @@ BUILD = "270101.1010.162"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("270101.1020.163", "2027-01-01 10:20", "Filter dialog: styled border title 'Filter' in black-on-blue, matching Help/Preferences style (#824)"),
     ("270101.1010.162", "2027-01-01 10:10", "Remove redundant '| Help' suffix from Help dialog title bar (#823)"),
     ("270101.1000.161", "2027-01-01 10:00", "Fix NameError: ARROW_COL not defined in draw_config — use arrow_col + 2 for slider column (#825)"),
     ("261231.1600.160", "2026-12-31 16:00", "F picker: add [Epics] preset filter (Type=epic, Status=Open|Claimed) (#817)"),
@@ -988,11 +989,12 @@ def draw_picker(stdscr, picker_state):
     stdscr.erase()
     height, width = stdscr.getmaxyx()
 
-    C_HEADER  = curses.color_pair(1)
-    C_LABEL   = curses.color_pair(5)
-    C_NUM     = curses.color_pair(4)
-    C_CHECKED = curses.color_pair(7) | curses.A_BOLD   # cyan bold for checked items
-    C_CURSOR  = curses.A_REVERSE | curses.A_BOLD
+    C_HEADER     = curses.color_pair(1)
+    C_LABEL      = curses.color_pair(5)
+    C_NUM        = curses.color_pair(4)
+    C_CHECKED    = curses.color_pair(7) | curses.A_BOLD   # cyan bold for checked items
+    C_CURSOR     = curses.A_REVERSE | curses.A_BOLD
+    C_TITLE_WORD = curses.color_pair(13) | curses.A_BOLD  # black-on-blue — dialog title word (#824)
 
     def safe(row, col, text, attr=0):
         if not (0 <= row < height and 0 <= col < width):
@@ -1004,31 +1006,34 @@ def draw_picker(stdscr, picker_state):
 
     # ── Title bar (#767: two-colour header) ──
     im_prefix_p   = " Issue Monitor \u2014 "
-    repo_suffix_p = f"{_config['repo']}  |  Filter Picker"
+    repo_suffix_p = f"{_config['repo']}  |  Filter"
     build_str_p   = f"build {BUILD} "
     gap_p = max(1, width - len(im_prefix_p) - len(repo_suffix_p) - len(build_str_p))
     safe(0, 0, " " * width, C_HEADER | curses.A_BOLD)
     safe(0, 0, im_prefix_p[:width], curses.A_BOLD)
     safe(0, len(im_prefix_p), (repo_suffix_p + " " * gap_p + build_str_p)[:max(0, width - len(im_prefix_p))], C_HEADER | curses.A_BOLD)
 
-    # ── Divider ──
-    safe(1, 0, "─" * width, C_LABEL)
-
-    # ── Box border ──
+    # ── Box border with "Filter" embedded in top edge (#824) ──
     box_top    = 1
     box_bottom = height - 2
     C_BOX = C_HEADER | curses.A_BOLD
-    safe(box_bottom, 0, "─" * width, C_BOX)
-    safe(box_top, 0,  "┌", C_BOX)
-    if width > 1:
-        safe(box_top, width - 1, "┐", C_BOX)
-    safe(box_bottom, 0, "└", C_BOX)
-    if width > 1:
-        safe(box_bottom, width - 1, "┘", C_BOX)
+
+    # Top edge: ┌── Filter ─────────────────────────────────────────────────────┐
+    _lp_f = "\u2500\u2500 "       # ── (prefix after ┌)
+    _tw_f = " Filter "            # title word with padding
+    _rd_len_f = max(0, width - 2 - len(_lp_f) - len(_tw_f))
+    safe(box_top, 0, "\u250c" + _lp_f, C_BOX)
+    safe(box_top, 1 + len(_lp_f), _tw_f, C_TITLE_WORD)
+    safe(box_top, 1 + len(_lp_f) + len(_tw_f), "\u2500" * _rd_len_f + "\u2510", C_BOX)
+
+    # Vertical side edges
     for r in range(box_top + 1, box_bottom):
-        safe(r, 0, "│", C_BOX)
+        safe(r, 0, "\u2502", C_BOX)
         if width > 1:
-            safe(r, width - 1, "│", C_BOX)
+            safe(r, width - 1, "\u2502", C_BOX)
+
+    # Bottom edge
+    safe(box_bottom, 0, "\u2514" + "\u2500" * max(0, width - 2) + "\u2518", C_BOX)
 
     # ── Content area ──
     # Type section
