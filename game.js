@@ -455,7 +455,7 @@ import {
     gravity.value = p.gravity;
     if (!gravity.value) gravity.value = 'custom';
     document.getElementById('opt-gravity-ms2').value      = p.gravityMs2;
-    document.getElementById('opt-flying-craft').value     = p.flyingCraft;
+    document.getElementById('opt-flying-craft').checked   = p.flyingCraft !== 'off';
     document.getElementById('opt-balloon-wind').value     = p.balloonWind;
     document.getElementById('opt-drop-order').value       = p.dropOrder;
     regenBattleName();
@@ -749,7 +749,7 @@ import {
       postApocalypse: document.getElementById('opt-post-apocalypse').checked ? 'on' : 'off',
       gravity:        document.getElementById('opt-gravity').value,
       gravityMs2:     parseFloat(document.getElementById('opt-gravity-ms2').value),
-      flyingCraft:    document.getElementById('opt-flying-craft').value,
+      flyingCraft:    document.getElementById('opt-flying-craft').checked ? 'on' : 'off',
       balloonWind:    parseInt(document.getElementById('opt-balloon-wind').value, 10),
       dropOrder:      document.getElementById('opt-drop-order').value,
     };
@@ -766,7 +766,7 @@ import {
     document.getElementById('opt-post-apocalypse').checked = (preset.postApocalypse ?? 'off') === 'on';
     document.getElementById('opt-gravity').value          = preset.gravity        ?? '9.8';
     document.getElementById('opt-gravity-ms2').value      = preset.gravityMs2     ?? 9.8;
-    document.getElementById('opt-flying-craft').value     = preset.flyingCraft    ?? 'on';
+    document.getElementById('opt-flying-craft').checked   = (preset.flyingCraft ?? 'on') !== 'off';
     document.getElementById('opt-balloon-wind').value     = preset.balloonWind    ?? 20;
     document.getElementById('opt-drop-order').value       = preset.dropOrder      ?? 'grouped';
     regenBattleName();
@@ -1502,7 +1502,7 @@ import {
     initCustomDropdown(document.getElementById('opt-wind-preset'),    { tipText: 'Wind strength affects projectile trajectory' });
     initCustomDropdown(document.getElementById('opt-cloud-density'),  { tipText: 'Visual cloud cover — no gameplay effect' });
     initCustomDropdown(document.getElementById('opt-post-apocalypse'),{ tipText: 'Launches an apocalyptic attack on the battlefield terrain just before tanks are air-dropped in' });
-    initCustomDropdown(document.getElementById('opt-flying-craft'),   { tipText: 'Enable/disable planes and alien craft that cross the battlefield' });
+    // opt-flying-craft is now a pill toggle (checkbox) — no custom dropdown needed
 
     // Advanced Settings — Battle Conditions tab
     initCustomDropdown(document.getElementById('opt-shot-wrap'),      { tipText: 'What happens when a projectile reaches the edge of the battlefield' });
@@ -5424,7 +5424,7 @@ import {
       : parseFloat(gravSel);
 
     // Read new advanced settings
-    G.flyingCraftEnabled   = document.getElementById('opt-flying-craft').value !== 'off';
+    G.flyingCraftEnabled   = document.getElementById('opt-flying-craft').checked;
     G.balloonMaxWindKmh    = parseInt(document.getElementById('opt-balloon-wind').value, 10) || 20;
     G.shotWrap             = document.getElementById('opt-shot-wrap').value;
     G.cloudDensity         = document.getElementById('opt-cloud-density').value;
