@@ -52,6 +52,8 @@ body {
   justify-content: space-between;
   padding: 6px 14px;
   background: rgba(0,0,0,0.80);
+  position: relative;
+  z-index: 100; /* above #fade-overlay (z-index 90) so HUD is never obscured during battle-start fade (#819) */
   color: #eee;
   font-size: 1.05em;
   min-height: 50px;
@@ -411,6 +413,8 @@ body {
   gap: clamp(8px, 1vw, 18px);
   /* Scale all em-based dimensions with the viewport width */
   font-size: clamp(10px, 0.85vw, 15px);
+  position: relative;
+  z-index: 100; /* above #fade-overlay (z-index 90) so bottom bar is never obscured during battle-start fade (#819) */
 }
 
 /* Drop-phase opening sequence message — appears in the bottom stripe, never on canvas */
