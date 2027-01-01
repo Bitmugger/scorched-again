@@ -5870,6 +5870,10 @@ import {
     G.battleLog = [];
     G.battleOver = false;
     G.roundSnapshots = [];
+    G.noHitRoundCount = 0;    // #812
+    G.fastFinish      = false; // #812
+    document.getElementById('fast-finish-banner').classList.add('hidden');
+    document.getElementById('settings-btn').disabled = false;
     // ── Initialize per-player battle stats (#382) ─────────────────────────
     G.battleStats = G.players.map((p, i) => ({
       playerId: i,
@@ -6207,6 +6211,10 @@ import {
       G.killReward     = 1000;
       G.roundPurchases = {};
       G.priceInflationRound = 0;
+      G.noHitRoundCount = 0;    // #812
+      G.fastFinish      = false; // #812
+      document.getElementById('fast-finish-banner').classList.add('hidden');
+      document.getElementById('settings-btn').disabled = false;
 
       // Reinitialise players from same playerDefs — fresh cash and inventory
       const nPlayers = playerDefs.length;
@@ -6598,6 +6606,29 @@ import {
       }
     } else {
       G.activeIdx = 0;
+    }
+
+    // ── Fast-finish activation (#812) ────────────────────────────────────────
+    // Activate when no human player is alive and no damage occurred for 10+ rounds.
+    if (!G.fastFinish && G.noHitRoundCount > 10) {
+      const hasHuman = G.players.some(p => p.lives > 0 && p.aiType === null);
+      if (!hasHuman) {
+        G.fastFinish = true;
+        document.getElementById('fast-finish-banner').classList.remove('hidden');
+        document.getElementById('settings-btn').disabled = true;
+      }
+    }
+
+    // ── Fast-finish: deduct 10 HP from every living tank at round start (#812) ──
+    if (G.fastFinish) {
+      G.players.forEach(p => {
+        if (p.lives <= 0) return;
+        p.tankRoster.forEach(tank => {
+          if (!tank.alive || tank.hp <= 0) return;
+          tank.hp -= 10;
+          // Tanks at <= 0 HP are eliminated via the normal death path at turn start.
+        });
+      });
     }
 
     logEvent('round-start', { roundNum: G.round });
@@ -7368,7 +7399,8 @@ import {
     });
     // Re-enable top-bar buttons on every AIM start (#341 regression fix)
     document.getElementById('log-btn').disabled = false;
-    document.getElementById('settings-btn').disabled = false;
+    // Keep Settings disabled during fast-finish mode (#812); otherwise restore it.
+    document.getElementById('settings-btn').disabled = !!G.fastFinish;
     const activeTankForName = player.tankRoster[player.activeTankIdx];
     // #241: show tank name in team colour + HP only
     const tankLabel = activeTankForName && activeTankForName.name
@@ -7882,8 +7914,8 @@ import {
     // previous turn from interfering after Skip Turn or any early turn advance. (#799)
     if (G.state !== 'AIM') return;
 
-    // AI uses repair kits if HP < 60
-    if (player.hp < 60) {
+    // AI uses repair kits if HP < 60 (blocked during fast-finish mode #812)
+    if (!G.fastFinish && player.hp < 60) {
       // Try super repair kit first
       const _rTank = player.tankRoster[player.activeTankIdx];
       if (player.inventory['repair-kit-super'] > 0) {
@@ -7903,8 +7935,8 @@ import {
       }
     }
 
-    // AI shield deployment (#340): deploy a shield if personality logic says so
-    if (AI.shouldDeployShield(player)) {
+    // AI shield deployment (#340): deploy a shield if personality logic says so (blocked during fast-finish #812)
+    if (!G.fastFinish && AI.shouldDeployShield(player)) {
       const shieldPriority = ['shield-2', 'shield', 'one-hit-wonder'];
       for (const shieldId of shieldPriority) {
         if (player.inventory[shieldId] > 0) {
@@ -8295,6 +8327,17 @@ import {
       const deadCount = p.tankRoster.filter(t => !t.alive || t.hp <= 0).length;
       p.lives = Math.max(0, p.lives - deadCount);
     });
+
+    // ── Fast-finish counter (#812) ─────────────────────────────────────────
+    // Check whether any tank took HP damage this round by scanning the battle log.
+    const _hasDamage = G.battleLog.some(e =>
+      e.round === G.round && (e.type === 'damage' || e.type === 'fall-damage' || e.type === 'craft-damage')
+    );
+    if (_hasDamage) {
+      G.noHitRoundCount = 0;
+    } else {
+      G.noHitRoundCount++;
+    }
 
     // Who still has tanks?
     const inMatch = G.players.filter(p => p.lives > 0);

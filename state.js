@@ -158,6 +158,10 @@ export const G = {
   // ── Loot boxes dropped from dead tanks (#371) ──
   lootBoxes: [],
 
+  // ── Fast-finish mode (#812) ──
+  noHitRoundCount: 0,    // consecutive rounds with no tank HP damage
+  fastFinish:      false, // true once fast-finish mode activates
+
   // ── Repair-kit / fuel turn-lock (#364, #365) ──
   tankLockedThisTurn: false,  // true after repair kit used — blocks TAB/SHIFT-TAB
   enforceTurnOrder:   false,  // true when Enforce Turn Order is enabled — also blocks TAB/SHIFT-TAB (#760)
