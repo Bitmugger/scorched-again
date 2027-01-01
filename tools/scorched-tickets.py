@@ -82,7 +82,7 @@ _DEFAULT_LIMIT   = 100
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "270101.1020.163"   # bump on every change to this file
+BUILD = "270101.1030.164"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -101,6 +101,7 @@ BUILD = "270101.1020.163"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("270101.1030.164", "2027-01-01 10:30", "Promote [Epics] to built-in TAB_EPICS tab (TAB=5); remove from PICKER_PRESETS (#822)"),
     ("270101.1020.163", "2027-01-01 10:20", "Filter dialog: styled border title 'Filter' in black-on-blue, matching Help/Preferences style (#824)"),
     ("270101.1010.162", "2027-01-01 10:10", "Remove redundant '| Help' suffix from Help dialog title bar (#823)"),
     ("270101.1000.161", "2027-01-01 10:00", "Fix NameError: ARROW_COL not defined in draw_config — use arrow_col + 2 for slider column (#825)"),
@@ -171,13 +172,14 @@ KNOWN_PREFIXES   = ["fix", "feat", "refactor", "test", "chore",
 ACTIONABLE_PREFIXES     = {"fix", "feat", "refactor", "test", "chore"}
 NON_ACTIONABLE_PREFIXES = {"blocked", "hold", "research", "disc", "idea", "epic", "docs"}
 
-# Tab modes (cycled with TAB key) (#726: added Waiting and Active views; #746: added Custom)
+# Tab modes (cycled with TAB key) (#726: added Waiting and Active views; #746: added Custom; #822: added Epics)
 TAB_READY   = 0   # Ready & In Progress — actionable prefix, open or claimed
 TAB_WAITING = 1   # Waiting      — open but restricted (hold, blocked-external, needs-review, etc.)
 TAB_ACTIVE  = 2   # Active       — open and claimed (in progress)
 TAB_OPEN    = 3   # Open         — all open issues including non-actionable
 TAB_ALL     = 4   # All          — open + closed
-TAB_CUSTOM  = 5   # Custom       — defined by F picker (only in cycle when picker has selections)
+TAB_EPICS   = 5   # Epics        — open epic: tickets (#822)
+TAB_CUSTOM  = 6   # Custom       — defined by F picker (only in cycle when picker has selections)
 
 TAB_LABELS = {
     TAB_READY:   "Ready & In Progress",
@@ -185,10 +187,11 @@ TAB_LABELS = {
     TAB_ACTIVE:  "In Progress",
     TAB_OPEN:    "Open",
     TAB_ALL:     "All",
+    TAB_EPICS:   "Epics",
     TAB_CUSTOM:  "Custom",
 }
-TAB_COUNT_BASE   = 5   # without Custom
-TAB_COUNT_CUSTOM = 6   # with Custom
+TAB_COUNT_BASE   = 6   # without Custom (includes Epics)
+TAB_COUNT_CUSTOM = 7   # with Custom
 TAB_COUNT = TAB_COUNT_BASE   # updated at runtime when picker has selections
 
 # Filter description shown beside each tab label in the status bar (#752)
@@ -198,11 +201,12 @@ TAB_FILTER_DESC = {
     TAB_ACTIVE:  "Status=Claimed",
     TAB_OPEN:    "Status=Open|Claimed",
     TAB_ALL:     "",   # no restriction
+    TAB_EPICS:   "Type=epic · Status=Open|Claimed",
 }
 
-# Built-in picker presets (#817): (label, frozenset of types, frozenset of statuses)
+# User-defined picker presets (#817): (label, frozenset of types, frozenset of statuses)
+# Note: [Epics] was promoted to a built-in tab (TAB_EPICS) in #822.
 PICKER_PRESETS = [
-    ("[Epics]", frozenset({"epic"}), frozenset({"Open", "Claimed"})),
 ]
 
 # ── Deep search body cache ────────────────────────────────────────────────────
@@ -1471,6 +1475,9 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     elif tab_mode == TAB_ACTIVE:
         # Active: open and claimed (in progress)
         display_issues = [i for i in issues if i.get("state") == "open" and is_claimed(i)]
+    elif tab_mode == TAB_EPICS:
+        # Epics: open epic: tickets (open or claimed) (#822)
+        display_issues = [i for i in issues if i.get("state") == "open" and is_epic(i)]
     elif tab_mode == TAB_CUSTOM and picker_active:
         # Custom (#746): picker-defined filter across all issues
         all_issues_pool = issues
@@ -2445,7 +2452,7 @@ def main(stdscr):
                 deep_pause.clear()                   # pause auto-refresh while in deep mode
             elif key == ord('\t'):
                 with lock:
-                    # TAB_COUNT is 6 when picker has selections (Custom view available)
+                    # TAB_COUNT is 7 when picker has selections (Custom view available)
                     _has_custom = bool(state["picker_types"] or state["picker_statuses"])
                     _tab_count  = TAB_COUNT_CUSTOM if _has_custom else TAB_COUNT_BASE
                     state["tab_mode"]      = (state["tab_mode"] + 1) % _tab_count
