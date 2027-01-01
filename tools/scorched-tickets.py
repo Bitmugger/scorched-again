@@ -82,7 +82,7 @@ _DEFAULT_LIMIT   = 100
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "270101.1000.161"   # bump on every change to this file
+BUILD = "270101.1010.162"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -101,6 +101,7 @@ BUILD = "270101.1000.161"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("270101.1010.162", "2027-01-01 10:10", "Remove redundant '| Help' suffix from Help dialog title bar (#823)"),
     ("270101.1000.161", "2027-01-01 10:00", "Fix NameError: ARROW_COL not defined in draw_config — use arrow_col + 2 for slider column (#825)"),
     ("261231.1600.160", "2026-12-31 16:00", "F picker: add [Epics] preset filter (Type=epic, Status=Open|Claimed) (#817)"),
     ("261231.1500.159", "2026-12-31 15:00", "Reorder columns: Id | Type | Status | Title | Agent | Age — Title fills middle, Age right-justified (#798)"),
@@ -756,7 +757,7 @@ def draw_help(stdscr, help_tab, help_scroll=0, builds_scroll=0):
 
     # ── Title bar (#744: compact left + right-justified build; #767: two-colour header) ──
     im_prefix_h   = " Issue Monitor \u2014 "
-    repo_suffix_h = f"{_config['repo']}  |  Help"
+    repo_suffix_h = f"{_config['repo']}"
     build_str_h   = f"build {BUILD} "
     gap_h = max(1, width - len(im_prefix_h) - len(repo_suffix_h) - len(build_str_h))
     safe(0, 0, " " * width, C_HEADER | curses.A_BOLD)
