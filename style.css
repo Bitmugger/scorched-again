@@ -4021,13 +4021,39 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   flex: 1;
   min-width: 0;
   min-height: 180px;
-  position: relative;
+  display: flex;
+  flex-direction: column;
   border: 1px solid rgba(255,255,255,0.12);
   border-radius: 4px;
-  overflow: auto;
   background: rgba(0,0,0,0.25);
 }
+/* Toolbar strip above the code area */
+.sound-lab-viewer-bar {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 5px 6px;
+  flex-shrink: 0;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+/* Shared style for viewer toolbar buttons */
+#sound-lab-copy-btn,
+#sound-lab-use-proto-btn {
+  background: rgba(40,40,40,0.9);
+  border: 1px solid rgba(255,255,255,0.22);
+  border-radius: 4px;
+  color: rgba(255,255,255,0.8);
+  cursor: pointer;
+  font-size: 0.8em;
+  padding: 3px 10px;
+  transition: background 0.15s;
+}
+#sound-lab-copy-btn:hover,
+#sound-lab-use-proto-btn:hover:not(:disabled) { background: rgba(60,60,60,0.95); }
+#sound-lab-use-proto-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 #sound-lab-code {
+  flex: 1;
+  overflow: auto;
   font-family: 'Courier New', Courier, monospace;
   font-size: 0.8em;
   line-height: 1.5;
@@ -4037,23 +4063,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   padding: 10px 12px;
   min-width: max-content;
 }
-#sound-lab-copy-btn {
-  position: sticky;
-  float: right;
-  top: 6px;
-  right: 6px;
-  background: rgba(40,40,40,0.9);
-  border: 1px solid rgba(255,255,255,0.22);
-  border-radius: 4px;
-  color: rgba(255,255,255,0.8);
-  cursor: pointer;
-  font-size: 0.8em;
-  padding: 3px 10px;
-  margin: 6px 6px 0 0;
-  transition: background 0.15s;
-}
-#sound-lab-copy-btn:hover { background: rgba(60,60,60,0.95); }
-/* Prototyping pane textarea — fills available vertical space */
+/* Prototyping pane textarea — fills available vertical space; no resize handle (#861) */
 #sound-lab-textarea {
   width: 100%;
   flex: 1;
@@ -4065,38 +4075,31 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   border-radius: 4px;
   color: rgba(255,255,255,0.88);
   padding: 8px 10px;
-  resize: vertical;
+  resize: none;
   box-sizing: border-box;
 }
+/* Controls bar — flex-shrink:0 so it is never clipped (#861) */
 .sound-lab-proto-controls {
   display: flex;
   align-items: center;
-  gap: 12px;
-}
-#sound-lab-run-btn {
-  background: rgba(255,255,255,0.08);
-  border: 1px solid rgba(255,255,255,0.22);
-  border-radius: 4px;
-  color: #fff;
-  cursor: pointer;
-  font-size: 0.9em;
-  padding: 4px 16px;
+  gap: 8px;
   flex-shrink: 0;
-  transition: background 0.15s;
 }
-#sound-lab-run-btn:hover { background: rgba(255,255,255,0.18); }
-#sound-lab-proto-copy-btn {
+/* Shared base for all Prototyping toolbar buttons */
+.sound-lab-proto-controls button {
   background: rgba(255,255,255,0.08);
   border: 1px solid rgba(255,255,255,0.22);
   border-radius: 4px;
   color: rgba(255,255,255,0.8);
   cursor: pointer;
-  font-size: 0.9em;
-  padding: 4px 16px;
+  font-size: 0.85em;
+  padding: 4px 14px;
   flex-shrink: 0;
   transition: background 0.15s;
 }
-#sound-lab-proto-copy-btn:hover { background: rgba(255,255,255,0.18); }
+.sound-lab-proto-controls button:hover { background: rgba(255,255,255,0.18); }
+/* Play button slightly more prominent */
+#sound-lab-run-btn { color: #fff; }
 #sound-lab-status {
   font-size: 0.8em;
   color: rgba(255,255,255,0.6);

@@ -3065,6 +3065,10 @@ import {
       const viewer = document.createElement('div');
       viewer.id = 'sound-lab-viewer';
 
+      // Toolbar bar: Copy + → Prototyping buttons (#862)
+      const viewerBar = document.createElement('div');
+      viewerBar.className = 'sound-lab-viewer-bar';
+
       const copyCodeBtn = document.createElement('button');
       copyCodeBtn.id = 'sound-lab-copy-btn';
       copyCodeBtn.type = 'button';
@@ -3073,17 +3077,33 @@ import {
         navigator.clipboard.writeText(codeEl.textContent).catch(() => {});
       });
 
+      const useInProtoBtn = document.createElement('button');
+      useInProtoBtn.id = 'sound-lab-use-proto-btn';
+      useInProtoBtn.type = 'button';
+      useInProtoBtn.textContent = '→ Prototyping';
+      useInProtoBtn.dataset.tooltip = 'Copy this snippet to the Prototyping tab so you can edit and run it';
+      useInProtoBtn.disabled = true;
+      useInProtoBtn.addEventListener('click', () => {
+        if (textarea.value.trim() && !confirm('Replace current Prototyping content?')) return;
+        textarea.value = codeEl.textContent;
+        switchSlTab('proto');
+      });
+
+      viewerBar.appendChild(copyCodeBtn);
+      viewerBar.appendChild(useInProtoBtn);
+
       const codeEl = document.createElement('pre');
       codeEl.id = 'sound-lab-code';
       codeEl.textContent = 'Select a sound to view its code.';
 
-      viewer.appendChild(copyCodeBtn);
+      viewer.appendChild(viewerBar);
       viewer.appendChild(codeEl);
       paneEffects.appendChild(viewer);
 
       function showSnippet(id) {
         if (sfxSnippets === null) { codeEl.textContent = 'Loading…'; return; }
         codeEl.textContent = sfxSnippets.get(id) ?? `// No snippet found for '${id}'.`;
+        useInProtoBtn.disabled = false;
       }
 
       // ── Pane 2: Prototyping ────────────────────────────────────────────────
@@ -3092,13 +3112,9 @@ import {
       paneProto.style.display = 'none';
       panel.appendChild(paneProto);
 
-      const textarea = document.createElement('textarea');
-      textarea.id = 'sound-lab-textarea';
-      textarea.placeholder = '// ctx = AudioContext, vol = G.masterVolume\n// Paste Web Audio API code here…';
-      textarea.spellcheck = false;
-      // Slide whistle sample: rises to 900 Hz, holds 10 ms, falls back (#854, #855, #857)
-      textarea.value = [
-        '// Slide whistle — rises from 300 Hz to 900 Hz, holds 10 ms, falls back to 300 Hz',
+      // ── Example snippets (#863) ───────────────────────────────────────────
+      const SNIPPET_SLIDE_WHISTLE = [
+        '// Example 1 — Slide whistle: rises from 300 Hz to 900 Hz, holds 10 ms, falls back',
         'const osc = ctx.createOscillator();',
         'const gain = ctx.createGain();',
         'osc.type = \'sine\';',
@@ -3114,8 +3130,60 @@ import {
         'osc.stop(ctx.currentTime + 0.86);',
       ].join('\n');
 
+      const SNIPPET_BA_DUM_BUM = [
+        '// Example 2 — Ba-dum-bum: classic comedic three-hit drum fill',
+        'const t = ctx.currentTime;',
+        'function drumHit(start, freq, gainVal, decay) {',
+        '  const osc = ctx.createOscillator();',
+        '  const g = ctx.createGain();',
+        '  osc.type = \'sine\';',
+        '  osc.frequency.setValueAtTime(freq, start);',
+        '  osc.frequency.exponentialRampToValueAtTime(freq * 0.3, start + decay);',
+        '  g.gain.setValueAtTime(vol * gainVal, start);',
+        '  g.gain.exponentialRampToValueAtTime(0.001, start + decay);',
+        '  osc.connect(g); g.connect(ctx.destination);',
+        '  osc.start(start); osc.stop(start + decay);',
+        '}',
+        'drumHit(t,       80,  0.9, 0.18); // ba  — bass drum',
+        'drumHit(t + 0.2, 180, 0.7, 0.14); // dum — mid drum',
+        'drumHit(t + 0.4, 300, 0.8, 0.10); // bum — rimshot',
+        '// Cymbal ting on the last hit',
+        'const ting = ctx.createOscillator();',
+        'const tingG = ctx.createGain();',
+        'ting.type = \'sawtooth\';',
+        'ting.frequency.setValueAtTime(800, t + 0.4);',
+        'tingG.gain.setValueAtTime(vol * 0.12, t + 0.4);',
+        'tingG.gain.exponentialRampToValueAtTime(0.001, t + 0.7);',
+        'ting.connect(tingG); tingG.connect(ctx.destination);',
+        'ting.start(t + 0.4); ting.stop(t + 0.7);',
+      ].join('\n');
+
+      const textarea = document.createElement('textarea');
+      textarea.id = 'sound-lab-textarea';
+      textarea.placeholder = '// ctx = AudioContext, vol = G.masterVolume\n// Paste Web Audio API code here…';
+      textarea.spellcheck = false;
+      textarea.value = SNIPPET_SLIDE_WHISTLE; // default to Example 1
+
       const controls = document.createElement('div');
       controls.className = 'sound-lab-proto-controls';
+
+      // Helper: load a snippet with optional confirm-before-overwrite
+      function loadExample(snippet, label) {
+        if (textarea.value.trim() && !confirm(`Replace current content with ${label}?`)) return;
+        textarea.value = snippet;
+      }
+
+      const ex1Btn = document.createElement('button');
+      ex1Btn.type = 'button';
+      ex1Btn.textContent = 'Example 1';
+      ex1Btn.dataset.tooltip = 'Slide whistle — pitch rises, holds 10 ms at peak, then falls';
+      ex1Btn.addEventListener('click', () => loadExample(SNIPPET_SLIDE_WHISTLE, 'Example 1'));
+
+      const ex2Btn = document.createElement('button');
+      ex2Btn.type = 'button';
+      ex2Btn.textContent = 'Example 2';
+      ex2Btn.dataset.tooltip = 'Ba-dum-bum — classic comedic three-hit drum fill with cymbal ting';
+      ex2Btn.addEventListener('click', () => loadExample(SNIPPET_BA_DUM_BUM, 'Example 2'));
 
       const copyProtoBtn = document.createElement('button');
       copyProtoBtn.id = 'sound-lab-proto-copy-btn';
@@ -3148,6 +3216,8 @@ import {
       const statusEl = document.createElement('div');
       statusEl.id = 'sound-lab-status';
 
+      controls.appendChild(ex1Btn);
+      controls.appendChild(ex2Btn);
       controls.appendChild(copyProtoBtn);
       controls.appendChild(runBtn);
       controls.appendChild(statusEl);
