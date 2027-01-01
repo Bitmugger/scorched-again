@@ -3011,68 +3011,58 @@ import {
       btnEffects.addEventListener('click', () => switchSlTab('effects'));
       btnProto.addEventListener('click',   () => switchSlTab('proto'));
 
-      // ── Pane 1: Game Effects ───────────────────────────────────────────────
+      // ── Pane 1: Game Effects (#866 — dropdown + viewer + action bar) ──────
       const paneEffects = document.createElement('div');
       paneEffects.id = 'sl-pane-effects';
       panel.appendChild(paneEffects);
 
-      // Left: sound list
-      const listCol = document.createElement('div');
-      listCol.id = 'sound-lab-list';
-      paneEffects.appendChild(listCol);
-
-      const heading = document.createElement('div');
-      heading.className = 'sound-lab-heading';
-      heading.textContent = 'Sound Effects';
-      listCol.appendChild(heading);
-
+      // Dropdown selector above the viewer
+      const effectsDropdown = document.createElement('select');
+      effectsDropdown.id = 'sound-lab-effects-select';
+      const placeholderOpt = document.createElement('option');
+      placeholderOpt.value = '';
+      placeholderOpt.textContent = '— Select a sound effect —';
+      placeholderOpt.disabled = true;
+      placeholderOpt.selected = true;
+      effectsDropdown.appendChild(placeholderOpt);
       SFX_CATALOGUE.filter(s => !s.continuous).forEach(({ id, desc }) => {
-        const row = document.createElement('div');
-        row.className = 'sound-lab-row';
-        row.dataset.sfxId = id;
-
-        const playBtn = document.createElement('button');
-        playBtn.className = 'sound-lab-play-btn';
-        playBtn.textContent = '▶';
-        playBtn.type = 'button';
-        playBtn.addEventListener('click', e => {
-          e.stopPropagation();
-          if (id === 'shield-up') playSound(id, 'dev-preview');
-          else playSound(id);
-        });
-
-        const idSpan = document.createElement('span');
-        idSpan.className = 'sound-lab-id';
-        idSpan.textContent = id;
-
-        const descSpan = document.createElement('span');
-        descSpan.className = 'sound-lab-desc';
-        descSpan.textContent = desc;
-
-        row.appendChild(playBtn);
-        row.appendChild(idSpan);
-        row.appendChild(descSpan);
-        row.addEventListener('click', () => {
-          document.querySelectorAll('.sound-lab-row-selected')
-            .forEach(r => r.classList.remove('sound-lab-row-selected'));
-          row.classList.add('sound-lab-row-selected');
-          showSnippet(id);
-        });
-        listCol.appendChild(row);
+        const opt = document.createElement('option');
+        opt.value = id;
+        opt.textContent = `${id} — ${desc}`;
+        effectsDropdown.appendChild(opt);
       });
+      paneEffects.appendChild(effectsDropdown);
 
-      // Right: code viewer
+      // Code viewer
       const viewer = document.createElement('div');
       viewer.id = 'sound-lab-viewer';
+      const codeEl = document.createElement('pre');
+      codeEl.id = 'sound-lab-code';
+      codeEl.textContent = 'Select a sound effect to view its code.';
+      viewer.appendChild(codeEl);
+      paneEffects.appendChild(viewer);
 
-      // Toolbar bar: Copy + → Prototyping buttons (#862)
-      const viewerBar = document.createElement('div');
-      viewerBar.className = 'sound-lab-viewer-bar';
+      // Action bar below viewer: Play · Copy · → Prototyping
+      const effectsBar = document.createElement('div');
+      effectsBar.className = 'sound-lab-effects-bar';
+
+      const playEffectBtn = document.createElement('button');
+      playEffectBtn.id = 'sound-lab-play-effect-btn';
+      playEffectBtn.type = 'button';
+      playEffectBtn.textContent = '▶ Play';
+      playEffectBtn.disabled = true;
+      playEffectBtn.addEventListener('click', () => {
+        const id = effectsDropdown.value;
+        if (!id) return;
+        if (id === 'shield-up') playSound(id, 'dev-preview');
+        else playSound(id);
+      });
 
       const copyCodeBtn = document.createElement('button');
       copyCodeBtn.id = 'sound-lab-copy-btn';
       copyCodeBtn.type = 'button';
       copyCodeBtn.textContent = 'Copy';
+      copyCodeBtn.disabled = true;
       copyCodeBtn.addEventListener('click', () => {
         navigator.clipboard.writeText(codeEl.textContent).catch(() => {});
       });
@@ -3085,24 +3075,42 @@ import {
       useInProtoBtn.disabled = true;
       useInProtoBtn.addEventListener('click', () => {
         if (textarea.value.trim() && !confirm('Replace current Prototyping content?')) return;
-        textarea.value = codeEl.textContent;
+        textarea.value = transformSnippetForProto(codeEl.textContent);
         switchSlTab('proto');
       });
 
-      viewerBar.appendChild(copyCodeBtn);
-      viewerBar.appendChild(useInProtoBtn);
+      effectsBar.appendChild(playEffectBtn);
+      effectsBar.appendChild(copyCodeBtn);
+      effectsBar.appendChild(useInProtoBtn);
+      paneEffects.appendChild(effectsBar);
 
-      const codeEl = document.createElement('pre');
-      codeEl.id = 'sound-lab-code';
-      codeEl.textContent = 'Select a sound to view its code.';
+      effectsDropdown.addEventListener('change', () => {
+        const id = effectsDropdown.value;
+        if (id) showSnippet(id);
+      });
 
-      viewer.appendChild(viewerBar);
-      viewer.appendChild(codeEl);
-      paneEffects.appendChild(viewer);
+      // ── Transform a game-effect snippet for the Prototyping runner (#862) ─
+      // Strips the case wrapper, replaces ctx2→ctx and G.masterVolume→vol,
+      // and prepends the gain node setup that playSound normally provides.
+      function transformSnippetForProto(snippet) {
+        let body = snippet
+          .replace(/[ \t]*case '[^']+':[ \t]*\{?\n/g, '')
+          .replace(/[ \t]*break;\s*\n[ \t]*\}\s*$/, '');
+        const lines = body.split('\n');
+        const nonEmpty = lines.filter(l => l.trim().length > 0);
+        const minIndent = nonEmpty.length
+          ? Math.min(...nonEmpty.map(l => l.match(/^(\s*)/)[1].length))
+          : 0;
+        body = lines.map(l => l.slice(minIndent)).join('\n').trim();
+        body = body.replace(/\bctx2\b/g, 'ctx').replace(/\bG\.masterVolume\b/g, 'vol');
+        return '// gain node — mirrors playSound setup\nconst gain = ctx.createGain();\ngain.connect(ctx.destination);\n\n' + body;
+      }
 
       function showSnippet(id) {
         if (sfxSnippets === null) { codeEl.textContent = 'Loading…'; return; }
         codeEl.textContent = sfxSnippets.get(id) ?? `// No snippet found for '${id}'.`;
+        playEffectBtn.disabled = false;
+        copyCodeBtn.disabled = false;
         useInProtoBtn.disabled = false;
       }
 
