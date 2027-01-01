@@ -222,7 +222,7 @@ function openVariantPicker({ player, onChoose }) {
 const WIND_PRESETS_S = { none: [0,0], mild: [0,25], strong: [25,60], gale: [50,100] };
 
 // Shot speed slider — label map and display helper (#843)
-const SHOT_SPEED_LABELS = ['Slower', '', 'Normal', '', 'Fast'];
+const SHOT_SPEED_LABELS = ['Very Slow', 'Slow', 'Normal', 'Fast', 'Very Fast'];
 const SHOT_SPEED_RATES = [2, 3, 4, 6, 8];
 
 export function shotSpeedRate(slider) {
@@ -243,10 +243,9 @@ export function initShotSpeed() {
 
 function updateShotSpeedDisplay(sliderEl, valueEl) {
   if (!sliderEl || !valueEl) return;
-  const pos = parseInt(sliderEl.value, 10) || 3;
-  const label = SHOT_SPEED_LABELS[pos - 1] || '';
-  const mult = shotSpeedRate(sliderEl);
-  valueEl.textContent = label ? `${label} (${mult}×)` : `${mult}×`;
+  const label = sliderEl.dataset.custom ? 'Custom' : SHOT_SPEED_LABELS[sliderEl.valueAsNumber - 1];
+  valueEl.textContent = label;
+  sliderEl.setAttribute('aria-valuetext', label);
 }
 
 function openSettingsPanel() {
@@ -339,13 +338,9 @@ function openSettingsPanel() {
   const rate = G.shotPlaybackRate;
   const nearest = SHOT_SPEED_RATES.reduce((a, b) => Math.abs(a - rate) <= Math.abs(b - rate) ? a : b);
   slider.value = SHOT_SPEED_RATES.indexOf(nearest) + 1;
-  if (nearest === rate) {
-    delete slider.dataset.custom;
-    updateShotSpeedDisplay(slider, output);
-  } else {
-    slider.dataset.custom = 'true';
-    output.textContent = `Custom (${rate}×)`;
-  }
+  if (nearest === rate) delete slider.dataset.custom;
+  else slider.dataset.custom = 'true';
+  updateShotSpeedDisplay(slider, output);
 
   // Reset to first tab (Teams) on open (#585)
   document.querySelectorAll('#settings-tabs .ts-tab').forEach((b, i) => b.classList.toggle('ts-tab-active', i === 0));
