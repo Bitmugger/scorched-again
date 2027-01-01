@@ -4,7 +4,7 @@ import * as Weapons from './weapons.js';
 import { G, TANK_PROFILE } from './state.js';
 
 const sliders = [
-  ['speed', 'Speed', 0.5, 2, 0.01, '×', 'Multiply launch speed at the current power.'],
+  ['speed', 'Launch speed', 0.5, 2, 0.01, '×', 'Multiply launch speed at the current power.'],
   ['density', 'Density', 0.2, 5, 0.05, '', 'Wind response. Double density halves the drift.'],
   ['damage', 'Damage', 1, 200, 1, ' HP', 'Damage at the centre of each blast.'],
   ['radius', 'Radius', 1, 150, 1, ' m', 'Blast radius of each impact.'],
@@ -20,6 +20,7 @@ function snapshot(id) {
   const { mass, strength, density } = TANK_PROFILE;
   return {
     format: 'battle-tuning/1',
+    playbackRate: G.shotPlaybackRate,
     id, name: weapon.name, warheads: weapon.warheads,
     settings: Weapons.weaponSettings(id) ?? { legacy: true, density: weapon.density, damage: weapon.damage, radius: weapon.radius },
     tank: { mass, strength, density },
@@ -41,9 +42,14 @@ export function initWeaponTuning(menu, updateAimDisplay) {
       <strong></strong>
       <button aria-label="Next migrated weapon">›</button>
     </div>
+    <label class="tune-playback" data-tooltip="Animation speed for all weapons. 12× is the Battlefield default. 4× matches Proving Ground. Adjust mid-flight without changing the trajectory.">
+      <span>Playback</span>
+      <input type="range" aria-label="Playback" min="0.5" max="16" step="0.5" value="${G.shotPlaybackRate}">
+      <output>${G.shotPlaybackRate}×</output>
+    </label>
     <div class="tune-fields"></div>
     <div class="tune-actions">
-      <button class="dev-menu-btn" data-action="reset">Reset</button>
+      <button class="dev-menu-btn" data-action="reset" data-tooltip="Restore this weapon’s defaults and 12× playback.">Reset</button>
       <button class="dev-menu-btn" data-action="copy">Copy settings</button>
     </div>
     <div class="tune-last"></div>
@@ -61,6 +67,16 @@ export function initWeaponTuning(menu, updateAimDisplay) {
   const status = find('.tune-status');
   const fallback = find('textarea');
   const action = name => find('[data-action="' + name + '"]');
+  const playback = find('.tune-playback input');
+  function updatePlayback() {
+    G.shotPlaybackRate = playback.valueAsNumber;
+    find('.tune-playback output').value = playback.value + '×';
+  }
+  playback.oninput = () => {
+    updatePlayback();
+    status.textContent = 'Playback applies to all weapons.';
+    fallback.hidden = true;
+  };
   let last = null;
   let opened = false;
 
@@ -133,7 +149,7 @@ export function initWeaponTuning(menu, updateAimDisplay) {
     } else {
       fields.textContent = '* Original flight model. Use the arrows to choose a migrated weapon.';
     }
-    action('copy').disabled = action('reset').disabled = !settings;
+    action('copy').disabled = !settings;
     find('.tune-last').textContent = last ? 'Last · ' + last.name + ' · ' +
       Math.min(last.aim.angleDeg,180-last.aim.angleDeg) + '° ' +
       (last.aim.angleDeg > 90 ? 'L' : 'R') + ' · ' + last.aim.power : 'No human shot yet';
@@ -167,9 +183,11 @@ export function initWeaponTuning(menu, updateAimDisplay) {
   }
 
   action('reset').onclick = () => {
-    Weapons.tuneWeapon(select.value, null);
+    playback.value = playback.defaultValue;
+    updatePlayback();
+    if (Weapons.weaponSettings(select.value)) Weapons.tuneWeapon(select.value, null);
     refresh();
-    status.textContent = 'Restored weapon defaults.';
+    status.textContent = 'Restored default settings.';
   };
   action('copy').onclick = () => copy(snapshot(select.value));
   action('last').onclick = () => copy(last);

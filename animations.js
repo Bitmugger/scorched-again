@@ -47,17 +47,16 @@ function animateBalloonFall(balloon, done) {
 
   requestAnimationFrame(step);
 }
-// Keep the original 60 Hz playback pace (two samples per frame) on
-// different displays. Never skip a physics calculation or a landing.
-function shotPlayback(samplesPerSecond = 120) {
-  let last, fraction = 0;
+// Trails have one sample per 100 ms of simulated flight. Read the rate each
+// frame so a live adjustment affects only the remaining animation. Preserve
+// frame-based timing for original weapons outside Dev Mode.
+function shotPlayback(legacyStep = 0) {
+  if (legacyStep && !G.devMode) return () => legacyStep;
+  let last;
   return now => {
     const elapsed = last == null ? 1000 / 60 : Math.min(100, now - last);
     last = now;
-    fraction += elapsed * samplesPerSecond / 1000;
-    const samples = Math.floor(fraction);
-    fraction -= samples;
-    return samples;
+    return elapsed * G.shotPlaybackRate / 100;
   };
 }
 
@@ -219,7 +218,7 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
 
   // Animate trail frame by frame
   let trailIdx = 0;
-  const advance = weapon.flight ? shotPlayback() : () => 2;
+  const advance = shotPlayback(weapon.flight ? 0 : 2);
   const splits = weapon.mineField || weapon.warheads;
   const lastIdx = splits && apexIdx >= 0 ? apexIdx : trail.length - 1;
   // Hide barrel overlap (#308), but show even a short path out of bounds.
@@ -239,12 +238,12 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
       G.ctx.strokeStyle = trailColour;
       G.ctx.lineWidth = isTracer ? 1.5 : 2;
       if (isTracer) G.ctx.setLineDash([6, 4]);
-      strokeShotTrail(trail, start, trailIdx);
+      const tip = strokeShotTrail(trail, start, trailIdx);
       if (isTracer) G.ctx.setLineDash([]);
 
       // Draw projectile dot
       G.ctx.beginPath();
-      G.ctx.arc(trail[trailIdx].x, trail[trailIdx].y, 3, 0, Math.PI * 2);
+      G.ctx.arc(tip.x, tip.y, 3, 0, Math.PI * 2);
       G.ctx.fillStyle = trailColour;
       G.ctx.fill();
     }
@@ -309,7 +308,7 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy) {
   // Animate all sub-projectile trails simultaneously
   let subIdx = 0;
   const maxLen = Math.max(...subTrails.map(s => s.trail.length));
-  const advance = weapon.flight ? shotPlayback() : () => 2;
+  const advance = shotPlayback(weapon.flight ? 0 : 2);
   const resolved = new Array(weapon.warheads).fill(false);
 
   function subFrame(now) {
@@ -318,7 +317,7 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy) {
     // Draw all sub-trails
     subTrails.forEach((s, si) => {
       const end = Math.min(subIdx, s.trail.length - 1);
-      if (end < 1) return;
+      if (end <= 0) return;
       G.ctx.strokeStyle = weapon.spike ? '#44ffaa' : '#ff8844';
       G.ctx.globalAlpha = 0.7;
       G.ctx.lineWidth = 1.5;
@@ -629,17 +628,18 @@ function animateDirtyDanEjecta(ix, iy, weapon, shooter, onDone) {
     bombs.push({ pts, idx: 0, done: false });
   }
 
-  const SPEED = 4;
+  const advance = shotPlayback(4);
 
-  function tick() {
+  function tick(now) {
+    const delta = advance(now);
     let allDone = true;
 
     bombs.forEach(bomb => {
       if (bomb.done) return;
       if (bomb.idx >= bomb.pts.length) { bomb.done = true; return; }
       allDone = false;
-      bomb.idx = Math.min(bomb.idx + SPEED, bomb.pts.length - 1);
-      const pt = bomb.pts[bomb.idx];
+      bomb.idx = Math.min(bomb.idx + delta, bomb.pts.length - 1);
+      const pt = bomb.pts[Math.floor(bomb.idx)];
 
       G.ctx.fillStyle = '#5a3a1a';
       G.ctx.beginPath();
@@ -705,7 +705,8 @@ function animateRolling(weapon, impact, shooter) {
   const PX_PER_M   = G.canvas.width / 1000;
   const RADIUS_PX = Math.max(5, Math.round(weapon.radius * PX_PER_M * 0.07));
   // The 120 Hz Roller has twelve simulation steps per 0.1 s trail sample.
-  const advance = shotPlayback(120 * 12);
+  const advance = shotPlayback();
+  let remaining = 0;
   const tick = createRoller({ weapon, impact, gravity:G.gravity, wind:G.wind,
     canvasWidth:G.canvas.width, canvasHeight:G.canvas.height, groundAt:Terrain.groundAt });
   let { x, y } = impact;
@@ -761,7 +762,9 @@ function animateRolling(weapon, impact, shooter) {
   }
 
   function step(now) {
-    const steps = advance(now);
+    remaining += advance(now) * 12;
+    const steps = Math.floor(remaining);
+    remaining -= steps;
     for (let i = 0; i < steps; i++) {
       const point = tick();
       rotAngle += (point.x - x) / RADIUS_PX;
@@ -987,38 +990,33 @@ function animateBettyChain(shooter, weapon, fromX, fromY, generation, power, las
     const { gen, trail, impact } = hop;
     const colour  = TRAIL_COLOURS[Math.min(gen - 1, TRAIL_COLOURS.length - 1)];
     const opacity = Math.max(0.45, 1 - (gen - 1) * 0.12);
-    const STEP    = 3;
+    const advance = shotPlayback(3);
     let idx = 0;
 
-    function frame() {
+    function frame(now) {
+      idx = Math.min(idx + advance(now), trail.length - 1);
       redraw();
       _renderCompletedTrails();
 
       // Growing trail for this hop (full path from hop origin → current pos)
-      const end = Math.min(idx, trail.length - 1);
-      if (end > 0) {
+      if (idx > 0) {
         G.ctx.save();
         G.ctx.strokeStyle = colour;
         G.ctx.lineWidth = 1.5;
         G.ctx.globalAlpha = opacity;
         G.ctx.setLineDash([6, 4]);
-        G.ctx.beginPath();
-        G.ctx.moveTo(trail[0].x, trail[0].y);
-        for (let i = 1; i <= end; i++) G.ctx.lineTo(trail[i].x, trail[i].y);
-        G.ctx.stroke();
+        const tip = strokeShotTrail(trail, 0, idx);
         G.ctx.setLineDash([]);
         G.ctx.restore();
         // Projectile dot at leading edge
         G.ctx.save();
         G.ctx.beginPath();
-        G.ctx.arc(trail[end].x, trail[end].y, 3, 0, Math.PI * 2);
+        G.ctx.arc(tip.x, tip.y, 3, 0, Math.PI * 2);
         G.ctx.fillStyle = colour;
         G.ctx.globalAlpha = opacity;
         G.ctx.fill();
         G.ctx.restore();
       }
-
-      idx = Math.min(idx + STEP, trail.length - 1);
 
       if (idx < trail.length - 1) {
         requestAnimationFrame(frame);
@@ -1141,14 +1139,12 @@ function animateSub(shooter, angleDeg, power, weapon, x, y, done) {
   });
 
   let idx = 0;
-  function frame() {
+  const advance = shotPlayback(4);
+  function frame(now) {
+    idx = Math.min(idx + advance(now), trail.length - 1);
     redraw();
-    G.ctx.strokeStyle = '#ff8844'; G.ctx.lineWidth = 1; G.ctx.beginPath();
-    const start = Math.max(0, idx - 20);
-    G.ctx.moveTo(trail[start].x, trail[start].y);
-    for (let i = start + 1; i <= idx; i++) G.ctx.lineTo(trail[i].x, trail[i].y);
-    G.ctx.stroke();
-    idx = Math.min(idx + 4, trail.length - 1);
+    G.ctx.strokeStyle = '#ff8844'; G.ctx.lineWidth = 1;
+    strokeShotTrail(trail, Math.max(0, idx - 20), idx);
     if (idx < trail.length - 1) { requestAnimationFrame(frame); }
     else {
       if (impact) {
@@ -1419,20 +1415,16 @@ function animateBounceShot(shooter, angleDeg, power, weapon) {
   }
 
   let trailIdx = 0;
-  const STEP = 2;
-  function frame() {
+  const advance = shotPlayback(2);
+  function frame(now) {
+    const prevIdx = Math.floor(trailIdx);
+    trailIdx = Math.min(trailIdx + advance(now), trail.length - 1);
     redraw();
     G.ctx.strokeStyle = '#44ccff'; G.ctx.lineWidth = 2;
+    const tip = strokeShotTrail(trail, Math.max(0, trailIdx - 30), trailIdx);
     G.ctx.beginPath();
-    const start = Math.max(0, trailIdx - 30);
-    G.ctx.moveTo(trail[start].x, trail[start].y);
-    for (let i = start + 1; i <= trailIdx; i++) G.ctx.lineTo(trail[i].x, trail[i].y);
-    G.ctx.stroke();
-    G.ctx.beginPath();
-    G.ctx.arc(trail[trailIdx].x, trail[trailIdx].y, 3, 0, Math.PI * 2);
+    G.ctx.arc(tip.x, tip.y, 3, 0, Math.PI * 2);
     G.ctx.fillStyle = '#44ccff'; G.ctx.fill();
-    const prevIdx = trailIdx;
-    trailIdx = Math.min(trailIdx + STEP, trail.length - 1);
     // Play ricochet sound when animation passes a wall-bounce point
     for (let j = prevIdx + 1; j <= trailIdx; j++) {
       if (trail[j]?.bounce) { playSound('boing'); break; }
@@ -1557,16 +1549,13 @@ function runDeathSequence(player, done) {
 
     // Animate the launched projectile
     var trailIdx = 0;
-    function launchFrame() {
+    const advance = shotPlayback(3);
+    function launchFrame(now) {
+      trailIdx = Math.min(trailIdx + advance(now), trail.length - 1);
       redraw();
       G.ctx.strokeStyle = '#ff6600';
       G.ctx.lineWidth = 1.5;
-      G.ctx.beginPath();
-      var start = Math.max(0, trailIdx - 20);
-      G.ctx.moveTo(trail[start].x, trail[start].y);
-      for (var i = start + 1; i <= trailIdx; i++) G.ctx.lineTo(trail[i].x, trail[i].y);
-      G.ctx.stroke();
-      trailIdx = Math.min(trailIdx + 3, trail.length - 1);
+      strokeShotTrail(trail, Math.max(0, trailIdx - 20), trailIdx);
       if (trailIdx < trail.length - 1) {
         requestAnimationFrame(launchFrame);
       } else {
@@ -1650,23 +1639,19 @@ function animateMineFieldSplit(shooter, weapon, apexX, apexY, parentVx) {
 
   let subIdx = 0;
   const maxLen = Math.max(...subTrails.map(s => s.trail.length));
-  let pending = weapon.mineCount;
+  const advance = shotPlayback(2); // FIX #346: match the primary trail.
   const resolved = new Array(weapon.mineCount).fill(false);
 
-  function subFrame() {
+  function subFrame(now) {
     redraw();
 
     subTrails.forEach((s, si) => {
       const end = Math.min(subIdx, s.trail.length - 1);
-      if (end < 1) return;
+      if (end <= 0) return;
       G.ctx.strokeStyle = '#aaaaaa';
       G.ctx.globalAlpha = 0.7;
       G.ctx.lineWidth = 1.5;
-      G.ctx.beginPath();
-      const start = Math.max(0, end - 20);
-      G.ctx.moveTo(s.trail[start].x, s.trail[start].y);
-      for (var i = start + 1; i <= end; i++) G.ctx.lineTo(s.trail[i].x, s.trail[i].y);
-      G.ctx.stroke();
+      strokeShotTrail(s.trail, Math.max(0, end - 20), end);
       G.ctx.globalAlpha = 1;
 
       if (!resolved[si] && end >= s.trail.length - 1 && s.landed) {
@@ -1705,20 +1690,15 @@ function animateMineFieldSplit(shooter, weapon, apexX, apexY, parentVx) {
             owner: G.activeIdx
           });
         }
-        pending--;
       }
     });
 
-    subIdx += 2; // FIX #346: match primary trail STEP=2 — prevents visual super-acceleration
-    if (subIdx < maxLen || pending > 0) {
-      if (subIdx >= maxLen && pending > 0) {
-        checkFallDamage(nextTurn);
-      } else {
-        requestAnimationFrame(subFrame);
-      }
-    } else {
-      checkFallDamage(nextTurn);
+    if (subIdx >= maxLen - 1) {
+      requestAnimationFrame(() => checkFallDamage(nextTurn));
+      return;
     }
+    subIdx = Math.min(subIdx + advance(now), maxLen - 1);
+    requestAnimationFrame(subFrame);
   }
   requestAnimationFrame(subFrame);
 }
