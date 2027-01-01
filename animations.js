@@ -65,7 +65,7 @@ function drawProjectileTrail(trail, end, colour, renderStart = 0, isTracer = fal
   ctx.strokeStyle = colour;
   ctx.lineWidth = isTracer ? 1.5 : 2;
   if (isTracer) ctx.setLineDash([6, 4]);
-  const tip = strokeShotTrail(trail, start, end);
+  const tip = strokeShotTrail(trail, start, end, isTracer);
   if (isTracer) ctx.setLineDash([]);
   ctx.beginPath();
   ctx.arc(tip.x, tip.y, 3, 0, Math.PI * 2);
@@ -73,7 +73,33 @@ function drawProjectileTrail(trail, end, colour, renderStart = 0, isTracer = fal
   ctx.fill();
 }
 
+// Convert the Battlefield's ten samples per simulated second to the
+// metre-based paths used by Proving Ground. Never join opposite walls.
+function addSmokePath(smoke, trail, last, offset) {
+  let path = [];
+  smoke.paths.push(path);
+  for (let i = 0; i <= last; i++) {
+    const p = trail[i];
+    if (i && G.shotWrap === 'wrap' && Math.abs(p.x - trail[i-1].x) > G.canvas.width / 2) {
+      path = [];
+      smoke.paths.push(path);
+    }
+    // Match the lab's 120 Hz puff spacing, including slow playback.
+    if (path.length) {
+      const prev = trail[i - 1];
+      for (let j = 1; j < 12; j++) {
+        const f = j / 12;
+        path.push({ x: (prev.x + (p.x - prev.x) * f) / smoke.scale,
+          y: 600 - (prev.y + (p.y - prev.y) * f) / smoke.scale,
+          time: offset + (i - 1 + f) / 10 });
+      }
+    }
+    path.push({ x: p.x / smoke.scale, y: 600 - p.y / smoke.scale, time: offset + i / 10 });
+  }
+}
+
 function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
+  G.shotSmoke = null;
   const px0 = startX ?? shooter.x;
   const py0 = startY ?? shooter.y;
   const trail = [];
@@ -234,6 +260,11 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
   const advance = shotPlayback();
   const splits = weapon.mineField || weapon.warheads;
   const lastIdx = splits && apexIdx >= 0 ? apexIdx : trail.length - 1;
+  if (weapon.smoke) {
+    G.shotSmoke = { settings: weapon.smoke, paths: [], time: 0,
+      scale: G.canvas.width / 1000, wind: G.wind / 70 * 27.78 };
+    addSmokePath(G.shotSmoke, trail, lastIdx, 0);
+  }
   // Hide barrel overlap (#308), but show even a short path out of bounds.
   const renderStart = exited ? Math.max(0, Math.min(4, lastIdx - 1)) : 4;
   const isTracer = !!weapon.tracer;
@@ -242,6 +273,10 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
   function frame(now) {
     // Draw the sample we just reached, even when one frame spans several steps.
     trailIdx = Math.min(trailIdx + advance(now), lastIdx);
+    if (G.shotSmoke) {
+      G.shotSmoke.time = trailIdx / 10;
+      if (trailIdx === lastIdx && !(splits && apexIdx >= 0)) G.shotSmoke.finished = now;
+    }
     redraw();
 
     if (trailIdx >= renderStart) {
@@ -311,8 +346,17 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy) {
   const advance = shotPlayback();
   const resolved = new Array(weapon.warheads).fill(false);
   const splitColour = weapon.flight?.warheadColour;
+  const smoke = G.shotSmoke;
+  const splitTime = smoke?.time;
+  if (smoke) {
+    for (const { trail } of subTrails) addSmokePath(smoke, trail, trail.length - 1, splitTime);
+  }
 
   function subFrame(now) {
+    if (smoke) {
+      smoke.time = splitTime + subIdx / 10;
+      if (subIdx >= maxLen - 1) smoke.finished = now;
+    }
     redraw();
 
     // Draw all sub-trails
@@ -328,7 +372,8 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy) {
         G.ctx.strokeStyle = weapon.spike ? '#44ffaa' : '#ff8844';
         G.ctx.globalAlpha = 0.7;
         G.ctx.lineWidth = 1.5;
-        strokeShotTrail(s.trail, Math.max(0, end - 20), end);
+        if (G.trajectoryTrails === false) drawProjectileTrail(s.trail, end, G.ctx.strokeStyle);
+        else strokeShotTrail(s.trail, Math.max(0, end - 20), end);
         G.ctx.globalAlpha = 1;
       }
 
@@ -775,7 +820,7 @@ function animateRolling(weapon, impact, shooter) {
     remaining -= steps;
     for (let i = 0; i < steps; i++) {
       const point = tick();
-      rotAngle += (point.x - x) / RADIUS_PX;
+      if (!point.airborne) rotAngle += Math.sign(point.x - x) * Math.hypot(point.x - x, point.y - y) / RADIUS_PX;
       x = point.x;
       y = point.y;
       speed = point.airborne ? 0 : Math.abs(point.vx) * PX_PER_M * 0.1;
@@ -833,13 +878,15 @@ function animateRolling(weapon, impact, shooter) {
     G.ctx.lineWidth = 1;
     G.ctx.stroke();
 
-    // Spin marker line
+    // Asymmetric face stays readable through a reversal.
     G.ctx.beginPath();
-    G.ctx.moveTo(0, 0);
-    G.ctx.lineTo(RADIUS_PX, 0);
-    G.ctx.strokeStyle = '#ff6600';
-    G.ctx.lineWidth = 1.5;
-    G.ctx.stroke();
+    G.ctx.arc(0, 0, RADIUS_PX * 0.94, -Math.PI / 2, Math.PI / 2);
+    G.ctx.fillStyle = '#30243a';
+    G.ctx.fill();
+    G.ctx.beginPath();
+    G.ctx.arc(RADIUS_PX * 0.5, 0, RADIUS_PX * 0.26, 0, Math.PI * 2);
+    G.ctx.fillStyle = '#fff7d0';
+    G.ctx.fill();
 
     G.ctx.restore();
 
@@ -968,6 +1015,7 @@ function animateBettyChain(shooter, weapon, fromX, fromY, generation, power, las
   const completedTrails = [];
 
   function _renderCompletedTrails() {
+    if (G.trajectoryTrails === false) return;
     for (const ct of completedTrails) {
       G.ctx.save();
       G.ctx.strokeStyle = ct.colour;
@@ -1152,7 +1200,8 @@ function animateSub(shooter, angleDeg, power, weapon, x, y, done) {
     idx = Math.min(idx + advance(now), trail.length - 1);
     redraw();
     G.ctx.strokeStyle = '#ff8844'; G.ctx.lineWidth = 1;
-    strokeShotTrail(trail, Math.max(0, idx - 20), idx);
+    if (G.trajectoryTrails === false) drawProjectileTrail(trail, idx, G.ctx.strokeStyle);
+    else strokeShotTrail(trail, Math.max(0, idx - 20), idx);
     if (idx < trail.length - 1) { requestAnimationFrame(frame); }
     else {
       if (impact) {
@@ -1563,7 +1612,8 @@ function runDeathSequence(player, done) {
       redraw();
       G.ctx.strokeStyle = '#ff6600';
       G.ctx.lineWidth = 1.5;
-      strokeShotTrail(trail, Math.max(0, trailIdx - 20), trailIdx);
+      if (G.trajectoryTrails === false) drawProjectileTrail(trail, trailIdx, G.ctx.strokeStyle);
+      else strokeShotTrail(trail, Math.max(0, trailIdx - 20), trailIdx);
       if (trailIdx < trail.length - 1) {
         requestAnimationFrame(launchFrame);
       } else {
@@ -1659,7 +1709,8 @@ function animateMineFieldSplit(shooter, weapon, apexX, apexY, parentVx) {
       G.ctx.strokeStyle = '#aaaaaa';
       G.ctx.globalAlpha = 0.7;
       G.ctx.lineWidth = 1.5;
-      strokeShotTrail(s.trail, Math.max(0, end - 20), end);
+      if (G.trajectoryTrails === false) drawProjectileTrail(s.trail, end, G.ctx.strokeStyle);
+      else strokeShotTrail(s.trail, Math.max(0, end - 20), end);
       G.ctx.globalAlpha = 1;
 
       if (!resolved[si] && end >= s.trail.length - 1 && s.landed) {

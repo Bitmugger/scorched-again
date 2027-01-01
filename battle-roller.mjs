@@ -19,7 +19,7 @@ export function createRoller({ weapon, impact, canvasWidth, canvasHeight, gravit
   }
   const x = Math.max(0, Math.min(1000, impact.x / scale))
   let body = landRoller({ x, y: (canvasHeight-impact.y)/scale, vx:impact.vx ?? 0, vy:impact.vy ?? 0,
-    time:0, mass, radius:0, density:weapon.density, rolling, friction, offset }, nearby(x))
+    time:0, mass, radius:0, density:weapon.density, rolling, friction, offset }, nearby(x), impact.vy < 0 ? 1.8 : 0)
 
   function jump(seconds) {
     const vertices = nearby(body.x)
