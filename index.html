@@ -4,46 +4,46 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scorched Again</title>
-  <link rel="stylesheet" href="style.css?v=363">
+  <link rel="stylesheet" href="style.css?v=364">
   <!-- importmap: versioning all ES modules so cache is busted with the game version -->
   <script type="importmap">
   {
     "imports": {
-      "./weapon-tuning.js": "./weapon-tuning.js?v=363",
-      "./battle-roller.mjs": "./battle-roller.mjs?v=363",
-      "./lab/smoke.mjs": "./lab/smoke.mjs?v=363",
-      "./lab/solutions.mjs": "./lab/solutions.mjs?v=363",
-      "./lab/playback.mjs": "./lab/playback.mjs?v=363",
-      "./lab/range.mjs": "./lab/range.mjs?v=363",
-      "./lab/trajectory.mjs": "./lab/trajectory.mjs?v=363",
-      "./lab/gauges.mjs": "./lab/gauges.mjs?v=363",
-      "./lab/tips.mjs": "./lab/tips.mjs?v=363",
-      "./lab/recorder.mjs": "./lab/recorder.mjs?v=363",
-      "./lab/rounds.mjs": "./lab/rounds.mjs?v=363",
-      "./lab/presets.mjs": "./lab/presets.mjs?v=363",
-      "./lab/history.mjs": "./lab/history.mjs?v=363",
-      "./lab/diagnostics.mjs": "./lab/diagnostics.mjs?v=363",
-      "./lab/target.mjs": "./lab/target.mjs?v=363",
-      "./lab/terrain.mjs": "./lab/terrain.mjs?v=363",
-      "./lab/lobby.mjs": "./lab/lobby.mjs?v=363",
-      "./lab/motion.mjs": "./lab/motion.mjs?v=363",
-      "./lab/contact.mjs": "./lab/contact.mjs?v=363",
-      "./lab/flight.mjs": "./lab/flight.mjs?v=363",
-      "./ai.js":          "./ai.js?v=363",
-      "./animations.js":  "./animations.js?v=363",
-      "./audio.js":       "./audio.js?v=363",
-      "./colours.js":     "./colours.js?v=363",
-      "./demo.js":        "./demo.js?v=363",
-      "./entities.js":    "./entities.js?v=363",
-      "./game.js":        "./game.js?v=363",
-      "./physics.js":     "./physics.js?v=363",
-      "./renderer.js":    "./renderer.js?v=363",
-      "./shop.js":        "./shop.js?v=363",
-      "./state.js":       "./state.js?v=363",
-      "./terrain.js":     "./terrain.js?v=363",
-      "./ui.js":          "./ui.js?v=363",
-      "./weapon-info.js": "./weapon-info.js?v=363",
-      "./weapons.js":     "./weapons.js?v=363"
+      "./weapon-tuning.js": "./weapon-tuning.js?v=364",
+      "./battle-roller.mjs": "./battle-roller.mjs?v=364",
+      "./lab/smoke.mjs": "./lab/smoke.mjs?v=364",
+      "./lab/solutions.mjs": "./lab/solutions.mjs?v=364",
+      "./lab/playback.mjs": "./lab/playback.mjs?v=364",
+      "./lab/range.mjs": "./lab/range.mjs?v=364",
+      "./lab/trajectory.mjs": "./lab/trajectory.mjs?v=364",
+      "./lab/gauges.mjs": "./lab/gauges.mjs?v=364",
+      "./lab/tips.mjs": "./lab/tips.mjs?v=364",
+      "./lab/recorder.mjs": "./lab/recorder.mjs?v=364",
+      "./lab/rounds.mjs": "./lab/rounds.mjs?v=364",
+      "./lab/presets.mjs": "./lab/presets.mjs?v=364",
+      "./lab/history.mjs": "./lab/history.mjs?v=364",
+      "./lab/diagnostics.mjs": "./lab/diagnostics.mjs?v=364",
+      "./lab/target.mjs": "./lab/target.mjs?v=364",
+      "./lab/terrain.mjs": "./lab/terrain.mjs?v=364",
+      "./lab/lobby.mjs": "./lab/lobby.mjs?v=364",
+      "./lab/motion.mjs": "./lab/motion.mjs?v=364",
+      "./lab/contact.mjs": "./lab/contact.mjs?v=364",
+      "./lab/flight.mjs": "./lab/flight.mjs?v=364",
+      "./ai.js":          "./ai.js?v=364",
+      "./animations.js":  "./animations.js?v=364",
+      "./audio.js":       "./audio.js?v=364",
+      "./colours.js":     "./colours.js?v=364",
+      "./demo.js":        "./demo.js?v=364",
+      "./entities.js":    "./entities.js?v=364",
+      "./game.js":        "./game.js?v=364",
+      "./physics.js":     "./physics.js?v=364",
+      "./renderer.js":    "./renderer.js?v=364",
+      "./shop.js":        "./shop.js?v=364",
+      "./state.js":       "./state.js?v=364",
+      "./terrain.js":     "./terrain.js?v=364",
+      "./ui.js":          "./ui.js?v=364",
+      "./weapon-info.js": "./weapon-info.js?v=364",
+      "./weapons.js":     "./weapons.js?v=364"
     }
   }
   </script>
@@ -694,11 +694,10 @@
                 <option value="off">Off</option>
               </select>
             </label>
-            <label>Post Apocalypse
-              <label class="avail-toggle">
-                <input type="checkbox" id="opt-post-apocalypse">
-                <span class="avail-toggle-track"></span>
-              </label>
+            <label for="opt-post-apocalypse">Post Apocalypse</label>
+            <label class="avail-toggle" data-tooltip="Launches an apocalyptic attack on the terrain before tanks are dropped in">
+              <input type="checkbox" id="opt-post-apocalypse">
+              <span class="avail-toggle-track"></span>
             </label>
 
             <hr class="adv-section-hr">
@@ -980,7 +979,7 @@
 
 </div>
 
-<script type="module" src="./game.js?v=363"></script>
+<script type="module" src="./game.js?v=364"></script>
 <script type="module">
   if (new URLSearchParams(location.search).has('dev')) import('./lab/lobby.mjs')
 </script>

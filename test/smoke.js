@@ -156,6 +156,14 @@ async function runSmoke(browser, viewport) {
     await page.waitForFunction(() => document.getElementById('menu-overlay') &&
       !document.getElementById('menu-overlay').classList.contains('hidden'));
 
+    // Startup must reach the name generator and register its click handler (#888).
+    const name = page.locator('#opt-battle-name');
+    if (!(await name.inputValue()).trim()) throw new Error('Missing initial battle name');
+    await name.fill('Regression check');
+    await page.click('#regen-name-btn');
+    const generated = (await name.inputValue()).trim();
+    if (!generated || generated === 'Regression check') throw new Error('Battle name did not regenerate');
+
     // Expose G on window.__smokeG by evaluating inside the page context.
     // The game module doesn't directly attach G to window, so we hook via the
     // importmap modules.  We poll G.state via a MutationObserver-free approach:
@@ -245,6 +253,10 @@ async function runSmoke(browser, viewport) {
       if (!powerSlider) throw new Error('power slider not found');
       powerSlider.value = 10;
       powerSlider.dispatchEvent(new Event('input', { bubbles: true }));
+      if (document.getElementById('angle-readout').textContent !== '90°' ||
+          document.getElementById('power-value').textContent !== '10') {
+        throw new Error('Bottom Bar readouts did not follow the sliders');
+      }
     });
 
     // ── 5. Fire ───────────────────────────────────────────────────────────────
