@@ -82,7 +82,7 @@ _DEFAULT_LIMIT   = 100
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "270101.1800.171"   # bump on every change to this file
+BUILD = "270101.1900.172"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -101,6 +101,7 @@ BUILD = "270101.1800.171"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("270101.1900.172", "2027-01-01 19:00", "Issue Monitor: F picker ENTER triggers immediate fetch/refresh via trigger.set() (#864)"),
     ("270101.1800.171", "2027-01-01 18:00", "Issue Monitor: F picker ENTER with selections now switches to Custom view (#859)"),
     ("270101.1700.170", "2027-01-01 17:00", "Custom filter with Status=Done now fetches closed issues from GitHub (#860)"),
     ("270101.1600.169", "2027-01-01 16:00", "Preferences: restrict numeric fields (limit, refresh) to digit input only (#851)"),
@@ -1972,6 +1973,9 @@ def main(stdscr):
                         state["tab_mode"] = TAB_CUSTOM
                 picker_open = False
                 picker_pause.set()
+                with lock:
+                    state["loading"] = True
+                trigger.set()
             elif key == curses.KEY_UP:
                 if cur_sec == 2:                        # Presets section (#817)
                     if cur_idx > 0:
