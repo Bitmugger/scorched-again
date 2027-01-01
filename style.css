@@ -3952,6 +3952,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   gap: 6px;
   flex: 1;
   min-height: 0;
+  padding-bottom: 10px; /* #867 — pulls action bar up 10px */
 }
 /* Prototyping pane — single column (textarea + controls) */
 #sl-pane-proto {
@@ -4024,10 +4025,10 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   padding: 10px 12px;
   min-width: max-content;
 }
-/* Prototyping pane textarea — fixed height so controls are never clipped (#865) */
+/* Prototyping pane textarea — doubled height for easier editing (#869) */
 #sound-lab-textarea {
   width: 100%;
-  height: 160px;
+  height: 320px;
   flex: none;
   font-family: 'Courier New', Courier, monospace;
   font-size: 0.8em;
