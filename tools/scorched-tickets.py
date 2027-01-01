@@ -82,7 +82,7 @@ _DEFAULT_LIMIT   = 100
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "270101.1600.169"   # bump on every change to this file
+BUILD = "270101.1700.170"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -101,6 +101,7 @@ BUILD = "270101.1600.169"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("270101.1700.170", "2027-01-01 17:00", "Custom filter with Status=Done now fetches closed issues from GitHub (#860)"),
     ("270101.1600.169", "2027-01-01 16:00", "Preferences: restrict numeric fields (limit, refresh) to digit input only (#851)"),
     ("270101.1500.168", "2027-01-01 15:00", "Preferences: slider bar always uses C_LABEL — only label row highlights on ↑↓ selection (#852)"),
     ("270101.1400.167", "2027-01-01 14:00", "Preferences: remove ▲▼ buttons, fix slider to pointer style (one filled segment at value), widen to 11 segments, replace ◄► with ◀▶ (#850)"),
@@ -1876,7 +1877,10 @@ def main(stdscr):
                 pass  # An editor may briefly remove the file while replacing it.
             try:
                 with lock:
-                    include_closed = state["tab_mode"] in (TAB_ALL,)
+                    include_closed = (
+                        state["tab_mode"] == TAB_ALL
+                        or (state["tab_mode"] == TAB_CUSTOM and "Done" in state.get("picker_statuses", set()))
+                    )
                 issues, err = fetch_issues(desired_count(), include_closed=include_closed)
                 cleaned = strip_claimed_from_closed(issues, already_cleaned)
                 normalise_titles(issues, already_normalised)
