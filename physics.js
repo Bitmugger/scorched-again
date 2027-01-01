@@ -54,10 +54,12 @@ function flyProjectile({ x, y, velocity, wind, gravity, canvasWidth, canvasHeigh
     if (dt > 0) body = step(body, env, dt, groundAt ? sweep : null).state;
     if (body.y > FIELD_HEIGHT_M + 1500) break;
     let outside = body.x < 0 || body.x >= FIELD_WIDTH_M;
+    let bounceX;
     if (outside && shotWrap === 'wrap') {
       body.x = (body.x + FIELD_WIDTH_M) % FIELD_WIDTH_M;
       outside = false;
     } else if (outside && shotWrap === 'bounce') {
+      bounceX = body.x < 0 ? 0 : canvasWidth;
       body.x = body.x < 0 ? -body.x : 2 * FIELD_WIDTH_M - body.x;
       body.vx *= -1;
       outside = false;
@@ -66,7 +68,7 @@ function flyProjectile({ x, y, velocity, wind, gravity, canvasWidth, canvasHeigh
     x = body.x * scale;
     y = canvasHeight - body.y * scale;
     if (event === 'ground') y = groundAt(x);
-    if (onStep(x, y, body.vx, body.vy, event) === false || event || y > canvasHeight + 50) break;
+    if (onStep(x, y, body.vx, body.vy, event, bounceX) === false || event || y > canvasHeight + 50) break;
   }
   // Keep the launch separate from the final velocity so Dev Mode can report
   // the actual shared-engine shot, including any launch speed adjustment.
@@ -84,7 +86,8 @@ function flyProjectile({ x, y, velocity, wind, gravity, canvasWidth, canvasHeigh
   // canvasHeight  : current canvas dimensions in pixels
   // options       : weapon definition. Only migrated rounds have a flight profile.
   //
-  // onStep(px, py, vx_ms, vy_ms) called each tick in canvas-pixel coords.
+  // onStep(px, py, vx_ms, vy_ms, event, bounceX) called each tick in canvas-pixel coords.
+  // bounceX identifies a wall crossed between samples without adding a simulation tick.
   // Return false from onStep to stop early.
 export function simulate({ x, y, angleDeg, power, wind, gravity,
                       canvasWidth, canvasHeight, onStep, options, groundAt, shotWrap, stopAtApex }) {
@@ -188,8 +191,8 @@ export function splitAtApex({ apexX, apexY, numProjectiles, parentVx, parentVy,
         let landed = false;
         flyProjectile({ x: apexX, y: apexY, velocity: { vx, vy }, wind, gravity,
           canvasWidth, canvasHeight, groundAt: terrainGroundAt, options: child, shotWrap,
-          onStep(x, y, vx, vy, event) {
-            trail.push({ x, y });
+          onStep(x, y, vx, vy, event, bounceX) {
+            trail.push(bounceX == null ? { x, y } : { x, y, bounceX });
             onStep?.(x, y, i);
             if (event === 'ground') {
               landed = true;

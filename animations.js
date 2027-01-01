@@ -9,7 +9,7 @@ import * as Terrain from './terrain.js';
 import * as Physics from './physics.js';
 import { createRoller } from './battle-roller.mjs';
 import { G } from './state.js';
-import { redraw, spawnMushroomCloud, spawnShockwave, spawnDamageNumber, drawTankBody, showTargetingBanner, hideTargetingBanner, showDropMessage, hideDropMessage } from './renderer.js';
+import { redraw, strokeShotTrail, spawnMushroomCloud, spawnShockwave, spawnDamageNumber, drawTankBody, showTargetingBanner, hideTargetingBanner, showDropMessage, hideDropMessage } from './renderer.js';
 import {
   applySplashDamage, forEachTank, findTankAt, snapTanksToTerrain,
   snapTanksToTerrainExcludingFallers,
@@ -66,6 +66,8 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
   const py0 = startY ?? shooter.y;
   const trail = [];
   let impact = null;
+  let exited = false;
+  let reflected = false;
   let apexIdx = -1;      // trail index where vy crosses zero (MIRV split point)
   let apexVx  = 0;       // horizontal velocity at apex in m/s
   let apexVy  = 0;       // vertical velocity at apex in m/s (≈0, used for centre warhead)
@@ -83,21 +85,34 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
     canvasWidth: G.canvas.width, canvasHeight: G.canvas.height,
     options: weapon, groundAt: Terrain.groundAt, shotWrap: G.shotWrap,
     stopAtApex: weapon.warheads,
-    onStep(px, py, vx_ms, vy_ms, event) {
+    onStep(px, py, vx_ms, vy_ms, event, bounceX) {
       stepCount++;
 
-      // Shot edge modes: wrap, bounce, or fall off
+      // Clip only the drawn path. An exit is a miss, never a wall impact.
+      if (event === 'outside' || (G.shotWrap === 'off' && (px < 0 || px > G.canvas.width))) {
+        const from = trail.at(-1) ?? { x: px0, y: py0 };
+        const x = px < 0 ? 0 : G.canvas.width;
+        const t = px === from.x ? 0 : (x - from.x) / (px - from.x);
+        trail.push({ x, y: from.y + (py - from.y) * t });
+        exited = true;
+        return false;
+      }
+
+      // The original simulator leaves wrapping and reflection to the caller.
       if (!weapon.flight && G.shotWrap === 'wrap') {
         while (px < 0) px += G.canvas.width;
         while (px > G.canvas.width) px -= G.canvas.width;
       } else if (!weapon.flight && G.shotWrap === 'bounce') {
-        if (px <= 0 || px >= G.canvas.width) {
+        const outside = px <= 0 || px >= G.canvas.width;
+        if (outside !== reflected) bounceX = px < G.canvas.width / 2 ? 0 : G.canvas.width;
+        reflected = outside;
+        if (outside) {
           vx_ms = -vx_ms;
           px = px <= 0 ? -px : 2 * G.canvas.width - px;
         }
       }
 
-      trail.push({ x: px, y: py });
+      trail.push({ x: px, y: py, bounceX });
 
       // Detect apex (vy crosses from positive to negative in metre-space)
       if (event === 'apex' || (!weapon.flight && prevVy !== null && prevVy > 0 && vy_ms <= 0 && apexIdx < 0)) {
@@ -107,8 +122,6 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
       }
       prevVy = vy_ms;
 
-      // Off-screen: stop (when no wrap/bounce, stop at edges)
-      if (G.shotWrap === 'off' && (px < 0 || px > G.canvas.width)) return false;
       if (py > G.canvas.height + 50) return false;
 
       // The engine has already swept the terrain, even on a short shot.
@@ -207,26 +220,26 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
   // Animate trail frame by frame
   let trailIdx = 0;
   const advance = weapon.flight ? shotPlayback() : () => 2;
-  const RENDER_START = 4;  // skip rendering for first N steps — hides barrel-exit overlap (#308)
+  const splits = weapon.mineField || weapon.warheads;
+  const lastIdx = splits && apexIdx >= 0 ? apexIdx : trail.length - 1;
+  // Hide barrel overlap (#308), but show even a short path out of bounds.
+  const renderStart = exited ? Math.max(0, Math.min(4, lastIdx - 1)) : 4;
   const isTracer = !!weapon.tracer;
   const trailColour = isTracer ? '#00e8ff' : (weapon.flight?.colour ?? '#ffcc44');
 
   function frame(now) {
+    // Draw the sample we just reached, even when one frame spans several steps.
+    trailIdx = Math.min(trailIdx + advance(now), lastIdx);
     redraw();
 
-    if (trailIdx >= RENDER_START) {
+    if (trailIdx >= renderStart) {
       // Tracer: draw the FULL path from start to current position
       // Regular shot: draw only a short tail (last 30 pts)
-      const start = isTracer ? 0 : Math.max(RENDER_START, trailIdx - 30);
+      const start = isTracer ? 0 : Math.max(renderStart, trailIdx - 30);
       G.ctx.strokeStyle = trailColour;
       G.ctx.lineWidth = isTracer ? 1.5 : 2;
       if (isTracer) G.ctx.setLineDash([6, 4]);
-      G.ctx.beginPath();
-      G.ctx.moveTo(trail[start].x, trail[start].y);
-      for (let i = start + 1; i <= trailIdx; i++) {
-        G.ctx.lineTo(trail[i].x, trail[i].y);
-      }
-      G.ctx.stroke();
+      strokeShotTrail(trail, start, trailIdx);
       if (isTracer) G.ctx.setLineDash([]);
 
       // Draw projectile dot
@@ -236,7 +249,10 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
       G.ctx.fill();
     }
 
-    trailIdx = Math.min(trailIdx + advance(now), trail.length - 1);
+    if (trailIdx < lastIdx) {
+      requestAnimationFrame(frame);
+      return;
+    }
 
     // Mine Field: split at apex
     if (weapon.mineField && apexIdx >= 0 && trailIdx >= apexIdx) {
@@ -262,18 +278,14 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
       return; // FIX #346: return here stops trail replay at apex — warheads animate from animateMirvSplit instead
     }
 
-    if (trailIdx < trail.length - 1) {
-      requestAnimationFrame(frame);
-    } else {
-      // Tracer: persist the full path before calling onImpact (#219)
-      if (isTracer && trail.length > 1) {
-        // Save exactly what was drawn, including early contact and edge rules.
-        const colour = shooter.colour || trailColour;
-        shooter.lastTracerTrail = { pts: trail.slice(), colour };
-        G.tracerTrails.push({ pts: trail.slice(), startTime: Date.now(), colour });
-      }
-      onImpact(weapon, impact, shooter, power);
+    // Tracer: persist the full path before calling onImpact (#219)
+    if (isTracer && trail.length > 1) {
+      const colour = shooter.colour || trailColour;
+      shooter.lastTracerTrail = { pts: trail.slice(), colour };
+      G.tracerTrails.push({ pts: trail.slice(), startTime: Date.now(), colour });
     }
+    // nextTurn() redraws immediately. Give the browser a frame to paint the tip.
+    requestAnimationFrame(() => onImpact(weapon, impact, shooter, power));
   }
 
   requestAnimationFrame(frame);
@@ -310,11 +322,7 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy) {
       G.ctx.strokeStyle = weapon.spike ? '#44ffaa' : '#ff8844';
       G.ctx.globalAlpha = 0.7;
       G.ctx.lineWidth = 1.5;
-      G.ctx.beginPath();
-      const start = Math.max(0, end - 20);
-      G.ctx.moveTo(s.trail[start].x, s.trail[start].y);
-      for (let i = start + 1; i <= end; i++) G.ctx.lineTo(s.trail[i].x, s.trail[i].y);
-      G.ctx.stroke();
+      strokeShotTrail(s.trail, Math.max(0, end - 20), end);
       G.ctx.globalAlpha = 1;
 
       // Check if this sub-projectile just landed
@@ -338,7 +346,7 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy) {
 
     // Process the last point even if this frame crossed several samples.
     if (subIdx >= maxLen - 1) {
-      checkFallDamage(nextTurn);
+      requestAnimationFrame(() => checkFallDamage(nextTurn));
       return;
     }
     subIdx = Math.min(subIdx + advance(now), maxLen - 1);

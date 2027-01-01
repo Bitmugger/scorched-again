@@ -710,11 +710,70 @@ test('splitAtApex: sub-warheads all move downward from apex (canvas Y increases)
   }
 });
 
+function shotAnimationSource() {
+  const renderer = loadModule('renderer.js');
+  const src = loadModule('animations.js');
+  return renderer.slice(renderer.indexOf('function strokeShotTrail('), renderer.indexOf('function drawTracerTrails(')) +
+    src.slice(src.indexOf('function shotPlayback('), src.indexOf('function onImpact('));
+}
+
+// Record what survives each animation frame, including the redraw on a miss.
+function playShot({ id, x, angle, mode = 'off', hz = 60 }) {
+  const frames = [], painted = [], segments = [], results = [];
+  let tip, prev, tick = 0;
+  const noop = () => {};
+  const ctx = {
+    beginPath:noop, stroke:noop, fill:noop, setLineDash:noop,
+    moveTo(x, y) { prev = { x, y }; },
+    lineTo(x, y) { segments.push([prev.x, x]); prev = { x, y }; },
+    arc(x, y) { tip = { x, y }; },
+  };
+  const G = { canvas:{ width:1000, height:600 }, ctx, shotWrap:mode, gravity:9.8,
+    wind:0, balloons:[], tracerTrails:[] };
+  const { animateShot } = vm.runInNewContext(shotAnimationSource() + '\n({ animateShot })', {
+    G, Physics, Terrain:{ groundAt:()=>500 }, forEachTank:noop, findTankAt:noop,
+    redraw:()=>{ tip = null; },
+    onImpact(weapon, hit) { results.push(hit); tip = null; },
+    requestAnimationFrame:frame=>frames.push(frame),
+  });
+  animateShot({ x, y:500 }, angle, 100, Weapons.get(id));
+  while (frames.length && tick < 20 * hz) {
+    frames.shift()(++tick * 1000 / hz);
+    if (tip) painted.push(tip);
+  }
+  assert.strictEqual(results.length, 1);
+  assert.strictEqual(frames.length, 0);
+  return { painted, segments, hit:results[0], tracer:G.tracerTrails[0], tick };
+}
+
+test('the final shot frame reaches either edge before the turn ends (#830)', () => {
+  for (const id of ['baby-missile', 'missile', 'roller-s', 'tracer']) {
+    for (const hz of [15, 60, 144]) for (const wall of [0, 1000]) {
+      const shot = playShot({ id, x:wall ? 620 : 380, angle:wall ? 20 : 160, hz });
+      assert.strictEqual(shot.painted.at(-1).x, wall);
+      assert.strictEqual(shot.hit, null);
+      if (id === 'tracer') assert.strictEqual(shot.tracer.pts.at(-1).x, wall);
+    }
+  }
+  const short = playShot({ id:'missile', x:999, angle:20 });
+  assert.strictEqual(short.painted.at(-1).x, 1000);
+  assert.ok(short.painted.at(-1).y < 500 && short.painted.at(-1).y > 499);
+});
+
+test('wrap and bounce trails reach the wall without a line across the field (#830)', () => {
+  for (const id of ['missile','tracer']) for (const mode of ['wrap','bounce']) {
+    const shot = playShot({ id, x:800, angle:20, mode });
+    assert.ok(shot.segments.some(([, x]) => x === 1000));
+    assert.ok(shot.segments.every(([a,b]) => Math.abs(a-b) < 20));
+    assert.strictEqual(shot.segments.some(([x]) => x === 0), mode === 'wrap');
+    assert.strictEqual(shot.painted.at(-1).x, shot.hit.x);
+  }
+});
+
 test('sub-warhead animation step matches primary trail step (no visual acceleration)', () => {
   // Drive the actual animation with two equally long paths and a synthetic clock.
   // Each phase should take a second, with one split and one turn change (#346).
-  const src = loadModule('animations.js');
-  const animation = src.slice(src.indexOf('function shotPlayback('), src.indexOf('function onImpact('));
+  const animation = shotAnimationSource();
   for (const hz of [60, 120, 144]) {
     const noop = () => {};
     const frames = [];
