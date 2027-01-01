@@ -3376,13 +3376,14 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   color: var(--accent);
 }
 #adv-weapons-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px 12px;
   /* #486 — overflow handled by #advanced-content; no nested scroll */
   padding: 4px 0;
 }
 .adv-weapon-category {
+  grid-column: 1 / -1;
   font-size: 0.75em;
   text-transform: uppercase;
   letter-spacing: 0.08em;
