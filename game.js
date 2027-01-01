@@ -820,7 +820,7 @@ import {
   }
 
   function initCustomDropdown(selectEl, { itemTips = null, tipText = null } = {}) {
-    if (!selectEl) return;
+    if (selectEl?.tagName !== 'SELECT') return;
     const id = selectEl.id;
     const wrapperId = id + '-dropdown';
     if (document.getElementById(wrapperId)) return; // idempotent guard
@@ -1501,8 +1501,6 @@ import {
     initCustomDropdown(document.getElementById('opt-gravity'),        { tipText: 'Gravitational pull affects projectile arc' });
     initCustomDropdown(document.getElementById('opt-wind-preset'),    { tipText: 'Wind strength affects projectile trajectory' });
     initCustomDropdown(document.getElementById('opt-cloud-density'),  { tipText: 'Visual cloud cover — no gameplay effect' });
-    initCustomDropdown(document.getElementById('opt-post-apocalypse'),{ tipText: 'Launches an apocalyptic attack on the battlefield terrain just before tanks are air-dropped in' });
-    // opt-flying-craft is now a pill toggle (checkbox) — no custom dropdown needed
 
     // Advanced Settings — Battle Conditions tab
     initCustomDropdown(document.getElementById('opt-shot-wrap'),      { tipText: 'What happens when a projectile reaches the edge of the battlefield' });
