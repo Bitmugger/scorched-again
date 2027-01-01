@@ -82,7 +82,7 @@ _DEFAULT_LIMIT   = 100
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "270101.1300.166"   # bump on every change to this file
+BUILD = "270101.1400.167"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -101,6 +101,7 @@ BUILD = "270101.1300.166"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("270101.1400.167", "2027-01-01 14:00", "Preferences: remove ▲▼ buttons, fix slider to pointer style (one filled segment at value), widen to 11 segments, replace ◄► with ◀▶ (#850)"),
     ("270101.1300.166", "2027-01-01 13:00", "Issue Monitor: C no-selection on Ready & In Progress copies only unclaimed tickets; exclude in-progress from clipboard (#849)"),
     ("270101.1200.165", "2027-01-01 12:00", "Preferences: slider end arrows ◀/▶, Issues to Fetch range 10–500, arrow-key step 10 for limit and 5 for refresh (#845)"),
     ("270101.1030.164", "2027-01-01 10:30", "Promote [Epics] to built-in TAB_EPICS tab (TAB=5); remove from PICKER_PRESETS (#822)"),
@@ -1287,17 +1288,17 @@ def draw_config(stdscr, cfg_state):
         else:
             display_str = display
         safe(row, INPUT_COL, display_str[:input_w], C_NUM if is_active else C_NORMAL)
-        if i < 2:  # numeric fields: arrows beside value (#800) and slider (#803)
+        if i < 2:  # numeric fields: slider (#803) — pointer style, no ▲▼ buttons
             arrow_col = INPUT_COL + len(display_str) + 2
-            safe(row, arrow_col, "\u25b2\u25bc", C_ACTIVE if is_active else C_LABEL)
             lo, hi = (MIN_ISSUES, MAX_ISSUES) if i == 0 else (10, 300)
             try:
                 sv = max(lo, min(hi, int(buf)))
             except ValueError:
                 sv = lo
-            filled = round((sv - lo) / (hi - lo) * 10)
-            slider = "\u25b0" * filled + "\u25b1" * (10 - filled)
-            safe(row, arrow_col + 2, " \u25c4" + slider + "\u25ba", C_ACTIVE if is_active else C_LABEL)
+            segments = 11
+            pos = round((sv - lo) / (hi - lo) * (segments - 1))
+            slider = "\u25b1" * pos + "\u25b0" + "\u25b1" * (segments - 1 - pos)
+            safe(row, arrow_col, " \u25c0" + slider + "\u25b6", C_ACTIVE if is_active else C_LABEL)
         row += 2   # one blank line between fields
 
     # ── Error / validating message ──
@@ -2137,7 +2138,7 @@ def main(stdscr):
                 config_state["field_idx"] = (fi + 1) % 3
                 config_state["clear_on_type"] = True
                 config_state["error"] = ""
-            elif key in (ord('+'), ord('=')) and fi < 2:   # ▲ increment numeric field (#785)
+            elif key in (ord('+'), ord('=')) and fi < 2:   # increment numeric field (#785)
                 _lo, _hi = (MIN_ISSUES, MAX_ISSUES) if fi == 0 else (10, 300)
                 try:
                     _v = int(config_state["buffers"][fi])
@@ -2145,7 +2146,7 @@ def main(stdscr):
                 except ValueError:
                     config_state["buffers"][fi] = str(_lo)
                 config_state["clear_on_type"] = False
-            elif key in (ord('-'),) and fi < 2:            # ▼ decrement numeric field (#785)
+            elif key in (ord('-'),) and fi < 2:            # decrement numeric field (#785)
                 _lo, _hi = (MIN_ISSUES, MAX_ISSUES) if fi == 0 else (10, 300)
                 try:
                     _v = int(config_state["buffers"][fi])
