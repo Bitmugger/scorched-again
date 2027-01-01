@@ -2197,6 +2197,7 @@ import {
           devMenu.style.left = Math.round((window.innerWidth  - mw) / 2) + 'px';
           devMenu.style.top  = Math.round((window.innerHeight - mh) / 2) + 'px';
         }
+        weaponTuning?.autoOpen();
       }
     });
 

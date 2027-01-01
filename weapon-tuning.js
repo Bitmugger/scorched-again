@@ -264,5 +264,6 @@ export function initWeaponTuning(menu, updateAimDisplay) {
       refresh();
     },
     newBattle() { last = null; opened = false; menu.classList.remove('tuning'); },
+    autoOpen() { if (!opened) openTuning(); },
   };
 }
