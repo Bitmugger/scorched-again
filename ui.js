@@ -405,7 +405,12 @@ function executeSurrender(fullTeam) {
         endRound(living[0] || null);
       } else {
         evolveWind();
-        G.activeIdx = (G.activeIdx + 1) % G.players.length;
+        if (G.roundPlayOrder.length > 0) {
+          G.roundPlayIdx = (G.roundPlayIdx + 1) % G.roundPlayOrder.length;
+          G.activeIdx = G.roundPlayOrder[G.roundPlayIdx];
+        } else {
+          G.activeIdx = (G.activeIdx + 1) % G.players.length;
+        }
         if (!advanceToLivingPlayer()) return;
         G.state = 'AIM';
         showHUD();
@@ -416,7 +421,12 @@ function executeSurrender(fullTeam) {
     drawExplosion(tankX, tankY, 30, () => {
       snapTanksToTerrain();
       evolveWind();
-      G.activeIdx = (G.activeIdx + 1) % G.players.length;
+      if (G.roundPlayOrder.length > 0) {
+        G.roundPlayIdx = (G.roundPlayIdx + 1) % G.roundPlayOrder.length;
+        G.activeIdx = G.roundPlayOrder[G.roundPlayIdx];
+      } else {
+        G.activeIdx = (G.activeIdx + 1) % G.players.length;
+      }
       if (!advanceToLivingPlayer()) return;
       G.state = 'AIM';
       showHUD();
