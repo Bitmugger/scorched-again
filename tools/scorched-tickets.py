@@ -82,7 +82,7 @@ _DEFAULT_LIMIT   = 100
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261231.1500.159"   # bump on every change to this file
+BUILD = "261231.1600.160"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -101,6 +101,7 @@ BUILD = "261231.1500.159"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("261231.1600.160", "2026-12-31 16:00", "F picker: add [Epics] preset filter (Type=epic, Status=Open|Claimed) (#817)"),
     ("261231.1500.159", "2026-12-31 15:00", "Reorder columns: Id | Type | Status | Title | Agent | Age — Title fills middle, Age right-justified (#798)"),
     ("270101.0300.157", "2027-01-01 03:00", "Preferences: inline \u25b0\u25b1 slider and \u2190 \u2192 adjust for numeric fields (#803)"),
     ("270101.0200.156", "2027-01-01 02:00", "Move Agent column between Age and Title; pause fetching while Help is open (#797, #798)"),
@@ -195,6 +196,11 @@ TAB_FILTER_DESC = {
     TAB_OPEN:    "Status=Open|Claimed",
     TAB_ALL:     "",   # no restriction
 }
+
+# Built-in picker presets (#817): (label, frozenset of types, frozenset of statuses)
+PICKER_PRESETS = [
+    ("[Epics]", frozenset({"epic"}), frozenset({"Open", "Claimed"})),
+]
 
 # ── Deep search body cache ────────────────────────────────────────────────────
 # Populated on demand; never cleared during session.
@@ -1086,8 +1092,27 @@ def draw_picker(stdscr, picker_state):
     if empty_note:
         safe(row, LEFT_MARGIN, empty_note, C_LABEL)
 
+    # ── Presets section (#817) ──
+    if PICKER_PRESETS:
+        row += 2
+        safe(row, LEFT_MARGIN, "Presets", C_LABEL | curses.A_BOLD)
+        row += 1
+        safe(row, LEFT_MARGIN, "─" * min(COLS * CELL_W, width - LEFT_MARGIN - 2), C_LABEL)
+        row += 1
+        for pidx, (plabel, ptypes, pstats) in enumerate(PICKER_PRESETS):
+            is_active  = (picker_state["active_preset"] == plabel)
+            is_focused = (cur_sec == 2 and cur_idx == pidx)
+            marker = "[●]" if is_active else "[ ]"
+            desc   = "  Type=" + "|".join(sorted(ptypes)) + " · Status=" + "|".join(sorted(pstats))
+            label  = f"{marker} {plabel:<12}{desc}"
+            attr = C_CHECKED if is_active else C_LABEL
+            if is_focused:
+                attr = C_CURSOR
+            safe(row, LEFT_MARGIN, label[:max(0, width - LEFT_MARGIN - 2)], attr)
+            row += 1
+
     # ── Footer hint ──
-    hint = "  ↑↓←→ move  SPACE toggle  A all  N none  ENTER confirm  ESC cancel"
+    hint = "  ↑↓←→ move  SPACE toggle/apply  A all  N none  ENTER confirm  ESC cancel"
     safe(height - 1, 0, hint.ljust(width), C_LABEL)
 
     stdscr.refresh()
@@ -1360,10 +1385,14 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
         active_parts = []
         # Tab filter description — always shown beside the view label (#752)
         if tab_mode == TAB_CUSTOM and picker_active:
-            type_part   = "Type="  + "|".join(sorted(picker_types))    if picker_types    else ""
-            status_part = "Status=" + "|".join(sorted(picker_statuses)) if picker_statuses else ""
-            filter_parts = [p for p in [type_part, status_part] if p]
-            active_parts.append("filter: " + (" AND ".join(filter_parts) if filter_parts else "all"))
+            picker_preset = snap.get("picker_preset")
+            if picker_preset:                                      # #817: named preset
+                active_parts.append(f"filter: {picker_preset}")
+            else:
+                type_part   = "Type="  + "|".join(sorted(picker_types))    if picker_types    else ""
+                status_part = "Status=" + "|".join(sorted(picker_statuses)) if picker_statuses else ""
+                filter_parts = [p for p in [type_part, status_part] if p]
+                active_parts.append("filter: " + (" AND ".join(filter_parts) if filter_parts else "all"))
         else:
             tab_desc = TAB_FILTER_DESC.get(tab_mode, "")
             if tab_desc:
@@ -1757,9 +1786,10 @@ def main(stdscr):
         "deep_results":    None,    # list of matching issues (None = no search yet)
         "deep_fetching":   "",      # progress string shown in status bar
         # Prefix group filter (#743): 0=none, 1=actionable, 2=non-actionable
-        # F picker filter (#746)
+        # F picker filter (#746, #817)
         "picker_types":    set(),    # set of prefix strings — empty = all types
         "picker_statuses": set(),    # set of "Open"/"Claimed"/"Done" — empty = all statuses
+        "picker_preset":   None,     # name of active built-in preset, or None (#817)
         # Cursor and multi-select (#742)
         "cursor_idx":      -1,       # -1 = no cursor; 0-based index into display_issues page slice
         "selected_nums":   set(),    # set of issue numbers currently selected
@@ -1870,7 +1900,8 @@ def main(stdscr):
     threading.Thread(target=fetcher, daemon=True).start()
 
     # Picker working state (local to main loop — copied from state on open)
-    picker_state = {"types": set(), "statuses": set(), "cursor_sec": 0, "cursor_idx": 0}
+    picker_state = {"types": set(), "statuses": set(), "cursor_sec": 0, "cursor_idx": 0,
+                    "active_preset": None}   # #817: name of currently-active preset, or None
 
     # Main loop
     while True:
@@ -1885,13 +1916,20 @@ def main(stdscr):
             deep_mode   = state["deep_mode"]
 
         if picker_open:
-            # ── F picker overlay mode (#746) ──
-            type_items = list(KNOWN_PREFIXES)   # 12 items
-            stat_items = ["Open", "Claimed", "Done"]
+            # ── F picker overlay mode (#746, #817) ──
+            type_items    = list(KNOWN_PREFIXES)   # 12 items
+            stat_items    = ["Open", "Claimed", "Done"]
+            preset_items  = PICKER_PRESETS          # list of (label, types, statuses)
             cur_sec    = picker_state["cursor_sec"]
             cur_idx    = picker_state["cursor_idx"]
-            sec_len    = len(type_items) if cur_sec == 0 else len(stat_items)
-            COLS       = 3
+            # sec_len: how many items in the current section
+            if cur_sec == 0:
+                sec_len = len(type_items)
+            elif cur_sec == 1:
+                sec_len = len(stat_items)
+            else:
+                sec_len = len(preset_items)
+            COLS       = 3   # columns for Type and Status grids; Presets are single-column
 
             if key == 27:                               # ESC — cancel, no change
                 picker_open = False
@@ -1900,6 +1938,7 @@ def main(stdscr):
                 with lock:
                     state["picker_types"]    = set(picker_state["types"])
                     state["picker_statuses"] = set(picker_state["statuses"])
+                    state["picker_preset"]   = picker_state["active_preset"]   # #817
                     state["page"]            = 0   # reset page on picker change (#741)
                     # If selections cleared, exit Custom view
                     if not picker_state["types"] and not picker_state["statuses"]:
@@ -1908,56 +1947,90 @@ def main(stdscr):
                 picker_open = False
                 picker_pause.set()
             elif key == curses.KEY_UP:
-                # Move cursor up: go to previous row (same column)
-                row_num = cur_idx // COLS
-                if row_num > 0:
-                    picker_state["cursor_idx"] = cur_idx - COLS
-                elif cur_sec == 1:
-                    # Wrap to Type section last row of that column
-                    picker_state["cursor_sec"] = 0
-                    last_row = (len(type_items) - 1) // COLS
-                    new_col  = cur_idx % COLS
-                    picker_state["cursor_idx"] = min(last_row * COLS + new_col, len(type_items) - 1)
+                if cur_sec == 2:                        # Presets section (#817)
+                    if cur_idx > 0:
+                        picker_state["cursor_idx"] = cur_idx - 1
+                    else:
+                        # Move up to Status section
+                        picker_state["cursor_sec"] = 1
+                        picker_state["cursor_idx"] = 0
+                else:
+                    # Move cursor up: go to previous row (same column)
+                    row_num = cur_idx // COLS
+                    if row_num > 0:
+                        picker_state["cursor_idx"] = cur_idx - COLS
+                    elif cur_sec == 1:
+                        # Wrap to Type section last row of that column
+                        picker_state["cursor_sec"] = 0
+                        last_row = (len(type_items) - 1) // COLS
+                        new_col  = cur_idx % COLS
+                        picker_state["cursor_idx"] = min(last_row * COLS + new_col, len(type_items) - 1)
             elif key == curses.KEY_DOWN:
-                row_num  = cur_idx // COLS
-                max_row  = (sec_len - 1) // COLS
-                if row_num < max_row:
-                    new_idx = min(cur_idx + COLS, sec_len - 1)
-                    picker_state["cursor_idx"] = new_idx
-                elif cur_sec == 0:
-                    # Advance to Status section
-                    picker_state["cursor_sec"] = 1
-                    new_col = cur_idx % COLS
-                    picker_state["cursor_idx"] = min(new_col, len(stat_items) - 1)
+                if cur_sec == 2:                        # Presets section (#817)
+                    if cur_idx < len(preset_items) - 1:
+                        picker_state["cursor_idx"] = cur_idx + 1
+                else:
+                    row_num  = cur_idx // COLS
+                    max_row  = (sec_len - 1) // COLS
+                    if row_num < max_row:
+                        new_idx = min(cur_idx + COLS, sec_len - 1)
+                        picker_state["cursor_idx"] = new_idx
+                    elif cur_sec == 0:
+                        # Advance to Status section
+                        picker_state["cursor_sec"] = 1
+                        new_col = cur_idx % COLS
+                        picker_state["cursor_idx"] = min(new_col, len(stat_items) - 1)
+                    elif cur_sec == 1 and preset_items:
+                        # Advance to Presets section (#817)
+                        picker_state["cursor_sec"] = 2
+                        picker_state["cursor_idx"] = 0
             elif key == curses.KEY_LEFT:
-                if cur_idx % COLS > 0:
+                if cur_sec != 2 and cur_idx % COLS > 0:
                     picker_state["cursor_idx"] = cur_idx - 1
             elif key == curses.KEY_RIGHT:
-                if cur_idx % COLS < COLS - 1 and cur_idx + 1 < sec_len:
+                if cur_sec != 2 and cur_idx % COLS < COLS - 1 and cur_idx + 1 < sec_len:
                     picker_state["cursor_idx"] = cur_idx + 1
-            elif key == ord(' '):                       # SPACE — toggle
-                if cur_sec == 0:
+            elif key == ord(' '):                       # SPACE — toggle / apply preset
+                if cur_sec == 2:                        # Presets section (#817)
+                    label, ptypes, pstats = preset_items[cur_idx]
+                    if picker_state["active_preset"] == label:
+                        # Deselect: clear everything
+                        picker_state["types"]         = set()
+                        picker_state["statuses"]      = set()
+                        picker_state["active_preset"] = None
+                    else:
+                        # Apply preset
+                        picker_state["types"]         = set(ptypes)
+                        picker_state["statuses"]      = set(pstats)
+                        picker_state["active_preset"] = label
+                elif cur_sec == 0:
                     item = type_items[cur_idx]
                     if item in picker_state["types"]:
                         picker_state["types"].discard(item)
                     else:
                         picker_state["types"].add(item)
+                    picker_state["active_preset"] = None   # manual edit clears preset (#817)
                 else:
                     item = stat_items[cur_idx]
                     if item in picker_state["statuses"]:
                         picker_state["statuses"].discard(item)
                     else:
                         picker_state["statuses"].add(item)
+                    picker_state["active_preset"] = None   # manual edit clears preset (#817)
             elif key in (ord('a'), ord('A')):           # A — select all in section
                 if cur_sec == 0:
                     picker_state["types"] = set(type_items)
-                else:
+                    picker_state["active_preset"] = None
+                elif cur_sec == 1:
                     picker_state["statuses"] = set(stat_items)
+                    picker_state["active_preset"] = None
             elif key in (ord('n'), ord('N')):           # N — deselect all in section
                 if cur_sec == 0:
                     picker_state["types"] = set()
-                else:
+                    picker_state["active_preset"] = None
+                elif cur_sec == 1:
                     picker_state["statuses"] = set()
+                    picker_state["active_preset"] = None
             # Ignore other keys in picker mode
         elif type_picker_open:
             # ── Bulk rename type picker (#753) ──
@@ -2275,11 +2348,13 @@ def main(stdscr):
                 with lock:
                     cur_types    = set(state["picker_types"])
                     cur_statuses = set(state["picker_statuses"])
+                    cur_preset   = state.get("picker_preset")   # #817
                 picker_state = {
-                    "types":      cur_types,
-                    "statuses":   cur_statuses,
-                    "cursor_sec": 0,
-                    "cursor_idx": 0,
+                    "types":         cur_types,
+                    "statuses":      cur_statuses,
+                    "cursor_sec":    0,
+                    "cursor_idx":    0,
+                    "active_preset": cur_preset,   # #817
                 }
                 picker_open = True
                 picker_pause.clear()                 # pause auto-refresh while picker open
