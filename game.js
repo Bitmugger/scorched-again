@@ -641,10 +641,14 @@ import {
       const items = grouped[cat];
       if (!items || items.length === 0) return;
 
+      // #891 — wrap each category in a bordered group card
+      const group = document.createElement('div');
+      group.className = 'adv-weapon-group';
+
       const header = document.createElement('div');
       header.className = 'adv-weapon-category';
       header.textContent = cat;
-      listEl.appendChild(header);
+      group.appendChild(header);
 
       items.forEach(w => {
         const available = saved[w.id] !== false;
@@ -659,8 +663,10 @@ import {
           `<label for="avail-${w.id}" class="avail-weapon-name">${w.name}</label>`;
         // Attach save listener to the hidden checkbox inside the row
         row.querySelector('input[type=checkbox]').addEventListener('change', saveWeaponAvailability);
-        listEl.appendChild(row);
+        group.appendChild(row);
       });
+
+      listEl.appendChild(group);
     });
   }
 
