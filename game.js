@@ -3088,6 +3088,21 @@ import {
       textarea.id = 'sound-lab-textarea';
       textarea.placeholder = '// ctx = AudioContext, vol = G.masterVolume\n// Paste Web Audio API code here…';
       textarea.spellcheck = false;
+      // Pre-populate with a slide whistle sample (#854)
+      textarea.value = [
+        '// Slide whistle — pitch sweeps from 800 Hz down to 300 Hz over 0.6 s',
+        'const osc = ctx.createOscillator();',
+        'const gain = ctx.createGain();',
+        'osc.type = \'sine\';',
+        'osc.frequency.setValueAtTime(800, ctx.currentTime);',
+        'osc.frequency.exponentialRampToValueAtTime(300, ctx.currentTime + 0.6);',
+        'gain.gain.setValueAtTime(vol * 0.6, ctx.currentTime);',
+        'gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.65);',
+        'osc.connect(gain);',
+        'gain.connect(ctx.destination);',
+        'osc.start();',
+        'osc.stop(ctx.currentTime + 0.65);',
+      ].join('\n');
 
       const controls = document.createElement('div');
       controls.className = 'sound-lab-proto-controls';

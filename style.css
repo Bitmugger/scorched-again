@@ -3968,7 +3968,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 }
 .sound-lab-row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   padding: 4px 10px;
   cursor: pointer;
