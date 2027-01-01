@@ -3359,6 +3359,8 @@ import {
       <button id="dev-ctx-aim-here">Aim Here</button>
       <button id="dev-ctx-toss">Toss</button>
       <button id="dev-ctx-big-toss">Big Toss</button>
+      <button id="dev-ctx-repair-tank">Repair Tank</button>
+      <button id="dev-ctx-repair-team">Repair Team</button>
       <div class="dev-ctx-health">
         <label for="dev-ctx-health-slider">Health</label>
         <input type="range" id="dev-ctx-health-slider" min="1" max="100" value="100">
@@ -3404,7 +3406,7 @@ import {
       valEl.textContent   = currentHp;
 
       // Position menu at cursor — keep it inside the viewport
-      const menuW = 200, menuH = 140;
+      const menuW = 200, menuH = 188;
       let left = e.clientX + 4;
       let top  = e.clientY + 4;
       if (left + menuW > window.innerWidth)  left = e.clientX - menuW - 4;
@@ -3603,6 +3605,29 @@ import {
       }
 
       requestAnimationFrame(step);
+    });
+
+    // ── Repair Tank (#896) ────────────────────────────────────────────────
+    // Restore the right-clicked tank to full health and mark it alive.
+    document.getElementById('dev-ctx-repair-tank').addEventListener('click', () => {
+      if (!_targetResult) { hideMenu(); return; }
+      const tank = _targetResult.tank;
+      tank.hp = 100;
+      if (!tank.alive) tank.alive = true;
+      hideMenu();
+      redraw();
+    });
+
+    // ── Repair Team (#896) ────────────────────────────────────────────────
+    // Restore all tanks on the right-clicked tank's team to full health.
+    document.getElementById('dev-ctx-repair-team').addEventListener('click', () => {
+      if (!_targetResult) { hideMenu(); return; }
+      _targetResult.player.tankRoster.forEach(tank => {
+        tank.hp = 100;
+        if (!tank.alive) tank.alive = true;
+      });
+      hideMenu();
+      redraw();
     });
 
     // ── Health slider (#844) ───────────────────────────────────────────────
