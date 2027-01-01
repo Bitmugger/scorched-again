@@ -2937,14 +2937,14 @@ import {
       });
     })();
 
-    // ── Sound Lab — dedicated Dev Mode tab (#847) ─────────────────────────────
-    // Two-pane dev workbench: sound list (left) + code viewer / prototype runner (right).
+    // ── Sound Lab — dedicated Dev Mode tab (#847, #856, #858) ────────────────
+    // Two sub-tabs: Game Effects (list + code viewer) and Prototyping (runner).
     // Only present when G.devMode is true. Injected into #ltab-soundlab.
     (function initSoundLab() {
       const panel = document.getElementById('ltab-soundlab');
       if (!panel) return;
 
-      // Add tab button to the lobby tab bar (after Tinker Tools, before Proving Ground)
+      // ── Lobby tab button (after Tinker Tools, before Proving Ground) ──────
       const tabBar = document.getElementById('lobby-tabs');
       const slTabBtn = document.createElement('button');
       slTabBtn.className = 'ts-tab';
@@ -2953,20 +2953,20 @@ import {
       const pgBtn = Array.from(tabBar.querySelectorAll('.ts-tab')).find(b => b.dataset.lobbyTab === 'proving-ground');
       if (pgBtn) tabBar.insertBefore(slTabBtn, pgBtn);
       else tabBar.appendChild(slTabBtn);
-
       slTabBtn.addEventListener('click', () => {
         if (G._activeLobbyTab === 'soundlab') return;
         if (G._activeLobbyTab === 'proving-ground' && G._provingGroundExit) G._provingGroundExit();
         G._activateLobbyTab('soundlab');
       });
 
-      // ── Parse audio.js source into a Map<id, snippet> ─────────────────────
-      let sfxSnippets = null; // null = still loading; Map = ready
+      // ── Parse audio.js source into a Map<id, snippet> (#856) ──────────────
+      // audio.js uses `case 'id': {` — brace on the same line as the last case.
+      // Old regex expected { on its own line, so no snippets matched. Fixed here.
+      let sfxSnippets = null;
       fetch('./audio.js')
         .then(r => r.text())
         .then(src => {
           sfxSnippets = buildSnippetMap(src);
-          // If a row is already selected, update the viewer now that source is loaded
           const sel = document.querySelector('.sound-lab-row-selected');
           if (sel) showSnippet(sel.dataset.sfxId);
         })
@@ -2974,9 +2974,9 @@ import {
 
       function buildSnippetMap(src) {
         const map = new Map();
-        // Match one or more consecutive `case 'id':` lines followed by a { … break; } body.
-        // The lazy [\s\S]*? stops at the first `break;` followed by closing `}`.
-        const re = /((?:[ \t]*case '[^']+':[ \t]*\n)+[ \t]*\{[\s\S]*?break;\s*\n[ \t]*\})/g;
+        // Zero or more bare `case 'id':` fallthrough lines, then one `case 'id': {` line,
+        // then the body up to the first top-level `break;\n}`.
+        const re = /((?:[ \t]*case '[^']+':[ \t]*\n)*[ \t]*case '[^']+':[ \t]*\{[\s\S]*?break;\s*\n[ \t]*\})/g;
         let m;
         while ((m = re.exec(src)) !== null) {
           const block = m[1];
@@ -2987,19 +2987,43 @@ import {
         return map;
       }
 
-      // ── Root two-column container ──────────────────────────────────────────
-      const lab = document.createElement('div');
-      lab.id = 'sound-lab';
-      panel.appendChild(lab);
+      // ── Sub-tab bar ────────────────────────────────────────────────────────
+      const subTabs = document.createElement('div');
+      subTabs.className = 'ts-tabs ts-underline sl-subtabs';
+      const btnEffects = document.createElement('button');
+      btnEffects.className = 'ts-tab ts-tab-active';
+      btnEffects.dataset.slTab = 'effects';
+      btnEffects.textContent = 'Game Effects';
+      const btnProto = document.createElement('button');
+      btnProto.className = 'ts-tab';
+      btnProto.dataset.slTab = 'proto';
+      btnProto.textContent = 'Prototyping';
+      subTabs.appendChild(btnEffects);
+      subTabs.appendChild(btnProto);
+      panel.appendChild(subTabs);
 
-      // ── Left column: sound list ────────────────────────────────────────────
+      function switchSlTab(name) {
+        btnEffects.classList.toggle('ts-tab-active', name === 'effects');
+        btnProto.classList.toggle('ts-tab-active', name === 'proto');
+        paneEffects.style.display = name === 'effects' ? '' : 'none';
+        paneProto.style.display   = name === 'proto'   ? '' : 'none';
+      }
+      btnEffects.addEventListener('click', () => switchSlTab('effects'));
+      btnProto.addEventListener('click',   () => switchSlTab('proto'));
+
+      // ── Pane 1: Game Effects ───────────────────────────────────────────────
+      const paneEffects = document.createElement('div');
+      paneEffects.id = 'sl-pane-effects';
+      panel.appendChild(paneEffects);
+
+      // Left: sound list
       const listCol = document.createElement('div');
       listCol.id = 'sound-lab-list';
-      lab.appendChild(listCol);
+      paneEffects.appendChild(listCol);
 
       const heading = document.createElement('div');
       heading.className = 'sound-lab-heading';
-      heading.textContent = 'Sound Effects (Dev)';
+      heading.textContent = 'Sound Effects';
       listCol.appendChild(heading);
 
       SFX_CATALOGUE.filter(s => !s.continuous).forEach(({ id, desc }) => {
@@ -3013,11 +3037,8 @@ import {
         playBtn.type = 'button';
         playBtn.addEventListener('click', e => {
           e.stopPropagation();
-          if (id === 'shield-up') {
-            playSound(id, 'dev-preview');
-          } else {
-            playSound(id);
-          }
+          if (id === 'shield-up') playSound(id, 'dev-preview');
+          else playSound(id);
         });
 
         const idSpan = document.createElement('span');
@@ -3031,82 +3052,78 @@ import {
         row.appendChild(playBtn);
         row.appendChild(idSpan);
         row.appendChild(descSpan);
-
         row.addEventListener('click', () => {
           document.querySelectorAll('.sound-lab-row-selected')
             .forEach(r => r.classList.remove('sound-lab-row-selected'));
           row.classList.add('sound-lab-row-selected');
           showSnippet(id);
         });
-
         listCol.appendChild(row);
       });
 
-      // ── Right column: code viewer + prototype runner ───────────────────────
-      const rightCol = document.createElement('div');
-      rightCol.id = 'sound-lab-right';
-      lab.appendChild(rightCol);
-
-      // Code viewer
+      // Right: code viewer
       const viewer = document.createElement('div');
       viewer.id = 'sound-lab-viewer';
 
-      const copyBtn = document.createElement('button');
-      copyBtn.id = 'sound-lab-copy-btn';
-      copyBtn.type = 'button';
-      copyBtn.textContent = 'Copy';
-      copyBtn.addEventListener('click', () => {
-        const text = codeEl.textContent;
-        if (text) navigator.clipboard.writeText(text).catch(() => {});
+      const copyCodeBtn = document.createElement('button');
+      copyCodeBtn.id = 'sound-lab-copy-btn';
+      copyCodeBtn.type = 'button';
+      copyCodeBtn.textContent = 'Copy';
+      copyCodeBtn.addEventListener('click', () => {
+        navigator.clipboard.writeText(codeEl.textContent).catch(() => {});
       });
 
       const codeEl = document.createElement('pre');
       codeEl.id = 'sound-lab-code';
       codeEl.textContent = 'Select a sound to view its code.';
 
-      viewer.appendChild(copyBtn);
+      viewer.appendChild(copyCodeBtn);
       viewer.appendChild(codeEl);
-      rightCol.appendChild(viewer);
+      paneEffects.appendChild(viewer);
 
       function showSnippet(id) {
-        if (sfxSnippets === null) {
-          codeEl.textContent = 'Loading…';
-          return;
-        }
+        if (sfxSnippets === null) { codeEl.textContent = 'Loading…'; return; }
         codeEl.textContent = sfxSnippets.get(id) ?? `// No snippet found for '${id}'.`;
       }
 
-      // Prototype runner
-      const proto = document.createElement('div');
-      proto.id = 'sound-lab-proto';
-
-      const protoLabel = document.createElement('div');
-      protoLabel.className = 'sound-lab-proto-label';
-      protoLabel.textContent = 'Prototype Runner';
+      // ── Pane 2: Prototyping ────────────────────────────────────────────────
+      const paneProto = document.createElement('div');
+      paneProto.id = 'sl-pane-proto';
+      paneProto.style.display = 'none';
+      panel.appendChild(paneProto);
 
       const textarea = document.createElement('textarea');
       textarea.id = 'sound-lab-textarea';
       textarea.placeholder = '// ctx = AudioContext, vol = G.masterVolume\n// Paste Web Audio API code here…';
       textarea.spellcheck = false;
-      // Pre-populate with a slide whistle sample (#854, updated #855)
+      // Slide whistle sample: rises to 900 Hz, holds 10 ms, falls back (#854, #855, #857)
       textarea.value = [
-        '// Slide whistle — pitch rises from 300 Hz to 900 Hz then falls back to 300 Hz',
+        '// Slide whistle — rises from 300 Hz to 900 Hz, holds 10 ms, falls back to 300 Hz',
         'const osc = ctx.createOscillator();',
         'const gain = ctx.createGain();',
         'osc.type = \'sine\';',
         'osc.frequency.setValueAtTime(300, ctx.currentTime);',
         'osc.frequency.exponentialRampToValueAtTime(900, ctx.currentTime + 0.4);',
-        'osc.frequency.exponentialRampToValueAtTime(300, ctx.currentTime + 0.8);',
+        'osc.frequency.setValueAtTime(900, ctx.currentTime + 0.41); // hold 10 ms',
+        'osc.frequency.exponentialRampToValueAtTime(300, ctx.currentTime + 0.81);',
         'gain.gain.setValueAtTime(vol * 0.6, ctx.currentTime);',
-        'gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.85);',
+        'gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.86);',
         'osc.connect(gain);',
         'gain.connect(ctx.destination);',
         'osc.start();',
-        'osc.stop(ctx.currentTime + 0.85);',
+        'osc.stop(ctx.currentTime + 0.86);',
       ].join('\n');
 
       const controls = document.createElement('div');
       controls.className = 'sound-lab-proto-controls';
+
+      const copyProtoBtn = document.createElement('button');
+      copyProtoBtn.id = 'sound-lab-proto-copy-btn';
+      copyProtoBtn.type = 'button';
+      copyProtoBtn.textContent = 'Copy';
+      copyProtoBtn.addEventListener('click', () => {
+        navigator.clipboard.writeText(textarea.value).catch(() => {});
+      });
 
       const runBtn = document.createElement('button');
       runBtn.id = 'sound-lab-run-btn';
@@ -3131,13 +3148,11 @@ import {
       const statusEl = document.createElement('div');
       statusEl.id = 'sound-lab-status';
 
+      controls.appendChild(copyProtoBtn);
       controls.appendChild(runBtn);
       controls.appendChild(statusEl);
-
-      proto.appendChild(protoLabel);
-      proto.appendChild(textarea);
-      proto.appendChild(controls);
-      rightCol.appendChild(proto);
+      paneProto.appendChild(textarea);
+      paneProto.appendChild(controls);
 
     })();
 
