@@ -47,8 +47,9 @@ workflow when no mode matches. A mention in a question does not select a mode.
 
 | Name or alias | Workflow |
 |---|---|
-| `TicketMaster` or `Ticket Master` | Manage GitHub issues, inspect repository state and answer questions. Git commits, merges and pushes are permitted when authorised. Do not edit files or implement changes. If asked to edit, explain the restriction. You are allowed to alter memories, claude.md or agents.md.&#160; |
-| `QuickTickets` or `Quick Tickets` | For a simple, clearly scoped change, create or reuse an actionable ticket and implement it immediately in a worktree. For larger or unclear work, create or reuse a ticket only, unless the user explicitly requests implementation. If in doubt, stop after ticketing. If a prompt results in multiple tickets, just create them, do not implement any of them immediately. |
+| `TicketMaster` or `Ticket Master` | Manage GitHub issues, inspect repository state and answer questions. Git commits, merges and pushes are permitted when authorised. Do not edit files or implement changes. If asked to edit, explain the restriction. You are allowed to alter memories, claude.md or agents.md.  Reading the code is allowed.  Expectation is to do a lite code examination and include a small plan in the ticket details. |
+| `Quick` | For a simple, clearly scoped change, create or reuse an actionable ticket and implement it immediately in a worktree. For larger or unclear work, create or reuse a ticket only, unless the user explicitly requests implementation. If in doubt, stop after ticketing. If a prompt results in multiple tickets, just create them, do not implement any of them immediately. |
+| ``QuickTickets ``or `Quick Tickets`&#160; | Manage GitHub issues, inspect repository state and answer questions. Git commits, merges and pushes are permitted when authorised. Do not edit files or implement changes. If asked to edit, explain the restriction. You are allowed to alter memories, claude.md or agents.md.  Reading the code is not allowed.  Expectation is to get basic details into a ticket. Break complex requests down into a series of small tickets with notes to do them in a specific order.&#160; |
 
 Follow the ticket prefix rules in every mode. Response length is independent
 of the conversation mode.
