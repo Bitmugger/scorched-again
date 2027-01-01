@@ -2957,6 +2957,73 @@ import {
     // ── Sound Lab — dedicated Dev Mode tab (#847, #856, #858) ────────────────
     // Two sub-tabs: Game Effects (list + code viewer) and Prototyping (runner).
     // Only present when G.devMode is true. Injected into #ltab-soundlab.
+
+    // ── Prototyping tools (#899) ──────────────────────────────────────────────
+    // noiseCache: one white-noise buffer per AudioContext instance.
+    // getNoise / makeSoundTools are shared across all Prototyping runs.
+    const noiseCache = new WeakMap();
+    function getNoise(ctx) {
+      if (!noiseCache.has(ctx)) {
+        const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        noiseCache.set(ctx, buf);
+      }
+      return noiseCache.get(ctx);
+    }
+
+    // Returns { noiseLayer, toneLayer } bound to ctx and vol for the current run.
+    // noiseLayer — filtered noise burst with envelope.
+    //   { buf, type, from, to, q, peak, attack, duration, sweep, delay, out }
+    //   buf defaults to cached white noise; pass a custom AudioBuffer for e.g. debris crackle.
+    // toneLayer — oscillator with pitch sweep and envelope.
+    //   { type, from, to, peak, attack, duration, sweep, delay, out }
+    // Both route to ctx.destination by default; pass out=comp to route through a compressor.
+    function makeSoundTools(ctx, vol) {
+      function envelope(s, peak, attack, duration, out) {
+        const g = ctx.createGain();
+        // exponentialRampToValueAtTime throws on 0 — clamp for vol === 0
+        g.gain.setValueAtTime(0.0001, s);
+        g.gain.exponentialRampToValueAtTime(Math.max(peak * vol, 0.0001), s + attack);
+        g.gain.exponentialRampToValueAtTime(0.0001, s + duration);
+        g.connect(out);
+        return g;
+      }
+
+      function noiseLayer({ buf = null, type = 'lowpass', from = 1000, to = from,
+                            q = 0.7, peak = 0.5, attack = 0.005, duration = 0.5,
+                            sweep = duration, delay = 0, out = ctx.destination } = {}) {
+        const s = ctx.currentTime + delay;
+        const src = ctx.createBufferSource();
+        const filt = ctx.createBiquadFilter();
+        src.buffer = buf ?? getNoise(ctx);
+        src.loop = true;
+        filt.type = type;
+        filt.Q.setValueAtTime(q, s);
+        filt.frequency.setValueAtTime(from, s);
+        filt.frequency.exponentialRampToValueAtTime(to, s + sweep);
+        src.connect(filt);
+        filt.connect(envelope(s, peak, attack, duration, out));
+        src.start(s, Math.random() * 2); // random offset so repeated layers differ
+        src.stop(s + duration);
+      }
+
+      function toneLayer({ type = 'sine', from = 440, to = from, peak = 0.5,
+                           attack = 0.005, duration = 0.5, sweep = duration,
+                           delay = 0, out = ctx.destination } = {}) {
+        const s = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        osc.type = type;
+        osc.frequency.setValueAtTime(from, s);
+        osc.frequency.exponentialRampToValueAtTime(to, s + sweep);
+        osc.connect(envelope(s, peak, attack, duration, out));
+        osc.start(s);
+        osc.stop(s + duration);
+      }
+
+      return { noiseLayer, toneLayer };
+    }
+
     (function initSoundLab() {
       const panel = document.getElementById('ltab-soundlab');
       if (!panel) return;
@@ -3230,8 +3297,9 @@ import {
         try {
           const ctx = ensureAudio();
           const vol = G.masterVolume;
+          const { noiseLayer, toneLayer } = makeSoundTools(ctx, vol);
           // eslint-disable-next-line no-new-func
-          new Function('ctx', 'vol', code)(ctx, vol);
+          new Function('ctx', 'vol', 'noiseLayer', 'toneLayer', code)(ctx, vol, noiseLayer, toneLayer);
           statusEl.textContent = '';
           statusEl.className = '';
         } catch (err) {
