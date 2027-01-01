@@ -125,10 +125,14 @@ export function burrow(s, env, dt, ground) {
 
 // Project both velocity components onto the local slope. This same response
 // applies on first contact and whenever a Roller lands after leaving a crest.
-export function landRoller(body, ground) {
+export function landRoller(body, ground, minimumSpeed = 0) {
   const { angle } = sampleSlope(ground, body.x, body.offset)
   const tx = Math.cos(angle), ty = Math.sin(angle)
-  const speed = (body.vx * tx + body.vy * ty) * (1 - body.friction)
+  let speed = (body.vx * tx + body.vy * ty) * (1 - body.friction)
+  // Only the Battlefield supplies a minimum on the initial landing.
+  if (Math.abs(angle) <= Math.PI / 60 && Math.abs(speed) < minimumSpeed) {
+    speed = (Math.sign(body.vx) || 1) * minimumSpeed
+  }
   return { ...body, stopped:false, landed:body.time, rest:0,
     vx:speed*tx, vy:speed*ty, rollingSpeed:speed }
 }

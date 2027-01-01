@@ -2,6 +2,7 @@
 // All draw/render functions. Imports G (mutable state), Terrain, Weapons, Physics.
 
 import { G } from './state.js';
+import { drawSmoke } from './lab/smoke.mjs';
 import * as Terrain from './terrain.js';
 import * as Weapons from './weapons.js';
 import * as Physics from './physics.js';
@@ -1534,7 +1535,7 @@ const TRACER_FADE_MS    = 1000;  // then fade over 1 s
 
 // Include the point on the wall between samples. A wrapped path resumes at
 // the opposite edge at the same height, without a line across the field.
-export function strokeShotTrail(points, start = 0, end = points.length - 1) {
+export function strokeShotTrail(points, start = 0, end = points.length - 1, ranging = false) {
   const { ctx, canvas, shotWrap } = G;
   // Interpolate the tip between samples for smooth slow-motion playback.
   start = Math.floor(start);
@@ -1568,7 +1569,7 @@ export function strokeShotTrail(points, start = 0, end = points.length - 1) {
     }
     ctx.lineTo(tip.x, tip.y);
   }
-  ctx.stroke();
+  if (ranging || G.trajectoryTrails !== false) ctx.stroke();
   return tip;
 }
 
@@ -1586,7 +1587,7 @@ function drawTracerTrails() {
     G.ctx.strokeStyle = t.colour;
     G.ctx.lineWidth = 1.5;
     G.ctx.setLineDash([6, 4]);
-    strokeShotTrail(t.pts);
+    strokeShotTrail(t.pts, 0, t.pts.length - 1, true);
     G.ctx.setLineDash([]);
     G.ctx.restore();
     return true;
@@ -1616,6 +1617,18 @@ function redraw() {
   drawMessages();          // prize/event messages on top of everything
   drawActiveTankMarker();  // active-tank chevrons on top of everything
   drawDamageNumbers();     // floating damage numbers — topmost layer
+  const smoke = G.shotSmoke;
+  if (smoke) {
+    const elapsed = smoke.finished == null ? 0 :
+      Math.max(0, performance.now() - smoke.finished) * G.shotPlaybackRate / 1000;
+    if (elapsed >= smoke.settings.persistence) G.shotSmoke = null;
+    else {
+      G.ctx.save();
+      G.ctx.scale(smoke.scale, smoke.scale);
+      drawSmoke(G.ctx, smoke.paths, smoke.time + elapsed, smoke.settings, smoke.wind);
+      G.ctx.restore();
+    }
+  }
   drawTracerTrails();      // persistent tracer paths — in front of all game elements (#219)
   drawTargetingBanner();   // tank-pick mode banner — topmost canvas layer
   drawPadRings();          // dirt displacement rings when tanks carve pads on landing (#549)

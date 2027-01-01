@@ -84,6 +84,21 @@ test('all three Rollers project steep hits, reverse, leave crests and cliffs, an
       return createRoller({ ...field, wind:0, weapon, groundAt, impact:{x, y:groundAt(x), vx, vy} })
     }
     assert.ok(rollOn('Downhill',250,0,-60)().vx > 10)
+    for (const vx of [-0.1, 0, 0.1]) {
+      const next = rollOn('Flat', 300, vx, -60)
+      let p
+      for (let i = 0; i < 600; i++) {
+        p = next()
+        if (p.stopped) break
+      }
+      assert.ok(p.stopped)
+      const distance = (p.x - 300) * (Math.sign(vx) || 1)
+      assert.ok(distance > 1 && distance < 3)
+    }
+    assert.ok(rollOn('Flat', 300, 20, -60)().vx > 10)
+    const gentle = createRoller({ ...field, wind:0, weapon, groundAt:x => 500 - 0.01*x,
+      impact:{x:300, y:497, vx:0.1, vy:-60} })
+    assert.ok(gentle().vx > 1.7)
     const atRest = rollOn('Flat',300,0,0)
     for (let i=0; i<59; i++) assert.equal(atRest().stopped,false)
     assert.equal(atRest().stopped,true)

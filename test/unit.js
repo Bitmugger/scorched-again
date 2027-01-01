@@ -718,18 +718,19 @@ function shotAnimationSource() {
 }
 
 // Record what survives each animation frame, including the redraw on a miss.
-function playShot({ id, x, angle, mode = 'off', hz = 60, rate }) {
+function playShot({ id, x, angle, mode = 'off', hz = 60, rate, trajectoryTrails = true }) {
+  let strokes = 0;
   const frames = [], painted = [], segments = [], results = [];
   let tip, prev, tick = 0;
   const noop = () => {};
   const ctx = {
-    beginPath:noop, stroke:noop, fill:noop, setLineDash:noop,
+    beginPath:noop, stroke() { strokes++; }, fill:noop, setLineDash:noop,
     moveTo(x, y) { prev = { x, y }; },
     lineTo(x, y) { segments.push([prev.x, x]); prev = { x, y }; },
     arc(x, y) { tip = { x, y }; },
   };
   const G = { canvas:{ width:1000, height:600 }, ctx, shotWrap:mode, gravity:9.8,
-    devMode:false, shotPlaybackRate:rate ?? 4, wind:0, balloons:[], tracerTrails:[] };
+    trajectoryTrails, devMode:false, shotPlaybackRate:rate ?? 4, wind:0, balloons:[], tracerTrails:[] };
   const { animateShot } = vm.runInNewContext(shotAnimationSource() + '\n({ animateShot })', {
     G, Physics, Terrain:{ groundAt:()=>500 }, forEachTank:noop, findTankAt:noop,
     redraw:()=>{ tip = null; },
@@ -743,8 +744,22 @@ function playShot({ id, x, angle, mode = 'off', hz = 60, rate }) {
   }
   assert.strictEqual(results.length, 1);
   assert.strictEqual(frames.length, 0);
-  return { painted, segments, hit:results[0], tracer:G.tracerTrails[0], tick };
+  return { strokes, smoke:G.shotSmoke, painted, segments, hit:results[0], tracer:G.tracerTrails[0], tick };
 }
+
+test('trajectory visibility preserves tips, smoke and Tracer ranging (#876)', () => {
+  for (const id of ['baby-missile', 'roller-s', 'tracer']) {
+    const config = { id, x:620, angle:20 };
+    const visible = playShot(config);
+    const hidden = playShot({ ...config, trajectoryTrails:false });
+    assert.ok(visible.strokes > 0);
+    assert.strictEqual(hidden.strokes, id === 'tracer' ? visible.strokes : 0);
+    assert.deepStrictEqual(hidden.painted, visible.painted);
+    if (id === 'roller-s') assert.ok(hidden.smoke.paths[0].length > 1);
+  }
+  const wrapped = playShot({ id:'roller-s', x:800, angle:20, mode:'wrap' });
+  assert.ok(wrapped.smoke.paths.length > 1);
+})
 
 test('the final shot frame reaches either edge before the turn ends (#830)', () => {
   for (const id of ['baby-missile', 'missile', 'roller-s', 'tracer']) {

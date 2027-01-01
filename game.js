@@ -507,6 +507,7 @@ import {
         interestRate:     get('opt-interest-rate'),
         priceInflation:   get('opt-price-inflation'),
         tankFiringOrder: document.getElementById('opt-tank-firing-order')?.value ?? 'free',
+        trajectoryTrails: document.getElementById('opt-trajectory-trails').checked,
         playingOrder:     document.getElementById('opt-playing-order')?.value ?? 'random',
       };
       localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
@@ -545,6 +546,7 @@ import {
       setVal('opt-price-inflation',cfg.priceInflation);
       const etoEl = document.getElementById('opt-tank-firing-order');
       if (etoEl) etoEl.value = cfg.tankFiringOrder ?? 'free';
+      document.getElementById('opt-trajectory-trails').checked = cfg.trajectoryTrails ?? true;
       setVal('opt-playing-order', cfg.playingOrder);
     } catch (_) {}
   }
@@ -571,6 +573,7 @@ import {
     setVal('opt-starting-cash',  '1000');
     setVal('opt-score-mode',     'kills');
     setVal('opt-weapon-pack',    G.devMode ? 'all' : '500');
+    document.getElementById('opt-trajectory-trails').checked = true;
     setVal('opt-reward-mode',    'fixed');
     setVal('opt-interest-rate',  '10');
     setVal('opt-price-inflation','on');
@@ -5436,6 +5439,8 @@ import {
     G.playingOrder         = document.getElementById('opt-playing-order')?.value ?? 'random';
 
     G.shotPlaybackRate = shotSpeedRate(document.getElementById('opt-shot-speed'));
+    G.trajectoryTrails = document.getElementById('opt-trajectory-trails').checked;
+    G.shotSmoke = null;
 
     // Weapon availability (#445) — read from checkboxes if list exists, else fall back to localStorage
     G.weaponAvailability = {};

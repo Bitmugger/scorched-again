@@ -1,5 +1,16 @@
 // Scorched Again — weapon registry
 
+// Battlefield presets for the shared Proving Ground smoke renderer.
+const ROLLER_SMOKE = Object.freeze({
+  enabled: true, colour: '#ffffff', coreLength: 0,
+  density: 0.28, persistence: 0.6, dissipation: 1, drift: 1,
+});
+// Quick Record PG-da8a155c5683
+const MIRV_SMOKE = Object.freeze({
+  enabled: true, colour: '#1e1a1a', coreColour: '#ff3218', coreLength: 25,
+  density: 0.6, persistence: 1.5, dissipation: 1, drift: 1,
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 // SINGLE SOURCE OF TRUTH — all weapon and equipment attributes live here.
 //
@@ -80,25 +91,25 @@ const REGISTRY = {
       name: 'MIRV-3', subcategory: 'MIRV', desc: 'Splits at apex into 3 warheads',
       cost: 180, category: 'weapons',
       density: 1.5, flight: mirvFlight(18),
-      warheads: 3, radius: 22, damage: 40
+      warheads: 3, radius: 22, damage: 40, smoke: MIRV_SMOKE
     },
     'mirv-3-heavy': {
       name: 'Heavy MIRV-3', subcategory: 'MIRV', desc: 'Splits at apex into 3 heavy warheads',
       cost: 320, category: 'weapons',
       density: 1.5, flight: mirvFlight(30),
-      warheads: 3, radius: 32, damage: 70
+      warheads: 3, radius: 32, damage: 70, smoke: MIRV_SMOKE
     },
     'mirv-5-light': {
       name: 'MIRV-5', subcategory: 'MIRV', desc: 'Splits at apex into 5 warheads',
       cost: 280, category: 'weapons',
       density: 1.5, flight: mirvFlight(30),
-      warheads: 5, radius: 20, damage: 35
+      warheads: 5, radius: 20, damage: 35, smoke: MIRV_SMOKE
     },
     'mirv-5-heavy': {
       name: 'Heavy MIRV-5', subcategory: 'MIRV', desc: 'Splits at apex into 5 heavy warheads',
       cost: 480, category: 'weapons',
       density: 1.5, flight: mirvFlight(50),
-      warheads: 5, radius: 30, damage: 65
+      warheads: 5, radius: 30, damage: 65, smoke: MIRV_SMOKE
     },
     'napalm-s': {
       name: 'Lite Napalm', subcategory: 'Incendiary', desc: 'It only burns a little. Flows downhill after impact',
@@ -139,21 +150,21 @@ const REGISTRY = {
       name: 'Basic Roller', subcategory: 'Rollers', desc: 'A basic tank round that rolls downhill until it hits something or stops',
       cost: 30, category: 'weapons',
       density: 1.0,
-      radius: 18, damage: 25, roller: true,
+      radius: 18, damage: 25, roller: true, smoke: ROLLER_SMOKE,
       flight: { mass: 5, speed: 1, friction: 0.1, rolling: 0.12, offset: 8 }
     },
     'roller-m': {
       name: 'HEAT Roller', subcategory: 'Rollers', desc: 'High Explosive Anti Tank round, but it rolls downhill',
       cost: 75, category: 'weapons',
       density: 1.0,
-      radius: 28, damage: 50, roller: true,
+      radius: 28, damage: 50, roller: true, smoke: ROLLER_SMOKE,
       flight: { mass: 15, speed: 1, friction: 0.15, rolling: 0.09, offset: 8 }
     },
     'roller-l': {
       name: 'Lite Nuke Roller', subcategory: 'Rollers', desc: 'Just a rolling nuclear bomb, nothing crazy right?',
       cost: 180, category: 'weapons',
       density: 1.0,
-      radius: 55, damage: 90, roller: true,
+      radius: 55, damage: 90, roller: true, smoke: ROLLER_SMOKE,
       flight: { mass: 40, speed: 1, friction: 0.2, rolling: 0.06, offset: 8 }
     },
     'bounce-round': {
