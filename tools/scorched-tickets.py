@@ -82,7 +82,7 @@ _DEFAULT_LIMIT   = 100
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "261231.1600.160"   # bump on every change to this file
+BUILD = "270101.1000.161"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -101,6 +101,7 @@ BUILD = "261231.1600.160"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("270101.1000.161", "2027-01-01 10:00", "Fix NameError: ARROW_COL not defined in draw_config — use arrow_col + 2 for slider column (#825)"),
     ("261231.1600.160", "2026-12-31 16:00", "F picker: add [Epics] preset filter (Type=epic, Status=Open|Claimed) (#817)"),
     ("261231.1500.159", "2026-12-31 15:00", "Reorder columns: Id | Type | Status | Title | Agent | Age — Title fills middle, Age right-justified (#798)"),
     ("270101.0300.157", "2027-01-01 03:00", "Preferences: inline \u25b0\u25b1 slider and \u2190 \u2192 adjust for numeric fields (#803)"),
@@ -1284,7 +1285,7 @@ def draw_config(stdscr, cfg_state):
                 sv = lo
             filled = round((sv - lo) / (hi - lo) * 10)
             slider = "\u25b0" * filled + "\u25b1" * (10 - filled)
-            safe(row, ARROW_COL, " " + slider, C_ACTIVE if is_active else C_LABEL)
+            safe(row, arrow_col + 2, " " + slider, C_ACTIVE if is_active else C_LABEL)
         row += 2   # one blank line between fields
 
     # ── Error / validating message ──
