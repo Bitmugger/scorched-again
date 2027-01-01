@@ -4025,11 +4025,12 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   padding: 10px 12px;
   min-width: max-content;
 }
-/* Prototyping pane textarea — doubled height for easier editing (#869) */
+/* Prototyping pane textarea — fills flex parent like Game Effects code viewer (#879) */
 #sound-lab-textarea {
   width: 100%;
-  height: 320px;
-  flex: none;
+  flex: 1;
+  height: auto;
+  min-height: 0;
   font-family: 'Courier New', Courier, monospace;
   font-size: 0.8em;
   background: rgba(0,0,0,0.3);
