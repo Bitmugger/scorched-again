@@ -15,6 +15,7 @@ export const G = {
   state: 'MENU',
   devMode: new URLSearchParams(location.search).has('dev'),
   shotPlaybackRate: 4, // Simulated flight seconds per second of animation. Physics-engine weapons default to 4×; legacy weapons use frame-based timing and are unaffected.
+  shotSpeedMult: 4,   // Launch speed multiplier (#843): 2×, 3×, 4×(Normal), 6×, 8×
   players: [],
   activeIdx: 0,
   round: 1,
