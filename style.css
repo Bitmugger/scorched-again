@@ -3376,11 +3376,20 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   color: var(--accent);
 }
 #adv-weapons-list {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   /* #486 — overflow handled by #advanced-content; no nested scroll */
+  /* #891 — flex column of bordered category group cards */
   padding: 4px 0;
+}
+.adv-weapon-group {
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
+  padding: 6px 8px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px 12px;
 }
 .adv-weapon-category {
   grid-column: 1 / -1;
