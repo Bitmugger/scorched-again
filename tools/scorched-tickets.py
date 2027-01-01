@@ -82,7 +82,7 @@ _DEFAULT_LIMIT   = 100
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "270101.1900.172"   # bump on every change to this file
+BUILD = "270101.2000.173"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -101,6 +101,7 @@ BUILD = "270101.1900.172"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("270101.2000.173", "2027-01-01 20:00", "Issue Monitor: [E] Epic Closer — close epics whose children are all done or docs: (#898)"),
     ("270101.1900.172", "2027-01-01 19:00", "Issue Monitor: F picker ENTER triggers immediate fetch/refresh via trigger.set() (#864)"),
     ("270101.1800.171", "2027-01-01 18:00", "Issue Monitor: F picker ENTER with selections now switches to Custom view (#859)"),
     ("270101.1700.170", "2027-01-01 17:00", "Custom filter with Status=Done now fetches closed issues from GitHub (#860)"),
@@ -1425,10 +1426,66 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
         active_str = ("  \u2502  " + "  \u2502  ".join(active_parts)) if active_parts else ""
         if selected_nums:
             n_sel = len(selected_nums)
-            sel_hint = f"  \u2502  {n_sel} selected  \u2502  T type  \u2502  O open  \u2502  C close  \u2502  ESC clear"
+            sel_all_epics = all(
+                next((i for i in issues if i.get("number") == n), {}).get("title", "").lower().startswith("epic:")
+                for n in selected_nums
+            )
+            epic_hint = "  \u2502  E epic cleanup" if sel_all_epics else ""
+            sel_hint = f"  \u2502  {n_sel} selected  \u2502  T type  \u2502  O open  \u2502  C close{epic_hint}  \u2502  ESC clear"
         else:
             sel_hint = ""
-        status = f" [{mode_label}]{active_str}{sel_hint}  \u2502  H help  \u2502  Q quit"
+        # Cursor-mode epic hint: show E hint when cursor is on an epic: issue
+        cursor_epic_hint = ""
+        if not selected_nums and cursor_idx >= 0:
+            # Compute which issue is at the cursor position
+            _tab = snap.get("tab_mode", TAB_READY)
+            _pt  = snap.get("picker_types", set())
+            _ps  = snap.get("picker_statuses", set())
+            _da  = snap.get("deep_active", False)
+            _dr  = snap.get("deep_results", None)
+            _ft  = snap.get("filter_text", "")
+            _pg  = snap.get("page", 0)
+            if _tab == TAB_READY:
+                _disp = [i for i in issues if is_eligible_ready(i)]
+            elif _tab == TAB_WAITING:
+                _disp = [
+                    i for i in issues
+                    if i.get("state") == "open" and not is_claimed(i)
+                    and (is_hold(i) or is_blocked(i) or is_disc(i) or is_research(i)
+                         or is_epic(i) or is_idea(i) or is_docs(i)
+                         or has_hold_label(i) or has_blocked_external_label(i)
+                         or has_needs_review_label(i))
+                ]
+            elif _tab == TAB_ACTIVE:
+                _disp = [i for i in issues if i.get("state") == "open" and is_claimed(i)]
+            elif _tab == TAB_EPICS:
+                _disp = [i for i in issues if i.get("state") == "open" and is_epic(i)]
+            elif _tab == TAB_CUSTOM and (_pt or _ps):
+                _disp = []
+                for _i in issues:
+                    _itype = issue_type(_i)
+                    _istate = _i.get("state", "")
+                    _ilbls = [l["name"] for l in _i.get("labels", [])]
+                    _ils = "Done" if _istate == "closed" else ("Claimed" if "claimed" in _ilbls else "Open")
+                    if (not _pt or _itype in _pt) and (not _ps or _ils in _ps):
+                        _disp.append(_i)
+            else:
+                _disp = list(issues)
+            if _da and _dr is not None:
+                _dns = {i.get("number") for i in _dr}
+                _disp = [i for i in _disp if i.get("number") in _dns]
+            _disp = sort_issues(apply_filter(_disp, _ft))
+            try:
+                _term_h = height
+            except Exception:
+                _term_h = 24
+            _page_size  = max(1, _term_h - HEADER_ROWS - FOOTER_ROWS)
+            _actual_idx = _pg * _page_size + cursor_idx
+            if 0 <= _actual_idx < len(_disp):
+                _cursor_issue = _disp[_actual_idx]
+                if is_epic(_cursor_issue):
+                    cursor_epic_hint = "  \u2502  E epic cleanup"
+        status = f" [{mode_label}]{active_str}{sel_hint}{cursor_epic_hint}  \u2502  H help  \u2502  Q quit"
         safe_addstr(1, 0, status[:width].ljust(width), C_LABEL)
 
     # ── Row 2: divider ──
@@ -1757,6 +1814,109 @@ def bulk_close_issues(selected_nums, state, lock, trigger):
         )
     with lock:
         state["message"]      = f"  \u2713  Closed {total} ticket{'s' if total != 1 else ''}"
+        state["message_time"] = time.time()
+        state["selected_nums"] = set()
+        state["cursor_idx"]    = -1
+        state["loading"]       = True
+    trigger.set()
+
+
+def _can_close_epic(num, issues_snap, visited=None):
+    """Return True if epic #num is eligible for auto-close.
+
+    An epic is eligible when every child listed in its body is either:
+      - closed (any reason), or
+      - a docs: ticket (non-blocking), or
+      - itself an epic: ticket whose own children all pass this check.
+
+    Returns False when no children are listed or any child is still open
+    and not a docs:/epic: ticket.
+    """
+    if visited is None:
+        visited = set()
+    if num in visited:
+        return False   # prevent infinite recursion on circular references
+    visited.add(num)
+
+    body = _body_cache.get(num)
+    if body is None:
+        body = fetch_body(num)
+        _body_cache[num] = body
+
+    children = re.findall(r'^\s*-\s*#(\d+)', body, re.MULTILINE)
+    if not children:
+        return False   # no children listed — do not auto-close
+
+    issues_by_num = {i.get("number"): i for i in issues_snap}
+
+    for child_str in children:
+        child_num = int(child_str)
+        child = issues_by_num.get(child_num)
+        if child is None:
+            # Unknown child — fetch its state via gh
+            try:
+                result = subprocess.run(
+                    ["gh", "api", f"repos/{_config['repo']}/issues/{child_num}",
+                     "--jq", ".state"],
+                    capture_output=True, text=True, timeout=15,
+                )
+                child_state = result.stdout.strip() if result.returncode == 0 else "open"
+            except Exception:
+                child_state = "open"
+            if child_state == "closed":
+                continue
+            return False
+        child_title = child.get("title", "")
+        child_state = child.get("state", "open")
+        if child_state == "closed":
+            continue   # closed — OK
+        if child_title.lower().startswith("docs:"):
+            continue   # docs: tickets are non-blocking
+        if child_title.lower().startswith("epic:"):
+            if _can_close_epic(child_num, issues_snap, visited):
+                continue   # eligible child epic — OK
+        return False   # open, non-docs, non-eligible-epic child — not eligible
+
+    return True
+
+
+def epic_cleanup(epic_nums, issues_snap, state, lock, trigger):
+    """Check each epic in epic_nums and close those that are eligible.
+
+    Eligibility is determined by _can_close_epic. Progress is shown in the
+    status bar. Results are reported as a message after all checks complete.
+    """
+    nums    = sorted(epic_nums)
+    total   = len(nums)
+    closed  = []
+    skipped = []
+
+    for i, num in enumerate(nums):
+        with lock:
+            state["message"]      = f"  Checking epic #{num} ({i + 1}/{total})\u2026"
+            state["message_time"] = time.time()
+        if _can_close_epic(num, issues_snap):
+            subprocess.run(
+                ["gh", "issue", "close", str(num), "--repo", _config["repo"],
+                 "--reason", "completed"],
+                capture_output=True,
+            )
+            closed.append(num)
+        else:
+            skipped.append(num)
+
+    if closed and skipped:
+        msg = (f"  \u2713  Closed {len(closed)} epic{'s' if len(closed) != 1 else ''}"
+               f"; {len(skipped)} not eligible")
+    elif closed:
+        msg = f"  \u2713  Closed {len(closed)} epic{'s' if len(closed) != 1 else ''}"
+    elif skipped:
+        msg = f"  \u2014  No eligible epics (checked {total})"
+    else:
+        msg = "  \u2014  No epics checked"
+
+    with lock:
+        state["message"]      = msg
         state["message_time"] = time.time()
         state["selected_nums"] = set()
         state["cursor_idx"]    = -1
@@ -2470,6 +2630,76 @@ def main(stdscr):
                 if sel_now:
                     type_picker_open   = True
                     type_picker_cursor = 0
+            elif key in (ord('e'), ord('E')):        # E — epic cleanup: close eligible epics (#898)
+                with lock:
+                    sel_now     = set(state["selected_nums"])
+                    issues_snap = list(state["issues"])
+                    cur_idx     = state["cursor_idx"]
+                    pg          = state["page"]
+                    _tab        = state["tab_mode"]
+                    _pt         = state["picker_types"]
+                    _ps         = state["picker_statuses"]
+                    _da         = state["deep_active"]
+                    _dr         = state["deep_results"]
+                    _ft         = state["filter_text"]
+                target_epics = set()
+                if sel_now:
+                    # Use selection only when every selected issue is an epic
+                    sel_all_epics = all(
+                        next((i for i in issues_snap if i.get("number") == n), {})
+                        .get("title", "").lower().startswith("epic:")
+                        for n in sel_now
+                    )
+                    if sel_all_epics:
+                        target_epics = set(sel_now)
+                if not target_epics and cur_idx >= 0:
+                    # No eligible selection — try the cursor issue
+                    if _tab == TAB_READY:
+                        _disp = [i for i in issues_snap if is_eligible_ready(i)]
+                    elif _tab == TAB_WAITING:
+                        _disp = [
+                            i for i in issues_snap
+                            if i.get("state") == "open" and not is_claimed(i)
+                            and (is_hold(i) or is_blocked(i) or is_disc(i) or is_research(i)
+                                 or is_epic(i) or is_idea(i) or is_docs(i)
+                                 or has_hold_label(i) or has_blocked_external_label(i)
+                                 or has_needs_review_label(i))
+                        ]
+                    elif _tab == TAB_ACTIVE:
+                        _disp = [i for i in issues_snap if i.get("state") == "open" and is_claimed(i)]
+                    elif _tab == TAB_EPICS:
+                        _disp = [i for i in issues_snap if i.get("state") == "open" and is_epic(i)]
+                    elif _tab == TAB_CUSTOM and (_pt or _ps):
+                        _disp = []
+                        for _i in issues_snap:
+                            _itype  = issue_type(_i)
+                            _istate = _i.get("state", "")
+                            _ilbls  = [l["name"] for l in _i.get("labels", [])]
+                            _ils    = "Done" if _istate == "closed" else ("Claimed" if "claimed" in _ilbls else "Open")
+                            if (not _pt or _itype in _pt) and (not _ps or _ils in _ps):
+                                _disp.append(_i)
+                    else:
+                        _disp = list(issues_snap)
+                    if _da and _dr is not None:
+                        _dns  = {i.get("number") for i in _dr}
+                        _disp = [i for i in _disp if i.get("number") in _dns]
+                    _disp = sort_issues(apply_filter(_disp, _ft))
+                    try:
+                        _term_h = os.get_terminal_size().lines
+                    except OSError:
+                        _term_h = 24
+                    _page_size  = max(1, _term_h - HEADER_ROWS - FOOTER_ROWS)
+                    _actual_idx = pg * _page_size + cur_idx
+                    if 0 <= _actual_idx < len(_disp):
+                        _cursor_issue = _disp[_actual_idx]
+                        if is_epic(_cursor_issue):
+                            target_epics = {_cursor_issue.get("number")}
+                if target_epics:
+                    threading.Thread(
+                        target=epic_cleanup,
+                        args=(target_epics, issues_snap, state, lock, trigger),
+                        daemon=True,
+                    ).start()
             elif key == ord('/'):                    # / — enter deep search mode
                 with lock:
                     state["deep_mode"]     = True
