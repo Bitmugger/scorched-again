@@ -17,7 +17,7 @@
 // Rule: "How is the battle going?" → top bar.
 //       "What should I fire?" → bottom HUD.
 
-import { playSound, SFX_CATALOGUE } from './audio.js';
+import { playSound, SFX_CATALOGUE, ensureAudio } from './audio.js';
 import * as Weapons from './weapons.js';
 import * as Terrain from './terrain.js';
 import * as Physics from './physics.js';
@@ -2910,64 +2910,183 @@ import {
       });
     })();
 
-    // ── Sound Effects browser — Audio tab (#527) ─────────────────────────────
-    // Injected dynamically into the Audio tab — only present when G.devMode is true.
-    (function initSoundBrowser() {
-      // SFX_CATALOGUE imported from audio.js
+    // ── Sound Lab — Audio tab (#842) ──────────────────────────────────────────
+    // Two-pane dev workbench: sound list (left) + code viewer / prototype runner (right).
+    // Only present when G.devMode is true.
+    (function initSoundLab() {
       const audioFields = document.getElementById('adv-audio-fields');
       if (!audioFields) return;
 
-      // Section divider
+      // ── Parse audio.js source into a Map<id, snippet> ─────────────────────
+      let sfxSnippets = null; // null = still loading; Map = ready
+      fetch('./audio.js')
+        .then(r => r.text())
+        .then(src => {
+          sfxSnippets = buildSnippetMap(src);
+          // If a row is already selected, update the viewer now that source is loaded
+          const sel = document.querySelector('.sound-lab-row-selected');
+          if (sel) showSnippet(sel.dataset.sfxId);
+        })
+        .catch(() => { sfxSnippets = new Map(); });
+
+      function buildSnippetMap(src) {
+        const map = new Map();
+        // Match one or more consecutive `case 'id':` lines followed by a { … break; } body.
+        // The lazy [\s\S]*? stops at the first `break;` followed by closing `}`.
+        const re = /((?:[ \t]*case '[^']+':[ \t]*\n)+[ \t]*\{[\s\S]*?break;\s*\n[ \t]*\})/g;
+        let m;
+        while ((m = re.exec(src)) !== null) {
+          const block = m[1];
+          const idRe = /case '([^']+)':/g;
+          let im;
+          while ((im = idRe.exec(block)) !== null) map.set(im[1], block.trimEnd());
+        }
+        return map;
+      }
+
+      // ── Section divider ────────────────────────────────────────────────────
       const hr = document.createElement('hr');
       hr.className = 'adv-section-hr';
       audioFields.appendChild(hr);
 
-      const label = document.createElement('div');
-      label.className = 'adv-sfx-section-label';
-      label.textContent = 'Sound Effects (Dev)';
-      audioFields.appendChild(label);
+      // ── Root two-column container ──────────────────────────────────────────
+      const lab = document.createElement('div');
+      lab.id = 'sound-lab';
+      audioFields.appendChild(lab);
 
-      const list = document.createElement('div');
-      list.className = 'adv-sfx-list';
+      // ── Left column: sound list ────────────────────────────────────────────
+      const listCol = document.createElement('div');
+      listCol.id = 'sound-lab-list';
+      lab.appendChild(listCol);
 
-      SFX_CATALOGUE.forEach(({ id, desc, continuous }) => {
+      const heading = document.createElement('div');
+      heading.className = 'sound-lab-heading';
+      heading.textContent = 'Sound Effects (Dev)';
+      listCol.appendChild(heading);
+
+      SFX_CATALOGUE.filter(s => !s.continuous).forEach(({ id, desc }) => {
         const row = document.createElement('div');
-        row.className = 'adv-sfx-row';
+        row.className = 'sound-lab-row';
+        row.dataset.sfxId = id;
+
+        const playBtn = document.createElement('button');
+        playBtn.className = 'sound-lab-play-btn';
+        playBtn.textContent = '▶';
+        playBtn.type = 'button';
+        playBtn.addEventListener('click', e => {
+          e.stopPropagation();
+          if (id === 'shield-up') {
+            playSound(id, 'dev-preview');
+          } else {
+            playSound(id);
+          }
+        });
 
         const idSpan = document.createElement('span');
-        idSpan.className = 'adv-sfx-id';
+        idSpan.className = 'sound-lab-id';
         idSpan.textContent = id;
 
         const descSpan = document.createElement('span');
-        descSpan.className = 'adv-sfx-desc';
+        descSpan.className = 'sound-lab-desc';
         descSpan.textContent = desc;
 
-        const btn = document.createElement('button');
-        btn.className = 'adv-sfx-play-btn';
-
-        if (continuous) {
-          btn.textContent = '—';
-          btn.disabled = true;
-          btn.dataset.tooltip = 'Continuous tone — not previewable';
-        } else {
-          btn.textContent = '▶';
-          btn.addEventListener('click', () => {
-            // shield-up expects a scale/id argument for pitch variation — pass a fixed dummy
-            if (id === 'shield-up') {
-              playSound(id, 'dev-preview');
-            } else {
-              playSound(id);
-            }
-          });
-        }
-
+        row.appendChild(playBtn);
         row.appendChild(idSpan);
         row.appendChild(descSpan);
-        row.appendChild(btn);
-        list.appendChild(row);
+
+        row.addEventListener('click', () => {
+          document.querySelectorAll('.sound-lab-row-selected')
+            .forEach(r => r.classList.remove('sound-lab-row-selected'));
+          row.classList.add('sound-lab-row-selected');
+          showSnippet(id);
+        });
+
+        listCol.appendChild(row);
       });
 
-      audioFields.appendChild(list);
+      // ── Right column: code viewer + prototype runner ───────────────────────
+      const rightCol = document.createElement('div');
+      rightCol.id = 'sound-lab-right';
+      lab.appendChild(rightCol);
+
+      // Code viewer
+      const viewer = document.createElement('div');
+      viewer.id = 'sound-lab-viewer';
+
+      const copyBtn = document.createElement('button');
+      copyBtn.id = 'sound-lab-copy-btn';
+      copyBtn.type = 'button';
+      copyBtn.textContent = 'Copy';
+      copyBtn.addEventListener('click', () => {
+        const text = codeEl.textContent;
+        if (text) navigator.clipboard.writeText(text).catch(() => {});
+      });
+
+      const codeEl = document.createElement('pre');
+      codeEl.id = 'sound-lab-code';
+      codeEl.textContent = 'Select a sound to view its code.';
+
+      viewer.appendChild(copyBtn);
+      viewer.appendChild(codeEl);
+      rightCol.appendChild(viewer);
+
+      function showSnippet(id) {
+        if (sfxSnippets === null) {
+          codeEl.textContent = 'Loading…';
+          return;
+        }
+        codeEl.textContent = sfxSnippets.get(id) ?? `// No snippet found for '${id}'.`;
+      }
+
+      // Prototype runner
+      const proto = document.createElement('div');
+      proto.id = 'sound-lab-proto';
+
+      const protoLabel = document.createElement('div');
+      protoLabel.className = 'sound-lab-proto-label';
+      protoLabel.textContent = 'Prototype Runner';
+
+      const textarea = document.createElement('textarea');
+      textarea.id = 'sound-lab-textarea';
+      textarea.placeholder = '// ctx = AudioContext, vol = G.masterVolume\n// Paste Web Audio API code here…';
+      textarea.spellcheck = false;
+
+      const controls = document.createElement('div');
+      controls.className = 'sound-lab-proto-controls';
+
+      const runBtn = document.createElement('button');
+      runBtn.id = 'sound-lab-run-btn';
+      runBtn.type = 'button';
+      runBtn.textContent = '▶ Play';
+      runBtn.addEventListener('click', () => {
+        const code = textarea.value.trim();
+        if (!code) return;
+        try {
+          const ctx = ensureAudio();
+          const vol = G.masterVolume;
+          // eslint-disable-next-line no-new-func
+          new Function('ctx', 'vol', code)(ctx, vol);
+          statusEl.textContent = '';
+          statusEl.className = '';
+        } catch (err) {
+          statusEl.textContent = err.message;
+          statusEl.className = 'sound-lab-error';
+        }
+      });
+
+      const statusEl = document.createElement('div');
+      statusEl.id = 'sound-lab-status';
+
+      controls.appendChild(runBtn);
+      controls.appendChild(statusEl);
+
+      proto.appendChild(protoLabel);
+      proto.appendChild(textarea);
+      proto.appendChild(controls);
+      rightCol.appendChild(proto);
+
+      // Engage height chain so the Sound Lab fills the tab panel
+      document.getElementById('ltab-audio').classList.add('sound-lab-active');
     })();
 
     // ── Dev drag-and-drop tank repositioning (#596) ─────────────────────────
