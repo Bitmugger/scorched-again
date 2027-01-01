@@ -5643,6 +5643,7 @@ import {
     'Pharty':  'Silent but deadly',
     'Haanji':  'Yes sir!',
     'Hadji':   'Sim sim salabim',
+    'Leroy':   'Leroy Jenkins!!!',
     'Goose':   'Treats are incoming',
     'Whisker': 'Meow Meow Meow',
   };
