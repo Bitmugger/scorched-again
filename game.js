@@ -5640,6 +5640,7 @@ import {
     'Sade':    'Honour in every shot',
     'Yetunde': 'Returns victorious',
     // Pets
+    'Pharty':  'Silent but deadly',
     'Goose':   'Treats are incoming',
     'Whisker': 'Meow Meow Meow',
   };
