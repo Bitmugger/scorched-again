@@ -5641,6 +5641,8 @@ import {
     'Yetunde': 'Returns victorious',
     // Pets
     'Pharty':  'Silent but deadly',
+    'Haanji':  'Yes sir!',
+    'Hadji':   'Sim sim salabim',
     'Goose':   'Treats are incoming',
     'Whisker': 'Meow Meow Meow',
   };
