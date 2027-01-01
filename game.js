@@ -3075,7 +3075,7 @@ import {
       useInProtoBtn.disabled = true;
       useInProtoBtn.addEventListener('click', () => {
         if (textarea.value.trim() && !confirm('Replace current Prototyping content?')) return;
-        textarea.value = transformSnippetForProto(codeEl.textContent);
+        textarea.value = transformSnippetForProto(codeEl.textContent, effectsDropdown.value);
         switchSlTab('proto');
       });
 
@@ -3089,10 +3089,11 @@ import {
         if (id) showSnippet(id);
       });
 
-      // ── Transform a game-effect snippet for the Prototyping runner (#862) ─
+      // ── Transform a game-effect snippet for the Prototyping runner (#862, #868) ─
       // Strips the case wrapper, replaces ctx2→ctx and G.masterVolume→vol,
-      // and prepends the gain node setup that playSound normally provides.
-      function transformSnippetForProto(snippet) {
+      // and prepends the gain node setup plus a `type` const so snippets that
+      // branch on type (e.g. nuke-xl vs nuke-sm) work correctly in the runner.
+      function transformSnippetForProto(snippet, id) {
         let body = snippet
           .replace(/[ \t]*case '[^']+':[ \t]*\{?\n/g, '')
           .replace(/[ \t]*break;\s*\n[ \t]*\}\s*$/, '');
@@ -3103,7 +3104,8 @@ import {
           : 0;
         body = lines.map(l => l.slice(minIndent)).join('\n').trim();
         body = body.replace(/\bctx2\b/g, 'ctx').replace(/\bG\.masterVolume\b/g, 'vol');
-        return '// gain node — mirrors playSound setup\nconst gain = ctx.createGain();\ngain.connect(ctx.destination);\n\n' + body;
+        const typeLine = id ? `const type = '${id}';\n` : '';
+        return `// gain node — mirrors playSound setup\nconst gain = ctx.createGain();\ngain.connect(ctx.destination);\n${typeLine}\n` + body;
       }
 
       function showSnippet(id) {
