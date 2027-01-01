@@ -1532,6 +1532,29 @@ function drawDamageNumbers() {
 const TRACER_PERSIST_MS = 5000;  // full opacity for 5 s
 const TRACER_FADE_MS    = 1000;  // then fade over 1 s
 
+// Include the point on the wall between samples. A wrapped path resumes at
+// the opposite edge at the same height, without a line across the field.
+export function strokeShotTrail(points, start = 0, end = points.length - 1) {
+  const { ctx, canvas, shotWrap } = G;
+  ctx.beginPath();
+  ctx.moveTo(points[start].x, points[start].y);
+  for (let i = start + 1; i <= end; i++) {
+    const p = points[i], prev = points[i - 1];
+    const wrap = shotWrap === 'wrap' && Math.abs(p.x - prev.x) > canvas.width / 2;
+    if (wrap || p.bounceX != null) {
+      const wall = wrap ? (p.x < prev.x ? canvas.width : 0) : p.bounceX;
+      const entry = wrap ? canvas.width - wall : wall;
+      const before = Math.abs(wall - prev.x);
+      const distance = before + Math.abs(p.x - entry);
+      const y = distance ? prev.y + (p.y - prev.y) * before / distance : prev.y;
+      ctx.lineTo(wall, y);
+      if (wrap) ctx.moveTo(entry, y);
+    }
+    ctx.lineTo(p.x, p.y);
+  }
+  ctx.stroke();
+}
+
 function drawTracerTrails() {
   if (!G.tracerTrails || !G.tracerTrails.length) return;
   const now = Date.now();
@@ -1546,11 +1569,7 @@ function drawTracerTrails() {
     G.ctx.strokeStyle = t.colour;
     G.ctx.lineWidth = 1.5;
     G.ctx.setLineDash([6, 4]);
-    G.ctx.beginPath();
-    t.pts.forEach((p, i) => {
-      if (i === 0) G.ctx.moveTo(p.x, p.y); else G.ctx.lineTo(p.x, p.y);
-    });
-    G.ctx.stroke();
+    strokeShotTrail(t.pts);
     G.ctx.setLineDash([]);
     G.ctx.restore();
     return true;
