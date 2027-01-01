@@ -5316,10 +5316,10 @@ import {
     ];
   }
 
-  /** Quick-setup: 1 human team (3 tanks) + 1 practice-target team (1 tank). */
+  /** Quick-setup: 1 human team (1 tank) + 1 practice-target team (1 tank). */
   function devBuildTargetPractice() {
     return [
-      { name: 'Team 1',      type: 'human',          primaryIdx: 0, variantIdx: 0, colour: resolvedColour(0, 0), tanks: 3 },
+      { name: 'Team 1',      type: 'human',          primaryIdx: 0, variantIdx: 0, colour: resolvedColour(0, 0), tanks: 1 },
       { name: 'Meat Shield', type: 'practice-target', primaryIdx: 1, variantIdx: 0, colour: resolvedColour(1, 0), tanks: 1 },
     ];
   }
@@ -5639,7 +5639,25 @@ import {
     'Nandi':   'High and mighty',
     'Sade':    'Honour in every shot',
     'Yetunde': 'Returns victorious',
+    // Pop culture
+    'T-800':    "I'll be back...",
+    'Vader':    'I find your lack of armor disturbing',
+    'McClane':  'Yippee-ki-yay, mother tanker!',
+    'Inigo':    'You killed my father. Prepare to die',
+    'Egon':     "Don't cross the beams",
+    'Gump':     'Life is like a box of ammo',
+    'Bane':     'You merely adopted the mud; I was born in it',
+    'Jaws':     "You're gonna need a bigger tank",
+    'MacGyver': 'Fixed my tank with gum and a paperclip',
+    'Mulder':   'The aliens are out there',
+    'Cartman':  'Respect my artillery!',
+    'Thunder':  "You've been... Thunderstruck!",
+    'Shady':    'Will the real heavy tank please roll up',
     // Pets
+    'Pharty':  'Silent but deadly',
+    'Haanji':  'Yes sir!',
+    'Hadji':   'Sim sim salabim',
+    'Leroy':   'Leroy Jenkins!!!',
     'Goose':   'Treats are incoming',
     'Whisker': 'Meow Meow Meow',
   };
