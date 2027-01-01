@@ -2910,12 +2910,28 @@ import {
       });
     })();
 
-    // ── Sound Lab — Audio tab (#842) ──────────────────────────────────────────
+    // ── Sound Lab — dedicated Dev Mode tab (#847) ─────────────────────────────
     // Two-pane dev workbench: sound list (left) + code viewer / prototype runner (right).
-    // Only present when G.devMode is true.
+    // Only present when G.devMode is true. Injected into #ltab-soundlab.
     (function initSoundLab() {
-      const audioFields = document.getElementById('adv-audio-fields');
-      if (!audioFields) return;
+      const panel = document.getElementById('ltab-soundlab');
+      if (!panel) return;
+
+      // Add tab button to the lobby tab bar (after Tinker Tools, before Proving Ground)
+      const tabBar = document.getElementById('lobby-tabs');
+      const slTabBtn = document.createElement('button');
+      slTabBtn.className = 'ts-tab';
+      slTabBtn.dataset.lobbyTab = 'soundlab';
+      slTabBtn.textContent = 'Sound Lab';
+      const pgBtn = Array.from(tabBar.querySelectorAll('.ts-tab')).find(b => b.dataset.lobbyTab === 'proving-ground');
+      if (pgBtn) tabBar.insertBefore(slTabBtn, pgBtn);
+      else tabBar.appendChild(slTabBtn);
+
+      slTabBtn.addEventListener('click', () => {
+        if (G._activeLobbyTab === 'soundlab') return;
+        if (G._activeLobbyTab === 'proving-ground' && G._provingGroundExit) G._provingGroundExit();
+        G._activateLobbyTab('soundlab');
+      });
 
       // ── Parse audio.js source into a Map<id, snippet> ─────────────────────
       let sfxSnippets = null; // null = still loading; Map = ready
@@ -2944,15 +2960,10 @@ import {
         return map;
       }
 
-      // ── Section divider ────────────────────────────────────────────────────
-      const hr = document.createElement('hr');
-      hr.className = 'adv-section-hr';
-      audioFields.appendChild(hr);
-
       // ── Root two-column container ──────────────────────────────────────────
       const lab = document.createElement('div');
       lab.id = 'sound-lab';
-      audioFields.appendChild(lab);
+      panel.appendChild(lab);
 
       // ── Left column: sound list ────────────────────────────────────────────
       const listCol = document.createElement('div');
@@ -3085,8 +3096,6 @@ import {
       proto.appendChild(controls);
       rightCol.appendChild(proto);
 
-      // Engage height chain so the Sound Lab fills the tab panel
-      document.getElementById('ltab-audio').classList.add('sound-lab-active');
     })();
 
     // ── Dev drag-and-drop tank repositioning (#596) ─────────────────────────
