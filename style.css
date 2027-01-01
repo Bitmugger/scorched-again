@@ -4054,12 +4054,57 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   padding: 10px 12px;
   min-width: max-content;
 }
-/* Prototyping pane textarea — fills flex parent like Game Effects code viewer (#879) */
-#sound-lab-textarea {
+/* Prototyping pane — dual-area layout (#903) */
+/* Layout toggle bar */
+.sl-proto-layout-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding-bottom: 4px;
+}
+.sl-proto-layout-label {
+  font-size: 0.85em;
+  color: rgba(255,255,255,0.65);
+}
+#sl-proto-layout-select {
+  background: rgba(20,20,20,0.9);
+  border: 1px solid rgba(255,255,255,0.22);
+  border-radius: 4px;
+  color: rgba(255,255,255,0.88);
+  font-size: 0.85em;
+  padding: 2px 6px;
+  cursor: pointer;
+}
+#sl-proto-layout-select:focus { outline: 1px solid var(--accent, #e8c060); }
+/* Dual-area flex container — direction set by JS */
+#sl-proto-areas {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* Each individual proto area */
+.sl-proto-area {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sl-proto-area-label {
+  font-size: 0.75em;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(255,255,255,0.45);
+  flex-shrink: 0;
+}
+/* Prototyping textarea — replaces #sound-lab-textarea (#903) */
+.sl-proto-textarea {
   width: 100%;
   flex: 1;
-  height: auto;
-  min-height: 0;
+  min-height: 80px;
   font-family: 'Courier New', Courier, monospace;
   font-size: 0.8em;
   background: rgba(0,0,0,0.3);
@@ -4069,6 +4114,14 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   padding: 8px 10px;
   resize: none;
   box-sizing: border-box;
+}
+/* Thin vertical separator between Area 1 and Area 2 control groups */
+.sl-proto-ctrl-sep {
+  width: 1px;
+  height: 20px;
+  background: rgba(255,255,255,0.18);
+  flex-shrink: 0;
+  margin: 0 4px;
 }
 /* Controls bar — flex-shrink:0 so it is never clipped (#861) */
 .sound-lab-proto-controls {
@@ -4090,16 +4143,17 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   transition: background 0.15s;
 }
 .sound-lab-proto-controls button:hover { background: rgba(255,255,255,0.18); }
-/* Play button slightly more prominent */
-#sound-lab-run-btn { color: #fff; }
+/* Play buttons slightly more prominent */
+.sl-proto-play-btn { color: #fff; }
 #sound-lab-status {
   font-size: 0.8em;
   color: rgba(255,255,255,0.6);
-  flex: 1;
+  flex-shrink: 0;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  padding: 2px 0;
 }
 #sound-lab-status.sound-lab-error { color: #e05050; }
 
