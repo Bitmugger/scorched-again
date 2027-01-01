@@ -5316,10 +5316,10 @@ import {
     ];
   }
 
-  /** Quick-setup: 1 human team (3 tanks) + 1 practice-target team (1 tank). */
+  /** Quick-setup: 1 human team (1 tank) + 1 practice-target team (1 tank). */
   function devBuildTargetPractice() {
     return [
-      { name: 'Team 1',      type: 'human',          primaryIdx: 0, variantIdx: 0, colour: resolvedColour(0, 0), tanks: 3 },
+      { name: 'Team 1',      type: 'human',          primaryIdx: 0, variantIdx: 0, colour: resolvedColour(0, 0), tanks: 1 },
       { name: 'Meat Shield', type: 'practice-target', primaryIdx: 1, variantIdx: 0, colour: resolvedColour(1, 0), tanks: 1 },
     ];
   }
