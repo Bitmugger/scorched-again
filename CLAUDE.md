@@ -181,22 +181,17 @@ Call `/merge-worktree` as soon as a ticket is ready to close. Do not wait to be 
 
 ### Testing before merge
 
-Run checks from your worktree root. See [test/README.md](test/README.md) for setup and numerical tolerances.
+Use the smallest check that verifies the change. Run from the worktree root. See [test/README.md](test/README.md) for setup and tolerances.
 
-1. **Reproduce the behaviour.** For a bug, add a focused regression test and confirm it fails for the expected reason before fixing it whenever practical. For a feature, cover the expected result and a meaningful boundary case. For a refactor, verify existing behaviour stays intact.
-2. **Test observable results.** Exercise the production code. Use fixed inputs, seeds and simulated time for repeatable tests. For physics, give quantities in SI units and justify tolerances. For example, verify that a slow Roller moves forward and settles, then check that a faster landing keeps its speed. Avoid assertions that only search source text.
-3. **Run the focused test while editing.** Extend the closest existing suite. Use `test/unit.js` for isolated logic, `test/integration.js` for game interactions and the relevant `test/*.test.mjs` file for Battlefield or Proving Ground physics. For example, run `node --test test/battle-physics.test.mjs`.
-4. **Run both commands before merging code changes.** They cover separate suites.
+- **Documentation** — Check the diff, links and commands. Skip gameplay tests.
+- **Cosmetic or layout changes** — Inspect the affected UI at 1280 × 699 and 1920 × 1080. Skip new unit tests and cosmetic snapshots.
+- **Local logic** — Run the affected suite, such as `node test/unit.js` or `node --test test/battle-physics.test.mjs`. For a bug, reproduce it with one deterministic regression test where practical. Reuse existing coverage. For a feature, cover the main outcome and any meaningful edge case.
+- **Shared game flows** — Run `npm test` for unit and integration coverage. For shared physics, cross-cutting changes or releases, also run `node --test test/*.test.mjs`.
+- **Player interactions** — Try the affected flow in Chromium and check the console. Reserve `npm run test:smoke` for major UI or game flow changes and releases.
 
-   ```sh
-   npm test
-   node --test test/*.test.mjs
-   ```
+Test observable behaviour with fixed inputs and justified numerical tolerances. During edits, rerun only affected checks. Run broader checks once on the finished batch. Expand coverage if failures or uncertain dependencies warrant it.
 
-5. **Check player-facing changes in Chromium.** Run `npm run test:smoke` and exercise the changed interaction at 1280 × 699 and 1920 × 1080. Check the browser console. For animation or gameplay changes, try relevant playback speeds and verify the final outcome. If a visual detail needs human judgement, describe what you inspected.
-6. **Resolve regressions and report evidence.** Fix failures caused by your change and rerun the affected checks. Confirm suspected pre-existing failures against the unchanged base. Never weaken assertions or widen tolerances just to pass. In the ticket and handoff, report what ran, results, any skipped checks and why, and any remaining risks. Keep the ticket open if a regression remains or a key acceptance criterion is unverified.
-
-For documentation-only changes, check the diff and verify referenced commands, paths and links. The gameplay suites are optional.
+**Keep output brief.** Save verbose logs locally, preserve exit codes and read only totals and relevant failure excerpts. Report results and material gaps in a sentence. Fix regressions before closing. Never weaken assertions to pass.
 
 ### Agent eligibility and claiming
 
