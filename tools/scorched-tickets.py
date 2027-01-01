@@ -82,7 +82,7 @@ _DEFAULT_LIMIT   = 100
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "270101.1400.167"   # bump on every change to this file
+BUILD = "270101.1500.168"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -101,6 +101,7 @@ BUILD = "270101.1400.167"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("270101.1500.168", "2027-01-01 15:00", "Preferences: slider bar always uses C_LABEL — only label row highlights on ↑↓ selection (#852)"),
     ("270101.1400.167", "2027-01-01 14:00", "Preferences: remove ▲▼ buttons, fix slider to pointer style (one filled segment at value), widen to 11 segments, replace ◄► with ◀▶ (#850)"),
     ("270101.1300.166", "2027-01-01 13:00", "Issue Monitor: C no-selection on Ready & In Progress copies only unclaimed tickets; exclude in-progress from clipboard (#849)"),
     ("270101.1200.165", "2027-01-01 12:00", "Preferences: slider end arrows ◀/▶, Issues to Fetch range 10–500, arrow-key step 10 for limit and 5 for refresh (#845)"),
@@ -1298,7 +1299,7 @@ def draw_config(stdscr, cfg_state):
             segments = 11
             pos = round((sv - lo) / (hi - lo) * (segments - 1))
             slider = "\u25b1" * pos + "\u25b0" + "\u25b1" * (segments - 1 - pos)
-            safe(row, arrow_col, " \u25c0" + slider + "\u25b6", C_ACTIVE if is_active else C_LABEL)
+            safe(row, arrow_col, " \u25c0" + slider + "\u25b6", C_LABEL)
         row += 2   # one blank line between fields
 
     # ── Error / validating message ──
