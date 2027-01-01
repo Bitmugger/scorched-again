@@ -3945,11 +3945,11 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   flex-shrink: 0;
   margin-bottom: 4px;
 }
-/* Game Effects pane — two-column (list + viewer) */
+/* Game Effects pane — single column (dropdown → viewer → action bar) (#866) */
 #sl-pane-effects {
   display: flex;
-  flex-direction: row;
-  gap: 20px;
+  flex-direction: column;
+  gap: 6px;
   flex: 1;
   min-height: 0;
 }
@@ -3961,82 +3961,39 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   flex: 1;
   min-height: 0;
 }
-/* Left column — scrollable sound list */
-#sound-lab-list {
-  width: 270px;
-  flex-shrink: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  border: 1px solid rgba(255,255,255,0.12);
-  border-radius: 4px;
-  padding: 4px 0;
-}
-.sound-lab-heading {
-  font-size: 0.75em;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: rgba(255,255,255,0.45);
-  padding: 6px 10px 4px;
-}
-.sound-lab-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 10px;
-  cursor: pointer;
-  border-bottom: 1px solid rgba(255,255,255,0.05);
-}
-.sound-lab-row:last-child { border-bottom: none; }
-.sound-lab-row:hover { background: rgba(255,255,255,0.05); }
-.sound-lab-row-selected { background: rgba(232,192,96,0.12) !important; }
-.sound-lab-play-btn {
-  background: rgba(255,255,255,0.08);
+/* Dropdown selector (#866) */
+#sound-lab-effects-select {
+  width: 100%;
+  background: rgba(20,20,20,0.9);
   border: 1px solid rgba(255,255,255,0.22);
   border-radius: 4px;
-  color: #fff;
-  cursor: pointer;
-  font-size: 0.8em;
-  padding: 1px 6px;
-  flex-shrink: 0;
-  transition: background 0.15s;
-}
-.sound-lab-play-btn:hover { background: rgba(255,255,255,0.18); }
-.sound-lab-id {
-  font-family: 'Courier New', Courier, monospace;
-  font-size: 0.75em;
-  color: rgba(255,255,255,0.65);
-  min-width: 100px;
-  flex-shrink: 0;
-}
-.sound-lab-desc {
+  color: rgba(255,255,255,0.88);
   font-size: 0.85em;
-  color: rgba(255,255,255,0.75);
-  flex: 1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  padding: 5px 8px;
+  flex-shrink: 0;
+  cursor: pointer;
 }
-/* Code viewer — fills right side of Game Effects pane */
+#sound-lab-effects-select:focus { outline: 1px solid var(--accent, #e8c060); }
+/* Code viewer — fills column between dropdown and action bar (#866) */
 #sound-lab-viewer {
   flex: 1;
   min-width: 0;
-  min-height: 180px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   border: 1px solid rgba(255,255,255,0.12);
   border-radius: 4px;
   background: rgba(0,0,0,0.25);
 }
-/* Toolbar strip above the code area */
-.sound-lab-viewer-bar {
+/* Action bar below viewer — Play · Copy · → Prototyping (#866) */
+.sound-lab-effects-bar {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
   gap: 6px;
-  padding: 5px 6px;
   flex-shrink: 0;
-  border-bottom: 1px solid rgba(255,255,255,0.08);
 }
-/* Shared style for viewer toolbar buttons */
+/* Shared style for effects bar buttons */
+#sound-lab-play-effect-btn,
 #sound-lab-copy-btn,
 #sound-lab-use-proto-btn {
   background: rgba(40,40,40,0.9);
@@ -4046,10 +4003,14 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   cursor: pointer;
   font-size: 0.8em;
   padding: 3px 10px;
+  flex-shrink: 0;
   transition: background 0.15s;
 }
+#sound-lab-play-effect-btn:hover,
 #sound-lab-copy-btn:hover,
 #sound-lab-use-proto-btn:hover:not(:disabled) { background: rgba(60,60,60,0.95); }
+#sound-lab-play-effect-btn:disabled,
+#sound-lab-copy-btn:disabled,
 #sound-lab-use-proto-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 #sound-lab-code {
   flex: 1;
@@ -4063,11 +4024,11 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   padding: 10px 12px;
   min-width: max-content;
 }
-/* Prototyping pane textarea — fills available vertical space; no resize handle (#861) */
+/* Prototyping pane textarea — fixed height so controls are never clipped (#865) */
 #sound-lab-textarea {
   width: 100%;
-  flex: 1;
-  min-height: 80px;
+  height: 160px;
+  flex: none;
   font-family: 'Courier New', Courier, monospace;
   font-size: 0.8em;
   background: rgba(0,0,0,0.3);
