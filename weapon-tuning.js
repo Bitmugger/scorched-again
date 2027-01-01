@@ -42,14 +42,14 @@ export function initWeaponTuning(menu, updateAimDisplay) {
       <strong></strong>
       <button aria-label="Next migrated weapon">›</button>
     </div>
-    <label class="tune-playback" data-tooltip="Animation speed for all weapons. 12× is the Battlefield default. 4× matches Proving Ground. Adjust mid-flight without changing the trajectory.">
+    <label class="tune-playback" data-tooltip="Animation speed for physics-engine weapons. 4× is the Battlefield default. Adjust mid-flight without changing the trajectory.">
       <span>Playback</span>
       <input type="range" aria-label="Playback" min="0.5" max="16" step="0.5" value="${G.shotPlaybackRate}">
       <output>${G.shotPlaybackRate}×</output>
     </label>
     <div class="tune-fields"></div>
     <div class="tune-actions">
-      <button class="dev-menu-btn" data-action="reset" data-tooltip="Restore this weapon’s defaults and 12× playback.">Reset</button>
+      <button class="dev-menu-btn" data-action="reset" data-tooltip="Restore this weapon’s defaults and 4× playback.">Reset</button>
       <button class="dev-menu-btn" data-action="copy">Copy settings</button>
     </div>
     <div class="tune-last"></div>
