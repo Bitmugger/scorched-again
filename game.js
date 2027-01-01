@@ -3188,8 +3188,8 @@ import {
       useInProtoBtn.dataset.tooltip = 'Copy this snippet to the Prototyping tab so you can edit and run it';
       useInProtoBtn.disabled = true;
       useInProtoBtn.addEventListener('click', () => {
-        if (textarea.value.trim() && !confirm('Replace current Prototyping content?')) return;
-        textarea.value = transformSnippetForProto(codeEl.textContent, effectsDropdown.value);
+        if (textarea1.value.trim() && !confirm('Replace Area 1 content?')) return;
+        textarea1.value = transformSnippetForProto(codeEl.textContent, effectsDropdown.value);
         switchSlTab('proto');
       });
 
@@ -3230,13 +3230,13 @@ import {
         useInProtoBtn.disabled = false;
       }
 
-      // ── Pane 2: Prototyping ────────────────────────────────────────────────
+      // ── Pane 2: Prototyping — dual areas with layout toggle (#903) ──────────
       const paneProto = document.createElement('div');
       paneProto.id = 'sl-pane-proto';
       paneProto.style.display = 'none';
       panel.appendChild(paneProto);
 
-      // ── Example snippets (#863) ───────────────────────────────────────────
+      // ── Example snippets ──────────────────────────────────────────────────
       const SNIPPET_SLIDE_WHISTLE = [
         '// Example 1 — Slide whistle: rises from 300 Hz to 900 Hz, holds 10 ms, falls back',
         'const osc = ctx.createOscillator();',
@@ -3282,47 +3282,61 @@ import {
         'ting.start(t + 0.4); ting.stop(t + 0.7);',
       ].join('\n');
 
-      const textarea = document.createElement('textarea');
-      textarea.id = 'sound-lab-textarea';
-      textarea.placeholder = '// ctx = AudioContext, vol = G.masterVolume\n// Paste Web Audio API code here…';
-      textarea.spellcheck = false;
-      textarea.value = SNIPPET_SLIDE_WHISTLE; // default to Example 1
+      // ── Layout toggle bar ─────────────────────────────────────────────────
+      const layoutBar = document.createElement('div');
+      layoutBar.className = 'sl-proto-layout-bar';
+      const layoutLabel = document.createElement('span');
+      layoutLabel.className = 'sl-proto-layout-label';
+      layoutLabel.textContent = 'Layout:';
+      const layoutSelect = document.createElement('select');
+      layoutSelect.id = 'sl-proto-layout-select';
+      [['stacked', 'Stacked'], ['side-by-side', 'Side by side']].forEach(([val, txt]) => {
+        const opt = document.createElement('option');
+        opt.value = val; opt.textContent = txt;
+        layoutSelect.appendChild(opt);
+      });
+      layoutBar.appendChild(layoutLabel);
+      layoutBar.appendChild(layoutSelect);
+      paneProto.appendChild(layoutBar);
 
-      const controls = document.createElement('div');
-      controls.className = 'sound-lab-proto-controls';
+      // ── Dual textarea areas ───────────────────────────────────────────────
+      const areasContainer = document.createElement('div');
+      areasContainer.id = 'sl-proto-areas';
+      paneProto.appendChild(areasContainer);
 
-      // Helper: load a snippet with optional confirm-before-overwrite
-      function loadExample(snippet, label) {
-        if (textarea.value.trim() && !confirm(`Replace current content with ${label}?`)) return;
-        textarea.value = snippet;
+      function makeProtoArea(num, defaultSnippet) {
+        const area = document.createElement('div');
+        area.className = 'sl-proto-area';
+        const lbl = document.createElement('div');
+        lbl.className = 'sl-proto-area-label';
+        lbl.textContent = `Area ${num}`;
+        const ta = document.createElement('textarea');
+        ta.className = 'sl-proto-textarea';
+        ta.placeholder = '// ctx, vol, noiseLayer, toneLayer, sustainLayer in scope';
+        ta.spellcheck = false;
+        ta.value = defaultSnippet;
+        area.appendChild(lbl);
+        area.appendChild(ta);
+        areasContainer.appendChild(area);
+        return ta;
       }
 
-      const ex1Btn = document.createElement('button');
-      ex1Btn.type = 'button';
-      ex1Btn.textContent = 'Example 1';
-      ex1Btn.dataset.tooltip = 'Slide whistle — pitch rises, holds 10 ms at peak, then falls';
-      ex1Btn.addEventListener('click', () => loadExample(SNIPPET_SLIDE_WHISTLE, 'Example 1'));
+      const textarea1 = makeProtoArea(1, SNIPPET_SLIDE_WHISTLE);
+      const textarea2 = makeProtoArea(2, SNIPPET_BA_DUM_BUM);
 
-      const ex2Btn = document.createElement('button');
-      ex2Btn.type = 'button';
-      ex2Btn.textContent = 'Example 2';
-      ex2Btn.dataset.tooltip = 'Ba-dum-bum — classic comedic three-hit drum fill with cymbal ting';
-      ex2Btn.addEventListener('click', () => loadExample(SNIPPET_BA_DUM_BUM, 'Example 2'));
-
-      const copyProtoBtn = document.createElement('button');
-      copyProtoBtn.id = 'sound-lab-proto-copy-btn';
-      copyProtoBtn.type = 'button';
-      copyProtoBtn.textContent = 'Copy';
-      copyProtoBtn.addEventListener('click', () => {
-        navigator.clipboard.writeText(textarea.value).catch(() => {});
+      layoutSelect.addEventListener('change', () => {
+        areasContainer.style.flexDirection =
+          layoutSelect.value === 'side-by-side' ? 'row' : 'column';
       });
 
-      const runBtn = document.createElement('button');
-      runBtn.id = 'sound-lab-run-btn';
-      runBtn.type = 'button';
-      runBtn.textContent = '▶ Play';
-      runBtn.addEventListener('click', () => {
-        const code = textarea.value.trim();
+      // ── Status strip above controls ───────────────────────────────────────
+      const statusEl = document.createElement('div');
+      statusEl.id = 'sound-lab-status';
+      paneProto.appendChild(statusEl);
+
+      // ── Runner helper ─────────────────────────────────────────────────────
+      function runProto(ta) {
+        const code = ta.value.trim();
         if (!code) return;
         try {
           const ctx = ensureAudio();
@@ -3336,17 +3350,52 @@ import {
           statusEl.textContent = err.message;
           statusEl.className = 'sound-lab-error';
         }
-      });
+      }
 
-      const statusEl = document.createElement('div');
-      statusEl.id = 'sound-lab-status';
+      // ── Controls bar ──────────────────────────────────────────────────────
+      const controls = document.createElement('div');
+      controls.className = 'sound-lab-proto-controls';
+
+      function makeCtrlBtn(text, tooltip) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = text;
+        if (tooltip) btn.dataset.tooltip = tooltip;
+        return btn;
+      }
+
+      const ex1Btn   = makeCtrlBtn('Example 1', 'Reset Area 1 to slide-whistle snippet');
+      const play1Btn = makeCtrlBtn('▶ Play 1');
+      const copy1Btn = makeCtrlBtn('Copy 1');
+      const ctrlSep  = document.createElement('div');
+      ctrlSep.className = 'sl-proto-ctrl-sep';
+      const ex2Btn   = makeCtrlBtn('Example 2', 'Reset Area 2 to ba-dum-bum snippet');
+      const play2Btn = makeCtrlBtn('▶ Play 2');
+      const copy2Btn = makeCtrlBtn('Copy 2');
+
+      ex1Btn.addEventListener('click', () => {
+        if (textarea1.value.trim() && !confirm('Reset Area 1 to Example 1?')) return;
+        textarea1.value = SNIPPET_SLIDE_WHISTLE;
+      });
+      play1Btn.addEventListener('click', () => runProto(textarea1));
+      play1Btn.classList.add('sl-proto-play-btn');
+      copy1Btn.addEventListener('click', () => navigator.clipboard.writeText(textarea1.value).catch(() => {}));
+
+      ex2Btn.addEventListener('click', () => {
+        if (textarea2.value.trim() && !confirm('Reset Area 2 to Example 2?')) return;
+        textarea2.value = SNIPPET_BA_DUM_BUM;
+      });
+      play2Btn.addEventListener('click', () => runProto(textarea2));
+      play2Btn.classList.add('sl-proto-play-btn');
+      copy2Btn.addEventListener('click', () => navigator.clipboard.writeText(textarea2.value).catch(() => {}));
 
       controls.appendChild(ex1Btn);
+      controls.appendChild(play1Btn);
+      controls.appendChild(copy1Btn);
+      controls.appendChild(ctrlSep);
       controls.appendChild(ex2Btn);
-      controls.appendChild(copyProtoBtn);
-      controls.appendChild(runBtn);
-      controls.appendChild(statusEl);
-      paneProto.appendChild(textarea);
+      controls.appendChild(play2Btn);
+      controls.appendChild(copy2Btn);
       paneProto.appendChild(controls);
 
     })();
