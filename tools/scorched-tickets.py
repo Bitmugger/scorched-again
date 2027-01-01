@@ -82,7 +82,7 @@ _DEFAULT_LIMIT   = 100
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "270101.2100.174"   # bump on every change to this file
+BUILD = "270101.2200.175"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -101,6 +101,7 @@ BUILD = "270101.2100.174"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("270101.2200.175", "2027-01-01 22:00", "Issue Monitor: fix Epic Closer no-target feedback (#901)"),
     ("270101.2100.174", "2027-01-01 21:00", "Issue Monitor: Epic Closer lists unclosed children in status bar (#900)"),
     ("270101.2000.173", "2027-01-01 20:00", "Issue Monitor: [E] Epic Closer — close epics whose children are all done or docs: (#898)"),
     ("270101.1900.172", "2027-01-01 19:00", "Issue Monitor: F picker ENTER triggers immediate fetch/refresh via trigger.set() (#864)"),
@@ -2715,6 +2716,10 @@ def main(stdscr):
                         args=(target_epics, issues_snap, state, lock, trigger),
                         daemon=True,
                     ).start()
+                else:
+                    with lock:
+                        state["message"]      = "  \u2014  No epic target \u2014 move cursor onto an epic: ticket or select only epic: tickets"
+                        state["message_time"] = time.time()
             elif key == ord('/'):                    # / — enter deep search mode
                 with lock:
                     state["deep_mode"]     = True
