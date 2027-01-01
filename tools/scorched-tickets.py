@@ -82,7 +82,7 @@ _DEFAULT_LIMIT   = 100
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "270101.1500.168"   # bump on every change to this file
+BUILD = "270101.1600.169"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -101,6 +101,7 @@ BUILD = "270101.1500.168"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("270101.1600.169", "2027-01-01 16:00", "Preferences: restrict numeric fields (limit, refresh) to digit input only (#851)"),
     ("270101.1500.168", "2027-01-01 15:00", "Preferences: slider bar always uses C_LABEL — only label row highlights on ↑↓ selection (#852)"),
     ("270101.1400.167", "2027-01-01 14:00", "Preferences: remove ▲▼ buttons, fix slider to pointer style (one filled segment at value), widen to 11 segments, replace ◄► with ◀▶ (#850)"),
     ("270101.1300.166", "2027-01-01 13:00", "Issue Monitor: C no-selection on Ready & In Progress copies only unclaimed tickets; exclude in-progress from clipboard (#849)"),
@@ -2178,10 +2179,13 @@ def main(stdscr):
                 if config_state["buffers"][fi]:
                     config_state["buffers"][fi] = config_state["buffers"][fi][:-1]
             elif 32 <= key <= 126:
-                if config_state.get("clear_on_type") and fi < 2:   # auto-clear on first digit
-                    config_state["buffers"][fi] = ""
-                config_state["clear_on_type"] = False
-                config_state["buffers"][fi] += chr(key)
+                if fi < 2 and not chr(key).isdigit():   # numeric fields: digits only (#851)
+                    pass
+                else:
+                    if config_state.get("clear_on_type") and fi < 2:   # auto-clear on first digit
+                        config_state["buffers"][fi] = ""
+                    config_state["clear_on_type"] = False
+                    config_state["buffers"][fi] += chr(key)
             # Ignore other keys in config mode
         elif help_open:
             # ── Help overlay mode ──
