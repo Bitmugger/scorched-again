@@ -6026,28 +6026,83 @@ import {
         });
       });
     } else {
-      // Battle log tab
-      let html = '';
-      let lastRound = -1;
+      // ── Battle log tab — Round/Turn hierarchy with CSS tree lines (#815) ──
+      // Group events by round, then by turn within each round.
+      // Events within a turn are shown in chronological order.
+      // turn-start events anchor each turn group; events with turn=0 (pre-turn) go in a
+      // synthetic "setup" group under the round header.
+      const rounds = new Map();  // round# → Map(turn# → event[])
       G.battleLog.forEach(e => {
-        if (e.round !== lastRound) {
-          lastRound = e.round;
-          html += `<div class="log-entry log-entry-round">── Round ${e.round} ──</div>`;
-        }
-        if (e.type === 'shot') {
-          const tankSuffix = e.tankName ? ` (${e.tankName})` : '';
-          // Hide angle/power during active battle; show after
-          const params = G.battleOver ? ` · ${Math.round(e.angleDeg <= 90 ? e.angleDeg : 180 - e.angleDeg)}° · pwr ${Math.round(e.power)}` : '';
-          html += `<div class="log-entry log-entry-shot" style="border-left:2px solid ${e.playerColour};padding-left:6px"><span style="color:${e.playerColour}">${e.playerName}${tankSuffix}</span> fires ${e.weaponName}${params}</div>`;
-        } else if (e.type === 'kill') {
-          const tankSuffix = e.victimTank ? ` (${e.victimTank})` : '';
-          html += `<div class="log-entry log-entry-kill">💥 <span style="color:${e.victimColour}">${e.victimPlayer}${tankSuffix}</span> destroyed by ${e.killerLabel}</div>`;
-        } else if (e.type === 'round-start') {
-          // Already shown as group header above
-        } else if (e.type === 'battle-end') {
-          html += `<div class="log-entry log-entry-event">${e.text}</div>`;
-        }
+        if (e.type === 'round-start') return;  // shown as round header only
+        const r = e.round ?? 0;
+        const t = e.turn  ?? 0;
+        if (!rounds.has(r)) rounds.set(r, new Map());
+        const turns = rounds.get(r);
+        if (!turns.has(t)) turns.set(t, []);
+        turns.get(t).push(e);
       });
+
+      let html = '';
+      const sortedRounds = [...rounds.keys()].sort((a, b) => a - b);
+
+      for (const r of sortedRounds) {
+        html += `<div class="log-round-header">Round ${r}</div>`;
+        const turns = rounds.get(r);
+        const sortedTurns = [...turns.keys()].sort((a, b) => a - b);
+        const lastTurnIdx = sortedTurns.length - 1;
+
+        sortedTurns.forEach((t, ti) => {
+          const events  = turns.get(t);
+          const isLast  = ti === lastTurnIdx;
+          const branch  = isLast ? '└' : '├';
+          const vertBar = isLast ? ' ' : '│';
+
+          // Find turn-start event to get player name/colour for the turn header
+          const tsEv = events.find(e => e.type === 'turn-start');
+          if (tsEv) {
+            const tLabel = tsEv.tankName ? `${tsEv.playerName} · ${tsEv.tankName}` : tsEv.playerName;
+            html += `<div class="log-turn-header"><span class="log-tree-branch">${branch}─ </span><span class="log-turn-label" style="color:${tsEv.playerColour}">${tLabel}</span> <span class="log-turn-num">Turn ${t}</span></div>`;
+          } else {
+            html += `<div class="log-turn-header"><span class="log-tree-branch">${branch}─ </span>Turn ${t}</div>`;
+          }
+
+          // Events within the turn (excluding turn-start itself)
+          const eventsInTurn = events.filter(e => e.type !== 'turn-start');
+          eventsInTurn.forEach((e, ei) => {
+            const isLastEv = ei === eventsInTurn.length - 1;
+            const evBranch = `<span class="log-tree-vert">${vertBar}</span><span class="log-tree-branch">${isLastEv ? '└' : '├'}─ </span>`;
+
+            if (e.type === 'shot') {
+              const params = G.battleOver && e.weaponName !== 'Skip'
+                ? ` · ${Math.round(e.angleDeg <= 90 ? e.angleDeg : 180 - e.angleDeg)}° · pwr ${Math.round(e.power)}`
+                : '';
+              const skipStyle = e.weaponName === 'Skip' ? ' log-entry-skip' : '';
+              html += `<div class="log-entry log-entry-shot${skipStyle}">${evBranch}Fires <strong>${e.weaponName}</strong>${params}</div>`;
+            } else if (e.type === 'damage') {
+              const suffix = e.victimTank ? ` (${e.victimTank})` : '';
+              html += `<div class="log-entry log-entry-damage">${evBranch}<span style="color:${e.victimColour}">${e.victimPlayer}${suffix}</span> −${e.hpLost} HP</div>`;
+            } else if (e.type === 'kill') {
+              const suffix = e.victimTank ? ` (${e.victimTank})` : '';
+              html += `<div class="log-entry log-entry-kill">${evBranch}💥 <span style="color:${e.victimColour}">${e.victimPlayer}${suffix}</span> destroyed by ${e.killerLabel}</div>`;
+            } else if (e.type === 'fall-damage') {
+              const suffix = e.tankName ? ` (${e.tankName})` : '';
+              html += `<div class="log-entry log-entry-damage">${evBranch}<span style="color:${e.playerColour}">${e.playerName}${suffix}</span> −${e.hpLost} HP (fall, ${e.fallDistM} m)</div>`;
+            } else if (e.type === 'craft-damage') {
+              const suffix = e.victimTank ? ` (${e.victimTank})` : '';
+              html += `<div class="log-entry log-entry-damage">${evBranch}<span style="color:${e.victimColour}">${e.victimPlayer}${suffix}</span> −${e.hpLost} HP (alien laser)</div>`;
+            } else if (e.type === 'repair-kit') {
+              const suffix = e.tankName ? ` (${e.tankName})` : '';
+              html += `<div class="log-entry log-entry-equip">${evBranch}<span style="color:${e.playerColour}">${e.playerName}${suffix}</span> used repair kit +${e.hpGained} HP</div>`;
+            } else if (e.type === 'shield-raise') {
+              const suffix = e.tankName ? ` (${e.tankName})` : '';
+              html += `<div class="log-entry log-entry-equip">${evBranch}<span style="color:${e.playerColour}">${e.playerName}${suffix}</span> raised shield</div>`;
+            } else if (e.type === 'battle-end') {
+              html += `<div class="log-entry log-entry-event">${evBranch}${e.text}</div>`;
+            }
+          });
+        });
+      }
+
       el.innerHTML = html || '<p style="opacity:0.5">No events yet.</p>';
     }
   }
