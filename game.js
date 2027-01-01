@@ -3021,7 +3021,37 @@ import {
         osc.stop(s + duration);
       }
 
-      return { noiseLayer, toneLayer };
+      // sustainLayer — sustained filtered buffer: swell in, hold, fade out (#902)
+      // The filter frequency also drops to half during the fade (dulls as it dies).
+      // Use for fire, engines, wind, rain. buf is required; does not loop.
+      //   { buf, type, freq, q, peak, rise, hold, duration, delay, out }
+      //   hold is a time offset from start, not a length: rise < hold < duration.
+      //   buf must be at least as long as duration (no looping).
+      function sustainLayer({ buf, type = 'lowpass', freq = 1000, q = 0.7,
+                              peak = 0.5, rise = 0.2, hold = 2, duration = 3,
+                              delay = 0, out = ctx.destination } = {}) {
+        const s = ctx.currentTime + delay;
+        const src = ctx.createBufferSource();
+        const filt = ctx.createBiquadFilter();
+        const g = ctx.createGain();
+        src.buffer = buf;
+        filt.type = type;
+        filt.Q.setValueAtTime(q, s);
+        filt.frequency.setValueAtTime(freq, s);
+        filt.frequency.setValueAtTime(freq, s + hold);                              // anchor before ramp
+        filt.frequency.exponentialRampToValueAtTime(freq * 0.5, s + duration);     // dulls as it dies
+        g.gain.setValueAtTime(0, s);
+        g.gain.linearRampToValueAtTime(peak * vol, s + rise);    // swell in
+        g.gain.setValueAtTime(peak * vol, s + hold);             // hold steady
+        g.gain.linearRampToValueAtTime(0, s + duration);         // fade out
+        src.connect(filt);
+        filt.connect(g);
+        g.connect(out);
+        src.start(s);
+        src.stop(s + duration);
+      }
+
+      return { noiseLayer, toneLayer, sustainLayer };
     }
 
     (function initSoundLab() {
@@ -3297,9 +3327,9 @@ import {
         try {
           const ctx = ensureAudio();
           const vol = G.masterVolume;
-          const { noiseLayer, toneLayer } = makeSoundTools(ctx, vol);
+          const { noiseLayer, toneLayer, sustainLayer } = makeSoundTools(ctx, vol);
           // eslint-disable-next-line no-new-func
-          new Function('ctx', 'vol', 'noiseLayer', 'toneLayer', code)(ctx, vol, noiseLayer, toneLayer);
+          new Function('ctx', 'vol', 'noiseLayer', 'toneLayer', 'sustainLayer', code)(ctx, vol, noiseLayer, toneLayer, sustainLayer);
           statusEl.textContent = '';
           statusEl.className = '';
         } catch (err) {
