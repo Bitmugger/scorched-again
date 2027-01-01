@@ -68,7 +68,9 @@ function flyProjectile({ x, y, velocity, wind, gravity, canvasWidth, canvasHeigh
     if (event === 'ground') y = groundAt(x);
     if (onStep(x, y, body.vx, body.vy, event) === false || event || y > canvasHeight + 50) break;
   }
-  return { x, y };
+  // Keep the launch separate from the final velocity so Dev Mode can report
+  // the actual shared-engine shot, including any launch speed adjustment.
+  return { x, y, launchVelocity: velocity };
 }
 
   // Simulate a projectile step-by-step.

@@ -146,6 +146,8 @@ body {
 .tune-actions .dev-menu-btn { margin: 0; text-align: center; font-size: inherit; }
 .tune-actions [data-action=copy] { background: #164a9d; border-color: #498cee; }
 .tune-last { color: #ddeaff; margin-top: 16px; }
+.tune-flight { color: #9cc5ff; margin-top: 4px; }
+.tune-flight:empty { display: none; }
 .tune-status { margin-top: 10px; color: #a5b5cd; }
 #dev-weapon-panel textarea { width: 100%; margin-top: 6px; resize: none; }
 #dev-weapon-panel button:disabled { opacity: 0.45; cursor: default; }
@@ -408,7 +410,7 @@ body {
   display: flex;
   align-items: flex-start;
   padding: clamp(5px, 0.6vh, 10px) clamp(10px, 1.2vw, 20px);
-  background: var(--ui-bg);
+  background: #0a0a14;
   border-top: 1px solid var(--ui-border);
   gap: clamp(8px, 1vw, 18px);
   /* Scale all em-based dimensions with the viewport width */
@@ -2196,11 +2198,9 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   padding: 7px 18px;
 }
 
-/* HUD inactive during FIRE — keeps flex space to prevent canvas stretch */
-#hud.inactive {
-  opacity: 0.35;
-  pointer-events: none;
-}
+/* Lock input during a shot without fading the readouts or revealing terrain. */
+#hud[inert] { pointer-events: none; }
+#hud[inert] #fire-btn { background: #323744; border-color: #636b80; }
 
 /* ── HUD action buttons — Normal Font (1.0em) per font tier standard (#511) ── */
 #fire-btn,

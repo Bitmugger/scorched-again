@@ -298,8 +298,8 @@ function openSettingsPanel() {
 
   // Populate gravity preset
   const gravSel = document.getElementById('settings-gravity-preset');
-  const knownG  = ['1.62','9.8','19.6','24.8'];
-  gravSel.value = knownG.includes(String(G.gravity)) ? String(G.gravity) : 'custom';
+  const match = Array.from(gravSel.options).find(opt => Number(opt.value) === G.gravity);
+  gravSel.value = match?.value ?? 'custom';
   document.getElementById('settings-gravity-ms2').value = G.gravity;
   document.getElementById('settings-gravity-custom')
     .classList.toggle('hidden', gravSel.value !== 'custom');
@@ -372,7 +372,7 @@ function applySettings() {
 function executeSurrender(fullTeam) {
   if (G.state !== 'AIM') return;
   G.state = 'FIRE';
-  document.getElementById('hud').classList.add('inactive');
+  document.getElementById('hud').inert = true;
 
   const player     = G.players[G.activeIdx];
   const activeTank = player.tankRoster[player.activeTankIdx];

@@ -47,6 +47,7 @@ export function initWeaponTuning(menu, updateAimDisplay) {
       <button class="dev-menu-btn" data-action="copy">Copy settings</button>
     </div>
     <div class="tune-last"></div>
+    <div class="tune-flight"></div>
     <div class="tune-actions">
       <button class="dev-menu-btn" data-action="aim" data-tooltip="Restore the weapon, angle and power for your next shot.">Reuse aim</button>
       <button class="dev-menu-btn" data-action="last" data-tooltip="Copy the settings and conditions when you fired, even after switching weapons.">Copy last shot</button>
@@ -61,7 +62,7 @@ export function initWeaponTuning(menu, updateAimDisplay) {
   const fallback = find('textarea');
   const action = name => find('[data-action="' + name + '"]');
   let last = null;
-  let positioned = false;
+  let opened = false;
 
   function canAim() {
     return G.state === 'AIM' && !G.players[G.activeIdx]?.aiType &&
@@ -77,6 +78,13 @@ export function initWeaponTuning(menu, updateAimDisplay) {
     if (!menu.offsetWidth) return;
     menu.style.left = Math.max(0, Math.min(menu.offsetLeft, innerWidth - menu.offsetWidth - 8)) + 'px';
     menu.style.top = Math.max(0, Math.min(menu.offsetTop, innerHeight - menu.offsetHeight - 8)) + 'px';
+  }
+
+  function flightSummary() {
+    if (!last) return '';
+    if (last.settings.legacy) return 'Original flight model';
+    if (last.launchSpeedMps == null) return 'No flight · Barrel blocked';
+    return 'Proving Ground physics · ' + last.launchSpeedMps + ' m/s';
   }
 
   function refresh() {
@@ -129,6 +137,7 @@ export function initWeaponTuning(menu, updateAimDisplay) {
     find('.tune-last').textContent = last ? 'Last · ' + last.name + ' · ' +
       Math.min(last.aim.angleDeg,180-last.aim.angleDeg) + '° ' +
       (last.aim.angleDeg > 90 ? 'L' : 'R') + ' · ' + last.aim.power : 'No human shot yet';
+    find('.tune-flight').textContent = flightSummary();
     action('last').disabled = !last;
     action('aim').disabled = !last || !canAim() || !Array.from(select.options).some(opt => opt.value === last.id);
     status.textContent = 'Changes last until you reload.';
@@ -174,17 +183,30 @@ export function initWeaponTuning(menu, updateAimDisplay) {
     updateAimDisplay();
     status.textContent = +power.value < last.aim.power ? 'Power capped by tank health.' : 'Aim restored. Fire when ready.';
   };
-  document.getElementById('dev-tune-btn').onclick = () => {
+  function openTuning(shot) {
+    menu.classList.remove('hidden');
     menu.classList.add('tuning');
-    if (!positioned) {
-      menu.style.left = (innerWidth - menu.offsetWidth - 12) + 'px';
+    if (!opened) {
+      menu.dataset.positioned = '1';
+      menu.style.right = 'auto';
+      let left = innerWidth - menu.offsetWidth - 12;
+      if (shot) {
+        // Keep the impact visible. If it is central, leave the firing tank visible too.
+        const rect = G.canvas.getBoundingClientRect();
+        const endX = rect.left + rect.width * shot.x / G.canvas.width;
+        const shooterOnRight = G.players[G.activeIdx].x > G.canvas.width / 2;
+        if (endX >= left || (endX > menu.offsetWidth + 12 && shooterOnRight)) left = 12;
+      }
+      menu.style.left = left + 'px';
       menu.style.top = '84px';
-      positioned = true;
+      opened = true;
     }
     refresh();
-  };
+  }
+  document.getElementById('dev-tune-btn').onclick = () => openTuning();
   menu.querySelector('.tune-back').onclick = () => {
     menu.classList.remove('tuning');
+    document.getElementById('dev-resolution').textContent = innerWidth + ' × ' + innerHeight;
     keepVisible();
   };
   document.getElementById('dev-btn').addEventListener('click', refresh);
@@ -192,7 +214,19 @@ export function initWeaponTuning(menu, updateAimDisplay) {
 
   return {
     refresh,
-    record(id) { last = snapshot(id); refresh(); },
-    newBattle() { last = null; positioned = false; menu.classList.remove('tuning'); },
+    record(id, shot) {
+      last = snapshot(id);
+      if (shot?.launchVelocity) {
+        const { vx, vy } = shot.launchVelocity;
+        last.launchSpeedMps = +Math.hypot(vx, vy).toFixed(2);
+        // Open once. Respect a dismissal or an open Dev Menu.
+        if (!opened && menu.classList.contains('hidden')) {
+          openTuning(shot);
+          return;
+        }
+      }
+      refresh();
+    },
+    newBattle() { last = null; opened = false; menu.classList.remove('tuning'); },
   };
 }
