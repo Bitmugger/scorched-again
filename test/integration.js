@@ -129,7 +129,7 @@ function createMockBrowser(elementValues) {
       set onclick(fn) { el._onclick = fn; },
       get onclick() { return el._onclick; },
       getContext(type) {
-        if (type === '2d') return createMockCtx();
+        if (type === '2d') return Object.assign(createMockCtx(), { canvas: this });
         return null;
       },
     };
@@ -416,7 +416,7 @@ function loadGame(mockBrowser, rngSeed) {
   const ctx = vm.createContext(sandbox);
 
   // Load all source files in order (state.js before renderer.js before game.js)
-  const files = ['colours.js', 'weapons.js', 'terrain.js', 'lab/flight.mjs', 'lab/motion.mjs', 'physics.js', 'ai.js', 'shop.js', 'state.js', 'renderer.js', 'animations.js', 'entities.js', 'ui.js', 'game.js'];
+  const files = ['colours.js', 'weapons.js', 'terrain.js', 'lab/flight.mjs', 'lab/motion.mjs', 'physics.js', 'ai.js', 'shop.js', 'state.js', 'lab/scenery.mjs', 'renderer.js', 'animations.js', 'entities.js', 'ui.js', 'game.js'];
   for (const f of files) {
     let code = fs.readFileSync(path.join(ROOT, f), 'utf8');
     // Strip ES module syntax for vm compatibility

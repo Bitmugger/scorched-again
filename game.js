@@ -27,7 +27,7 @@ import * as AI from './ai.js';
 import * as Shop from './shop.js';
 import { G, TANK_PROFILE } from './state.js';
 import { initWeaponTuning } from './weapon-tuning.js';
-import { drawPreDawn } from './lab/pre-dawn.mjs';
+import { drawScenery } from './lab/scenery.mjs';
 import {
   generateBackground, generateStaticBgClouds, drawSky, updateClouds,
   drawBalloon, drawPlane, drawAlienShip, drawBalloons,
@@ -4807,12 +4807,10 @@ import {
         ctx.fill();
       });
       ctx.globalAlpha = 1;
-    } else if (resolvedBg === 'pre-dawn') {
-      drawPreDawn(ctx);
     } else if (resolvedBg === 'stormy') {
       ctx.fillStyle = '#2A2A3A';
       ctx.fillRect(0, 0, W, H);
-    } else {
+    } else if (resolvedBg === 'sunny') {
       // Sunny — gradient
       const sky = ctx.createLinearGradient(0, 0, 0, H);
       sky.addColorStop(0,   '#1a4a90');
@@ -4821,6 +4819,8 @@ import {
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, W, H);
     }
+
+    drawScenery(ctx, resolvedBg);
 
     // Terrain — wavy path adjusted to canvas height 220
     // Mockup path at 220px height: M0 178 L78 170 L143 179 L238 181 H478 L574 174 L646 180 L716 165 V220 H0Z
