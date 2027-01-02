@@ -1,5 +1,5 @@
 import { step, createClock } from './motion.mjs'
-import { tunnelPoint } from './flight.mjs'
+import { tunnelPoint, maxBurrowTime } from './flight.mjs'
 import { elevation, sampleSlope } from './terrain.mjs'
 import { createSweep } from './contact.mjs'
 
@@ -19,7 +19,8 @@ export const rounds = {
 export function battlefieldRound(w) {
   const { mass, kick, friction, rolling, offset, burrowSpeed } = w.flight
   const weapon = { id:w.id, warheads:w.warheads, spreadDeg:w.spreadDeg, kick,
-    roller:w.roller, offset, burrowSpeed, depth:w.flight.depth }
+    roller:w.roller, offset, burrowSpeed, depth:w.flight.depth,
+    startDiameter:w.flight.startDiameter, endDiameter:w.flight.endDiameter }
   let hint = 'Battlefield wind response. Set positive drag to test aerodynamics. Target readings measure kinetic impact.'
   if (w.warheads) hint = 'Splits into ' + w.warheads + ' at the apex. Data follows the centre round.'
   if (w.roller) hint = 'Rolls after impact. Adjust rolling resistance under Impact.'
@@ -300,7 +301,7 @@ export function testFlight(initial, environment, ground, edges, target, recorder
       const minimum = s.weapon?.roller && body.vy < 0 && s.landed == null ? 1.8 : 0
       result.state = landRoller(body, ground, minimum)
     } else if (s.weapon?.depth && Math.hypot(body.vx,body.vy) > 0) {
-      const ratio = Math.max(s.weapon.burrowSpeed, s.weapon.depth / (10*Math.hypot(body.vx,body.vy)))
+      const ratio = Math.max(s.weapon.burrowSpeed, s.weapon.depth / (maxBurrowTime*Math.hypot(body.vx,body.vy)))
       result.state = { ...body, stopped:false, landed:body.time, penetrationDepth:0,
         entryAngle:Math.atan2(body.vy,Math.abs(body.vx)), vx:body.vx*ratio, vy:body.vy*ratio }
     } else if (s.round === 'Ground Hog' && s.penetration > 0 && env.surface.resistance > 0 &&

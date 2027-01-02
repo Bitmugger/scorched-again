@@ -326,33 +326,42 @@ export function drawGround(ctx) {
   // ── Carve / fill ──────────────────────────────────────────────────────────
 // A straight swept circle is convex. Each column intersects it in one
 // interval, even where the end caps overlap. Settle the roof once per cut.
-function excavate(sx, sy, ex, ey, radius, surface = heights, floor = canvasHeight - TERRAIN_FLOOR_PX, cuts) {
+function excavate(sx, sy, ex, ey, radius, surface = heights, floor = canvasHeight - TERRAIN_FLOOR_PX, cuts, endRadius = radius) {
   const dx = ex - sx, dy = ey - sy;
   const length = Math.hypot(dx, dy);
-  const nx = length ? -dy * radius / length : 0;
-  const ny = length ? dx * radius / length : 0;
-  const left = Math.max(0, Math.ceil(Math.min(sx, ex) - radius));
-  const right = Math.min(surface.length - 1, Math.floor(Math.max(sx, ex) + radius));
+  const dr = endRadius - radius;
+  // The swept outline has two common tangents unless one cap contains the other.
+  const sides = [];
+  if (length > Math.abs(dr)) {
+    const tangent = Math.sqrt(length*length - dr*dr);
+    for (const sign of [-1,1]) {
+      const nx = (-dx*dr - sign*dy*tangent) / (length*length);
+      const ny = (-dy*dr + sign*dx*tangent) / (length*length);
+      sides.push({ x:sx+nx*radius, y:sy+ny*radius, dx:dx+nx*dr, dy:dy+ny*dr });
+    }
+  }
+  const left = Math.max(0, Math.ceil(Math.min(sx-radius, ex-endRadius)));
+  const right = Math.min(surface.length - 1, Math.floor(Math.max(sx+radius, ex+endRadius)));
   for (let x = left; x <= right; x++) {
     let top = Infinity, bottom = -Infinity;
     for (let end = 0; end <= 1; end++) {
       const cx = end ? ex : sx, cy = end ? ey : sy;
-      const d2 = radius * radius - (x - cx) ** 2;
+      const r = end ? endRadius : radius;
+      const d2 = r * r - (x - cx) ** 2;
       if (d2 >= 0) {
         const h = Math.sqrt(d2);
         top = Math.min(top, cy - h);
         bottom = Math.max(bottom, cy + h);
       }
-      if (!length) break;
-      // Intersect both straight sides. Vertical sides need only the caps.
-      const sign = end ? 1 : -1;
-      if (dx) {
-        const t = (x - sx - sign * nx) / dx;
-        if (t >= 0 && t <= 1) {
-          const y = sy + sign * ny + t * dy;
-          top = Math.min(top, y);
-          bottom = Math.max(bottom, y);
-        }
+      if (!length && !dr) break;
+    }
+    for (const side of sides) {
+      if (!side.dx) continue;
+      const t = (x - side.x) / side.dx;
+      if (t >= 0 && t <= 1) {
+        const y = side.y + t * side.dy;
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
       }
     }
     const removed = Math.min(bottom, floor) - Math.max(top, surface[x]);
@@ -370,7 +379,8 @@ export function carveBurrow(x, y, effect, scale = 1, surface = heights, floor = 
   const cuts = new Map();
   for (let i = 1; i < effect.path.length; i++) {
     const a = effect.path[i-1], b = effect.path[i];
-    excavate(x+a.x*scale, y+a.y*scale, x+b.x*scale, y+b.y*scale, effect.radius*scale, surface, floor, cuts);
+    excavate(x+a.x*scale, y+a.y*scale, x+b.x*scale, y+b.y*scale,
+      a.radius*scale, surface, floor, cuts, b.radius*scale);
   }
   for (const [column, spans] of cuts) {
     let end = surface[column];
