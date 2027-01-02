@@ -24,7 +24,7 @@ export function recordShot(config, environment, ground, target) {
     const slope = sampleSlope(ground, x, config.offset)
     const row = {
       time, x, y, vx, vy, mass, radius: body.radius, stopped: body.stopped,
-      landed: body.landed, stopReason: body.stopReason, bounces: body.bounces,
+      landed: body.landed, entryAngle: body.entryAngle, stopReason: body.stopReason, bounces: body.bounces,
       distance: previous ? previous.distance + Math.hypot(x-previous.x, y-previous.y) : body.distance ?? 0,
       ax: dt > 0 ? (vx - previous.vx) / dt : null,
       ay: dt > 0 ? (vy - previous.vy) / dt : null,

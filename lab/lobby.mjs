@@ -331,6 +331,13 @@ function slider(field, label) {
   }
   return range
 }
+const bendControls = document.createElement('div')
+projectile.append(bendControls)
+bendControls.hidden = true
+const bend = numberField(bendControls, 'bend', 'Start turning (%)', 50, 0, 100, 1)
+const bendSlider = slider(bend, 'Start turning at percentage of digging time')
+bend.oninput = () => { if (bend.validity.valid) bendSlider.value = bend.value }
+bendControls.append('0% turns immediately. 100% digs straight. The tunnel levels out at the end of the turn.')
 const angleSlider = slider(fields.angle, 'Launch angle in degrees')
 const speedSlider = slider(fields.speed, 'Launch speed in metres per second')
 speedSlider.after(power)
@@ -373,6 +380,7 @@ fields.angle.oninput = () => {
 function settings() {
   const values = { targetMode: mode.value }
   for (const [key, input] of Object.entries(fields)) {
+    if (input === bend && bendControls.hidden) continue
     if (!input.checkValidity()) {
       input.closest('label').parentElement.tabButton.click()
       input.reportValidity()
@@ -417,7 +425,7 @@ function accepts(config, ground) {
   if (!Number.isFinite(config.x) || config.x < 0 || config.x > 1000 ||
       !Number.isFinite(config.y) || config.y < 0 || config.y > 600) return false
   for (const [key, input] of Object.entries(fields)) {
-    if (key === 'airburst' && config[key] === undefined) continue
+    if ((key === 'airburst' || key === 'bend') && config[key] === undefined) continue
     if (!Number.isFinite(config[key])) return false
     const copy = input.cloneNode()
     copy.value = config[key]
@@ -449,9 +457,11 @@ const selectors = [launcher, saved].map((parent, i) => {
     if (battlefield[name]?.weapon.roller) offset.value = battlefield[name].weapon.offset
     override.value = ''
     for (const [key, input] of Object.entries(fields)) {
+      if (input === bend && battlefield[name]?.weapon.depth && bend.validity.valid) continue
       if (projectile.contains(input) || contact.contains(input))
         input.value = (battlefield[name] ?? rounds[name])?.[key] ?? input.defaultValue
     }
+    bendSlider.value = bend.value
     syncAim()
     updateArea()
     setTerrain()
@@ -463,6 +473,8 @@ const selectors = [launcher, saved].map((parent, i) => {
 function selectRound(name) {
   ricochet.checked = false
   for (const select of selectors) select.value = name
+  bendControls.hidden = !battlefield[name]?.weapon.depth
+  bendSlider.value = bend.value
   hint.textContent = battlefield[name]?.hint ?? ({
     MIRV: 'Splits into three at the apex. Data follows the centre round.',
     Roller: 'Rolls after impact. Adjust rolling resistance under Impact to change how far it travels.',
@@ -476,6 +488,7 @@ function snapshot() {
   const trail = smoke.read()
   if (!trail) return null
   const round = selectors[0].value
+  if (bendControls.hidden) delete values.bend
   return { ...values, ricochet:ricochet.checked, smoke: trail, round, weapon:battlefield[round]?.weapon,
     terrain: profile.value, override: override.value, ...scene.origin }
 }
@@ -501,7 +514,7 @@ function describe(config) {
   const lines = ['Cannon ' + config.x.toFixed(1) + ' m, ' + config.y.toFixed(1) + ' m',
     'Target · ' + config.targetMode]
   for (const [key,input] of Object.entries(fields)) {
-    lines.push(input.parentElement.textContent + ' · ' + config[key])
+    if (config[key] !== undefined) lines.push(input.parentElement.textContent + ' · ' + config[key])
   }
   return lines.join('\n')
 }

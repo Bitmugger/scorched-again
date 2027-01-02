@@ -1,5 +1,19 @@
 const fullPowerSpeed = 90
 
+// Constant travel speed. A circular arc turns the incoming heading to level
+// over the remaining distance. Works in either y convention.
+export function tunnelPoint(angle, length, bend, distance) {
+  const straight = length*bend
+  const turned = Math.max(0, distance-straight)
+  const delta = turned ? angle*turned/(length-straight) : 0
+  const chord = delta ? 2*turned*Math.sin(delta/2)/delta : turned
+  return {
+    x: Math.min(distance,straight)*Math.cos(angle) + chord*Math.cos(angle-delta/2),
+    y: Math.min(distance,straight)*Math.sin(angle) + chord*Math.sin(angle-delta/2),
+    heading: angle-delta,
+  }
+}
+
 // The lab accepts velocities outside the live game's 1–100 Power range.
 export function equivalentPower(speed) {
   return speed * 100 / fullPowerSpeed

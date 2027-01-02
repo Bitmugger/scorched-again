@@ -324,7 +324,7 @@ export function drawGround(ctx) {
   // ── Carve / fill ──────────────────────────────────────────────────────────
 // A straight swept circle is convex. Each column intersects it in one
 // interval, even where the end caps overlap. Settle the roof once per cut.
-function excavate(sx, sy, ex, ey, radius, surface = heights, floor = canvasHeight - TERRAIN_FLOOR_PX) {
+function excavate(sx, sy, ex, ey, radius, surface = heights, floor = canvasHeight - TERRAIN_FLOOR_PX, cuts) {
   const dx = ex - sx, dy = ey - sy;
   const length = Math.hypot(dx, dy);
   const nx = length ? -dy * radius / length : 0;
@@ -354,7 +354,28 @@ function excavate(sx, sy, ex, ey, radius, surface = heights, floor = canvasHeigh
       }
     }
     const removed = Math.min(bottom, floor) - Math.max(top, surface[x]);
-    if (removed > 0) surface[x] += removed;
+    if (removed <= 0) continue;
+    if (!cuts) surface[x] += removed;
+    else {
+      if (!cuts.has(x)) cuts.set(x, []);
+      cuts.get(x).push([Math.max(top, surface[x]), Math.min(bottom, floor)]);
+    }
+  }
+}
+
+// Settle only the union of the swept segments. Adjacent caps overlap.
+export function carveBurrow(x, y, effect, scale = 1, surface = heights, floor = canvasHeight - TERRAIN_FLOOR_PX) {
+  const cuts = new Map();
+  for (let i = 1; i < effect.path.length; i++) {
+    const a = effect.path[i-1], b = effect.path[i];
+    excavate(x+a.x*scale, y+a.y*scale, x+b.x*scale, y+b.y*scale, effect.radius*scale, surface, floor, cuts);
+  }
+  for (const [column, spans] of cuts) {
+    let end = surface[column];
+    for (const [top, bottom] of spans.sort((a,b) => a[0]-b[0])) {
+      surface[column] += Math.max(0, bottom - Math.max(top, end));
+      end = Math.max(bottom, end);
+    }
   }
 }
 

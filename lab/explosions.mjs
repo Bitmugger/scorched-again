@@ -1,3 +1,5 @@
+import { tunnelPoint } from './flight.mjs'
+
 // Draw one effect in local metres, with (0,0) at the surface, positive y down.
 // All motion is a function of elapsed seconds so replay and seeking agree.
 export const families = {
@@ -46,11 +48,15 @@ export function impacts(s) {
 export function burrowEffect(weapon, impact, pixelsPerMetre = 1) {
   const vx = impact.vx ?? 0, vy = impact.vy ?? 0
   const speed = Math.hypot(vx, vy)
-  return { ...preset('burrow'), radius: weapon.gopherWidth / 2,
+  const angle = speed ? Math.atan2(-vy, Math.abs(vx)) : Math.PI/2
+  const path = Array.from({length:37}, (_,i) => {
+    const p = tunnelPoint(angle, weapon.gopherDepth, weapon.flight.bend / 100, weapon.gopherDepth*i/36)
+    return { x:(vx < 0 ? -1 : 1)*p.x, y:p.y }
+  })
+  return { ...preset('burrow'), radius: weapon.gopherWidth / 2, path,
     // Limit the wait for nearly stationary impacts. Duration is in simulated seconds.
     duration: Math.min(10, weapon.gopherDepth / (pixelsPerMetre * speed * weapon.flight.burrowSpeed)),
-    dx: speed ? weapon.gopherDepth * vx / speed : 0,
-    dy: speed ? -weapon.gopherDepth * vy / speed : weapon.gopherDepth }
+    dx:path.at(-1).x, dy:path.at(-1).y }
 }
 
 export function drawAt(ctx, settings, seconds, x, y, pixelsPerMetre) {
@@ -132,12 +138,17 @@ export function drawEffect(ctx, s, seconds) {
       if (digging) {
         const tip = s.dx == null ? clamp(t*1.3) : t
         const dx = s.dx ?? s.depth*1.65, dy = s.dy ?? s.depth
-        line(0,0,tip*dx,tip*dy,r*1.4,'#1b1514',1)
+        let head = { x:0, y:0 }
         for (let i=0;i<36*tip;i++) {
           const f=i/36
-          puff(f*dx,f*dy,r,colour,.65*clamp(1-(tip-f)*8))
+          const end = s.path?.[i+1] ?? { x:(i+1)*dx/36, y:(i+1)*dy/36 }
+          const part = Math.min(1,36*tip-i)
+          const next = { x:head.x+(end.x-head.x)*part, y:head.y+(end.y-head.y)*part }
+          line(head.x,head.y,next.x,next.y,r*1.4,'#1b1514',1)
+          puff(head.x,head.y,r,colour,.65*clamp(1-(tip-f)*8))
+          head = next
         }
-        puff(tip*dx,tip*dy,r,colour,1-t,true)
+        puff(head.x,head.y,r,colour,1-t,true)
       }
       // Earth, soot and vapour rise independently of the luminous flash.
       for (let i=0;i<24 && s.smoke;i++) {
