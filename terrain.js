@@ -249,10 +249,23 @@ export function generate(w, h, profileName) {
 
   // ── Render: ground only (sky drawn separately by game.js) ─────────────────
   // This allows wind debris to be layered between sky and ground.
+// Surface cover follows the resolved world. Custom worlds use the sky's rim.
+const worldRims = {
+  classic: '#83c946',
+  'mountain-siege': '#c3c6b8',
+  'canyon-duel': '#efa65e',
+  'night-raid': '#709d83',
+  wasteland: '#b99976',
+  chaos: '#d97349',
+  'alien-front': '#5ad6b2',
+  'rolling-thunder': '#69ad53',
+  'dead-zone': '#c289cd',
+};
+
 // Lit edge, topsoil, subsoil and deep earth under each sky.
 const soilColours = {
-  sunny:      ['#a6bb55', '#946034', '#694126', '#39261e'],
-  stormy:     ['#97a577', '#705746', '#50403b', '#2b2930'],
+  sunny:      ['#91ce50', '#946034', '#694126', '#39261e'],
+  stormy:     ['#83ab67', '#705746', '#50403b', '#2b2930'],
   stars:      ['#aba2c4', '#665066', '#443648', '#242134'],
   'pre-dawn': ['#d29d62', '#79503b', '#523a34', '#342b30'],
 };
@@ -261,8 +274,10 @@ let soilLayer;
 
 export function drawGround(ctx) {
   const colours = soilColours[G.bgType] || soilColours.sunny;
+  const surface = worldRims[G.worldPreset] || colours[0];
   if (!soilLayer || soilLayer.canvas.width !== width ||
-      soilLayer.canvas.height !== canvasHeight || soilLayer.colours !== colours) {
+      soilLayer.canvas.height !== canvasHeight || soilLayer.colours !== colours ||
+      soilLayer.surface !== surface) {
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = canvasHeight;
@@ -274,12 +289,12 @@ export function drawGround(ctx) {
       const noise = grain - Math.floor(grain);
       return {
         y: NaN,
-        rim: Math.round(scale * (2.5 + noise)),
+        rim: Math.round(scale * (4 + 2 * noise)),
         upper: Math.round(scale * (15 + 3 * Math.sin(u / 25) + 2 * Math.sin(u / 7) + noise)),
         lower: Math.round(scale * (41 + 7 * Math.sin(u / 43) + 4 * Math.cos(u / 13) + 2 * noise)),
       };
     });
-    soilLayer = { canvas, colours, columns, paint: canvas.getContext('2d') };
+    soilLayer = { canvas, colours, surface, columns, paint: canvas.getContext('2d') };
   }
 
   // Rebuild only changed columns. Clearing the entire old column also removes
@@ -292,8 +307,10 @@ export function drawGround(ctx) {
     column.y = y;
     const { rim, upper, lower } = column;
     paint.clearRect(x, 0, 1, canvasHeight);
-    paint.fillStyle = colours[0];
+    paint.fillStyle = surface;
     paint.fillRect(x, y, 1, rim);
+    paint.fillStyle = 'rgba(255,255,255,0.25)';
+    paint.fillRect(x, y, 1, 1);
     paint.fillStyle = colours[1];
     paint.fillRect(x, y + rim, 1, upper - rim);
     paint.fillStyle = colours[2];
