@@ -4302,8 +4302,10 @@ import {
         }
       }
 
-      // Render once per display frame (independent of physics steps)
-      if (G.state === 'DROPPING' || G.state === 'AIM' || G.state === 'BOMBING') {
+      // Shot effects own FIRE rendering until they hand off to checkFallDamage.
+      // Keep drawing while the turn waits for unsupported tanks to land.
+      const waitingForLanding = G.state === 'FIRE' && G.postExplosionFallCount > 0;
+      if (waitingForLanding || G.state === 'DROPPING' || G.state === 'AIM' || G.state === 'BOMBING') {
         redraw();
       }
       drawWindsock();
