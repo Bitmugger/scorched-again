@@ -15,7 +15,7 @@ export const G = {
   state: 'MENU',
   devMode: new URLSearchParams(location.search).has('dev'),
   shotPlaybackRate: 3, // Simulated flight seconds per second of animation.
-  trajectoryTrails: true,
+  trajectoryTrails: false,
   shotSmoke: null,
   players: [],
   activeIdx: 0,
