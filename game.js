@@ -3414,49 +3414,22 @@ import {
       panel.appendChild(paneProto);
 
       // ── Example snippets ──────────────────────────────────────────────────
-      const SNIPPET_SLIDE_WHISTLE = [
-        '// Example 1 — Slide whistle: rises from 300 Hz to 900 Hz, holds 10 ms, falls back',
-        'const osc = ctx.createOscillator();',
-        'const gain = ctx.createGain();',
-        'osc.type = \'sine\';',
-        'osc.frequency.setValueAtTime(300, ctx.currentTime);',
-        'osc.frequency.exponentialRampToValueAtTime(900, ctx.currentTime + 0.4);',
-        'osc.frequency.setValueAtTime(900, ctx.currentTime + 0.41); // hold 10 ms',
-        'osc.frequency.exponentialRampToValueAtTime(300, ctx.currentTime + 0.81);',
-        'gain.gain.setValueAtTime(vol * 0.6, ctx.currentTime);',
-        'gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.86);',
-        'osc.connect(gain);',
-        'gain.connect(ctx.destination);',
-        'osc.start();',
-        'osc.stop(ctx.currentTime + 0.86);',
+      const SNIPPET_BOING = [
+        '// Spring boing — compressed spring released, tone drops with fast wobble',
+        'wobbleLayer({ type: \'triangle\', from: 240, to: 110, rate: 16, depth: 0.25, peak: 0.5, rise: 0.005, hold: 0.1, duration: 0.6 });',
       ].join('\n');
 
-      const SNIPPET_BA_DUM_BUM = [
-        '// Example 2 — Ba-dum-bum: classic comedic three-hit drum fill',
-        'const t = ctx.currentTime;',
-        'function drumHit(start, freq, gainVal, decay) {',
-        '  const osc = ctx.createOscillator();',
-        '  const g = ctx.createGain();',
-        '  osc.type = \'sine\';',
-        '  osc.frequency.setValueAtTime(freq, start);',
-        '  osc.frequency.exponentialRampToValueAtTime(freq * 0.3, start + decay);',
-        '  g.gain.setValueAtTime(vol * gainVal, start);',
-        '  g.gain.exponentialRampToValueAtTime(0.001, start + decay);',
-        '  osc.connect(g); g.connect(ctx.destination);',
-        '  osc.start(start); osc.stop(start + decay);',
-        '}',
-        'drumHit(t,       80,  0.9, 0.18); // ba  — bass drum',
-        'drumHit(t + 0.2, 180, 0.7, 0.14); // dum — mid drum',
-        'drumHit(t + 0.4, 300, 0.8, 0.10); // bum — rimshot',
-        '// Cymbal ting on the last hit',
-        'const ting = ctx.createOscillator();',
-        'const tingG = ctx.createGain();',
-        'ting.type = \'sawtooth\';',
-        'ting.frequency.setValueAtTime(800, t + 0.4);',
-        'tingG.gain.setValueAtTime(vol * 0.12, t + 0.4);',
-        'tingG.gain.exponentialRampToValueAtTime(0.001, t + 0.7);',
-        'ting.connect(tingG); tingG.connect(ctx.destination);',
-        'ting.start(t + 0.4); ting.stop(t + 0.7);',
+      const SNIPPET_SHRAPNEL = [
+        '// Shrapnel — metal fragments pinging off surfaces with uneven timing',
+        'scatter({ count: 8, every: 0.09, jitter: 0.8 }, (delay) => {',
+        '  ringLayer({',
+        '    freq: 300 + Math.random() * 900,      // each fragment hits at a different pitch',
+        '    bend: 0.5 + Math.random() * 0.4,      // pitch falls as the ring decays',
+        '    peak: 0.25 + Math.random() * 0.3,',
+        '    duration: 0.15 + Math.random() * 0.5,',
+        '    delay',
+        '  });',
+        '});',
       ].join('\n');
 
       // ── Layout toggle bar ─────────────────────────────────────────────────
@@ -3472,12 +3445,14 @@ import {
         opt.value = val; opt.textContent = txt;
         layoutSelect.appendChild(opt);
       });
+      layoutSelect.value = 'side-by-side'; // default
       layoutBar.appendChild(layoutLabel);
       layoutBar.appendChild(layoutSelect);
 
       // ── Dual textarea areas ───────────────────────────────────────────────
       const areasContainer = document.createElement('div');
       areasContainer.id = 'sl-proto-areas';
+      areasContainer.style.flexDirection = 'row'; // default side-by-side
       paneProto.appendChild(areasContainer);
 
       function makeProtoArea(num, defaultSnippet) {
@@ -3497,8 +3472,8 @@ import {
         return ta;
       }
 
-      const textarea1 = makeProtoArea(1, SNIPPET_SLIDE_WHISTLE);
-      const textarea2 = makeProtoArea(2, SNIPPET_BA_DUM_BUM);
+      const textarea1 = makeProtoArea(1, SNIPPET_BOING);
+      const textarea2 = makeProtoArea(2, SNIPPET_SHRAPNEL);
 
       layoutSelect.addEventListener('change', () => {
         areasContainer.style.flexDirection =
@@ -3528,7 +3503,7 @@ import {
         }
       }
 
-      // ── Controls bar ──────────────────────────────────────────────────────
+      // ── Controls bar — two aligned groups, one per area (#908) ───────────
       const controls = document.createElement('div');
       controls.className = 'sound-lab-proto-controls';
 
@@ -3540,39 +3515,45 @@ import {
         return btn;
       }
 
-      const ex1Btn   = makeCtrlBtn('Example 1', 'Reset Area 1 to slide-whistle snippet');
-      const play1Btn = makeCtrlBtn('▶ Play 1');
-      const copy1Btn = makeCtrlBtn('Copy 1');
-      const ctrlSep  = document.createElement('div');
-      ctrlSep.className = 'sl-proto-ctrl-sep';
-      const ex2Btn   = makeCtrlBtn('Example 2', 'Reset Area 2 to ba-dum-bum snippet');
-      const play2Btn = makeCtrlBtn('▶ Play 2');
-      const copy2Btn = makeCtrlBtn('Copy 2');
-
-      ex1Btn.addEventListener('click', () => {
-        if (textarea1.value.trim() && !confirm('Reset Area 1 to Example 1?')) return;
-        textarea1.value = SNIPPET_SLIDE_WHISTLE;
-      });
-      play1Btn.addEventListener('click', () => runProto(textarea1));
+      // Area 1 group — aligns with Area 1 textarea in side-by-side mode
+      const ctrlGroup1 = document.createElement('div');
+      ctrlGroup1.className = 'sl-proto-ctrl-group';
+      const play1Btn  = makeCtrlBtn('▶ Play');
+      const reset1Btn = makeCtrlBtn('Reset', 'Restore the spring boing example');
+      const copy1Btn  = makeCtrlBtn('Copy');
       play1Btn.classList.add('sl-proto-play-btn');
-      copy1Btn.addEventListener('click', () => navigator.clipboard.writeText(textarea1.value).catch(() => {}));
-
-      ex2Btn.addEventListener('click', () => {
-        if (textarea2.value.trim() && !confirm('Reset Area 2 to Example 2?')) return;
-        textarea2.value = SNIPPET_BA_DUM_BUM;
+      play1Btn.addEventListener('click', () => runProto(textarea1));
+      reset1Btn.addEventListener('click', () => {
+        if (textarea1.value === SNIPPET_BOING || !textarea1.value.trim() || confirm('Reset Area 1 to example?')) {
+          textarea1.value = SNIPPET_BOING;
+        }
       });
-      play2Btn.addEventListener('click', () => runProto(textarea2));
-      play2Btn.classList.add('sl-proto-play-btn');
-      copy2Btn.addEventListener('click', () => navigator.clipboard.writeText(textarea2.value).catch(() => {}));
+      copy1Btn.addEventListener('click', () => navigator.clipboard.writeText(textarea1.value).catch(() => {}));
+      ctrlGroup1.appendChild(play1Btn);
+      ctrlGroup1.appendChild(reset1Btn);
+      ctrlGroup1.appendChild(copy1Btn);
 
-      controls.appendChild(ex1Btn);
-      controls.appendChild(play1Btn);
-      controls.appendChild(copy1Btn);
-      controls.appendChild(ctrlSep);
-      controls.appendChild(ex2Btn);
-      controls.appendChild(play2Btn);
-      controls.appendChild(copy2Btn);
-      controls.appendChild(layoutBar); // layout toggle right-aligned via margin-left:auto (#903)
+      // Area 2 group — aligns with Area 2 textarea in side-by-side mode
+      const ctrlGroup2 = document.createElement('div');
+      ctrlGroup2.className = 'sl-proto-ctrl-group';
+      const play2Btn  = makeCtrlBtn('▶ Play');
+      const reset2Btn = makeCtrlBtn('Reset', 'Restore the shrapnel example');
+      const copy2Btn  = makeCtrlBtn('Copy');
+      play2Btn.classList.add('sl-proto-play-btn');
+      play2Btn.addEventListener('click', () => runProto(textarea2));
+      reset2Btn.addEventListener('click', () => {
+        if (textarea2.value === SNIPPET_SHRAPNEL || !textarea2.value.trim() || confirm('Reset Area 2 to example?')) {
+          textarea2.value = SNIPPET_SHRAPNEL;
+        }
+      });
+      copy2Btn.addEventListener('click', () => navigator.clipboard.writeText(textarea2.value).catch(() => {}));
+      ctrlGroup2.appendChild(play2Btn);
+      ctrlGroup2.appendChild(reset2Btn);
+      ctrlGroup2.appendChild(copy2Btn);
+      ctrlGroup2.appendChild(layoutBar); // layout toggle right-aligned via margin-left:auto
+
+      controls.appendChild(ctrlGroup1);
+      controls.appendChild(ctrlGroup2);
       paneProto.appendChild(controls);
 
     })();

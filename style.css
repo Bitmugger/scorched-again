@@ -3990,7 +3990,6 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   gap: 8px;
   flex: 1;
   min-height: 0;
-  padding-bottom: 44px; /* compensates for layout bar moved to controls bar; net -10px area height (#903) */
 }
 /* Dropdown selector (#866) */
 #sound-lab-effects-select {
@@ -4130,6 +4129,13 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+}
+/* Per-area control group — aligns with its textarea in side-by-side mode (#908) */
+.sl-proto-ctrl-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
 }
 /* Shared base for all Prototyping toolbar buttons */
 .sound-lab-proto-controls button {
