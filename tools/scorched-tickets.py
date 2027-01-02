@@ -82,7 +82,7 @@ _DEFAULT_LIMIT   = 100
 #
 # Template line to copy when bumping:
 #   BUILD = "{yy}{mm}{dd}.{HHMM}.{seq}"   # bump on every change to this file
-BUILD = "270101.2200.175"   # bump on every change to this file
+BUILD = "270101.2300.176"   # bump on every change to this file
 
 # ── Build history ─────────────────────────────────────────────────────────────
 # HOW TO ADD AN ENTRY — do this every time you change this file:
@@ -101,6 +101,7 @@ BUILD = "270101.2200.175"   # bump on every change to this file
 # so changes appear without restarting the tool.
 BUILD_HISTORY = [
     # ↓ PREPEND NEW ENTRIES HERE — newest first ↓
+    ("270101.2300.176", "2027-01-01 23:00", "Issue Monitor: [Closed] tab added after [Open] (#909)"),
     ("270101.2200.175", "2027-01-01 22:00", "Issue Monitor: fix Epic Closer no-target feedback (#901)"),
     ("270101.2100.174", "2027-01-01 21:00", "Issue Monitor: Epic Closer lists unclosed children in status bar (#900)"),
     ("270101.2000.173", "2027-01-01 20:00", "Issue Monitor: [E] Epic Closer — close epics whose children are all done or docs: (#898)"),
@@ -183,26 +184,28 @@ KNOWN_PREFIXES   = ["fix", "feat", "refactor", "test", "chore",
 ACTIONABLE_PREFIXES     = {"fix", "feat", "refactor", "test", "chore"}
 NON_ACTIONABLE_PREFIXES = {"blocked", "hold", "research", "disc", "idea", "epic", "docs"}
 
-# Tab modes (cycled with TAB key) (#726: added Waiting and Active views; #746: added Custom; #822: added Epics)
+# Tab modes (cycled with TAB key) (#726: added Waiting and Active views; #746: added Custom; #822: added Epics; #909: added Closed)
 TAB_READY   = 0   # Ready & In Progress — actionable prefix, open or claimed
 TAB_WAITING = 1   # Waiting      — open but restricted (hold, blocked-external, needs-review, etc.)
 TAB_ACTIVE  = 2   # Active       — open and claimed (in progress)
 TAB_OPEN    = 3   # Open         — all open issues including non-actionable
-TAB_ALL     = 4   # All          — open + closed
-TAB_EPICS   = 5   # Epics        — open epic: tickets (#822)
-TAB_CUSTOM  = 6   # Custom       — defined by F picker (only in cycle when picker has selections)
+TAB_CLOSED  = 4   # Closed       — closed (done) issues only (#909)
+TAB_ALL     = 5   # All          — open + closed
+TAB_EPICS   = 6   # Epics        — open epic: tickets (#822)
+TAB_CUSTOM  = 7   # Custom       — defined by F picker (only in cycle when picker has selections)
 
 TAB_LABELS = {
     TAB_READY:   "Ready & In Progress",
     TAB_WAITING: "Waiting",
     TAB_ACTIVE:  "In Progress",
     TAB_OPEN:    "Open",
+    TAB_CLOSED:  "Closed",
     TAB_ALL:     "All",
     TAB_EPICS:   "Epics",
     TAB_CUSTOM:  "Custom",
 }
-TAB_COUNT_BASE   = 6   # without Custom (includes Epics)
-TAB_COUNT_CUSTOM = 7   # with Custom
+TAB_COUNT_BASE   = 7   # without Custom (includes Epics)
+TAB_COUNT_CUSTOM = 8   # with Custom
 TAB_COUNT = TAB_COUNT_BASE   # updated at runtime when picker has selections
 
 # Filter description shown beside each tab label in the status bar (#752)
@@ -211,6 +214,7 @@ TAB_FILTER_DESC = {
     TAB_WAITING: "Type=blocked|disc|docs|epic|hold|idea|research · Status=Open",
     TAB_ACTIVE:  "Status=Claimed",
     TAB_OPEN:    "Status=Open|Claimed",
+    TAB_CLOSED:  "Status=Done",
     TAB_ALL:     "",   # no restriction
     TAB_EPICS:   "Type=epic · Status=Open|Claimed",
 }
@@ -1460,6 +1464,8 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
                 ]
             elif _tab == TAB_ACTIVE:
                 _disp = [i for i in issues if i.get("state") == "open" and is_claimed(i)]
+            elif _tab == TAB_CLOSED:
+                _disp = [i for i in issues if i.get("state") == "closed"]
             elif _tab == TAB_EPICS:
                 _disp = [i for i in issues if i.get("state") == "open" and is_epic(i)]
             elif _tab == TAB_CUSTOM and (_pt or _ps):
@@ -1542,6 +1548,9 @@ def draw(stdscr, issues, error, loading, last_refresh_t, snap, help_open=False):
     elif tab_mode == TAB_ACTIVE:
         # Active: open and claimed (in progress)
         display_issues = [i for i in issues if i.get("state") == "open" and is_claimed(i)]
+    elif tab_mode == TAB_CLOSED:
+        # Closed: done issues only (#909)
+        display_issues = [i for i in issues if i.get("state") == "closed"]
     elif tab_mode == TAB_EPICS:
         # Epics: open epic: tickets (open or claimed) (#822)
         display_issues = [i for i in issues if i.get("state") == "open" and is_epic(i)]
@@ -2056,7 +2065,7 @@ def main(stdscr):
             try:
                 with lock:
                     include_closed = (
-                        state["tab_mode"] == TAB_ALL
+                        state["tab_mode"] in (TAB_CLOSED, TAB_ALL)
                         or (state["tab_mode"] == TAB_CUSTOM and "Done" in state.get("picker_statuses", set()))
                     )
                 issues, err = fetch_issues(desired_count(), include_closed=include_closed)
@@ -2614,6 +2623,8 @@ def main(stdscr):
                         ]
                     elif tab_now == TAB_ACTIVE:
                         visible = [i for i in visible if i.get("state") == "open" and is_claimed(i)]
+                    elif tab_now == TAB_CLOSED:
+                        visible = [i for i in visible if i.get("state") == "closed"]
                     if snap_now.get("deep_active") and snap_now.get("deep_results") is not None:
                         deep_nums = {i.get("number") for i in snap_now["deep_results"]}
                         visible = [i for i in visible if i.get("number") in deep_nums]
@@ -2683,6 +2694,8 @@ def main(stdscr):
                         ]
                     elif _tab == TAB_ACTIVE:
                         _disp = [i for i in issues_snap if i.get("state") == "open" and is_claimed(i)]
+                    elif _tab == TAB_CLOSED:
+                        _disp = [i for i in issues_snap if i.get("state") == "closed"]
                     elif _tab == TAB_EPICS:
                         _disp = [i for i in issues_snap if i.get("state") == "open" and is_epic(i)]
                     elif _tab == TAB_CUSTOM and (_pt or _ps):
@@ -2773,6 +2786,8 @@ def main(stdscr):
                         ]
                     elif _tab == TAB_ACTIVE:
                         _vis2 = [i for i in _all if i.get("state") == "open" and is_claimed(i)]
+                    elif _tab == TAB_CLOSED:
+                        _vis2 = [i for i in _all if i.get("state") == "closed"]
                     elif _tab == TAB_CUSTOM and (_pt or _ps):
                         _vis2 = []
                         for i in _all:
