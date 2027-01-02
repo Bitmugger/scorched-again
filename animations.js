@@ -98,10 +98,14 @@ function addSmokePath(smoke, trail, last, offset) {
   }
 }
 
-function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
+function startsRolling(weapon, impact) {
+  return weapon.roller && impact && !impact.tankHit && !impact.balloonHit && !impact.bannerHit;
+}
+
+function animateShot(shooter, angleDeg, power, weapon, control) {
   G.shotSmoke = null;
-  const px0 = startX ?? shooter.x;
-  const py0 = startY ?? shooter.y;
+  const px0 = shooter.x;
+  const py0 = shooter.y;
   const trail = [];
   let impact = null;
   let exited = false;
@@ -196,6 +200,7 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
           }
 
           // Trigger teleport
+          control?.commit();
           const dir = Math.random() < 0.5 ? -1 : 1;
           const travelM = shieldW.alienTeleportMin + Math.random() * (shieldW.alienTeleportMax - shieldW.alienTeleportMin);
           let newX = atank.x + dir * travelM * PX_PER_M_A;
@@ -271,6 +276,7 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
   const trailColour = isTracer ? '#00e8ff' : (weapon.flight?.colour ?? '#ffcc44');
 
   function frame(now) {
+    if (control?.cancelled) return;
     // Draw the sample we just reached, even when one frame spans several steps.
     trailIdx = Math.min(trailIdx + advance(now), lastIdx);
     if (G.shotSmoke) {
@@ -295,7 +301,7 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
       G.ctx.arc(ap.x, ap.y, 10, 0, Math.PI * 2);
       G.ctx.fillStyle = 'rgba(200,200,200,0.8)';
       G.ctx.fill();
-      animateMineFieldSplit(shooter, weapon, ap.x, ap.y, apexVx);
+      animateMineFieldSplit(shooter, weapon, ap.x, ap.y, apexVx, control);
       return;
     }
 
@@ -308,9 +314,12 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
       G.ctx.fillStyle = 'rgba(255,255,200,0.9)';
       G.ctx.fill();
       playSound('mirv-split');
-      animateMirvSplit(shooter, weapon, ap.x, ap.y, apexVx, apexVy);
+      animateMirvSplit(shooter, weapon, ap.x, ap.y, apexVx, apexVy, control);
       return; // FIX #346: return here stops trail replay at apex — warheads animate from animateMirvSplit instead
     }
+
+    // Ground contact starts a Roller's second cancellable phase.
+    if (!startsRolling(weapon, impact)) control?.commit();
 
     // Tracer: persist the full path before calling onImpact (#219)
     if (isTracer && trail.length > 1) {
@@ -319,13 +328,15 @@ function animateShot(shooter, angleDeg, power, weapon, startX, startY) {
       G.tracerTrails.push({ pts: trail.slice(), startTime: Date.now(), colour });
     }
     // nextTurn() redraws immediately. Give the browser a frame to paint the tip.
-    requestAnimationFrame(() => onImpact(weapon, impact, shooter, power));
+    requestAnimationFrame(() => {
+      if (!control?.cancelled) onImpact(weapon, impact, shooter, power, control);
+    });
   }
 
   requestAnimationFrame(frame);
   return shot;
 }
-function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy) {
+function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy, control) {
   const PX_PER_M = G.canvas.width / 1000;
   const subTrails = Physics.splitAtApex({
     apexX, apexY,
@@ -353,6 +364,7 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy) {
   }
 
   function subFrame(now) {
+    if (control?.cancelled) return;
     if (smoke) {
       smoke.time = splitTime + subIdx / 10;
       if (subIdx >= maxLen - 1) smoke.finished = now;
@@ -379,6 +391,7 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy) {
 
       // Check if this sub-projectile just landed
       if (!resolved[si] && end >= s.trail.length - 1 && s.landed) {
+        control?.commit();
         resolved[si] = true;
         const lp = s.trail[s.trail.length - 1];
         if (weapon.spike) {
@@ -398,6 +411,7 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy) {
 
     // Process the last point even if this frame crossed several samples.
     if (subIdx >= maxLen - 1) {
+      control?.commit();
       requestAnimationFrame(() => checkFallDamage(nextTurn));
       return;
     }
@@ -406,7 +420,7 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy) {
   }
   requestAnimationFrame(subFrame);
 }
-function onImpact(weapon, impact, shooter, power) {
+function onImpact(weapon, impact, shooter, power, control) {
   const PX_PER_M = G.canvas.width / 1000;
   const radiusPx = (weapon.radius || 0) * PX_PER_M;
 
@@ -495,8 +509,8 @@ function onImpact(weapon, impact, shooter, power) {
   }
 
   // Roller weapons: transition to rolling physics on terrain contact
-  if (weapon.roller && !impact.tankHit && !impact.balloonHit && !impact.bannerHit) {
-    animateRolling(weapon, impact, shooter);
+  if (startsRolling(weapon, impact)) {
+    animateRolling(weapon, impact, shooter, control);
     return;
   }
 
@@ -754,7 +768,7 @@ function animateGopherBurrow(startX, startY, endX, endY, weapon, shooter) {
   requestAnimationFrame(tick);
 }
 // ── Roller weapon — terrain-following rolling physics ─────────────────────
-function animateRolling(weapon, impact, shooter) {
+function animateRolling(weapon, impact, shooter, control) {
   const PX_PER_M   = G.canvas.width / 1000;
   const RADIUS_PX = Math.max(5, Math.round(weapon.radius * PX_PER_M * 0.07));
   // The 120 Hz Roller has twelve simulation steps per 0.1 s trail sample.
@@ -800,8 +814,10 @@ function animateRolling(weapon, impact, shooter) {
     _rollGain = null;
   }
   _startRollSound();
+  if (control) control.stopSound = _stopRollSound;
 
   function explode() {
+    control?.commit();
     _stopRollSound();
     const gy = y;
     Terrain.carve(x, gy, weapon.radius * PX_PER_M);
@@ -815,6 +831,7 @@ function animateRolling(weapon, impact, shooter) {
   }
 
   function step(now) {
+    if (control?.cancelled) return;
     remaining += advance(now) * 12;
     const steps = Math.floor(remaining);
     remaining -= steps;
@@ -1422,7 +1439,7 @@ export function animateTeleporterSwap(p1, tank1, p2, tank2, done) {
 }
 
 // ── Bounce Round animation ────────────────────────────────────────────────
-function animateBounceShot(shooter, angleDeg, power, weapon) {
+function animateBounceShot(shooter, angleDeg, power, weapon, control) {
   const PX_PER_M   = G.canvas.width / Physics.FIELD_WIDTH_M;
   const DT         = 0.1;
   const MAX_SPEED_MS = 90;
@@ -1474,6 +1491,7 @@ function animateBounceShot(shooter, angleDeg, power, weapon) {
   let trailIdx = 0;
   const advance = shotPlayback();
   function frame(now) {
+    if (control?.cancelled) return;
     const prevIdx = Math.floor(trailIdx);
     trailIdx = Math.min(trailIdx + advance(now), trail.length - 1);
     redraw();
@@ -1487,7 +1505,10 @@ function animateBounceShot(shooter, angleDeg, power, weapon) {
       if (trail[j]?.bounce) { playSound('boing'); break; }
     }
     if (trailIdx < trail.length - 1) requestAnimationFrame(frame);
-    else onImpact(weapon, impact, shooter, power);
+    else {
+      control?.commit();
+      onImpact(weapon, impact, shooter, power);
+    }
   }
   requestAnimationFrame(frame);
 }
@@ -1681,7 +1702,7 @@ function runDeathSequence(player, done) {
   }, 800);
 }
 // ── Mine Field split animation ──────────────────────────────────────────
-function animateMineFieldSplit(shooter, weapon, apexX, apexY, parentVx) {
+function animateMineFieldSplit(shooter, weapon, apexX, apexY, parentVx, control) {
   const PX_PER_M = G.canvas.width / 1000;
   const subTrails = Physics.splitAtApex({
     apexX, apexY,
@@ -1701,6 +1722,7 @@ function animateMineFieldSplit(shooter, weapon, apexX, apexY, parentVx) {
   const resolved = new Array(weapon.mineCount).fill(false);
 
   function subFrame(now) {
+    if (control?.cancelled) return;
     redraw();
 
     subTrails.forEach((s, si) => {
@@ -1716,6 +1738,7 @@ function animateMineFieldSplit(shooter, weapon, apexX, apexY, parentVx) {
       if (!resolved[si] && end >= s.trail.length - 1 && s.landed) {
         resolved[si] = true;
         const lp = s.trail[s.trail.length - 1];
+        control?.commit();
         const landX = lp.x;
         const landY = lp.y;
 
@@ -1753,6 +1776,7 @@ function animateMineFieldSplit(shooter, weapon, apexX, apexY, parentVx) {
     });
 
     if (subIdx >= maxLen - 1) {
+      control?.commit();
       requestAnimationFrame(() => checkFallDamage(nextTurn));
       return;
     }

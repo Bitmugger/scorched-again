@@ -718,7 +718,7 @@ function shotAnimationSource() {
 }
 
 // Record what survives each animation frame, including the redraw on a miss.
-function playShot({ id, x, angle, mode = 'off', hz = 60, rate, trajectoryTrails = true }) {
+function playShot({ id, x, angle, mode = 'off', hz = 60, rate, trajectoryTrails = true, cancel = false }) {
   let strokes = 0;
   const frames = [], painted = [], segments = [], results = [];
   let tip, prev, tick = 0;
@@ -737,15 +737,22 @@ function playShot({ id, x, angle, mode = 'off', hz = 60, rate, trajectoryTrails 
     onImpact(weapon, hit) { results.push(hit); tip = null; },
     requestAnimationFrame:frame=>frames.push(frame),
   });
-  animateShot({ x, y:500 }, angle, 100, Weapons.get(id));
+  const control = cancel ? { cancelled:false, commit:assert.fail } : undefined;
+  animateShot({ x, y:500 }, angle, 100, Weapons.get(id), control);
+  if (cancel) control.cancelled = true;
   while (frames.length && tick < 20 * hz) {
     frames.shift()(++tick * 1000 / hz);
     if (tip) painted.push(tip);
   }
-  assert.strictEqual(results.length, 1);
+  assert.strictEqual(results.length, cancel ? 0 : 1);
   assert.strictEqual(frames.length, 0);
   return { strokes, smoke:G.shotSmoke, painted, segments, hit:results[0], tracer:G.tracerTrails[0], tick };
 }
+
+test('stopped Roller discards its queued frame without impact (#914)', () => {
+  const shot = playShot({ id:'roller-s', x:100, angle:45, cancel:true });
+  assert.strictEqual(shot.painted.length, 0);
+});
 
 test('trajectory visibility preserves tips, smoke and Tracer ranging (#876)', () => {
   for (const id of ['baby-missile', 'roller-s', 'tracer']) {
