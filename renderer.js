@@ -1608,7 +1608,7 @@ function redraw() {
   drawSky();               // sky gradient + stars/clouds
   drawParticles();         // wind debris in the sky
   drawBalloons();          // balloons behind terrain (high altitude)
-  Terrain.drawGround(G.ctx); // ground shape + grass
+  Terrain.drawGround(G.ctx); // surface rim and soil layers
   drawDropCrates();        // supply crates falling with parachutes (#260)
   drawMud();               // mud flow layer (before tanks)
   drawNapalmLayer();       // napalm fire layer (before tanks)
