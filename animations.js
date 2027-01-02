@@ -539,10 +539,11 @@ function onImpact(weapon, impact, shooter, power, control) {
     const effect = burrowEffect(weapon, impact, G.canvas.width / 1000);
     playSound(weapon.hitSound ?? 'gopher');
     animateTerrainEffect(ix, iy, effect, 1, () => {
-      Terrain.carveBurrow(ix, iy, effect);
-      snapTanksToTerrainExcludingFallers();
-      checkMineSupport();
-      checkFallDamage(nextTurn);
+      Terrain.collapseBurrow(ix, iy, effect, () => {
+        snapTanksToTerrainExcludingFallers();
+        checkMineSupport();
+        checkFallDamage(nextTurn);
+      }, redraw);
     });
     return;
   }

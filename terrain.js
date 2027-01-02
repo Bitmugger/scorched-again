@@ -271,6 +271,7 @@ const soilColours = {
 };
 
 let soilLayer;
+let settling;
 
 export function drawGround(ctx) {
   const colours = soilColours[G.bgType] || soilColours.sunny;
@@ -302,7 +303,8 @@ export function drawGround(ctx) {
   const { canvas, columns, paint } = soilLayer;
   for (let x = 0; x < width; x++) {
     const column = columns[x];
-    const y = Math.round(heights[x]);
+    const drop = settling?.surface === heights ? settling.remaining.get(x) ?? 0 : 0;
+    const y = Math.round(heights[x] - drop);
     if (column.y === y) continue;
     column.y = y;
     const { rim, upper, lower } = column;
@@ -377,6 +379,39 @@ export function carveBurrow(x, y, effect, scale = 1, surface = heights, floor = 
       end = Math.max(bottom, end);
     }
   }
+}
+
+// Excavate once, then draw the roof catching up to the final surface.
+export function collapseBurrow(x, y, effect, done, redraw) {
+  const before = heights.slice();
+  carveBurrow(x, y, effect);
+  const drops = [];
+  for (let i = 0; i < width; i++) {
+    if (heights[i] > before[i]) drops.push([i, heights[i]-before[i]]);
+  }
+  if (!drops.length) return done();
+  const layer = { surface:heights, remaining:new Map(drops) };
+  settling = layer;
+  const start = performance.now();
+  function frame(now) {
+    if (settling !== layer) return;
+    // Columns farther from the entry point begin to drop a little later.
+    const elapsed = Math.max(0, now-start);
+    for (const [i, drop] of drops) {
+      const delay = Math.min(120, Math.abs(i-x)*1.2);
+      const t = Math.max(0, Math.min(1, (elapsed-delay)/300));
+      layer.remaining.set(i, drop*(1-t*t));
+    }
+    if (elapsed >= 420 || heights !== layer.surface) {
+      settling = null;
+      redraw();
+      done();
+    } else {
+      redraw();
+      requestAnimationFrame(frame);
+    }
+  }
+  requestAnimationFrame(frame);
 }
 
 export function carve(cx, cy, radius) {
