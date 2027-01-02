@@ -249,52 +249,60 @@ export function generate(w, h, profileName) {
 
   // ── Render: ground only (sky drawn separately by game.js) ─────────────────
   // This allows wind debris to be layered between sky and ground.
+// Lit edge, topsoil, subsoil and deep earth under each sky.
+const soilColours = {
+  sunny:      ['#a6bb55', '#946034', '#694126', '#39261e'],
+  stormy:     ['#97a577', '#705746', '#50403b', '#2b2930'],
+  stars:      ['#aba2c4', '#665066', '#443648', '#242134'],
+  'pre-dawn': ['#d29d62', '#79503b', '#523a34', '#342b30'],
+};
+
+let soilLayer;
+
 export function drawGround(ctx) {
-    // ── Main ground body ────────────────────────────────────────────────────
-    ctx.beginPath();
-    ctx.moveTo(0, canvasHeight);
-    for (let x = 0; x < width; x++) {
-      ctx.lineTo(x, heights[x]);
-    }
-    ctx.lineTo(width, canvasHeight);
-    ctx.closePath();
-
-    const ground = ctx.createLinearGradient(0, canvasHeight * 0.3, 0, canvasHeight);
-    ground.addColorStop(0,    '#6b4a1e');
-    ground.addColorStop(0.3,  '#4a3010');
-    ground.addColorStop(0.65, '#382208');
-    ground.addColorStop(1,    '#2a1800');
-    ctx.fillStyle = ground;
-    ctx.fill();
-
-    // ── Topsoil band (25px below surface) ───────────────────────────────────
-    ctx.beginPath();
-    ctx.moveTo(0, heights[0]);
-    for (let x = 0; x < width; x++) ctx.lineTo(x, heights[x]);
-    ctx.lineTo(width - 1, heights[width - 1] + 25);
-    for (let x = width - 1; x >= 0; x--) ctx.lineTo(x, heights[x] + 25);
-    ctx.closePath();
-    const soil = ctx.createLinearGradient(0, 0, 0, canvasHeight);
-    soil.addColorStop(0, '#7a5225');
-    soil.addColorStop(1, '#5a3815');
-    ctx.fillStyle = soil;
-    ctx.fill();
-
-    // ── Surface grass ────────────────────────────────────────────────────────
-    ctx.beginPath();
-    ctx.moveTo(0, heights[0]);
-    for (let x = 1; x < width; x++) ctx.lineTo(x, heights[x]);
-    ctx.strokeStyle = '#5a9030';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(0, heights[0] + 1);
-    for (let x = 1; x < width; x++) ctx.lineTo(x, heights[x] + 1);
-    ctx.strokeStyle = '#406820';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+  const colours = soilColours[G.bgType] || soilColours.sunny;
+  if (!soilLayer || soilLayer.canvas.width !== width ||
+      soilLayer.canvas.height !== canvasHeight || soilLayer.colours !== colours) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = canvasHeight;
+    const scale = Math.max(0.75, Math.min(1.5, width / 1280));
+    const columns = Array.from({ length: width }, (_, x) => {
+      // Anchor the grain to the landscape without consuming game randomness.
+      const u = x / scale;
+      const grain = Math.sin(x * 78.233) * 43758.5453;
+      const noise = grain - Math.floor(grain);
+      return {
+        y: NaN,
+        rim: Math.round(scale * (2.5 + noise)),
+        upper: Math.round(scale * (15 + 3 * Math.sin(u / 25) + 2 * Math.sin(u / 7) + noise)),
+        lower: Math.round(scale * (41 + 7 * Math.sin(u / 43) + 4 * Math.cos(u / 13) + 2 * noise)),
+      };
+    });
+    soilLayer = { canvas, colours, columns, paint: canvas.getContext('2d') };
   }
+
+  // Rebuild only changed columns. Clearing the entire old column also removes
+  // the rim when a crater opens or a tunnel roof settles beneath it.
+  const { canvas, columns, paint } = soilLayer;
+  for (let x = 0; x < width; x++) {
+    const column = columns[x];
+    const y = Math.round(heights[x]);
+    if (column.y === y) continue;
+    column.y = y;
+    const { rim, upper, lower } = column;
+    paint.clearRect(x, 0, 1, canvasHeight);
+    paint.fillStyle = colours[0];
+    paint.fillRect(x, y, 1, rim);
+    paint.fillStyle = colours[1];
+    paint.fillRect(x, y + rim, 1, upper - rim);
+    paint.fillStyle = colours[2];
+    paint.fillRect(x, y + upper, 1, lower - upper);
+    paint.fillStyle = colours[3];
+    paint.fillRect(x, y + lower, 1, canvasHeight);
+  }
+  ctx.drawImage(canvas, 0, 0);
+}
 
   // ── Carve / fill ──────────────────────────────────────────────────────────
 // A straight swept circle is convex. Each column intersects it in one
