@@ -47,7 +47,7 @@ export function initWeaponTuning(menu, updateAimDisplay) {
       <strong></strong>
       <button aria-label="Next migrated weapon">›</button>
     </div>
-    <label class="tune-playback" data-tooltip="Animation speed for all weapons. 4× is the Battlefield default. Adjust mid-flight without changing the trajectory.">
+    <label class="tune-playback" data-tooltip="Animation speed for all weapons. 3× is the Battlefield default. Adjust mid-flight without changing the trajectory.">
       <span>Playback</span>
       <input type="range" aria-label="Playback" min="0.5" max="16" step="0.5" value="${G.shotPlaybackRate}">
       <output>${G.shotPlaybackRate}×</output>
@@ -55,7 +55,7 @@ export function initWeaponTuning(menu, updateAimDisplay) {
     <button class="dev-menu-btn" data-action="stop" disabled data-tooltip="Cancel before damage or deployment. Keep this tank’s aim and refund the round.">Stop Shot</button>
     <div class="tune-fields"></div>
     <div class="tune-actions">
-      <button class="dev-menu-btn" data-action="reset" data-tooltip="Restore this weapon’s defaults and 4× playback.">Reset</button>
+      <button class="dev-menu-btn" data-action="reset" data-tooltip="Restore this weapon’s defaults and 3× playback.">Reset</button>
       <button class="dev-menu-btn" data-action="copy">Copy settings</button>
     </div>
     <div class="tune-last"></div>

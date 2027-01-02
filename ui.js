@@ -224,10 +224,10 @@ const WIND_PRESETS_S = { none: [0,0], mild: [0,25], strong: [25,60], gale: [50,1
 
 // Shot speed slider — label map and display helper (#843)
 const SHOT_SPEED_LABELS = ['Very Slow', 'Slow', 'Normal', 'Fast', 'Very Fast'];
-const SHOT_SPEED_RATES = [2, 3, 4, 6, 8];
+const SHOT_SPEED_RATES = [1.5, 2, 3, 4.5, 8];
 
 export function shotSpeedRate(slider) {
-  return SHOT_SPEED_RATES[slider.valueAsNumber - 1] ?? 4;
+  return SHOT_SPEED_RATES[slider.valueAsNumber - 1] ?? 3;
 }
 
 export function initShotSpeed() {
