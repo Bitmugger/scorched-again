@@ -27,6 +27,7 @@ import * as AI from './ai.js';
 import * as Shop from './shop.js';
 import { G, TANK_PROFILE } from './state.js';
 import { initWeaponTuning } from './weapon-tuning.js';
+import { drawPreDawn } from './lab/pre-dawn.mjs';
 import {
   generateBackground, generateStaticBgClouds, drawSky, updateClouds,
   drawBalloon, drawPlane, drawAlienShip, drawBalloons,
@@ -424,9 +425,6 @@ import {
   }
 
   // (state variables removed — now live in G)
-
-  // ── Save/load ─────────────────────────────────────────────────────────────
-  const SAVE_KEY = 'scorched-again-saves';
 
   // ── Environment presets ──────────────────────────────────────────────────
   const ENV_PRESETS = {
@@ -4784,7 +4782,7 @@ import {
 
   // ── Shared preview renderer for colour pickers (#640) ────────────────────
   // Draws a 720×220 battlefield preview onto canvas.
-  // bgId: 'stars'|'sunny'|'stormy'|'current'
+  // bgId: 'stars'|'sunny'|'stormy'|'pre-dawn'|'current'
   // hexColour: tank fill colour
   // tankSpriteId: optional sprite key (falls back to 'm3-stuart')
   // starPositions: pre-generated array of { x, y, r, alpha } (fractions 0–1)
@@ -4809,6 +4807,8 @@ import {
         ctx.fill();
       });
       ctx.globalAlpha = 1;
+    } else if (resolvedBg === 'pre-dawn') {
+      drawPreDawn(ctx);
     } else if (resolvedBg === 'stormy') {
       ctx.fillStyle = '#2A2A3A';
       ctx.fillRect(0, 0, W, H);
@@ -4875,6 +4875,7 @@ import {
     { id: 'current', label: 'Current'   },
     { id: 'sunny',   label: 'Sunny'     },
     { id: 'stormy',  label: 'Stormy'    },
+    { id: 'pre-dawn', label: 'Pre Dawn' },
     { id: 'stars',   label: 'Stars'     },
   ];
 

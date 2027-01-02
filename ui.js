@@ -89,6 +89,7 @@ const VP_BACKGROUNDS = [
   { id: 'current', label: 'Current' },
   { id: 'sunny',   label: 'Sunny'   },
   { id: 'stormy',  label: 'Stormy'  },
+  { id: 'pre-dawn', label: 'Pre Dawn' },
   { id: 'stars',   label: 'Stars'   },
 ];
 
@@ -256,7 +257,7 @@ function openSettingsPanel() {
 
   // Battlefield info (read-only resolved values)
   const TERRAIN_LABEL = { hilly: 'Rolling Hills', mountains: 'Mountain Peaks', plains: 'Open Plains', canyon: 'Deep Canyons', chaos: 'Rugged Badlands' };
-  const SKY_LABEL     = { stars: 'Stars', sunny: 'Sunny', stormy: 'Stormy' };
+  const SKY_LABEL     = { stars: 'Stars', sunny: 'Sunny', stormy: 'Stormy', 'pre-dawn': 'Pre Dawn' };
   const terrEl = document.getElementById('settings-terrain-display');
   const skyEl  = document.getElementById('settings-sky-display');
   if (terrEl) terrEl.textContent = TERRAIN_LABEL[G.terrainProfile] || G.terrainProfile || '—';
@@ -477,6 +478,8 @@ function executeSurrender(fullTeam) {
   }
 }
 // ── Save / Load ───────────────────────────────────────────────────────────
+const SAVE_KEY = 'scorched-again-saves';
+
 function saveGame() {
   const save = {
     v:              2,  // bumped for #559 — includes gameplay settings
@@ -488,6 +491,7 @@ function saveGame() {
     windMinKmh:     G.windMinKmh,
     windMaxKmh:     G.windMaxKmh,
     terrainProfile: G.terrainProfile,
+    background:     document.getElementById('opt-background').value,
 
     // ── Gameplay settings (#559) ──
     shotWrap:            G.shotWrap,
@@ -587,6 +591,10 @@ function doLoadGame(save) {
   G.windMinKmh      = save.windMinKmh;
   G.windMaxKmh      = save.windMaxKmh;
   G.terrainProfile  = save.terrainProfile;
+  const background = document.getElementById('opt-background');
+  if ([...background.options].some(option => option.value === save.background)) {
+    background.value = save.background;
+  }
 
   // ── Gameplay settings (#559) — restore with safe defaults for v1 saves ───
   G.shotWrap            = save.shotWrap            ?? 'off';
