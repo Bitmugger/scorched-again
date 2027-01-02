@@ -70,9 +70,11 @@ import * as Weapons from './weapons.js';
 
     const weapon = Weapons.get(weaponId || 'baby-missile');
     function landX(angleDeg, power) {
-      var result = player.x;
+      const origin = state.muzzleAt?.(angleDeg) ?? player;
+      if (state.muzzleAt && origin.y >= state.terrain.groundAt(origin.x)) return origin.x;
+      var result = origin.x;
       Physics.simulate({
-        x: player.x, y: player.y, angleDeg: angleDeg, power: power,
+        x: origin.x, y: origin.y, angleDeg: angleDeg, power: power,
         wind: windNoisy, gravity: state.env.gravity,
         options: weapon, groundAt: state.terrain.groundAt, shotWrap: state.shotWrap,
         canvasWidth: state.canvasWidth, canvasHeight: state.canvasHeight,

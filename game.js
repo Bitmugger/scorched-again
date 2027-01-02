@@ -35,7 +35,7 @@ import {
   getLabelOpacity, drawShieldBubble, drawFuelIndicator, drawCharredTerrain,
   drawBurningFlames, drawSweeps, drawMines, drawMud, drawNapalmLayer,
   spawnMushroomCloud, drawMushrooms, redraw,
-  drawActiveTankMarker, drawTankBody, drawParachute, drawTanks,
+  drawActiveTankMarker, tankMuzzle, drawTankBody, drawParachute, drawTanks,
   spawnDamageNumber,
   spawnPadRings,
   MUSHROOM_SCALES,
@@ -3773,7 +3773,7 @@ import {
       // bestAngle/bestPower always have sensible defaults so the closest-found
       // fallback always applies — we never exit without setting a value (#545).
       const { bestAngle, bestPower, bestDist } = Physics.findAimSolution({
-        shooterX: shooter.x, shooterY: shooter.y,
+        shooterX: shooter.x, shooterY: shooter.y, muzzleAt: angle => tankMuzzle(activePlayer, angle),
         targetX: targetTank.x, targetY: targetTank.y,
         wind:        G.wind,
         gravity:     G.gravity,
@@ -8006,6 +8006,7 @@ import {
     }
 
     const snapshot = buildStateSnapshot();
+    snapshot.muzzleAt = angle => tankMuzzle(player, angle);
     const shot = AI.choose(snapshot, player);
 
     // Handle fuel-move action: AI drives to new position, then fires next tick (#361)
@@ -8127,29 +8128,6 @@ import {
       });
     }
 
-    // ── Barrel tip check for buried tanks ────────────────────────────────────
-    // If the barrel tip is inside terrain, detonate at the tip immediately.
-    // Turret pivot is 11px above tank.y; barrel shaft is 17px long.
-    {
-      const tank   = player.tankRoster[player.activeTankIdx];
-      const rad    = angleDeg * Math.PI / 180;
-      const pivotY = (tank ? tank.y : player.y) - 11;
-      const tankX  = tank ? tank.x : player.x;
-      const tipX   = tankX  + 17 * Math.cos(rad);
-      const tipY   = pivotY - 17 * Math.sin(rad);
-      if (tipY >= Terrain.groundAt(tipX)) {
-        recordShot();
-        onImpact(weapon, { x: tipX, y: tipY }, player, power);
-        return;
-      }
-    }
-
-    if (weapon.bounce) {
-      recordShot();
-      animateBounceShot(player, angleDeg, power, weapon, beginTestShot());
-      return;
-    }
-
     // Debris Sweeper activates in-place at the tank's base, no projectile (#221)
     if (weapon.sweepHemi) {
       recordShot();
@@ -8181,7 +8159,19 @@ import {
       }
     }
 
-    const shot = animateShot(player, angleDeg, power, weapon, beginTestShot());
+    const muzzle = tankMuzzle(player, angleDeg);
+    if (muzzle.y >= Terrain.groundAt(muzzle.x)) {
+      recordShot();
+      onImpact(weapon, muzzle, player, power);
+      return;
+    }
+    if (weapon.bounce) {
+      recordShot();
+      animateBounceShot(player, angleDeg, power, weapon, beginTestShot(), muzzle);
+      return;
+    }
+
+    const shot = animateShot(player, angleDeg, power, weapon, beginTestShot(), muzzle);
     recordShot(shot);
   }
 

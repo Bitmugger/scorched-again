@@ -6263,9 +6263,37 @@ const ALIEN_SPRITES = {
 };
 
 // Core sprite renderer — context-agnostic so the DEV review panel can call it too.
+const BARREL_LENGTH = 24;
+
+function tankSprite(player) {
+  return TANK_SPRITES[player?.tankSpriteId] ?? TANK_SPRITES['m3-stuart'];
+}
+
+function tankScale(sprite) {
+  return Math.min(1.25, G.canvas.width / 1000) * (32 / sprite.w);
+}
+
+function barrelPivot(sprite, s) {
+  return { x:(sprite.pivotCol + 0.5 - sprite.w / 2) * s,
+           y:(sprite.pivotRow + 0.5 - sprite.h) * s };
+}
+
+// Mirror only the pivot offset. The world aim already includes the direction.
+export function tankMuzzle(player, angle) {
+  const tank = player.tankRoster?.[player.activeTankIdx] ?? player;
+  const sprite = tankSprite(player);
+  const scale = tankScale(sprite);
+  const pivot = barrelPivot(sprite, scale);
+  const rad = angle * Math.PI / 180;
+  return {
+    x: Math.round(tank.x) + (angle > 90 ? -pivot.x : pivot.x) + BARREL_LENGTH * scale * Math.cos(rad),
+    y: Math.round(tank.y) + pivot.y - BARREL_LENGTH * scale * Math.sin(rad),
+  };
+}
+
 // x/y = canvas position of sprite bottom-centre. s = scale factor (px per sprite unit).
 function _drawTankSprite(ctx, sprite, x, y, colour, angle, s) {
-  const { w, h, pivotCol, pivotRow, rects } = sprite;
+  const { w, h, rects } = sprite;
   const facingLeft = angle > 90;
   const rad = angle * Math.PI / 180;
 
@@ -6285,11 +6313,10 @@ function _drawTankSprite(ctx, sprite, x, y, colour, angle, s) {
   }
 
   // ── Barrel — rotated around pivot, drawn on top of sprite ────────────────
-  const pivotX = ox + (pivotCol + 0.5) * s;
-  const pivotY = oy + (pivotRow + 0.5) * s;
+  const pivot = barrelPivot(sprite, s);
 
   ctx.save();
-  ctx.translate(pivotX, pivotY);
+  ctx.translate(x + pivot.x, y + pivot.y);
   // aimInternal: 90° = straight up. Mirror flips the angle for left-facing.
   ctx.rotate(facingLeft ? -(Math.PI / 2 - rad) : (Math.PI / 2 - rad));
 
@@ -6297,11 +6324,11 @@ function _drawTankSprite(ctx, sprite, x, y, colour, angle, s) {
   ctx.beginPath();
   ctx.moveTo(-1.5 * s,      0);   // root left
   ctx.lineTo( 1.5 * s,      0);   // root right
-  ctx.lineTo( 1.0 * s, -24 * s);  // muzzle right (tapered)
-  ctx.lineTo(-1.0 * s, -24 * s);  // muzzle left
+  ctx.lineTo( 1.0 * s, -BARREL_LENGTH * s);  // muzzle right (tapered)
+  ctx.lineTo(-1.0 * s, -BARREL_LENGTH * s);  // muzzle left
   ctx.closePath();
   ctx.fill();
-  ctx.fillRect(-2.8 * s, -24 * s, 5.6 * s, 3.5 * s);  // muzzle brake
+  ctx.fillRect(-2.8 * s, -BARREL_LENGTH * s, 5.6 * s, 3.5 * s);  // muzzle brake
 
   ctx.restore();
   ctx.restore();
@@ -6310,14 +6337,8 @@ function _drawTankSprite(ctx, sprite, x, y, colour, angle, s) {
 // Game-facing wrapper — uses G.ctx and auto-scales to canvas width.
 // player is optional; falls back to m3-stuart if no tankSpriteId assigned (#630).
 function drawTankBody(x, y, colour, angle, player) {
-  const spriteId = player?.tankSpriteId ?? 'm3-stuart';
-  const sprite   = TANK_SPRITES[spriteId] ?? TANK_SPRITES['m3-stuart'];
-  // Normalize all sprites to the reference width of 32px at canvas=1000 so that
-  // sprites with larger native w values don't render proportionally wider on screen.
-  // Removing the old Math.max(1.0, …) floor lets size scale down correctly on small canvases.
-  const TANK_REF_W = 32;  // reference width (was tank1.w — tank1 commented out in #630)
-  const s = Math.min(1.25, G.canvas.width / 1000) * (TANK_REF_W / sprite.w);
-  _drawTankSprite(G.ctx, sprite, x, y, colour, angle, s);
+  const sprite = tankSprite(player);
+  _drawTankSprite(G.ctx, sprite, x, y, colour, angle, tankScale(sprite));
 }
 
 // DEV review panel helper — draws one sprite to an arbitrary canvas element.
@@ -6576,7 +6597,7 @@ function drawTanks() {
 
       const x = tank.x, y = tank.y;
       const isActiveTank = G.state === 'AIM' && G.players[G.activeIdx] === p && ti === p.activeTankIdx;
-      const angle = isActiveTank ? G.aimInternal : (tank.angle || 90);
+      const angle = isActiveTank ? G.aimInternal : (tank.angle ?? 90);
 
       // Teleporter fade: _teleportAlpha is set during the swap animation
       const teleAlpha = (tank._teleportAlpha !== undefined) ? tank._teleportAlpha : 1;

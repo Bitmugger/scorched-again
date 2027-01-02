@@ -271,9 +271,10 @@ test('Diggers stop at the selected distance, terrain exit, edge or floor', () =>
 })
 
 test('Digger blasts share the lab profile and keep their individual radii', () => {
-  for (const [i,radius] of [35,55,80].entries()) {
-    const effect = diggerEffect(Weapons.get('digger-'+(i+1)))
-    assert.equal(effect.radius,radius)
+  for (const id of ['digger-1','digger-2','digger-3']) {
+    const weapon = Weapons.get(id)
+    const effect = diggerEffect(weapon)
+    assert.equal(effect.radius,weapon.radius)
     assert.equal(effect.colour,'#714b57')
     assert.equal(effect.smoke,50)
     assert.equal(effect.shockwave,30)

@@ -747,7 +747,7 @@ function shotAnimationSource() {
 }
 
 // Record what survives each animation frame, including the redraw on a miss.
-function playShot({ id, x, angle, mode = 'off', hz = 60, rate, trajectoryTrails = true, cancel = false }) {
+function playShot({ id, x, angle, mode = 'off', hz = 60, rate, trajectoryTrails = true, cancel = false, muzzle }) {
   let strokes = 0;
   const frames = [], painted = [], segments = [], results = [];
   let tip, prev, tick = 0;
@@ -767,7 +767,7 @@ function playShot({ id, x, angle, mode = 'off', hz = 60, rate, trajectoryTrails 
     requestAnimationFrame:frame=>frames.push(frame),
   });
   const control = cancel ? { cancelled:false, commit:assert.fail } : undefined;
-  animateShot({ x, y:500 }, angle, 100, Weapons.get(id), control);
+  animateShot({ x, y:500 }, angle, 100, Weapons.get(id), control, muzzle);
   if (cancel) control.cancelled = true;
   while (frames.length && tick < 20 * hz) {
     frames.shift()(++tick * 1000 / hz);
@@ -777,6 +777,17 @@ function playShot({ id, x, angle, mode = 'off', hz = 60, rate, trajectoryTrails 
   assert.strictEqual(frames.length, 0);
   return { strokes, smoke:G.shotSmoke, painted, segments, hit:results[0], tracer:G.tracerTrails[0], tick };
 }
+
+test('shallow fire starts at the muzzle and clears level terrain (#942)', () => {
+  for (const angle of [0,180]) {
+    const muzzle = { x:angle ? 482 : 518, y:489 };
+    const shot = playShot({ id:'tracer', x:500, angle, muzzle });
+    assert.strictEqual(shot.tracer.pts[0].x, muzzle.x);
+    assert.strictEqual(shot.tracer.pts[0].y, muzzle.y);
+    assert.ok(Math.abs(shot.hit.x - muzzle.x) > 100);
+    assert.strictEqual(shot.segments[0][0], muzzle.x);
+  }
+});
 
 test('stopped Roller discards its queued frame without impact (#914)', () => {
   const shot = playShot({ id:'roller-s', x:100, angle:45, cancel:true });
@@ -860,7 +871,8 @@ test('sub-warhead animation step matches primary trail step (no visual accelerat
     const ctx = { beginPath:noop, arc:noop, fill:noop, moveTo:noop, lineTo:noop, stroke:noop };
     const physics = {
       simulate({ onStep }) {
-        for (let i = 0; i <= 120; i++) onStep(100+i, 350-i, 1, 120-i, i === 120 ? 'apex' : null);
+        // The animation supplies time zero. Physics first emits the 0.1 s sample.
+        for (let i = 1; i <= 120; i++) onStep(100+i, 350-i, 1, 120-i, i === 120 ? 'apex' : null);
       },
       splitAtApex({ apexX, apexY, numProjectiles }) {
         assert.strictEqual(split, 0);
