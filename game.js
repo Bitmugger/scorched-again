@@ -2972,13 +2972,30 @@ import {
       return noiseCache.get(ctx);
     }
 
-    // Returns { noiseLayer, toneLayer } bound to ctx and vol for the current run.
-    // noiseLayer — filtered noise burst with envelope.
+    // Returns all ten audio helpers bound to ctx and vol for the current run (#905).
+    // vol rules: noiseLayer, toneLayer, sustainLayer, ringLayer, wobbleLayer, boom apply vol.
+    //            mixBus, crackleBuffer, flutterBuffer, scatter do not.
+    //
+    // noiseLayer   — filtered noise burst with envelope
     //   { buf, type, from, to, q, peak, attack, duration, sweep, delay, out }
-    //   buf defaults to cached white noise; pass a custom AudioBuffer for e.g. debris crackle.
-    // toneLayer — oscillator with pitch sweep and envelope.
+    // toneLayer    — oscillator with pitch sweep and envelope
     //   { type, from, to, peak, attack, duration, sweep, delay, out }
-    // Both route to ctx.destination by default; pass out=comp to route through a compressor.
+    // sustainLayer — sustained noise or buffer: swell, hold, fade (#902 #905)
+    //   { buf, type, freq, q, peak, rise, hold, duration, delay, out }
+    // mixBus       — compressor + gain node; returns the node to pass as out
+    //   { gain, threshold, ratio, attack, release, out }
+    // crackleBuffer — stereo AudioBuffer of random snaps
+    //   { duration, rate, size, freq, spread }
+    // flutterBuffer — stereo AudioBuffer of unevenly flapping noise
+    //   { duration, speed, depth, tone }
+    // scatter      — calls fn(delay, i) several times with uneven timing
+    //   { count, every, jitter, delay }, fn
+    // ringLayer    — struck metal or glass: clashing tones that ring out
+    //   { freq, partials, bend, peak, attack, duration, delay, out }
+    // wobbleLayer  — held tone with vibrato or tremolo
+    //   { type, from, to, rate, depth, mode, peak, duration, sweep, rise, hold, delay, out }
+    // boom         — complete explosion built from the other helpers
+    //   { size, depth, debris, delay, out }
     function makeSoundTools(ctx, vol) {
       function envelope(s, peak, attack, duration, out) {
         const g = ctx.createGain();
@@ -3021,12 +3038,10 @@ import {
         osc.stop(s + duration);
       }
 
-      // sustainLayer — sustained filtered buffer: swell in, hold, fade out (#902)
-      // The filter frequency also drops to half during the fade (dulls as it dies).
-      // Use for fire, engines, wind, rain. buf is required; does not loop.
-      //   { buf, type, freq, q, peak, rise, hold, duration, delay, out }
-      //   hold is a time offset from start, not a length: rise < hold < duration.
-      //   buf must be at least as long as duration (no looping).
+      // sustainLayer — sustained noise or buffer: swell in, hold, fade out (#902 #905)
+      // buf optional: when omitted, loops cached white noise with a random start offset.
+      // A supplied buf plays once (no loop) — must be at least as long as duration.
+      // hold is a time offset from start (not a length): rise < hold < duration.
       function sustainLayer({ buf, type = 'lowpass', freq = 1000, q = 0.7,
                               peak = 0.5, rise = 0.2, hold = 2, duration = 3,
                               delay = 0, out = ctx.destination } = {}) {
@@ -3034,24 +3049,186 @@ import {
         const src = ctx.createBufferSource();
         const filt = ctx.createBiquadFilter();
         const g = ctx.createGain();
-        src.buffer = buf;
+        src.buffer = buf ?? getNoise(ctx);
+        src.loop = !buf;                                                             // only loop the default noise
         filt.type = type;
         filt.Q.setValueAtTime(q, s);
         filt.frequency.setValueAtTime(freq, s);
-        filt.frequency.setValueAtTime(freq, s + hold);                              // anchor before ramp
-        filt.frequency.exponentialRampToValueAtTime(freq * 0.5, s + duration);     // dulls as it dies
+        filt.frequency.setValueAtTime(freq, s + hold);                              // anchor before fade
+        filt.frequency.exponentialRampToValueAtTime(freq * 0.5, s + duration);      // dulls as it dies
         g.gain.setValueAtTime(0, s);
-        g.gain.linearRampToValueAtTime(peak * vol, s + rise);    // swell in
-        g.gain.setValueAtTime(peak * vol, s + hold);             // hold steady
-        g.gain.linearRampToValueAtTime(0, s + duration);         // fade out
-        src.connect(filt);
-        filt.connect(g);
-        g.connect(out);
-        src.start(s);
+        g.gain.linearRampToValueAtTime(peak * vol, s + rise);                       // swell in
+        g.gain.setValueAtTime(peak * vol, s + hold);                                // hold steady
+        g.gain.linearRampToValueAtTime(0, s + duration);                            // fade out
+        src.connect(filt); filt.connect(g); g.connect(out);
+        src.start(s, buf ? 0 : Math.random() * src.buffer.duration);               // random offset when looping
         src.stop(s + duration);
       }
 
-      return { noiseLayer, toneLayer, sustainLayer };
+      // mixBus — compressor + output gain node; returns the node to pass as out (#905)
+      // Does not apply vol — layer helpers do that.
+      function mixBus({ gain = 0.7, threshold = -14, ratio = 5,
+                        attack = 0.004, release = 0.2, out = ctx.destination } = {}) {
+        const comp = ctx.createDynamicsCompressor();
+        const g = ctx.createGain();
+        comp.threshold.value = threshold;
+        comp.ratio.value = ratio;
+        comp.attack.value = attack;
+        comp.release.value = release;
+        g.gain.value = gain;                                      // no vol — layers apply it
+        comp.connect(g); g.connect(out);
+        return comp;
+      }
+
+      // crackleBuffer — stereo AudioBuffer of random snaps (#905)
+      // rate = average snaps/sec; size 0 = fine ticks, 1 = heavy pops; spread = stereo width.
+      function crackleBuffer({ duration = 2, rate = 30, size = 0.5,
+                               freq = 3000, spread = 1 } = {}) {
+        const sr = ctx.sampleRate;
+        const len = Math.floor(sr * duration);
+        const cbuf = ctx.createBuffer(2, len, sr);
+        const left = cbuf.getChannelData(0);
+        const right = cbuf.getChannelData(1);
+        const gap = () => -Math.log(1 - Math.random()) / rate; // Poisson gaps — snaps cluster naturally
+        for (let at = gap(); at < duration; at += gap()) {
+          const sn = Math.pow(Math.random(), 4 - size * 3);     // higher size → more big snaps
+          const hz = freq * (0.5 + Math.random()) * (1 - sn * 0.5); // big snaps are deeper
+          const decay = 0.0008 + sn * size * 0.012;
+          const amp = 0.15 + sn * 0.85;
+          const pan = 0.5 + (Math.random() - 0.5) * spread;
+          const start = Math.floor(at * sr);
+          const n = Math.min(Math.floor(decay * 7 * sr), len - start);
+          for (let i = 0; i < n; i++) {
+            const x = i / sr;
+            const ring = Math.sin(2 * Math.PI * hz * x) * 0.5 + (Math.random() * 2 - 1) * 0.5;
+            const v = ring * Math.exp(-x / decay) * amp;
+            left[start + i]  += v * Math.sqrt(1 - pan);
+            right[start + i] += v * Math.sqrt(pan);
+          }
+        }
+        return cbuf;
+      }
+
+      // flutterBuffer — stereo AudioBuffer of noise with unevenly flapping loudness (#905)
+      // depth 0 = steady, 1 = flaps to silence; tone 0 = bright hiss, 1 = deep rumble.
+      function flutterBuffer({ duration = 3, speed = 13, depth = 0.75, tone = 0.8 } = {}) {
+        const sr = ctx.sampleRate;
+        const len = Math.floor(sr * duration);
+        const fbuf = ctx.createBuffer(2, len, sr);
+        const glide = Math.min(1, (speed * 7) / sr);            // smooths each flap
+        for (let c = 0; c < 2; c++) {
+          const d = fbuf.getChannelData(c);
+          let brown = 0, flap = 1 - depth / 2, target = flap, next = 0;
+          for (let i = 0; i < len; i++) {
+            if (i >= next) {
+              target = 1 - Math.random() * depth;               // new flap height
+              next = i + (sr * (0.5 + Math.random())) / speed;  // uneven flap length
+            }
+            flap += (target - flap) * glide;
+            const w = Math.random() * 2 - 1;
+            brown = brown * 0.985 + w * 0.12;                   // warm low-end noise
+            d[i] = (brown * tone + w * (1 - tone)) * flap;
+          }
+        }
+        return fbuf;
+      }
+
+      // scatter — calls fn(delay, i) count times with uneven timing (#905)
+      // Pass the delay argument on to layers inside fn.
+      function scatter({ count = 5, every = 0.1, jitter = 0.5, delay = 0 }, fn) {
+        for (let i = 0; i < count; i++) {
+          fn(delay + (i + Math.random() * jitter) * every, i);
+        }
+      }
+
+      // ringLayer — struck metal or glass: clashing partials that ring out (#905)
+      // High partials die faster. bend < 1 falls (bell), > 1 rises (ricochet).
+      function ringLayer({ freq = 800, partials = [1, 2.76, 5.4, 8.93], bend = 1,
+                           peak = 0.4, attack = 0.002, duration = 0.8,
+                           delay = 0, out = ctx.destination }) {
+        const t = ctx.currentTime + delay;
+        const total = partials.reduce((sum, _, i) => sum + 1 / (i + 1), 0);
+        partials.forEach((p, i) => {
+          const hz = freq * p;
+          if (Math.max(hz, hz * bend) >= ctx.sampleRate / 2) return; // skip alias frequencies
+          const end = t + Math.max(attack * 2, duration / (1 + i * 0.6)); // high tones die first
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.frequency.setValueAtTime(hz, t);
+          osc.frequency.exponentialRampToValueAtTime(hz * bend, end);
+          g.gain.setValueAtTime(0, t);
+          g.gain.linearRampToValueAtTime((vol * peak) / ((i + 1) * total), t + attack);
+          g.gain.setTargetAtTime(0, t + attack, (end - t - attack) / 6); // natural ring-out
+          osc.connect(g); g.connect(out);
+          osc.start(t); osc.stop(end);
+        });
+      }
+
+      // wobbleLayer — held tone with vibrato (pitch) or tremolo (volume) (#905)
+      // mode 'pitch' = vibrato; mode 'volume' = tremolo.
+      function wobbleLayer({ type = 'sine', from = 440, to = from, rate = 6,
+                             depth = 0.05, mode = 'pitch', peak = 0.4, duration = 1,
+                             sweep = duration, rise = 0.05, hold = duration * 0.6,
+                             delay = 0, out = ctx.destination }) {
+        const t = ctx.currentTime + delay;
+        const end = t + duration;
+        const osc = ctx.createOscillator();
+        const lfo = ctx.createOscillator();
+        const amount = ctx.createGain();
+        const trem = ctx.createGain();
+        const g = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(from, t);
+        osc.frequency.exponentialRampToValueAtTime(to, t + sweep);
+        lfo.frequency.setValueAtTime(rate, t);
+        lfo.connect(amount);
+        if (mode === 'volume') {
+          trem.gain.setValueAtTime(1 - depth / 2, t);           // dips to 1 − depth
+          amount.gain.setValueAtTime(depth / 2, t);
+          amount.connect(trem.gain);
+        } else {
+          amount.gain.setValueAtTime(depth * 1200, t);          // depth 1 = one octave each way
+          amount.connect(osc.detune);
+        }
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(vol * peak, t + rise);
+        g.gain.setValueAtTime(vol * peak, t + hold);
+        g.gain.linearRampToValueAtTime(0, end);
+        osc.connect(trem); trem.connect(g); g.connect(out);
+        osc.start(t); lfo.start(t);
+        osc.stop(end); lfo.stop(end);
+      }
+
+      // boom — complete explosion built from the other helpers (#905)
+      // size 0.3–4 (small → nuclear); depth 0 open air → 1 underground; debris crackle 0–1.
+      function boom({ size = 1, depth = 0, debris = 0.5,
+                      delay = 0, out = ctx.destination } = {}) {
+        const sz = Math.min(4, Math.max(0.3, size));
+        const open = 1 - Math.min(1, Math.max(0, depth)) * 0.85;  // buried blasts lose highs
+        const len = 0.7 + sz * 0.9;                                // bigger blasts last longer
+        const low = 140 / Math.sqrt(sz);                           // larger blasts sit lower
+        const bus = mixBus({ gain: 0.78, ratio: 6, out });
+
+        if (open > 0.3) noiseLayer({ type: 'highpass', from: 2500, to: 1200, sweep: 0.08, peak: open, attack: 0.001, duration: 0.09, delay, out: bus });                           // crack
+        noiseLayer({ type: 'bandpass', from: 1800 * open, to: 500 * open, sweep: 0.15, q: 0.8, peak: 0.9, attack: 0.001, duration: 0.22, delay: delay + 0.012, out: bus });        // gritty body
+        toneLayer({ type: 'sine', from: low, to: 30, sweep: 0.3 + sz * 0.15, peak: 1.0, attack: 0.005, duration: len * 0.8, delay, out: bus });                                   // sub boom
+        toneLayer({ type: 'triangle', from: low * 1.6, to: 50, sweep: 0.2, peak: 0.6, attack: 0.005, duration: 0.4, delay, out: bus });                                           // thump
+        noiseLayer({ type: 'lowpass', from: 3000 * open, to: 120, sweep: len * 0.6, peak: 0.9, attack: 0.008, duration: len, delay, out: bus });                                  // fireball roar
+        sustainLayer({ type: 'lowpass', freq: 200 / Math.sqrt(sz), peak: 0.5, rise: 0.05 + sz * 0.06, hold: len * 0.5, duration: len * 1.2, delay, out: bus });                  // rumble
+
+        if (debris > 0) {
+          const crackBuf = crackleBuffer({ duration: len, rate: 30, size: 0.5, freq: 2200 * open });
+          noiseLayer({ buf: crackBuf, type: 'lowpass', from: 5000 * open, to: 1200 * open, peak: debris, attack: 0.1, duration: len, delay: delay + 0.15, out: bus });            // debris
+        }
+        if (sz >= 2) {                                                              // nukes get a second wave
+          const wave = delay + 0.3 + sz * 0.15;
+          toneLayer({ type: 'sine', from: low * 0.8, to: 26, sweep: 0.8, peak: 0.9, attack: 0.08, duration: len * 0.8, delay: wave, out: bus });
+          noiseLayer({ type: 'lowpass', from: 900, to: 90, sweep: len * 0.6, peak: 0.9, attack: 0.25, duration: len, delay: wave, out: bus });
+          sustainLayer({ type: 'lowpass', freq: 110, peak: 0.8, rise: 0.5, hold: len * 0.5, duration: len, delay: wave, out: bus });
+        }
+      }
+
+      return { noiseLayer, toneLayer, sustainLayer, mixBus, crackleBuffer, flutterBuffer, scatter, ringLayer, wobbleLayer, boom };
     }
 
     (function initSoundLab() {
@@ -3311,7 +3488,7 @@ import {
         lbl.textContent = `Area ${num}`;
         const ta = document.createElement('textarea');
         ta.className = 'sl-proto-textarea';
-        ta.placeholder = '// ctx, vol, noiseLayer, toneLayer, sustainLayer in scope';
+        ta.placeholder = '// ctx, vol, noiseLayer, toneLayer, sustainLayer, mixBus, crackleBuffer, flutterBuffer, scatter, ringLayer, wobbleLayer, boom in scope';
         ta.spellcheck = false;
         ta.value = defaultSnippet;
         area.appendChild(lbl);
@@ -3340,9 +3517,9 @@ import {
         try {
           const ctx = ensureAudio();
           const vol = G.masterVolume;
-          const { noiseLayer, toneLayer, sustainLayer } = makeSoundTools(ctx, vol);
+          const { noiseLayer, toneLayer, sustainLayer, mixBus, crackleBuffer, flutterBuffer, scatter, ringLayer, wobbleLayer, boom } = makeSoundTools(ctx, vol);
           // eslint-disable-next-line no-new-func
-          new Function('ctx', 'vol', 'noiseLayer', 'toneLayer', 'sustainLayer', code)(ctx, vol, noiseLayer, toneLayer, sustainLayer);
+          new Function('ctx', 'vol', 'noiseLayer', 'toneLayer', 'sustainLayer', 'mixBus', 'crackleBuffer', 'flutterBuffer', 'scatter', 'ringLayer', 'wobbleLayer', 'boom', code)(ctx, vol, noiseLayer, toneLayer, sustainLayer, mixBus, crackleBuffer, flutterBuffer, scatter, ringLayer, wobbleLayer, boom);
           statusEl.textContent = '';
           statusEl.className = '';
         } catch (err) {
