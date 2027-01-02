@@ -179,9 +179,13 @@ test('Gopher Holes follow the impact direction with fixed travel and no direct d
       assert.equal(faster.duration,effect.duration/4)
       assert.equal(faster.dx,effect.dx)
       assert.equal(faster.dy,effect.dy)
-      assert.ok(Math.abs(Math.hypot(effect.dx,effect.dy)-length)<1e-8)
+      const straight = burrowEffect({...weapon,flight:{...weapon.flight,bend:100}},hit)
+      assert.ok(Math.abs(Math.hypot(straight.dx,straight.dy)-length)<1e-8)
+      assert.ok(Math.abs(effect.dx) > Math.abs(straight.dx))
+      assert.ok(effect.dy < straight.dy)
+      assert.ok(Math.abs(effect.path.at(-1).y-effect.path.at(-2).y)<0.2)
       assert.ok(effect.dy>0 && effect.dx*hit.vx>0)
-      assert.ok(Math.abs(effect.dx*hit.vy+effect.dy*hit.vx)<1e-8)
+      assert.ok(Math.abs(straight.dx*hit.vy+straight.dy*hit.vx)<1e-8)
     }
   }
 })

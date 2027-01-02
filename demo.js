@@ -7,7 +7,7 @@
 import * as Physics from './physics.js';
 import { createRoller } from './battle-roller.mjs';
 import { preset, drawAt, burrowEffect } from './lab/explosions.mjs';
-import { carveTunnel } from './terrain.js';
+import { carveBurrow } from './terrain.js';
 import * as Weapons from './weapons.js';
 import * as WeaponInfo from './weapon-info.js';
 
@@ -879,8 +879,7 @@ export function start(canvas, weaponId) {
       const explodeDone = effect ? elapsed >= effect.duration : explosionAge > 22;
       if (explodeDone) {
         if (burrow) {
-          carveTunnel(explosionX, explosionY, explosionX + burrow.dx * burrowScale,
-            explosionY + burrow.dy * burrowScale, burrow.radius * burrowScale, terrainStrip, H - 2);
+          carveBurrow(explosionX, explosionY, burrow, burrowScale, terrainStrip, H - 2);
           drawTerrain();
         }
         if (weapon.napalm || weapon.mudFlow) {

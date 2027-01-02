@@ -1,4 +1,5 @@
 import { step, createClock } from './motion.mjs'
+import { tunnelPoint } from './flight.mjs'
 import { elevation, sampleSlope } from './terrain.mjs'
 import { createSweep } from './contact.mjs'
 
@@ -113,13 +114,21 @@ export function burrow(s, env, dt, ground) {
   // Gopher tunnels use fixed travel, unlike the energy-limited Ground Hog.
   // One range unit per reference column on the 1000 m lab canvas.
   if (s.weapon?.depth) {
-    const remaining = s.weapon.depth - s.penetrationDepth
-    const travel = Math.min(remaining, speed*dt, s.vy < 0 ? (s.y-s.radius)*speed/-s.vy : Infinity)
-    const time = travel / speed
-    const stopped = travel >= remaining || travel < speed*dt
-    return { ...s, x:s.x+s.vx*time, y:s.y+s.vy*time, time:s.time+time,
-      penetrationDepth:s.penetrationDepth+travel, stopped,
-      stopReason:stopped ? (travel >= remaining ? 'burrow limit' : 'floor') : undefined }
+    const length = s.weapon.depth
+    const point = d => tunnelPoint(s.entryAngle, length, (s.bend ?? 100)/100, d)
+    const from = point(s.penetrationDepth)
+    let depth = Math.min(length, s.penetrationDepth + speed*dt)
+    let to = point(depth)
+    const floor = s.y+to.y-from.y < s.radius
+    if (floor) {
+      depth = s.penetrationDepth + (depth-s.penetrationDepth)*(s.y-s.radius)/(from.y-to.y)
+      to = point(depth)
+    }
+    const sign = Math.sign(s.vx) || 1
+    return { ...s, x:s.x+sign*(to.x-from.x), y:floor ? s.radius : s.y+to.y-from.y,
+      vx:sign*speed*Math.cos(to.heading), vy:speed*Math.sin(to.heading),
+      time:s.time+(depth-s.penetrationDepth)/speed, penetrationDepth:depth,
+      stopped:floor || depth === length, stopReason:floor ? 'floor' : depth === length ? 'burrow limit' : undefined }
   }
   const cost = env.surface.resistance / s.penetration
   const energy = s.mass * speed**2 / 2
@@ -293,7 +302,7 @@ export function testFlight(initial, environment, ground, edges, target, recorder
     } else if (s.weapon?.depth && Math.hypot(body.vx,body.vy) > 0) {
       const ratio = Math.max(s.weapon.burrowSpeed, s.weapon.depth / (10*Math.hypot(body.vx,body.vy)))
       result.state = { ...body, stopped:false, landed:body.time, penetrationDepth:0,
-        vx:body.vx*ratio, vy:body.vy*ratio }
+        entryAngle:Math.atan2(body.vy,Math.abs(body.vx)), vx:body.vx*ratio, vy:body.vy*ratio }
     } else if (s.round === 'Ground Hog' && s.penetration > 0 && env.surface.resistance > 0 &&
                Math.hypot(body.vx,body.vy) > 0) {
       result.state = { ...body, stopped: false, landed: body.time, penetrationDepth: 0 }
