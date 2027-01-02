@@ -7,6 +7,8 @@ const sliders = [
   ['speed', 'Launch speed', 0.5, 2, 0.01, '×', 'Multiply launch speed at the current power.'],
   ['burrowSpeed', 'Burrowing speed', 0.1, 3, 0.05, '×', 'Underground speed relative to impact speed. Tunnel length stays fixed.'],
   ['depth', 'Burrow distance', 10, 300, 1, ' m', 'Total tunnel length on the Proving Ground reference scale. Longer tunnels take more time at the same speed.'],
+  ['startDiameter', 'Start diameter', 2, 150, 1, ' m', 'Tunnel diameter at entry on the Proving Ground reference scale.'],
+  ['endDiameter', 'Final diameter', 2, 150, 1, ' m', 'The tunnel widens or narrows gradually to this diameter at the end.'],
   ['bend', 'Start turning', 0, 100, 1, '%', 'Percentage of digging time before the tunnel curves to level. 100% keeps it straight.'],
   ['density', 'Density', 0.2, 5, 0.05, '', 'Wind response. Double density halves the drift.'],
   ['damage', 'Damage', 1, 200, 1, ' HP', 'Damage at the centre of each blast.'],

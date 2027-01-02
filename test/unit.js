@@ -55,7 +55,7 @@ function createSandbox() {
 // Namespace assignments to append after stripping ES module syntax
 const NAMESPACE_SHIMS = {
   'weapons.js': 'var Weapons = { get, shopList, damageAt, getPrice, setPriceOverride, clearPriceOverrides };',
-  'terrain.js': 'var Terrain = { generate, drawGround, carve, carveTunnel, flatPad, fill, groundAt, slopeAt, terrainSlopeAngle, profileNames, deposit };',
+  'terrain.js': 'var Terrain = { generate, drawGround, carve, carveTunnel, carveBurrow, flatPad, fill, groundAt, slopeAt, terrainSlopeAngle, profileNames, deposit };',
   'physics.js': 'var Physics = { simulate, splitAtApex, windLabel, windKmh, FIELD_WIDTH_M, FIELD_HEIGHT_M, findAimSolution };',
   'ai.js':      'var AI = { choose, list, ARCHETYPES, isCovered, nearestObstacleX };',
   'shop.js':    'var Shop = { applyPayouts, buy, sell, consume, initialInventory, open };',
@@ -341,6 +341,20 @@ test('undercuts settle only the excavated thickness, including overlapping caps 
   assert.equal(Terrain.groundAt(750), 330);
   Terrain.carve(800, TH - 20, 5);
   assert.equal(Terrain.groundAt(800), 305);
+});
+
+test('Gopher cuts taper in either direction without double-counting overlapping segments', () => {
+  const path = [{x:0,y:0,radius:5},{x:50,y:0,radius:10},{x:100,y:0,radius:15}];
+  const cut = points => {
+    const soil = new Float32Array(151).fill(100);
+    Terrain.carveBurrow(25, 150, {path:points}, 1, soil, 200);
+    return soil;
+  };
+  const soil = cut(path);
+  assert.deepEqual(soil, cut([...path].reverse()));
+  assert.ok(Math.abs(soil[75] - (100 + 20/Math.sqrt(0.99))) < 0.001);
+  assert.ok(soil[25] < soil[75] && soil[75] < soil[125]);
+  assert.equal(soil[125],130);
 });
 
 test('fill raises terrain', () => {

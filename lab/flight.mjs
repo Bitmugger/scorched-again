@@ -1,5 +1,12 @@
 const fullPowerSpeed = 90
 
+// Bound the wait on nearly stationary impacts, in simulated seconds.
+export const maxBurrowTime = 50
+
+export function tunnelRadius(profile, fraction) {
+  return (profile.startDiameter + (profile.endDiameter-profile.startDiameter)*fraction)/2
+}
+
 // Constant travel speed. A circular arc turns the incoming heading to level
 // over the remaining distance. Works in either y convention.
 export function tunnelPoint(angle, length, bend, distance) {

@@ -1,4 +1,4 @@
-import { tunnelPoint } from './flight.mjs'
+import { tunnelPoint, tunnelRadius, maxBurrowTime } from './flight.mjs'
 
 // Draw one effect in local metres, with (0,0) at the surface, positive y down.
 // All motion is a function of elapsed seconds so replay and seeking agree.
@@ -51,11 +51,11 @@ export function burrowEffect(weapon, impact, pixelsPerMetre = 1) {
   const angle = speed ? Math.atan2(-vy, Math.abs(vx)) : Math.PI/2
   const path = Array.from({length:37}, (_,i) => {
     const p = tunnelPoint(angle, weapon.flight.depth, weapon.flight.bend / 100, weapon.flight.depth*i/36)
-    return { x:(vx < 0 ? -1 : 1)*p.x, y:p.y }
+    return { x:(vx < 0 ? -1 : 1)*p.x, y:p.y, radius:tunnelRadius(weapon.flight,i/36) }
   })
-  return { ...preset('burrow'), radius: weapon.gopherWidth / 2, path,
+  return { ...preset('burrow'), radius:path[0].radius, path,
     // Limit the wait for nearly stationary impacts. Duration is in simulated seconds.
-    duration: Math.min(10, weapon.flight.depth / (pixelsPerMetre * speed * weapon.flight.burrowSpeed)),
+    duration: Math.min(maxBurrowTime, weapon.flight.depth / (pixelsPerMetre * speed * weapon.flight.burrowSpeed)),
     dx:path.at(-1).x, dy:path.at(-1).y }
 }
 
@@ -138,16 +138,18 @@ export function drawEffect(ctx, s, seconds) {
       if (digging) {
         const tip = s.dx == null ? clamp(t*1.3) : t
         const dx = s.dx ?? s.depth*1.65, dy = s.dy ?? s.depth
-        let head = { x:0, y:0 }
+        let head = { x:0, y:0, radius:s.radius }
         for (let i=0;i<36*tip;i++) {
           const f=i/36
           const end = s.path?.[i+1] ?? { x:(i+1)*dx/36, y:(i+1)*dy/36 }
           const part = Math.min(1,36*tip-i)
           const next = { x:head.x+(end.x-head.x)*part, y:head.y+(end.y-head.y)*part }
-          line(head.x,head.y,next.x,next.y,r*1.4,'#1b1514',1)
-          puff(head.x,head.y,r,colour,.65*clamp(1-(tip-f)*8))
+          next.radius = head.radius + ((end.radius ?? s.radius)-head.radius)*part
+          line(head.x,head.y,next.x,next.y,s.path ? head.radius+next.radius : s.radius*1.4,'#1b1514',1)
+          puff(head.x,head.y,head.radius,colour,.65*clamp(1-(tip-f)*8))
           head = next
         }
+        const r = head.radius
         // Local, time-based particles. No terrain deposits or damage callbacks.
         const fade = clamp((1-t)*8)
         const direction = Math.sign(dx) || 1

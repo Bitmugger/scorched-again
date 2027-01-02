@@ -334,9 +334,23 @@ function slider(field, label) {
 const bendControls = document.createElement('div')
 projectile.append(bendControls)
 bendControls.hidden = true
-const distance = numberField(bendControls, 'depth', 'Burrow distance (m)', 96, 10, 300, 1)
-const distanceSlider = slider(distance, 'Burrow distance in metres')
-distance.oninput = () => { if (distance.validity.valid) distanceSlider.value = distance.value }
+const tunnelFields = new Map()
+for (const [key,label,initial,min,max] of [
+  ['depth','Burrow distance',100,10,300],
+  ['startDiameter','Start diameter',32,2,150],
+  ['endDiameter','Final diameter',32,2,150],
+]) {
+  const field = numberField(bendControls, key, label+' (m)', initial, min, max, 1)
+  const range = slider(field, label+' in metres')
+  field.oninput = () => { if (field.validity.valid) range.value = field.value }
+  tunnelFields.set(key, { field, range })
+}
+function setTunnelFields(name, saved) {
+  for (const [key,{field,range}] of tunnelFields) {
+    field.value = saved?.[key] ?? battlefield[name]?.weapon[key] ?? field.defaultValue
+    range.value = field.value
+  }
+}
 const bend = numberField(bendControls, 'bend', 'Start turning (%)', 15, 0, 100, 1)
 const bendSlider = slider(bend, 'Start turning at percentage of digging time')
 bend.oninput = () => { if (bend.validity.valid) bendSlider.value = bend.value }
@@ -428,9 +442,10 @@ function accepts(config, ground) {
   if (!Number.isFinite(config.x) || config.x < 0 || config.x > 1000 ||
       !Number.isFinite(config.y) || config.y < 0 || config.y > 600) return false
   for (const [key, input] of Object.entries(fields)) {
-    if (key === 'depth') {
-      const depth = config.weapon?.depth
-      if (battlefield[config.round]?.weapon.depth && (!Number.isInteger(depth) || depth < 10 || depth > 300)) return false
+    if (tunnelFields.has(key)) {
+      const value = config.weapon?.[key]
+      if (key !== 'depth' && value === undefined) continue // older recordings
+      if (battlefield[config.round]?.weapon.depth && (!Number.isInteger(value) || value < +input.min || value > +input.max)) return false
       continue
     }
     if ((key === 'airburst' || key === 'bend') && config[key] === undefined) continue
@@ -469,8 +484,7 @@ const selectors = [launcher, saved].map((parent, i) => {
       if (projectile.contains(input) || contact.contains(input))
         input.value = (battlefield[name] ?? rounds[name])?.[key] ?? input.defaultValue
     }
-    distance.value = battlefield[name]?.weapon.depth ?? distance.defaultValue
-    distanceSlider.value = distance.value
+    setTunnelFields(name)
     bendSlider.value = bend.value
     syncAim()
     updateArea()
@@ -498,9 +512,9 @@ function snapshot() {
   const trail = smoke.read()
   if (!trail) return null
   const round = selectors[0].value
-  const { depth, ...settingsForShot } = values
+  const { depth, startDiameter, endDiameter, ...settingsForShot } = values
   const preset = battlefield[round]?.weapon
-  const weapon = preset?.depth ? { ...preset, depth } : preset
+  const weapon = preset?.depth ? { ...preset, depth, startDiameter, endDiameter } : preset
   return { ...settingsForShot, ricochet:ricochet.checked, smoke: trail, round, weapon,
     terrain: profile.value, override: override.value, ...scene.origin }
 }
@@ -509,8 +523,7 @@ function restore(config, ground) {
   leaveReplay()
   for (const [key, input] of Object.entries(fields)) input.value = config[key] ?? input.defaultValue
   selectRound(config.round ?? 'Standard')
-  distance.value = config.weapon?.depth ?? distance.defaultValue
-  distanceSlider.value = distance.value
+  setTunnelFields(config.round, config.weapon)
   ricochet.checked = config.ricochet === true
   override.value = config.override ?? ''
   smoke.select(selectors[0].value, config.smoke)
@@ -528,7 +541,7 @@ function describe(config) {
   const lines = ['Cannon ' + config.x.toFixed(1) + ' m, ' + config.y.toFixed(1) + ' m',
     'Target · ' + config.targetMode]
   for (const [key,input] of Object.entries(fields)) {
-    const value = key === 'depth' ? config.weapon?.depth : config[key]
+    const value = tunnelFields.has(key) ? config.weapon?.[key] : config[key]
     if (value !== undefined) lines.push(input.parentElement.textContent + ' · ' + value)
   }
   return lines.join('\n')
