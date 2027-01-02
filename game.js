@@ -5806,6 +5806,7 @@ import {
     // Reset campaign state — fresh game from Lobby always starts a new campaign (#807)
     G.campaign       = [];
     G.campaignActive = false;
+    G.cloudDensity = document.getElementById('opt-cloud-density').value;
     generateBackground();
     G.staticBgClouds = generateStaticBgClouds(G.canvas);  // #407 — large fixed clouds for stormy sky
     G.windMinKmh  = Math.max(0, parseInt(document.getElementById('opt-wind-min').value, 10) || 0);
@@ -5819,7 +5820,6 @@ import {
     G.flyingCraftEnabled   = document.getElementById('opt-flying-craft').checked;
     G.balloonMaxWindKmh    = parseInt(document.getElementById('opt-balloon-wind').value, 10) || 20;
     G.shotWrap             = document.getElementById('opt-shot-wrap').value;
-    G.cloudDensity         = document.getElementById('opt-cloud-density').value;
     G.postApocalypse       = document.getElementById('opt-post-apocalypse').checked;
     G.dropOrder            = document.getElementById('opt-drop-order').value || 'grouped';
     G.interestRate         = Math.max(0, Math.min(100, parseInt(document.getElementById('opt-interest-rate').value, 10) || 10)) / 100;
