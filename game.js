@@ -6309,6 +6309,9 @@ import {
       G.staticBgClouds = generateStaticBgClouds(G.canvas);
 
       // 6. Start the new battle
+      const _dm = document.getElementById('dev-menu');
+      if (_dm) { delete _dm.dataset.positioned; _dm.style.left = ''; _dm.style.top = ''; }
+      weaponTuning?.newBattle();
       startGameLoop();
       startRound();
 
