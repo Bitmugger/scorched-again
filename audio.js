@@ -10,6 +10,7 @@ import { G } from './state.js';
 
 function ensureAudio() {
   if (!G.audioCtx) G.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (G.audioCtx.state === 'suspended') G.audioCtx.resume(); // browsers auto-suspend idle contexts
   return G.audioCtx;
 }
 
