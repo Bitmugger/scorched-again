@@ -106,7 +106,7 @@ body {
 
 /* Weapon tuning shares the floating menu's drag handle and leaves the HUD usable. */
 #dev-weapon-panel,
-#dev-menu.tuning > :not(.dev-menu-title, #dev-weapon-panel) { display: none; }
+#dev-menu.tuning > :not(.dev-menu-title, .dev-menu-info, #dev-weapon-panel) { display: none; }
 #dev-menu.tuning {
   width: 352px;
   max-height: calc(100vh - 16px);
