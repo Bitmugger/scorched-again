@@ -1,3 +1,4 @@
+import { drawPreDawn } from './pre-dawn.mjs'
 import { families, preset, impacts, endTime, drawEffect } from './explosions.mjs'
 
 export function mountExplosionLab(panel) {
@@ -34,22 +35,7 @@ export function mountExplosionLab(panel) {
   }
 
   function render() {
-    const sky=ctx.createLinearGradient(0,0,0,680)
-    sky.addColorStop(0,'#10223d')
-    sky.addColorStop(.78,'#b58276')
-    sky.addColorStop(1,'#ffbb85')
-    ctx.fillStyle=sky
-    ctx.fillRect(0,0,1280,680)
-    for (let k=0;k<3;k++) {
-      ctx.fillStyle=['#635a70','#424358','#303548'][k]
-      ctx.beginPath()
-      ctx.moveTo(0,680)
-      for(let x=0;x<=1280;x+=4) {
-        ctx.lineTo(x,360+k*47+39*Math.sin(x/126+k*5)+15*Math.sin(x/48+k)+6*Math.cos(x/17))
-      }
-      ctx.lineTo(1280,680)
-      ctx.fill()
-    }
+    drawPreDawn(ctx)
     const scale=2*Math.min(2, 233/Math.max(130,s.family==='mushroom' ? s.radius*3.2 :
       s.family==='airburst' ? s.altitude+s.radius*1.4 : s.radius*2,
       s.family==='cluster' ? s.radius*4 : 0, s.family==='burrow' ? (s.depth+s.radius*.8)*2.7 : 0))

@@ -2,16 +2,17 @@
 // All draw/render functions. Imports G (mutable state), Terrain, Weapons, Physics.
 
 import { G } from './state.js';
+import { drawPreDawn } from './lab/pre-dawn.mjs';
 import { drawSmoke } from './lab/smoke.mjs';
 import * as Terrain from './terrain.js';
 import * as Weapons from './weapons.js';
 import * as Physics from './physics.js';
 
 function generateBackground() {
-  const types = ['stars', 'sunny', 'stormy'];
+  const types = ['stars', 'sunny', 'stormy', 'pre-dawn'];
   const sel   = document.getElementById('opt-background');
   const pref  = sel ? sel.value : 'random';
-  G.bgType = pref === 'random' ? types[Math.floor(Math.random() * 3)] : pref;
+  G.bgType = pref === 'random' ? types[Math.floor(Math.random() * types.length)] : pref;
   // Backward compat: 'cloudy' -> 'stormy'
   if (G.bgType === 'cloudy') G.bgType = 'stormy';
 
@@ -153,7 +154,7 @@ function drawStaticBgClouds(ctx, canvas, G) {
   ctx.globalAlpha = 1;
 }
 
-function drawSky() {
+function drawSkyGradient() {
   const sky = G.ctx.createLinearGradient(0, 0, 0, G.canvas.height);
   if (G.bgType === 'stars') {
     sky.addColorStop(0, '#0a0a1a');
@@ -169,6 +170,11 @@ function drawSky() {
   }
   G.ctx.fillStyle = sky;
   G.ctx.fillRect(0, 0, G.canvas.width, G.canvas.height);
+}
+
+function drawSky() {
+  if (G.bgType === 'pre-dawn') drawPreDawn(G.ctx);
+  else drawSkyGradient();
 
   if (G.bgType === 'stars' && G.bgStars.length) {
     G.bgStars.forEach(s => {
@@ -6684,6 +6690,11 @@ function drawTanks() {
 
         // Name labels — tank name + team name shown on every tank
         G.ctx.textAlign = 'center';
+        if (G.bgType === 'pre-dawn') {
+          G.ctx.shadowColor = '#090d1c';
+          G.ctx.shadowBlur = 3 * sc;
+          G.ctx.shadowOffsetY = sc;
+        }
         if (tank.name) {
           G.ctx.font = `${Math.round(13 * sc)}px Courier New`;
           G.ctx.fillStyle = isActiveTank ? p.colour : 'rgba(255,255,255,0.75)';

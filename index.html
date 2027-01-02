@@ -4,48 +4,49 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scorched Again</title>
-  <link rel="stylesheet" href="style.css?v=383">
+  <link rel="stylesheet" href="style.css?v=384">
   <!-- importmap: versioning all ES modules so cache is busted with the game version -->
   <script type="importmap">
   {
     "imports": {
-      "./weapon-tuning.js": "./weapon-tuning.js?v=383",
-      "./battle-roller.mjs": "./battle-roller.mjs?v=383",
-      "./lab/smoke.mjs": "./lab/smoke.mjs?v=383",
-      "./lab/explosions.mjs": "./lab/explosions.mjs?v=383",
-      "./lab/explosion-lab.mjs": "./lab/explosion-lab.mjs?v=383",
-      "./lab/solutions.mjs": "./lab/solutions.mjs?v=383",
-      "./lab/playback.mjs": "./lab/playback.mjs?v=383",
-      "./lab/range.mjs": "./lab/range.mjs?v=383",
-      "./lab/trajectory.mjs": "./lab/trajectory.mjs?v=383",
-      "./lab/gauges.mjs": "./lab/gauges.mjs?v=383",
-      "./lab/tips.mjs": "./lab/tips.mjs?v=383",
-      "./lab/recorder.mjs": "./lab/recorder.mjs?v=383",
-      "./lab/rounds.mjs": "./lab/rounds.mjs?v=383",
-      "./lab/presets.mjs": "./lab/presets.mjs?v=383",
-      "./lab/history.mjs": "./lab/history.mjs?v=383",
-      "./lab/diagnostics.mjs": "./lab/diagnostics.mjs?v=383",
-      "./lab/target.mjs": "./lab/target.mjs?v=383",
-      "./lab/terrain.mjs": "./lab/terrain.mjs?v=383",
-      "./lab/lobby.mjs": "./lab/lobby.mjs?v=383",
-      "./lab/motion.mjs": "./lab/motion.mjs?v=383",
-      "./lab/contact.mjs": "./lab/contact.mjs?v=383",
-      "./lab/flight.mjs": "./lab/flight.mjs?v=383",
-      "./ai.js":          "./ai.js?v=383",
-      "./animations.js":  "./animations.js?v=383",
-      "./audio.js":       "./audio.js?v=383",
-      "./colours.js":     "./colours.js?v=383",
-      "./demo.js":        "./demo.js?v=383",
-      "./entities.js":    "./entities.js?v=383",
-      "./game.js":        "./game.js?v=383",
-      "./physics.js":     "./physics.js?v=383",
-      "./renderer.js":    "./renderer.js?v=383",
-      "./shop.js":        "./shop.js?v=383",
-      "./state.js":       "./state.js?v=383",
-      "./terrain.js":     "./terrain.js?v=383",
-      "./ui.js":          "./ui.js?v=383",
-      "./weapon-info.js": "./weapon-info.js?v=383",
-      "./weapons.js":     "./weapons.js?v=383"
+      "./weapon-tuning.js": "./weapon-tuning.js?v=384",
+      "./battle-roller.mjs": "./battle-roller.mjs?v=384",
+      "./lab/smoke.mjs": "./lab/smoke.mjs?v=384",
+      "./lab/explosions.mjs": "./lab/explosions.mjs?v=384",
+      "./lab/pre-dawn.mjs": "./lab/pre-dawn.mjs?v=384",
+      "./lab/explosion-lab.mjs": "./lab/explosion-lab.mjs?v=384",
+      "./lab/solutions.mjs": "./lab/solutions.mjs?v=384",
+      "./lab/playback.mjs": "./lab/playback.mjs?v=384",
+      "./lab/range.mjs": "./lab/range.mjs?v=384",
+      "./lab/trajectory.mjs": "./lab/trajectory.mjs?v=384",
+      "./lab/gauges.mjs": "./lab/gauges.mjs?v=384",
+      "./lab/tips.mjs": "./lab/tips.mjs?v=384",
+      "./lab/recorder.mjs": "./lab/recorder.mjs?v=384",
+      "./lab/rounds.mjs": "./lab/rounds.mjs?v=384",
+      "./lab/presets.mjs": "./lab/presets.mjs?v=384",
+      "./lab/history.mjs": "./lab/history.mjs?v=384",
+      "./lab/diagnostics.mjs": "./lab/diagnostics.mjs?v=384",
+      "./lab/target.mjs": "./lab/target.mjs?v=384",
+      "./lab/terrain.mjs": "./lab/terrain.mjs?v=384",
+      "./lab/lobby.mjs": "./lab/lobby.mjs?v=384",
+      "./lab/motion.mjs": "./lab/motion.mjs?v=384",
+      "./lab/contact.mjs": "./lab/contact.mjs?v=384",
+      "./lab/flight.mjs": "./lab/flight.mjs?v=384",
+      "./ai.js":          "./ai.js?v=384",
+      "./animations.js":  "./animations.js?v=384",
+      "./audio.js":       "./audio.js?v=384",
+      "./colours.js":     "./colours.js?v=384",
+      "./demo.js":        "./demo.js?v=384",
+      "./entities.js":    "./entities.js?v=384",
+      "./game.js":        "./game.js?v=384",
+      "./physics.js":     "./physics.js?v=384",
+      "./renderer.js":    "./renderer.js?v=384",
+      "./shop.js":        "./shop.js?v=384",
+      "./state.js":       "./state.js?v=384",
+      "./terrain.js":     "./terrain.js?v=384",
+      "./ui.js":          "./ui.js?v=384",
+      "./weapon-info.js": "./weapon-info.js?v=384",
+      "./weapons.js":     "./weapons.js?v=384"
     }
   }
   </script>
@@ -639,6 +640,7 @@
                 <option value="stars">Stars</option>
                 <option value="sunny">Sunny</option>
                 <option value="stormy">Stormy</option>
+                <option value="pre-dawn">Pre Dawn</option>
               </select>
             </label>
             <label>Gravity
@@ -987,7 +989,7 @@
 
 </div>
 
-<script type="module" src="./game.js?v=383"></script>
+<script type="module" src="./game.js?v=384"></script>
 <script type="module">
   if (new URLSearchParams(location.search).has('dev')) import('./lab/lobby.mjs')
 </script>

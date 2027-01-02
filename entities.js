@@ -151,7 +151,7 @@ function maybeSpawnCraft() {
 
   // Determine eligible craft types based on background
   const eligible = [];
-  if (G.bgType === 'sunny' || G.bgType === 'stormy') {
+  if (G.bgType === 'sunny' || G.bgType === 'stormy' || G.bgType === 'pre-dawn') {
     if (Physics.windKmh(G.wind) < G.balloonMaxWindKmh) eligible.push('balloon');
     eligible.push('plane');
   }
