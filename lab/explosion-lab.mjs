@@ -1,4 +1,4 @@
-import { drawPreDawn } from './pre-dawn.mjs'
+import { drawScenery } from './scenery.mjs'
 import { families, preset, impacts, endTime, drawEffect } from './explosions.mjs'
 
 export function mountExplosionLab(panel) {
@@ -35,7 +35,7 @@ export function mountExplosionLab(panel) {
   }
 
   function render() {
-    drawPreDawn(ctx)
+    drawScenery(ctx, 'pre-dawn')
     const scale=2*Math.min(2, 233/Math.max(130,s.family==='mushroom' ? s.radius*3.2 :
       s.family==='airburst' ? s.altitude+s.radius*1.4 : s.radius*2,
       s.family==='cluster' ? s.radius*4 : 0, s.family==='burrow' ? (s.depth+s.radius*.8)*2.7 : 0))

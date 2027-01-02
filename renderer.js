@@ -2,7 +2,7 @@
 // All draw/render functions. Imports G (mutable state), Terrain, Weapons, Physics.
 
 import { G } from './state.js';
-import { drawPreDawn } from './lab/pre-dawn.mjs';
+import { drawScenery } from './lab/scenery.mjs';
 import { drawSmoke } from './lab/smoke.mjs';
 import * as Terrain from './terrain.js';
 import * as Weapons from './weapons.js';
@@ -173,8 +173,7 @@ function drawSkyGradient() {
 }
 
 function drawSky() {
-  if (G.bgType === 'pre-dawn') drawPreDawn(G.ctx);
-  else drawSkyGradient();
+  if (G.bgType !== 'pre-dawn') drawSkyGradient();
 
   if (G.bgType === 'stars' && G.bgStars.length) {
     G.bgStars.forEach(s => {
@@ -230,6 +229,8 @@ function drawSky() {
     G.ctx.drawImage(offCanvas, -oc, -oc);
     G.ctx.restore();
   }
+
+  drawScenery(G.ctx, G.bgType);
 
   // Draw large static background clouds (stormy sky only, #407) — behind drifting clouds
   drawStaticBgClouds(G.ctx, G.canvas, G);
@@ -6690,11 +6691,9 @@ function drawTanks() {
 
         // Name labels — tank name + team name shown on every tank
         G.ctx.textAlign = 'center';
-        if (G.bgType === 'pre-dawn') {
-          G.ctx.shadowColor = '#090d1c';
-          G.ctx.shadowBlur = 3 * sc;
-          G.ctx.shadowOffsetY = sc;
-        }
+        G.ctx.shadowColor = '#090d1c';
+        G.ctx.shadowBlur = 3 * sc;
+        G.ctx.shadowOffsetY = sc;
         if (tank.name) {
           G.ctx.font = `${Math.round(13 * sc)}px Courier New`;
           G.ctx.fillStyle = isActiveTank ? p.colour : 'rgba(255,255,255,0.75)';
