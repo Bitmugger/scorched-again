@@ -547,7 +547,7 @@ import {
       setVal('opt-price-inflation',cfg.priceInflation);
       const etoEl = document.getElementById('opt-tank-firing-order');
       if (etoEl) etoEl.value = cfg.tankFiringOrder ?? 'free';
-      document.getElementById('opt-trajectory-trails').checked = cfg.trajectoryTrails ?? true;
+      document.getElementById('opt-trajectory-trails').checked = cfg.trajectoryTrails ?? false;
       setVal('opt-playing-order', cfg.playingOrder);
     } catch (_) {}
   }
@@ -574,7 +574,7 @@ import {
     setVal('opt-starting-cash',  '1000');
     setVal('opt-score-mode',     'kills');
     setVal('opt-weapon-pack',    G.devMode ? 'all' : '500');
-    document.getElementById('opt-trajectory-trails').checked = true;
+    document.getElementById('opt-trajectory-trails').checked = false;
     setVal('opt-reward-mode',    'fixed');
     setVal('opt-interest-rate',  '10');
     setVal('opt-price-inflation','on');
