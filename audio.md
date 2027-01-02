@@ -230,52 +230,25 @@ The snippet must run correctly when pasted directly into a textarea and executed
 
 ---
 
-## Example 1 — Slide whistle (no tools)
+## Example 1 — Spring boing (uses wobbleLayer)
 
-// Slide whistle — rises from 300 Hz to 900 Hz, holds 10 ms at peak, then falls
-const osc = ctx.createOscillator();
-const g = ctx.createGain();
-osc.type = 'sine';
-osc.frequency.setValueAtTime(300, ctx.currentTime);
-osc.frequency.exponentialRampToValueAtTime(900, ctx.currentTime + 0.4);  // rise
-osc.frequency.setValueAtTime(900, ctx.currentTime + 0.41);               // hold 10 ms
-osc.frequency.exponentialRampToValueAtTime(300, ctx.currentTime + 0.81); // fall
-g.gain.setValueAtTime(vol * 0.6, ctx.currentTime);
-g.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.86);               // fade at end
-osc.connect(g);
-g.connect(ctx.destination);
-osc.start();
-osc.stop(ctx.currentTime + 0.86);
+// Spring boing — compressed spring released, tone drops with fast wobble
+wobbleLayer({ type: 'triangle', from: 240, to: 110, rate: 16, depth: 0.25, peak: 0.5, rise: 0.005, hold: 0.1, duration: 0.6 });
 
 ---
 
-## Example 2 — Ba-dum-bum (no tools)
+## Example 2 — Shrapnel (uses scatter and ringLayer)
 
-// Ba-dum-bum — classic comedic three-hit drum fill with a cymbal ting on the last beat
-const t = ctx.currentTime;
-function drumHit(start, freq, gainVal, decay) {
-  const osc = ctx.createOscillator();
-  const g = ctx.createGain();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(freq, start);
-  osc.frequency.exponentialRampToValueAtTime(freq * 0.3, start + decay); // pitch drop
-  g.gain.setValueAtTime(vol * gainVal, start);
-  g.gain.exponentialRampToValueAtTime(0.001, start + decay);
-  osc.connect(g); g.connect(ctx.destination);
-  osc.start(start); osc.stop(start + decay);
-}
-drumHit(t,       80,  0.9, 0.18); // ba  — deep bass drum
-drumHit(t + 0.2, 180, 0.7, 0.14); // dum — mid snare
-drumHit(t + 0.4, 300, 0.8, 0.10); // bum — tight rimshot
-// Cymbal ting on the last hit
-const ting = ctx.createOscillator();
-const tingG = ctx.createGain();
-ting.type = 'sawtooth';                                      // bright, metallic timbre
-ting.frequency.setValueAtTime(800, t + 0.4);
-tingG.gain.setValueAtTime(vol * 0.12, t + 0.4);
-tingG.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
-ting.connect(tingG); tingG.connect(ctx.destination);
-ting.start(t + 0.4); ting.stop(t + 0.7);
+// Shrapnel — metal fragments pinging off surfaces with uneven timing
+scatter({ count: 8, every: 0.09, jitter: 0.8 }, (delay) => {
+  ringLayer({
+    freq: 300 + Math.random() * 900,      // each fragment hits at a different pitch
+    bend: 0.5 + Math.random() * 0.4,      // pitch falls as the ring decays
+    peak: 0.25 + Math.random() * 0.3,
+    duration: 0.15 + Math.random() * 0.5,
+    delay
+  });
+});
 
 ---
 
