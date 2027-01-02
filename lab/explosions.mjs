@@ -50,12 +50,12 @@ export function burrowEffect(weapon, impact, pixelsPerMetre = 1) {
   const speed = Math.hypot(vx, vy)
   const angle = speed ? Math.atan2(-vy, Math.abs(vx)) : Math.PI/2
   const path = Array.from({length:37}, (_,i) => {
-    const p = tunnelPoint(angle, weapon.gopherDepth, weapon.flight.bend / 100, weapon.gopherDepth*i/36)
+    const p = tunnelPoint(angle, weapon.flight.depth, weapon.flight.bend / 100, weapon.flight.depth*i/36)
     return { x:(vx < 0 ? -1 : 1)*p.x, y:p.y }
   })
   return { ...preset('burrow'), radius: weapon.gopherWidth / 2, path,
     // Limit the wait for nearly stationary impacts. Duration is in simulated seconds.
-    duration: Math.min(10, weapon.gopherDepth / (pixelsPerMetre * speed * weapon.flight.burrowSpeed)),
+    duration: Math.min(10, weapon.flight.depth / (pixelsPerMetre * speed * weapon.flight.burrowSpeed)),
     dx:path.at(-1).x, dy:path.at(-1).y }
 }
 

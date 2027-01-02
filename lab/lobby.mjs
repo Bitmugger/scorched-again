@@ -334,7 +334,10 @@ function slider(field, label) {
 const bendControls = document.createElement('div')
 projectile.append(bendControls)
 bendControls.hidden = true
-const bend = numberField(bendControls, 'bend', 'Start turning (%)', 50, 0, 100, 1)
+const distance = numberField(bendControls, 'depth', 'Burrow distance (m)', 96, 10, 300, 1)
+const distanceSlider = slider(distance, 'Burrow distance in metres')
+distance.oninput = () => { if (distance.validity.valid) distanceSlider.value = distance.value }
+const bend = numberField(bendControls, 'bend', 'Start turning (%)', 15, 0, 100, 1)
 const bendSlider = slider(bend, 'Start turning at percentage of digging time')
 bend.oninput = () => { if (bend.validity.valid) bendSlider.value = bend.value }
 bendControls.append('0% turns immediately. 100% digs straight. The tunnel levels out at the end of the turn.')
@@ -380,7 +383,7 @@ fields.angle.oninput = () => {
 function settings() {
   const values = { targetMode: mode.value }
   for (const [key, input] of Object.entries(fields)) {
-    if (input === bend && bendControls.hidden) continue
+    if (bendControls.hidden && bendControls.contains(input)) continue
     if (!input.checkValidity()) {
       input.closest('label').parentElement.tabButton.click()
       input.reportValidity()
@@ -425,6 +428,11 @@ function accepts(config, ground) {
   if (!Number.isFinite(config.x) || config.x < 0 || config.x > 1000 ||
       !Number.isFinite(config.y) || config.y < 0 || config.y > 600) return false
   for (const [key, input] of Object.entries(fields)) {
+    if (key === 'depth') {
+      const depth = config.weapon?.depth
+      if (battlefield[config.round]?.weapon.depth && (!Number.isInteger(depth) || depth < 10 || depth > 300)) return false
+      continue
+    }
     if ((key === 'airburst' || key === 'bend') && config[key] === undefined) continue
     if (!Number.isFinite(config[key])) return false
     const copy = input.cloneNode()
@@ -461,6 +469,8 @@ const selectors = [launcher, saved].map((parent, i) => {
       if (projectile.contains(input) || contact.contains(input))
         input.value = (battlefield[name] ?? rounds[name])?.[key] ?? input.defaultValue
     }
+    distance.value = battlefield[name]?.weapon.depth ?? distance.defaultValue
+    distanceSlider.value = distance.value
     bendSlider.value = bend.value
     syncAim()
     updateArea()
@@ -488,8 +498,10 @@ function snapshot() {
   const trail = smoke.read()
   if (!trail) return null
   const round = selectors[0].value
-  if (bendControls.hidden) delete values.bend
-  return { ...values, ricochet:ricochet.checked, smoke: trail, round, weapon:battlefield[round]?.weapon,
+  const { depth, ...settingsForShot } = values
+  const preset = battlefield[round]?.weapon
+  const weapon = preset?.depth ? { ...preset, depth } : preset
+  return { ...settingsForShot, ricochet:ricochet.checked, smoke: trail, round, weapon,
     terrain: profile.value, override: override.value, ...scene.origin }
 }
 
@@ -497,6 +509,8 @@ function restore(config, ground) {
   leaveReplay()
   for (const [key, input] of Object.entries(fields)) input.value = config[key] ?? input.defaultValue
   selectRound(config.round ?? 'Standard')
+  distance.value = config.weapon?.depth ?? distance.defaultValue
+  distanceSlider.value = distance.value
   ricochet.checked = config.ricochet === true
   override.value = config.override ?? ''
   smoke.select(selectors[0].value, config.smoke)
@@ -514,7 +528,8 @@ function describe(config) {
   const lines = ['Cannon ' + config.x.toFixed(1) + ' m, ' + config.y.toFixed(1) + ' m',
     'Target · ' + config.targetMode]
   for (const [key,input] of Object.entries(fields)) {
-    if (config[key] !== undefined) lines.push(input.parentElement.textContent + ' · ' + config[key])
+    const value = key === 'depth' ? config.weapon?.depth : config[key]
+    if (value !== undefined) lines.push(input.parentElement.textContent + ' · ' + value)
   }
   return lines.join('\n')
 }

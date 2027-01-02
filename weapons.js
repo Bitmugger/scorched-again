@@ -5,6 +5,11 @@ const ROLLER_SMOKE = Object.freeze({
   enabled: true, colour: '#ffffff', coreLength: 0,
   density: 0.28, persistence: 0.6, dissipation: 1, drift: 1,
 });
+// Quick Record PG-022817159a9b — smoke only.
+const GOPHER_SMOKE = Object.freeze({
+  enabled: true, colour: '#db2424', coreColour: '#57332e', coreLength: 0,
+  density: 0.6, persistence: 3, dissipation: 1, drift: 1,
+});
 // Quick Record PG-da8a155c5683
 const MIRV_SMOKE = Object.freeze({
   enabled: true, colour: '#1e1a1a', coreColour: '#ff3218', coreLength: 25,
@@ -30,7 +35,7 @@ const MIRV_SMOKE = Object.freeze({
 //   fill        : for Dirt Bomb — raises terrain instead of carving
 //   mudFlow/mudVolume : for Mud Bomb — liquid terrain deposit
 //   digger      : terrain carve only; dud on tank hit
-//   gopher/gopherDepth : fixed underground travel in pixels, no detonation
+//   gopher/flight.depth : underground travel on the reference range, no detonation
 //   dirtyDan/dirtBombCount/dirtBombRadius : explosion + dirt bomb ejecta
 //   roller      : follows the terrain after impact using flight.friction and flight.rolling
 //   bounce      : bounces off terrain rather than detonating on impact
@@ -299,24 +304,24 @@ const REGISTRY = {
       name: 'Gopher Hole', subcategory: 'Terrain Destroyers', desc: 'Digs at the impact angle and lowers the soil above the cut. No direct damage.',
       cost: 90, category: 'weapons',
       density: 1.0,
-      flight: { mass: 12, speed: 1, burrowSpeed: 0.75, bend: 50 },
-      damage: 0, gopher: true, gopherWidth: 32, gopherDepth: 64,
+      flight: { mass: 12, speed: 1, burrowSpeed: 0.75, bend: 15, depth: 96 },
+      damage: 0, gopher: true, gopherWidth: 32, smoke: GOPHER_SMOKE,
       hitSound: 'gopher'  // #536
     },
     'gopher-2': {
       name: 'Gopher Hole Mark 2', subcategory: 'Terrain Destroyers', desc: 'Digs a wider, longer tunnel at the impact angle.',
       cost: 200, category: 'weapons',
       density: 1.0,
-      flight: { mass: 18, speed: 1, burrowSpeed: 0.75, bend: 50 },
-      damage: 0, gopher: true, gopherWidth: 48, gopherDepth: 72,
+      flight: { mass: 18, speed: 1, burrowSpeed: 0.75, bend: 15, depth: 108 },
+      damage: 0, gopher: true, gopherWidth: 48, smoke: GOPHER_SMOKE,
       hitSound: 'gopher'  // #536
     },
     'gopher-3': {
       name: 'Gopher Hole Mark 3', subcategory: 'Terrain Destroyers', desc: 'Largest tunnel — carves the deepest, widest passage at impact angle',
       cost: 400, category: 'weapons',
       density: 1.0,
-      flight: { mass: 25, speed: 1, burrowSpeed: 0.75, bend: 50 },
-      damage: 0, gopher: true, gopherWidth: 52, gopherDepth: 96,
+      flight: { mass: 25, speed: 1, burrowSpeed: 0.75, bend: 15, depth: 144 },
+      damage: 0, gopher: true, gopherWidth: 52, smoke: GOPHER_SMOKE,
       hitSound: 'gopher'  // #536
     },
     'dirty-dan-1': {
