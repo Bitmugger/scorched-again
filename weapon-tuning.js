@@ -47,6 +47,7 @@ export function initWeaponTuning(menu, updateAimDisplay) {
       <input type="range" aria-label="Playback" min="0.5" max="16" step="0.5" value="${G.shotPlaybackRate}">
       <output>${G.shotPlaybackRate}×</output>
     </label>
+    <button class="dev-menu-btn" data-action="stop" disabled data-tooltip="Cancel before damage or deployment. Keep this tank’s aim and refund the round.">Stop Shot</button>
     <div class="tune-fields"></div>
     <div class="tune-actions">
       <button class="dev-menu-btn" data-action="reset" data-tooltip="Restore this weapon’s defaults and 4× playback.">Reset</button>
@@ -84,6 +85,13 @@ export function initWeaponTuning(menu, updateAimDisplay) {
   };
   let last = null;
   let opened = false;
+  let activeShot = null;
+  action('stop').onclick = () => {
+    if (!activeShot || G.state !== 'FIRE') return;
+    activeShot.cancel();
+    refresh();
+    status.textContent = 'Shot stopped. Adjust settings or fire again.';
+  };
 
   function canAim() {
     return G.state === 'AIM' && !G.players[G.activeIdx]?.aiType &&
@@ -250,6 +258,27 @@ export function initWeaponTuning(menu, updateAimDisplay) {
 
   return {
     refresh,
+    // Each launch owns its cancellation flag, even if the next shot starts
+    // before a queued animation frame from the previous one executes.
+    beginShot(retry) {
+      const shot = {
+        cancelled: false,
+        commit() {
+          if (activeShot !== shot) return;
+          activeShot = null;
+          action('stop').disabled = true;
+        },
+        cancel() {
+          shot.commit();
+          shot.cancelled = true;
+          shot.stopSound?.();
+          retry();
+        },
+      };
+      activeShot = shot;
+      action('stop').disabled = false;
+      return shot;
+    },
     record(id, shot) {
       last = snapshot(id);
       if (shot?.launchVelocity) {
@@ -263,7 +292,16 @@ export function initWeaponTuning(menu, updateAimDisplay) {
       }
       refresh();
     },
-    newBattle() { last = null; opened = false; menu.classList.remove('tuning'); },
+    newBattle() {
+      if (activeShot) {
+        activeShot.cancelled = true;
+        activeShot.stopSound?.();
+        activeShot.commit();
+      }
+      last = null;
+      opened = false;
+      menu.classList.remove('tuning');
+    },
     autoOpen() { if (!opened) openTuning(); },
   };
 }

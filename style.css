@@ -152,6 +152,9 @@ body {
 .tune-status { margin-top: 10px; color: #a5b5cd; }
 #dev-weapon-panel textarea { width: 100%; margin-top: 6px; resize: none; }
 #dev-weapon-panel button:disabled { opacity: 0.45; cursor: default; }
+#dev-weapon-panel [data-action=stop] { text-align: center; margin: 6px 0; }
+#dev-weapon-panel [data-action=stop]:enabled { background: #922c24; border-color: #e06b53; color: white; }
+#dev-weapon-panel [data-action=stop]:enabled:hover { background: #b33c30; }
 
 /* ── Tank Context Menu (#535) ───────────────────────────────────────────── */
 .dev-ctx-menu {

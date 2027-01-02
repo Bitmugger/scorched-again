@@ -8077,7 +8077,7 @@ import {
       activeTank.weaponId = weaponId;
     }
 
-    Shop.consume(player, weaponId);
+    const consumed = Shop.consume(player, weaponId);
     playSound(weapon.launchSound ?? 'fire'); // #536 — per-weapon launch sound
 
     // ── Shot stats (#382) ─────────────────────────────────────────────────
@@ -8101,6 +8101,25 @@ import {
       power,
     });
 
+    const shotLog = G.battleLog.at(-1);
+    function beginTestShot() {
+      if (player.aiType || !weaponTuning) return;
+      return weaponTuning.beginShot(() => {
+        if (consumed && weaponId !== 'baby-missile') {
+          player.inventory[weaponId] = (player.inventory[weaponId] || 0) + 1;
+        }
+        trackStat(player.id, 'shotsFired', -1);
+        const counts = G.battleStats[player.id]?.weaponUseCounts;
+        if (counts && --counts[weaponId] === 0) delete counts[weaponId];
+        const index = G.battleLog.indexOf(shotLog);
+        if (index >= 0) G.battleLog.splice(index, 1);
+        G.shotSmoke = null;
+        G.state = 'AIM';
+        document.getElementById('hud').inert = false;
+        redraw();
+      });
+    }
+
     // ── Barrel tip check for buried tanks ────────────────────────────────────
     // If the barrel tip is inside terrain, detonate at the tip immediately.
     // Turret pivot is 11px above tank.y; barrel shaft is 17px long.
@@ -8120,7 +8139,7 @@ import {
 
     if (weapon.bounce) {
       recordShot();
-      animateBounceShot(player, angleDeg, power, weapon);
+      animateBounceShot(player, angleDeg, power, weapon, beginTestShot());
       return;
     }
 
@@ -8155,7 +8174,7 @@ import {
       }
     }
 
-    const shot = animateShot(player, angleDeg, power, weapon);
+    const shot = animateShot(player, angleDeg, power, weapon, beginTestShot());
     recordShot(shot);
   }
 
