@@ -304,8 +304,8 @@ const REGISTRY = {
       name: 'Gopher Hole', subcategory: 'Terrain Destroyers', desc: 'Digs at the impact angle and lowers the soil above the cut. No direct damage.',
       cost: 90, category: 'weapons',
       density: 1.0,
-      flight: { mass: 12, speed: 1, burrowSpeed: 0.25, bend: 15, depth: 100,
-        startDiameter: 32, endDiameter: 32 },
+      flight: { mass: 12, speed: 1, burrowSpeed: 0.25, bend: 15, depth: 175,
+        startDiameter: 25, endDiameter: 3 },
       damage: 0, gopher: true, smoke: GOPHER_SMOKE,
       hitSound: 'gopher'  // #536
     },
@@ -313,8 +313,8 @@ const REGISTRY = {
       name: 'Gopher Hole Mark 2', subcategory: 'Terrain Destroyers', desc: 'Digs a wider, longer tunnel at the impact angle.',
       cost: 200, category: 'weapons',
       density: 1.0,
-      flight: { mass: 18, speed: 1, burrowSpeed: 0.2, bend: 15, depth: 150,
-        startDiameter: 48, endDiameter: 48 },
+      flight: { mass: 18, speed: 1, burrowSpeed: 0.2, bend: 15, depth: 210,
+        startDiameter: 25, endDiameter: 9 },
       damage: 0, gopher: true, smoke: GOPHER_SMOKE,
       hitSound: 'gopher'  // #536
     },
@@ -322,8 +322,8 @@ const REGISTRY = {
       name: 'Gopher Hole Mark 3', subcategory: 'Terrain Destroyers', desc: 'Largest tunnel — carves the deepest, widest passage at impact angle',
       cost: 400, category: 'weapons',
       density: 1.0,
-      flight: { mass: 25, speed: 1, burrowSpeed: 0.15, bend: 15, depth: 200,
-        startDiameter: 52, endDiameter: 52 },
+      flight: { mass: 25, speed: 1, burrowSpeed: 0.15, bend: 25, depth: 250,
+        startDiameter: 25, endDiameter: 17 },
       damage: 0, gopher: true, smoke: GOPHER_SMOKE,
       hitSound: 'gopher'  // #536
     },

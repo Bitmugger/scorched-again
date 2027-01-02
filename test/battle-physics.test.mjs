@@ -164,7 +164,7 @@ test('nuclear rounds retain their blast settings and reach swept terrain contact
 })
 
 test('Gopher Holes follow the impact direction with fixed travel and no direct damage', () => {
-  for (const [i,length] of [100,150,200].entries()) {
+  for (const [i,length] of [175,210,250].entries()) {
     const speed = [0.25,0.20,0.15][i]
     const id = 'gopher-' + (i+1)
     const weapon = Weapons.get(id)
@@ -175,7 +175,9 @@ test('Gopher Holes follow the impact direction with fixed travel and no direct d
       const effect = burrowEffect(weapon,hit)
       assert.equal(effect.family,'burrow')
       assert.equal(weapon.flight.burrowSpeed,speed)
-      assert.equal(weapon.flight.bend,15)
+      assert.equal(battlefieldRound(weapon).bend,[15,15,25][i])
+      assert.equal(effect.path[0].radius*2,25)
+      assert.equal(effect.path.at(-1).radius*2,[3,9,17][i])
       assert.equal(effect.duration,length / (Math.hypot(hit.vx,hit.vy)*speed))
       const faster = burrowEffect({...weapon,flight:{...weapon.flight,burrowSpeed:2*speed}},hit,2)
       assert.equal(faster.duration,effect.duration/4)

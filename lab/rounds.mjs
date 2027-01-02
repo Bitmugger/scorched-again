@@ -27,7 +27,7 @@ export function battlefieldRound(w) {
   if (w.gopher) hint = 'Burrows along the impact direction. The range uses a fixed 1 km reference scale and leaves soil intact.'
   if (w.digger) hint = 'Stops on contact. The range leaves soil intact.'
   if (w.tracer) hint = 'Matches HEAT flight. Target readings measure kinetic impact only.'
-  return { mass, friction, rolling, dragCoefficient:0, exposure:1/w.density,
+  return { mass, friction, rolling, bend:w.flight.bend, dragCoefficient:0, exposure:1/w.density,
     diameter:w.roller ? 0.4 : w.warheads ? 0.3 : 0.2, weapon, smoke:w.smoke, hint }
 }
 
