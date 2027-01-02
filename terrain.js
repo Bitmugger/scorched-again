@@ -299,13 +299,13 @@ export function drawGround(ctx) {
   // ── Carve / fill ──────────────────────────────────────────────────────────
 // A straight swept circle is convex. Each column intersects it in one
 // interval, even where the end caps overlap. Settle the roof once per cut.
-function excavate(sx, sy, ex, ey, radius) {
+function excavate(sx, sy, ex, ey, radius, surface = heights, floor = canvasHeight - TERRAIN_FLOOR_PX) {
   const dx = ex - sx, dy = ey - sy;
   const length = Math.hypot(dx, dy);
   const nx = length ? -dy * radius / length : 0;
   const ny = length ? dx * radius / length : 0;
   const left = Math.max(0, Math.ceil(Math.min(sx, ex) - radius));
-  const right = Math.min(width - 1, Math.floor(Math.max(sx, ex) + radius));
+  const right = Math.min(surface.length - 1, Math.floor(Math.max(sx, ex) + radius));
   for (let x = left; x <= right; x++) {
     let top = Infinity, bottom = -Infinity;
     for (let end = 0; end <= 1; end++) {
@@ -328,8 +328,8 @@ function excavate(sx, sy, ex, ey, radius) {
         }
       }
     }
-    const removed = Math.min(bottom, canvasHeight - TERRAIN_FLOOR_PX) - Math.max(top, heights[x]);
-    if (removed > 0) heights[x] += removed;
+    const removed = Math.min(bottom, floor) - Math.max(top, surface[x]);
+    if (removed > 0) surface[x] += removed;
   }
 }
 
@@ -337,9 +337,9 @@ export function carve(cx, cy, radius) {
   excavate(cx, cy, cx, cy, radius);
 }
 
-export function carveTunnel(sx, sy, ex, ey, halfWidth) {
+export function carveTunnel(sx, sy, ex, ey, halfWidth, surface, floor) {
   if (Math.hypot(ex - sx, ey - sy) < 1) return;
-  excavate(sx, sy, ex, ey, halfWidth);
+  excavate(sx, sy, ex, ey, halfWidth, surface, floor);
 }
 
 const TAPER_WIDTH = 40; // px on each side outside the flat pad (default; overridable via G.dev_taperWidth)

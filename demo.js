@@ -6,7 +6,8 @@
 
 import * as Physics from './physics.js';
 import { createRoller } from './battle-roller.mjs';
-import { preset, drawAt } from './lab/explosions.mjs';
+import { preset, drawAt, burrowEffect } from './lab/explosions.mjs';
+import { carveTunnel } from './terrain.js';
 import * as Weapons from './weapons.js';
 import * as WeaponInfo from './weapon-info.js';
 
@@ -56,6 +57,7 @@ export function start(canvas, weaponId) {
   const bettyAimX = weapon.betty ? defX - Math.round(W * 0.30) : defX;
 
   const _aimX = weapon.roller ? rollerAimX
+              : weapon.gopher ? W * 0.58
               : weapon.digger ? diggerAimX
               : weapon.betty  ? bettyAimX
               : defX;
@@ -166,6 +168,8 @@ export function start(canvas, weaponId) {
 
   let explosionAge = 0;
   const earth = weapon.digger ? { ...preset('earth'), radius: weapon.radius } : null;
+  let burrow;
+  const burrowScale = W / 1400;
   let effectStart;
   let explosionX = 0, explosionY = 0;
   let explosionRadius = weapon.radius ? Math.min(weapon.radius * (W / 1400), 40) : 20;
@@ -489,8 +493,8 @@ export function start(canvas, weaponId) {
   // ── Fire and loop logic ───────────────────────────────────────────────────
 
   function resetShot() {
-    // Reset terrain for digger (restore original strip)
-    if (weapon.digger) {
+    // Restore the Demo strip without touching live terrain.
+    if (weapon.digger || weapon.gopher) {
       for (let x = 0; x < W; x++) terrainStrip[x] = terrainBase[x];
     }
 
@@ -724,6 +728,7 @@ export function start(canvas, weaponId) {
           explosionY   = pt ? pt.y : (terrainStrip[defX] || BASE_GROUND_Y);
           explosionAge = 0;
           effectStart = performance.now();
+          if (weapon.gopher) burrow = burrowEffect(weapon, pt);
           if (weapon.roller) {
             rollerTick = createRoller({ weapon, impact:pt, canvasWidth:W, canvasHeight:H,
               gravity:GRAVITY, wind:0, groundAt });
@@ -861,12 +866,19 @@ export function start(canvas, weaponId) {
     } else if (shotPhase === 'exploding') {
       drawTrailSoFar(trailPts.length);
       const elapsed = (performance.now() - effectStart) / 1000;
-      if (earth) drawAt(ctx, earth, elapsed, explosionX, explosionY, craterR / earth.radius);
+      if (burrow) drawAt(ctx, burrow, elapsed, explosionX, explosionY, burrowScale);
+      else if (earth) drawAt(ctx, earth, elapsed, explosionX, explosionY, craterR / earth.radius);
       else drawExplosion(explosionAge);
       explosionAge++;
 
-      const explodeDone = earth ? elapsed >= earth.duration : explosionAge > 22;
+      const effect = burrow ?? earth;
+      const explodeDone = effect ? elapsed >= effect.duration : explosionAge > 22;
       if (explodeDone) {
+        if (burrow) {
+          carveTunnel(explosionX, explosionY, explosionX + burrow.dx * burrowScale,
+            explosionY + burrow.dy * burrowScale, burrow.radius * burrowScale, terrainStrip, H - 2);
+          drawTerrain();
+        }
         if (weapon.napalm || weapon.mudFlow) {
           spawnFlow(explosionX);
           shotPhase = 'flowing';

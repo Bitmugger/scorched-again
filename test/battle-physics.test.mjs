@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { load } from './browser-module.mjs'
 import { launch } from '../lab/flight.mjs'
 import { step } from '../lab/motion.mjs'
+import { burrowEffect } from '../lab/explosions.mjs'
 
 const Physics = await load('physics.js')
 const Weapons = await load('weapons.js')
@@ -158,9 +159,26 @@ test('nuclear rounds retain their blast settings and reach swept terrain contact
   }
 })
 
+test('Gopher Holes follow the impact direction with fixed travel and no direct damage', () => {
+  for (const [i,length] of [64,72,96].entries()) {
+    const id = 'gopher-' + (i+1)
+    const weapon = Weapons.get(id)
+    assert.equal(weapon.damage,0)
+    for (const angleDeg of [20,70,110,160]) {
+      const hit = fire(id,{x:500,wind:0,power:50,angleDeg}).at(-1)
+      assert.equal(hit.event,'ground')
+      const effect = burrowEffect(weapon,hit)
+      assert.equal(effect.family,'burrow')
+      assert.ok(Math.abs(Math.hypot(effect.dx,effect.dy)-length)<1e-8)
+      assert.ok(effect.dy>0 && effect.dx*hit.vx>0)
+      assert.ok(Math.abs(effect.dx*hit.vy+effect.dy*hit.vx)<1e-8)
+    }
+  }
+})
+
 test('migrated batches use new profiles and only remaining munitions have a marker', () => {
   const ids = ['baby-missile','missile','mirv-3-light','mirv-3-heavy','mirv-5-light','mirv-5-heavy','roller-s','roller-m','roller-l',
-    'nuke-sm','nuke','nuke-xl','tracer','digger-1','digger-2','digger-3']
+    'nuke-sm','nuke','nuke-xl','tracer','digger-1','digger-2','digger-3','gopher-1','gopher-2','gopher-3']
   const choices = [...Weapons.shopList(), { id:'baby-missile', ...Weapons.get('baby-missile') }]
   assert.deepEqual(choices.filter(w=>w.flight).map(w=>w.id).sort(),ids.sort())
   for (const w of choices) {
