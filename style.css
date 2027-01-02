@@ -83,10 +83,12 @@ body {
   color: #ddd;
 }
 #dev-menu.hidden { display: none; }
-.dev-menu-title { font-size: 11px; color: #1a5fd4; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 8px; user-select: none; display: flex; align-items: center; justify-content: space-between; }
+.dev-menu-title { font-size: 11px; color: #1a5fd4; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 8px; user-select: none; display: flex; flex-direction: column; gap: 2px; }
+.dev-menu-title-bar { display: flex; align-items: center; justify-content: space-between; }
 .dev-menu-close { background: none; border: none; color: #888; font-size: 13px; cursor: pointer; padding: 0 0 0 8px; line-height: 1; }
 .dev-menu-close:hover { color: #fff; }
 .dev-menu-info { font-size: 12px; color: #888; margin-bottom: 8px; letter-spacing: 0.04em; }
+.dev-menu-title .dev-menu-info { margin-bottom: 0; }
 .dev-menu-btn {
   display: block;
   width: 100%;
@@ -106,7 +108,7 @@ body {
 
 /* Weapon tuning shares the floating menu's drag handle and leaves the HUD usable. */
 #dev-weapon-panel,
-#dev-menu.tuning > :not(.dev-menu-title, .dev-menu-info, #dev-weapon-panel) { display: none; }
+#dev-menu.tuning > :not(.dev-menu-title, #dev-weapon-panel) { display: none; }
 #dev-menu.tuning {
   width: 352px;
   max-height: calc(100vh - 16px);

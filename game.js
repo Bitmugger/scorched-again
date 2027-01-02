@@ -2071,12 +2071,14 @@ import {
     devMenu.className = 'hidden';
     devMenu.innerHTML = `
       <div class="dev-menu-title">
-        <span>Dev Menu</span>
-        <button class="tune-back" type="button">‹ Dev Menu</button>
-        <strong>Weapon Tuning</strong>
-        <button class="dev-menu-close" id="dev-menu-close-btn" aria-label="Close" data-tooltip="Close">✕</button>
+        <div class="dev-menu-title-bar">
+          <span>Dev Menu</span>
+          <button class="tune-back" type="button">‹ Dev Menu</button>
+          <strong>Weapon Tuning</strong>
+          <button class="dev-menu-close" id="dev-menu-close-btn" aria-label="Close" data-tooltip="Close">✕</button>
+        </div>
+        <div class="dev-menu-info" id="dev-resolution"></div>
       </div>
-      <div class="dev-menu-info" id="dev-resolution"></div>
       <button class="dev-menu-btn" id="dev-tune-btn">Weapon Tuning</button>
       <button class="dev-menu-btn" id="dev-review-images-btn">Review Images</button>
       <button class="dev-menu-btn" id="dev-launch-craft-btn">Launch Craft</button>
