@@ -8,7 +8,7 @@ import * as Weapons from './weapons.js';
 import * as Terrain from './terrain.js';
 import * as Physics from './physics.js';
 import { createRoller } from './battle-roller.mjs';
-import { preset, drawAt } from './lab/explosions.mjs';
+import { preset, drawAt, burrowEffect } from './lab/explosions.mjs';
 import { G } from './state.js';
 import { redraw, strokeShotTrail, spawnMushroomCloud, spawnShockwave, spawnDamageNumber, drawTankBody, showTargetingBanner, hideTargetingBanner, showDropMessage, hideDropMessage } from './renderer.js';
 import {
@@ -536,21 +536,14 @@ function onImpact(weapon, impact, shooter, power, control) {
       nextTurn();
       return;
     }
-    // Travel along impact trajectory for gopherDepth pixels.
-    // impact.vx/vy are physics-space m/s where positive vy = upward.
-    // Canvas Y increases downward, so negate vy to get canvas-space direction (#604).
-    const depthPx = weapon.gopherDepth;   // already in px per spec
-    const cvx     = impact.vx || 0;
-    const cvy     = -(impact.vy ?? -1);  // flip sign: physics-up → canvas-down; default digs straight down
-    const totalVel = Math.hypot(cvx, cvy) || 1;
-    const normVx   = cvx / totalVel;
-    const normVy   = cvy / totalVel;    // positive = downward in canvas (into terrain)
-
-    // Tunnel end point — no clamp; always travel depthPx along impact direction (#604)
-    const endX = ix + normVx * depthPx;
-    const endY = iy + normVy * depthPx;
-
-    animateGopherBurrow(ix, iy, endX, endY, weapon, shooter);
+    const effect = burrowEffect(weapon, impact);
+    playSound(weapon.hitSound ?? 'gopher');
+    animateTerrainEffect(ix, iy, effect, 1, () => {
+      Terrain.carveTunnel(ix, iy, ix + effect.dx, iy + effect.dy, effect.radius);
+      snapTanksToTerrainExcludingFallers();
+      checkMineSupport();
+      checkFallDamage(nextTurn);
+    });
     return;
   }
 
@@ -745,41 +738,7 @@ function animateTerrainEffect(x, y, effect, scale, done) {
   requestAnimationFrame(frame);
 }
 
-function animateGopherBurrow(startX, startY, endX, endY, weapon, shooter) {
-  // Animate the burrowing travel, then carve the tunnel — no explosion (#363).
-  const steps    = 24;
-  const halfW    = weapon.gopherWidth / 2;
-  let step       = 0;
 
-  // Play gopher-chewing sound at the start (#536 — uses weapon.hitSound if set)
-  playSound(weapon.hitSound ?? 'gopher');
-
-  function tick() {
-    step++;
-    const t  = step / steps;
-    const cx = startX + (endX - startX) * t;
-    const cy = startY + (endY - startY) * t;
-
-    // Dirt particle along burrow path
-    G.ctx.fillStyle = 'rgba(110,75,40,0.45)';
-    G.ctx.beginPath();
-    G.ctx.arc(cx, cy, 3, 0, Math.PI * 2);
-    G.ctx.fill();
-
-    if (step < steps) {
-      requestAnimationFrame(tick);
-    } else {
-      // Carve tunnel from impact to end point
-      Terrain.carveTunnel(startX, startY, endX, endY, halfW);
-      // #613: launch floating tanks via airborne physics; snap only settled tanks.
-      snapTanksToTerrainExcludingFallers();
-      checkMineSupport();
-      checkFallDamage(nextTurn);
-    }
-  }
-
-  requestAnimationFrame(tick);
-}
 // ── Roller weapon — terrain-following rolling physics ─────────────────────
 function animateRolling(weapon, impact, shooter, control) {
   const PX_PER_M   = G.canvas.width / 1000;

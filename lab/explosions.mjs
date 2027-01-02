@@ -41,6 +41,16 @@ export function impacts(s) {
   return [{ x:0, y:s.family === 'airburst' ? -s.altitude : 0, delay:0 }]
 }
 
+// Gopher dimensions are fixed in battlefield pixels. Convert physics y-up
+// to canvas y-down once so the visible path and excavation share an endpoint.
+export function burrowEffect(weapon, impact) {
+  const vx = impact.vx ?? 0, vy = impact.vy ?? 0
+  const speed = Math.hypot(vx, vy)
+  return { ...preset('burrow'), radius: weapon.gopherWidth / 2,
+    dx: speed ? weapon.gopherDepth * vx / speed : 0,
+    dy: speed ? -weapon.gopherDepth * vy / speed : weapon.gopherDepth }
+}
+
 export function drawAt(ctx, settings, seconds, x, y, pixelsPerMetre) {
   ctx.save()
   ctx.translate(x, y)
@@ -119,13 +129,13 @@ export function drawEffect(ctx, s, seconds) {
       wave(t*1.6)
       if (digging) {
         const tip = clamp(t*1.3)
+        const dx = s.dx ?? s.depth*1.65, dy = s.dy ?? s.depth
+        line(0,0,tip*dx,tip*dy,r*1.4,'#1b1514',1)
         for (let i=0;i<36*tip;i++) {
           const f=i/36
-          const tx=f*s.depth*1.65, ty=f*s.depth
-          line(tx,ty,tx+s.depth*.05,ty+s.depth*.03,r*1.4,'#1b1514',1)
-          puff(tx,ty,r,colour,.65*clamp(1-(tip-f)*8))
+          puff(f*dx,f*dy,r,colour,.65*clamp(1-(tip-f)*8))
         }
-        puff(tip*s.depth*1.65,tip*s.depth,r,colour,1-t,true)
+        puff(tip*dx,tip*dy,r,colour,1-t,true)
       }
       // Earth, soot and vapour rise independently of the luminous flash.
       for (let i=0;i<24 && s.smoke;i++) {

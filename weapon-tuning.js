@@ -142,6 +142,7 @@ export function initWeaponTuning(menu, updateAimDisplay) {
       for (const [key, label, min, max, step, unit, tip] of sliders) {
         if (!(key in settings)) continue;
         if (key === 'damage' && (weapon.digger || weapon.gopher)) continue;
+        if (weapon.gopher && key === 'radius') continue;
         const row = document.createElement('label');
         row.dataset.tooltip = tip;
         row.innerHTML = `<span>${label}</span><input type="range" aria-label="${label}" min="${min}" max="${max}" step="${step}"><output></output>`;

@@ -282,8 +282,8 @@ const INFO = {
     tips: ["Use when you're about to be destroyed anyway — deny the enemy the kill reward and score.", "In Money scoring mode, self-destructing saves you from your opponent gaining cash.", "No explosion radius — only your own tank is affected."],
   },
   'gopher-1': {
-    narrative: "The Gopher Hole silently carves a narrow tunnel into terrain at the angle of impact. No explosion, no damage — just a clean passage that collapses the ground above it.",
-    tips: ["Aim at the base of a hill to collapse it and expose tanks on top.", "Steep angles dig vertically; shallow angles cut diagonal passages.", "Safe to fire near your own tanks — it does zero damage."],
+    narrative: "Gopher Hole digs straight along its impact angle for a fixed distance. The soil above the cut settles when digging ends.",
+    tips: ["Aim at the ground beneath a tank. A direct hit is a dud.", "Use a shallow angle for a wider cut or a steep angle for a deeper one.", "The round deals no direct damage. Tanks can still take fall damage."],
     demoAngle: 43,
   },
   'gopher-2': {
@@ -293,7 +293,7 @@ const INFO = {
   },
   'gopher-3': {
     narrative: "The Mark 3 Gopher Hole carves the deepest and widest tunnel available. Reshape entire terrain sections without a single explosion.",
-    tips: ["Use on steep terrain to carve a passage tanks can drop through.", "Silent — no explosion means no warning to the enemy.", "Save it for critical terrain control — biggest tunnel in the game."],
+    tips: ["Aim beneath a tank to lower its footing.", "Direct hits are duds. A fall can still damage a tank.", "Mark 3 makes the longest and widest cut."],
     demoAngle: 45,
   },
   'dirty-dan-1': {

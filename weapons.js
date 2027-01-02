@@ -30,7 +30,7 @@ const MIRV_SMOKE = Object.freeze({
 //   fill        : for Dirt Bomb — raises terrain instead of carving
 //   mudFlow/mudVolume : for Mud Bomb — liquid terrain deposit
 //   digger      : terrain carve only; dud on tank hit
-//   gopher/gopherTravel : underground burrow + detonation
+//   gopher/gopherDepth : fixed underground travel in pixels, no detonation
 //   dirtyDan/dirtBombCount/dirtBombRadius : explosion + dirt bomb ejecta
 //   roller      : follows the terrain after impact using flight.friction and flight.rolling
 //   bounce      : bounces off terrain rather than detonating on impact
@@ -296,16 +296,18 @@ const REGISTRY = {
       radius: 80, damage: 0, digger: true, flight: { mass: 25, speed: 1 },
     },
     'gopher-1': {
-      name: 'Gopher Hole', subcategory: 'Terrain Destroyers', desc: 'Silently carves a narrow tunnel at the angle of impact — no explosion, no damage',
+      name: 'Gopher Hole', subcategory: 'Terrain Destroyers', desc: 'Digs at the impact angle and lowers the soil above the cut. No direct damage.',
       cost: 90, category: 'weapons',
       density: 1.0,
+      flight: { mass: 12, speed: 1 },
       damage: 0, gopher: true, gopherWidth: 32, gopherDepth: 64,
       hitSound: 'gopher'  // #536
     },
     'gopher-2': {
-      name: 'Gopher Hole Mark 2', subcategory: 'Terrain Destroyers', desc: 'Wider, deeper tunnel carved silently at impact angle',
+      name: 'Gopher Hole Mark 2', subcategory: 'Terrain Destroyers', desc: 'Digs a wider, longer tunnel at the impact angle.',
       cost: 200, category: 'weapons',
       density: 1.0,
+      flight: { mass: 18, speed: 1 },
       damage: 0, gopher: true, gopherWidth: 48, gopherDepth: 72,
       hitSound: 'gopher'  // #536
     },
@@ -313,6 +315,7 @@ const REGISTRY = {
       name: 'Gopher Hole Mark 3', subcategory: 'Terrain Destroyers', desc: 'Largest tunnel — carves the deepest, widest passage at impact angle',
       cost: 400, category: 'weapons',
       density: 1.0,
+      flight: { mass: 25, speed: 1 },
       damage: 0, gopher: true, gopherWidth: 52, gopherDepth: 96,
       hitSound: 'gopher'  // #536
     },
