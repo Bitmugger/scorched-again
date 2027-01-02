@@ -1,5 +1,5 @@
 import { step, createClock } from './motion.mjs'
-import { tunnelPoint, maxBurrowTime } from './flight.mjs'
+import { diggerPath, tunnelPoint, maxBurrowTime } from './flight.mjs'
 import { elevation, sampleSlope } from './terrain.mjs'
 import { createSweep } from './contact.mjs'
 
@@ -19,13 +19,13 @@ export const rounds = {
 export function battlefieldRound(w) {
   const { mass, kick, friction, rolling, offset, burrowSpeed } = w.flight
   const weapon = { id:w.id, warheads:w.warheads, spreadDeg:w.spreadDeg, kick,
-    roller:w.roller, offset, burrowSpeed, depth:w.flight.depth,
+    roller:w.roller, offset, burrowSpeed, depth:w.flight.depth, digDistance:w.flight.digDistance,
     startDiameter:w.flight.startDiameter, endDiameter:w.flight.endDiameter }
   let hint = 'Battlefield wind response. Set positive drag to test aerodynamics. Target readings measure kinetic impact.'
   if (w.warheads) hint = 'Splits into ' + w.warheads + ' at the apex. Data follows the centre round.'
   if (w.roller) hint = 'Rolls after impact. Adjust rolling resistance under Impact.'
   if (w.gopher) hint = 'Burrows along the impact direction. The range uses a fixed 1 km reference scale and leaves soil intact.'
-  if (w.digger) hint = 'Stops on contact. The range leaves soil intact.'
+  if (w.digger) hint = 'Travels straight through soil. Zero stops on contact. The range leaves soil intact.'
   if (w.tracer) hint = 'Matches HEAT flight. Target readings measure kinetic impact only.'
   return { mass, friction, rolling, bend:w.flight.bend, dragCoefficient:0, exposure:1/w.density,
     diameter:w.roller ? 0.4 : w.warheads ? 0.3 : 0.2, weapon, smoke:w.smoke, hint }
@@ -114,9 +114,9 @@ export function burrow(s, env, dt, ground) {
   const speed = Math.hypot(s.vx,s.vy)
   // Gopher tunnels use fixed travel, unlike the energy-limited Ground Hog.
   // One range unit per reference column on the 1000 m lab canvas.
-  if (s.weapon?.depth) {
-    const length = s.weapon.depth
-    const point = d => tunnelPoint(s.entryAngle, length, (s.bend ?? 100)/100, d)
+  if (s.weapon?.depth || s.digLength) {
+    const length = s.digLength ?? s.weapon.depth
+    const point = d => tunnelPoint(s.entryAngle, length, s.digLength ? 1 : (s.bend ?? 100)/100, d)
     const from = point(s.penetrationDepth)
     let depth = Math.min(length, s.penetrationDepth + speed*dt)
     let to = point(depth)
@@ -300,6 +300,11 @@ export function testFlight(initial, environment, ground, edges, target, recorder
     if (s.round === 'Roller' || s.weapon?.roller) {
       const minimum = s.weapon?.roller && body.vy < 0 && s.landed == null ? 1.8 : 0
       result.state = landRoller(body, ground, minimum)
+    } else if (s.weapon?.digDistance) {
+      const path = diggerPath(body, s.weapon.digDistance, x => elevation(ground,x), body.radius)
+      if (path.length) result.state = { ...body, stopped:false, landed:body.time, penetrationDepth:0,
+        digLength:path.length, entryAngle:Math.atan2(body.vy,Math.abs(body.vx)),
+        vx:path.dx/path.duration, vy:path.dy/path.duration }
     } else if (s.weapon?.depth && Math.hypot(body.vx,body.vy) > 0) {
       const ratio = Math.max(s.weapon.burrowSpeed, s.weapon.depth / (maxBurrowTime*Math.hypot(body.vx,body.vy)))
       result.state = { ...body, stopped:false, landed:body.time, penetrationDepth:0,

@@ -115,17 +115,17 @@ const INFO = {
     demoAngle: 50,
   },
   'digger-1': {
-    narrative: "The Digger Mark 1 hits the terrain and blasts a clean crater through it, exposing anything buried below. It's a dud if it hits a tank directly — purely a terrain tool.",
+    narrative: "The Digger Mark 1 travels 10 m through soil before it blasts a clean crater through it, exposing anything buried below. It's a dud if it hits a tank directly — purely a terrain tool.",
     tips: ["Aim at the ground beside a tank to collapse their footing.", "Useful for undermining fortified high-ground positions.", "Harmless on direct tank contact — aim at terrain, not the tank itself."],
     demoAngle: 43,
   },
   'digger-2': {
-    narrative: "The Digger Mark 2 carves a larger crater, capable of reshaping significant sections of terrain in a single shot.",
+    narrative: "The Digger Mark 2 travels 20 m through soil and carves a larger crater, capable of reshaping significant sections of terrain in a single shot.",
     tips: ["A well-placed Digger 2 can drop a tank that was sitting on a ridge.", "Use to clear terrain obstructions before firing a precision weapon.", "Pairs well with any weapon that benefits from exposed, flat lines of fire."],
     demoAngle: 43,
   },
   'digger-3': {
-    narrative: "The Digger Mark 3 removes a massive section of terrain in one catastrophic detonation. Few defensive positions survive this.",
+    narrative: "The Digger Mark 3 travels 30 m through soil before it explodes. Few defensive positions survive this.",
     tips: ["The largest blast radius of any terrain-removal weapon.", "Fire near entrenched tanks to remove their cover and expose them to follow-up shots.", "Can dramatically change the battlefield topology in one shot."],
     demoAngle: 45,
   },

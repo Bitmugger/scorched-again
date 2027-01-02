@@ -15,7 +15,7 @@ let canvasHeight = 0;
 const TERRAIN_CEILING_FRAC = 0.20;
 
 // Bottom 20px of canvas are indestructible — explosions cannot carve below this floor (#266).
-const TERRAIN_FLOOR_PX = 20;
+export const TERRAIN_FLOOR_PX = 20;
 
   // ── Shared helpers ────────────────────────────────────────────────────────
 

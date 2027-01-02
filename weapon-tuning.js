@@ -6,6 +6,7 @@ import { G, TANK_PROFILE } from './state.js';
 const sliders = [
   ['speed', 'Launch speed', 0.5, 2, 0.01, '×', 'Multiply launch speed at the current power.'],
   ['burrowSpeed', 'Burrowing speed', 0.1, 3, 0.05, '×', 'Underground speed relative to impact speed. Tunnel length stays fixed.'],
+  ['digDistance', 'Penetration distance', 0, 100, 1, ' m', 'Travel straight through soil before exploding. Zero explodes on contact.'],
   ['depth', 'Burrow distance', 10, 300, 1, ' m', 'Total tunnel length on the Proving Ground reference scale. Longer tunnels take more time at the same speed.'],
   ['startDiameter', 'Start diameter', 2, 150, 1, ' m', 'Tunnel diameter at entry on the Proving Ground reference scale.'],
   ['endDiameter', 'Final diameter', 2, 150, 1, ' m', 'The tunnel widens or narrows gradually to this diameter at the end.'],

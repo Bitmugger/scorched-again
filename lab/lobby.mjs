@@ -334,13 +334,17 @@ function slider(field, label) {
 const bendControls = document.createElement('div')
 projectile.append(bendControls)
 bendControls.hidden = true
+const digControls = document.createElement('div')
+projectile.append(digControls)
+digControls.hidden = true
 const tunnelFields = new Map()
 for (const [key,label,initial,min,max] of [
+  ['digDistance','Penetration distance',0,0,100],
   ['depth','Burrow distance',100,10,300],
   ['startDiameter','Start diameter',32,2,150],
   ['endDiameter','Final diameter',32,2,150],
 ]) {
-  const field = numberField(bendControls, key, label+' (m)', initial, min, max, 1)
+  const field = numberField(key === 'digDistance' ? digControls : bendControls, key, label+' (m)', initial, min, max, 1)
   const range = slider(field, label+' in metres')
   field.oninput = () => { if (field.validity.valid) range.value = field.value }
   tunnelFields.set(key, { field, range })
@@ -397,6 +401,7 @@ fields.angle.oninput = () => {
 function settings() {
   const values = { targetMode: mode.value }
   for (const [key, input] of Object.entries(fields)) {
+    if (digControls.hidden && digControls.contains(input)) continue
     if (bendControls.hidden && bendControls.contains(input)) continue
     if (!input.checkValidity()) {
       input.closest('label').parentElement.tabButton.click()
@@ -445,7 +450,7 @@ function accepts(config, ground) {
     if (tunnelFields.has(key)) {
       const value = config.weapon?.[key]
       if (key !== 'depth' && value === undefined) continue // older recordings
-      if (battlefield[config.round]?.weapon.depth && (!Number.isInteger(value) || value < +input.min || value > +input.max)) return false
+      if (battlefield[config.round]?.weapon[key] !== undefined && (!Number.isInteger(value) || value < +input.min || value > +input.max)) return false
       continue
     }
     if ((key === 'airburst' || key === 'bend') && config[key] === undefined) continue
@@ -496,6 +501,7 @@ const selectors = [launcher, saved].map((parent, i) => {
 function selectRound(name) {
   ricochet.checked = false
   for (const select of selectors) select.value = name
+  digControls.hidden = battlefield[name]?.weapon.digDistance === undefined
   bendControls.hidden = !battlefield[name]?.weapon.depth
   bendSlider.value = bend.value
   hint.textContent = battlefield[name]?.hint ?? ({
@@ -511,9 +517,10 @@ function snapshot() {
   const trail = smoke.read()
   if (!trail) return null
   const round = selectors[0].value
-  const { depth, startDiameter, endDiameter, ...settingsForShot } = values
+  const { digDistance, depth, startDiameter, endDiameter, ...settingsForShot } = values
   const preset = battlefield[round]?.weapon
-  const weapon = preset?.depth ? { ...preset, depth, startDiameter, endDiameter } : preset
+  const weapon = preset?.digDistance !== undefined ? { ...preset, digDistance }
+    : preset?.depth ? { ...preset, depth, startDiameter, endDiameter } : preset
   return { ...settingsForShot, ricochet:ricochet.checked, smoke: trail, round, weapon,
     terrain: profile.value, override: override.value, ...scene.origin }
 }
