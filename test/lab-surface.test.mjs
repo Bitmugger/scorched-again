@@ -58,10 +58,21 @@ test('paired valley profiles isolate a jump on the default Roller shot', () => {
     targetMode:'Off', offset:20, wind:0, gravity:9.81, airDensity:1.225 }
   const control = predict(config,smooth)
   const jump = predict(config,ramp)
+  for (const shot of [control, jump, predict({...config,speed:36},ramp), predict({...config,speed:36},smooth)]) {
+    let previous = Infinity
+    for (const p of shot.paths.primary) {
+      if (p.x < 475 || p.x > 501 || p.vx <= 0) continue
+      const energy = config.mass * ((p.vx**2+p.vy**2)/2 + config.gravity*p.y)
+      assert.ok(energy <= previous + 1e-6, `Roller gained ${energy-previous} J at ${p.x} m`)
+      previous = energy
+    }
+    assert.ok(Number.isFinite(previous))
+  }
   assert.ok(!control.events.some(e => e.type==='takeoff'))
   const launch = jump.events.find(e => e.type==='takeoff')
   assert.ok(launch.vy > 0 && Math.abs(launch.x-500)<1)
-  assert.ok(jump.events.some(e => e.type==='contact' && e.time>launch.time && e.x>520))
+  // With the climb fully charged, the default shot lands on the far slope.
+  assert.ok(jump.events.some(e => e.type==='contact' && e.time>launch.time && e.x>500 && e.x<520))
 })
 
 test('penetration spends energy per metre and clips at the exit, cap or floor', () => {
