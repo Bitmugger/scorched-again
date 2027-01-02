@@ -885,7 +885,7 @@ function animateRolling(weapon, impact, shooter) {
     G.ctx.fill();
     G.ctx.beginPath();
     G.ctx.arc(RADIUS_PX * 0.5, 0, RADIUS_PX * 0.26, 0, Math.PI * 2);
-    G.ctx.fillStyle = '#fff7d0';
+    G.ctx.fillStyle = '#cc2200';
     G.ctx.fill();
 
     G.ctx.restore();
