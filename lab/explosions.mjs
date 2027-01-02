@@ -43,10 +43,12 @@ export function impacts(s) {
 
 // Gopher dimensions are fixed in battlefield pixels. Convert physics y-up
 // to canvas y-down once so the visible path and excavation share an endpoint.
-export function burrowEffect(weapon, impact) {
+export function burrowEffect(weapon, impact, pixelsPerMetre = 1) {
   const vx = impact.vx ?? 0, vy = impact.vy ?? 0
   const speed = Math.hypot(vx, vy)
   return { ...preset('burrow'), radius: weapon.gopherWidth / 2,
+    // Limit the wait for nearly stationary impacts. Duration is in simulated seconds.
+    duration: Math.min(10, weapon.gopherDepth / (pixelsPerMetre * speed * weapon.flight.burrowSpeed)),
     dx: speed ? weapon.gopherDepth * vx / speed : 0,
     dy: speed ? -weapon.gopherDepth * vy / speed : weapon.gopherDepth }
 }
@@ -128,7 +130,7 @@ export function drawEffect(ctx, s, seconds) {
     if (t < 1) {
       wave(t*1.6)
       if (digging) {
-        const tip = clamp(t*1.3)
+        const tip = s.dx == null ? clamp(t*1.3) : t
         const dx = s.dx ?? s.depth*1.65, dy = s.dy ?? s.depth
         line(0,0,tip*dx,tip*dy,r*1.4,'#1b1514',1)
         for (let i=0;i<36*tip;i++) {

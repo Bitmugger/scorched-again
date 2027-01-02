@@ -728,7 +728,11 @@ export function start(canvas, weaponId) {
           explosionY   = pt ? pt.y : (terrainStrip[defX] || BASE_GROUND_Y);
           explosionAge = 0;
           effectStart = performance.now();
-          if (weapon.gopher) burrow = burrowEffect(weapon, pt);
+          if (weapon.gopher) {
+            burrow = burrowEffect(weapon, pt, W / Physics.FIELD_WIDTH_M / burrowScale);
+            // The preview advances three 100 ms samples per frame.
+            burrow.duration /= TRAIL_SPEED * 0.1 * 60;
+          }
           if (weapon.roller) {
             rollerTick = createRoller({ weapon, impact:pt, canvasWidth:W, canvasHeight:H,
               gravity:GRAVITY, wind:0, groundAt });
