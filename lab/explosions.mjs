@@ -148,7 +148,24 @@ export function drawEffect(ctx, s, seconds) {
           puff(head.x,head.y,r,colour,.65*clamp(1-(tip-f)*8))
           head = next
         }
-        puff(head.x,head.y,r,colour,1-t,true)
+        // Local, time-based particles. No terrain deposits or damage callbacks.
+        const fade = clamp((1-t)*8)
+        const direction = Math.sign(dx) || 1
+        for (let i=0;i<9 && s.smoke;i++) {
+          const f = (tip*2.5+noise(i+21))%1
+          const drift = (noise(i+37)-.5)*1.5-direction*f*.9
+          puff(head.x+r*drift,head.y-r*f*1.55,r*(.35+.55*f),
+            i%2 ? '#90847b' : '#c2afa0',fade*s.smoke/100*(1-f))
+        }
+        puff(head.x,head.y,r,colour,fade,true)
+        for (let i=0;i<Math.min(18,s.debris);i++) {
+          const f = (tip*3+noise(i+86))%1
+          const side = noise(i+103)*2-1
+          const u = head.x+r*side*(.3+f*1.5)
+          const v = head.y-r*(.2+4*f*(1-f)*(.35+noise(i+55)))
+          line(u,v,u+r*.15*side,v+r*.12*(2*f-1),r*(.08+.09*noise(i)),
+            i%3 ? '#bd8652' : '#503423',fade*(1-f*f))
+        }
       }
       // Earth, soot and vapour rise independently of the luminous flash.
       for (let i=0;i<24 && s.smoke;i++) {
