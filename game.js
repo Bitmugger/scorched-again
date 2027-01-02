@@ -6575,6 +6575,7 @@ import {
     G.fallers.forEach(f => { f.done = true; });
     G.fallers = [];
     G.shockwaves = [];
+    G.craterSmoke = [];
 
     G.wind = randomInitialWind();
     G.killedThisRound = [];

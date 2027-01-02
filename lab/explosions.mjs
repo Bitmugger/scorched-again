@@ -30,6 +30,12 @@ export function preset(family) {
     altitude: 95, depth: 55, intensity: 100 }
 }
 
+// The Digger profile shares the Earth renderer, but each round owns its radius.
+export function diggerEffect(weapon) {
+  return { ...preset('earth'), radius:weapon.radius, duration:2, colour:'#714b57',
+    debris:96, smoke:50, shockwave:30, plume:15, lifetime:4, smoking:true, intensity:100 }
+}
+
 const clamp = x => Math.min(1, Math.max(0, x))
 const tau = 2 * Math.PI
 function noise(i) {

@@ -6,7 +6,7 @@
 
 import * as Physics from './physics.js';
 import { createRoller } from './battle-roller.mjs';
-import { preset, drawAt, burrowEffect } from './lab/explosions.mjs';
+import { diggerEffect, drawAt, burrowEffect, endTime } from './lab/explosions.mjs';
 import { carveBurrow } from './terrain.js';
 import * as Weapons from './weapons.js';
 import * as WeaponInfo from './weapon-info.js';
@@ -167,7 +167,7 @@ export function start(canvas, weaponId) {
   const TRAIL_SPEED = 3;
 
   let explosionAge = 0;
-  const earth = weapon.digger ? { ...preset('earth'), radius: weapon.radius } : null;
+  const earth = weapon.digger ? diggerEffect(weapon) : null;
   let burrow;
   const burrowScale = W / 1400;
   let effectStart;
@@ -969,7 +969,7 @@ export function start(canvas, weaponId) {
     // ── Digging / crater (#297) ───────────────────────────────────────────
     } else if (shotPhase === 'digging') {
       craterAge++;
-      const prog = craterAge / CRATER_MAX_AGE;
+      const prog = Math.min(1, craterAge / CRATER_MAX_AGE);
 
       // Deepen terrain strip in a crater shape
       const cx = Math.round(craterX);
@@ -993,7 +993,9 @@ export function start(canvas, weaponId) {
       ctx.stroke();
       ctx.restore();
 
-      if (craterAge >= CRATER_MAX_AGE) {
+      const elapsed = (performance.now() - effectStart) / 1000;
+      drawAt(ctx, earth, elapsed, explosionX, explosionY, craterR / earth.radius);
+      if (craterAge >= CRATER_MAX_AGE && elapsed >= endTime(earth)) {
         shotPhase = 'pausing';
         _raf = null;
         _timer = setTimeout(() => { _timer = null; resetShot(); tick(); }, 2500);

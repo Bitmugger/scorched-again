@@ -3,6 +3,7 @@
 
 import { G } from './state.js';
 import { drawScenery } from './lab/scenery.mjs';
+import { drawAt, endTime } from './lab/explosions.mjs';
 import { drawSmoke } from './lab/smoke.mjs';
 import * as Terrain from './terrain.js';
 import * as Weapons from './weapons.js';
@@ -1566,6 +1567,15 @@ function redraw() {
   drawMud();               // mud flow layer (before tanks)
   drawNapalmLayer();       // napalm fire layer (before tanks)
   drawCharredTerrain();    // charred ground from tank deaths
+  if (G.craterSmoke.length) {
+    const now = performance.now();
+    G.craterSmoke = G.craterSmoke.filter(({ effect, x, y, scale, start }) => {
+      const age = (now - start) / 1000;
+      if (age >= endTime(effect)) return false;
+      drawAt(G.ctx, effect, age, x, y, scale);
+      return true;
+    });
+  }
   drawMines();             // mines between terrain and tanks
   drawTanks();             // tanks on the ground (hidden during BOMBING)
   drawDestroyedHulls();    // destroyed tank hulls resting on terrain (#369)

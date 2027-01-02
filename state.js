@@ -117,6 +117,7 @@ export const G = {
 
   // ── Shockwave ring state ──
   shockwaves: [],
+  craterSmoke: [],
 
   // ── Fall damage state ──
   fallers: [],

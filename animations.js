@@ -9,7 +9,7 @@ import * as Terrain from './terrain.js';
 import * as Physics from './physics.js';
 import { diggerPath } from './lab/flight.mjs';
 import { createRoller } from './battle-roller.mjs';
-import { preset, drawAt, burrowEffect } from './lab/explosions.mjs';
+import { diggerEffect, drawAt, burrowEffect } from './lab/explosions.mjs';
 import { G } from './state.js';
 import { redraw, strokeShotTrail, spawnMushroomCloud, spawnShockwave, spawnDamageNumber, drawTankBody, showTargetingBanner, hideTargetingBanner, showDropMessage, hideDropMessage } from './renderer.js';
 import {
@@ -615,7 +615,7 @@ function onImpact(weapon, impact, shooter, power, control) {
     // #613: do not snap floating tanks — checkFallDamage handles their fall.
     snapTanksToTerrainExcludingFallers();
     playSound('explosion', radiusPx);
-    animateTerrainEffect(ix, iy, { ...preset('earth'), radius: weapon.radius }, PX_PER_M,
+    animateTerrainEffect(ix, iy, diggerEffect(weapon), PX_PER_M,
       () => checkFallDamage(nextTurn));
     return;
   }
@@ -762,7 +762,13 @@ function animateTerrainEffect(x, y, effect, scale, done) {
     elapsed += Math.max(0, now - last) * rate / 1000;
     last = now;
     redraw();
-    if (elapsed >= effect.duration) return done();
+    if (elapsed >= effect.duration) {
+      // Continue the plume during falls and aiming without extending the turn.
+      if (effect.family === 'earth' && effect.smoking) {
+        G.craterSmoke.push({ effect, x, y, scale, start:now - elapsed*1000 });
+      }
+      return done();
+    }
     drawAt(G.ctx, effect, elapsed, x, y, scale);
     requestAnimationFrame(frame);
   }
