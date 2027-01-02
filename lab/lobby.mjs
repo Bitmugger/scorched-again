@@ -480,7 +480,6 @@ const selectors = [launcher, saved].map((parent, i) => {
     if (battlefield[name]?.weapon.roller) offset.value = battlefield[name].weapon.offset
     override.value = ''
     for (const [key, input] of Object.entries(fields)) {
-      if (input === bend && battlefield[name]?.weapon.depth && bend.validity.valid) continue
       if (projectile.contains(input) || contact.contains(input))
         input.value = (battlefield[name] ?? rounds[name])?.[key] ?? input.defaultValue
     }
