@@ -297,48 +297,49 @@ export function drawGround(ctx) {
   }
 
   // ── Carve / fill ──────────────────────────────────────────────────────────
-export function carve(cx, cy, radius) {
-    // Excavate terrain: lower the surface at each column (increase heights[x]),
-    // using the bottom arc of the blast circle.
-    const r2 = radius * radius;
-    const x0 = Math.max(0, Math.floor(cx - radius));
-    const x1 = Math.min(width - 1, Math.ceil(cx + radius));
-    for (let x = x0; x <= x1; x++) {
-      const dx        = x - cx;
-      const dy2       = r2 - dx * dx;
-      if (dy2 < 0) continue;
-      const arcBottom = cy + Math.sqrt(dy2);
-      if (arcBottom > heights[x]) {
-        heights[x] = Math.min(arcBottom, canvasHeight - TERRAIN_FLOOR_PX);
+// A straight swept circle is convex. Each column intersects it in one
+// interval, even where the end caps overlap. Settle the roof once per cut.
+function excavate(sx, sy, ex, ey, radius) {
+  const dx = ex - sx, dy = ey - sy;
+  const length = Math.hypot(dx, dy);
+  const nx = length ? -dy * radius / length : 0;
+  const ny = length ? dx * radius / length : 0;
+  const left = Math.max(0, Math.ceil(Math.min(sx, ex) - radius));
+  const right = Math.min(width - 1, Math.floor(Math.max(sx, ex) + radius));
+  for (let x = left; x <= right; x++) {
+    let top = Infinity, bottom = -Infinity;
+    for (let end = 0; end <= 1; end++) {
+      const cx = end ? ex : sx, cy = end ? ey : sy;
+      const d2 = radius * radius - (x - cx) ** 2;
+      if (d2 >= 0) {
+        const h = Math.sqrt(d2);
+        top = Math.min(top, cy - h);
+        bottom = Math.max(bottom, cy + h);
+      }
+      if (!length) break;
+      // Intersect both straight sides. Vertical sides need only the caps.
+      const sign = end ? 1 : -1;
+      if (dx) {
+        const t = (x - sx - sign * nx) / dx;
+        if (t >= 0 && t <= 1) {
+          const y = sy + sign * ny + t * dy;
+          top = Math.min(top, y);
+          bottom = Math.max(bottom, y);
+        }
       }
     }
+    const removed = Math.min(bottom, canvasHeight - TERRAIN_FLOOR_PX) - Math.max(top, heights[x]);
+    if (removed > 0) heights[x] += removed;
   }
+}
 
-// Carve a tunnel-shaped slot through terrain from (sx,sy) to (ex,ey) with the given half-width.
-// Sweeps circles along the path to produce a pill-shaped trench at the angle of travel (#363).
+export function carve(cx, cy, radius) {
+  excavate(cx, cy, cx, cy, radius);
+}
+
 export function carveTunnel(sx, sy, ex, ey, halfWidth) {
-  const dx   = ex - sx;
-  const dy   = ey - sy;
-  const dist = Math.hypot(dx, dy);
-  if (dist < 1) return;
-  const steps = Math.max(1, Math.ceil(dist * 2));  // 1 circle per 0.5px of travel
-  const r2 = halfWidth * halfWidth;
-  for (let i = 0; i <= steps; i++) {
-    const t  = i / steps;
-    const cx = sx + dx * t;
-    const cy = sy + dy * t;
-    const x0 = Math.max(0, Math.floor(cx - halfWidth));
-    const x1 = Math.min(width - 1, Math.ceil(cx + halfWidth));
-    for (let x = x0; x <= x1; x++) {
-      const dxc = x - cx;
-      const dy2 = r2 - dxc * dxc;
-      if (dy2 < 0) continue;
-      const arcBottom = cy + Math.sqrt(dy2);
-      if (arcBottom > heights[x]) {
-        heights[x] = Math.min(arcBottom, canvasHeight - TERRAIN_FLOOR_PX);
-      }
-    }
-  }
+  if (Math.hypot(ex - sx, ey - sy) < 1) return;
+  excavate(sx, sy, ex, ey, halfWidth);
 }
 
 const TAPER_WIDTH = 40; // px on each side outside the flat pad (default; overridable via G.dev_taperWidth)
