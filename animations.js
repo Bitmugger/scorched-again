@@ -7,6 +7,7 @@
 import * as Weapons from './weapons.js';
 import * as Terrain from './terrain.js';
 import * as Physics from './physics.js';
+import { diggerPath } from './lab/flight.mjs';
 import { createRoller } from './battle-roller.mjs';
 import { preset, drawAt, burrowEffect } from './lab/explosions.mjs';
 import { G } from './state.js';
@@ -320,7 +321,7 @@ function animateShot(shooter, angleDeg, power, weapon, control) {
     }
 
     // Ground contact starts a Roller's second cancellable phase.
-    if (!startsRolling(weapon, impact)) control?.commit();
+    if (!startsRolling(weapon, impact) && !(weapon.digger && impact?.vx != null)) control?.commit();
 
     // Tracer: persist the full path before calling onImpact (#219)
     if (isTracer && trail.length > 1) {
@@ -575,7 +576,34 @@ function onImpact(weapon, impact, shooter, power, control) {
       nextTurn();
       return;
     }
-    // Destroy any mines at impact point
+    const path = diggerPath({ x:ix/PX_PER_M, y:-iy/PX_PER_M, vx:impact.vx, vy:impact.vy },
+      weapon.flight.digDistance, x => -Terrain.groundAt(x*PX_PER_M)/PX_PER_M,
+      (Terrain.TERRAIN_FLOOR_PX-G.canvas.height)/PX_PER_M, 1/PX_PER_M);
+    const advance = shotPlayback();
+    let elapsed = 0;
+    function penetrate(now) {
+      if (control?.cancelled) return;
+      elapsed += advance(now) / 10;
+      const fraction = path.duration ? Math.min(1, elapsed/path.duration) : 1;
+      const x = ix + path.dx*PX_PER_M*fraction;
+      const y = iy - path.dy*PX_PER_M*fraction;
+      if (fraction === 1) {
+        control?.commit();
+        detonateDigger(x, y);
+        return;
+      }
+      redraw();
+      G.ctx.beginPath();
+      G.ctx.arc(x, y, 3, 0, Math.PI*2);
+      G.ctx.fillStyle = weapon.flight.colour ?? '#ffcc44';
+      G.ctx.fill();
+      requestAnimationFrame(penetrate);
+    }
+    requestAnimationFrame(penetrate);
+    return;
+  }
+
+  function detonateDigger(ix, iy) {
     const diggerRadius = radiusPx;
     G.activeMines = G.activeMines.filter(mine => {
       const dist = Math.hypot(mine.x - ix, mine.y - iy);

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { load } from './browser-module.mjs'
-import { launch } from '../lab/flight.mjs'
+import { launch, diggerPath } from '../lab/flight.mjs'
 import { step } from '../lab/motion.mjs'
 import { battlefieldRound } from '../lab/rounds.mjs'
 import { predict } from '../lab/trajectory.mjs'
@@ -244,4 +244,28 @@ test('tuning affects the next launch, leaves other rounds and active shots intac
   }
   assert.deepEqual(Weapons.weaponSettings(id),before)
   assert.equal(fire(id).at(-1).x,range)
+})
+
+test('Diggers stop at the selected distance, terrain exit, edge or floor', () => {
+  const hit = {x:500,y:60,vx:-30,vy:-40}
+  const flat = () => 60
+  assert.deepEqual(diggerPath(hit,25,flat), {dx:-15,dy:-20,length:25,duration:0.5})
+  assert.equal(diggerPath(hit,50,x=>x>495?60:0).length,9)
+  assert.equal(diggerPath(hit,100,flat).length,75)
+  assert.equal(diggerPath({...hit,x:6},50,flat).length,10)
+  for (const [i,distance] of [10,20,30].entries()) {
+    const id = 'digger-'+(i+1)
+    assert.equal(Weapons.weaponSettings(id).digDistance,distance)
+    try {
+      for (const d of [distance,42,0]) {
+        Weapons.tuneWeapon(id,{digDistance:d})
+        const w = Weapons.flightWeapons().find(w=>w.id===id)
+        const config = { ...battlefieldRound(w), round:w.name, angle:45, speed:55, x:70, y:85,
+          gravity:9.81, wind:0, offset:20, targetMode:'Off' }
+        const shot = predict(config,[{x:0,y:60},{x:1000,y:60}])
+        assert.equal(reportForCopy(shot,'compact').config.weapon.digDistance,d)
+        assert.equal(shot.paths.primary.at(-1).penetrationDepth ?? 0,d)
+      }
+    } finally { Weapons.tuneWeapon(id,null) }
+  }
 })

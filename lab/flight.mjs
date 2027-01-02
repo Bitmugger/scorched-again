@@ -3,6 +3,24 @@ const fullPowerSpeed = 90
 // Bound the wait on nearly stationary impacts, in simulated seconds.
 export const maxBurrowTime = 50
 
+// Digger coordinates use metres and positive y up. Sample at most one
+// terrain column at a time so a thin ridge cannot hide a breakout.
+export function diggerPath({x,y,vx,vy}, distance, surface, floor = 0, step = 1) {
+  const speed = Math.hypot(vx,vy)
+  if (!speed || !distance) return { dx:0, dy:0, length:0, duration:0 }
+  const ux = vx/speed, uy = vy/speed
+  let length = distance
+  if (ux) length = Math.min(length, ((ux > 0 ? 1000 : 0)-x)/ux)
+  if (uy < 0) length = Math.min(length, (floor-y)/uy)
+  length = Math.max(0,length)
+  let entered = false
+  for (let d = step; d < length; d += step) {
+    if (y+uy*d <= surface(x+ux*d)) entered = true
+    else if (entered) { length = d; break }
+  }
+  return { dx:ux*length, dy:uy*length, length, duration:Math.min(maxBurrowTime,length/speed) }
+}
+
 export function tunnelRadius(profile, fraction) {
   return (profile.startDiameter + (profile.endDiameter-profile.startDiameter)*fraction)/2
 }
