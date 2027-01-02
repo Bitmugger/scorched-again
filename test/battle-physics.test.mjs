@@ -3,6 +3,10 @@ import assert from 'node:assert/strict'
 import { load } from './browser-module.mjs'
 import { launch } from '../lab/flight.mjs'
 import { step } from '../lab/motion.mjs'
+import { battlefieldRound } from '../lab/rounds.mjs'
+import { predict } from '../lab/trajectory.mjs'
+import { frameAt } from '../lab/playback.mjs'
+import { reportForCopy } from '../lab/recorder.mjs'
 import { burrowEffect } from '../lab/explosions.mjs'
 
 const Physics = await load('physics.js')
@@ -179,6 +183,20 @@ test('Gopher Holes follow the impact direction with fixed travel and no direct d
       assert.ok(effect.dy>0 && effect.dx*hit.vx>0)
       assert.ok(Math.abs(effect.dx*hit.vy+effect.dy*hit.vx)<1e-8)
     }
+  }
+})
+
+test('Battlefield presets preserve MIRV branches through range edits and compact recording', () => {
+  const ground = [{x:0,y:60},{x:1000,y:60}]
+  for (const w of Weapons.flightWeapons().filter(w => w.warheads)) {
+    const config = { ...battlefieldRound(w), round:w.name, angle:45, speed:55, x:70, y:85,
+      gravity:9.81, wind:0, offset:20, targetMode:'Off' }
+    const shot = predict(config,ground)
+    const revised = predict(config,ground,shot,5)
+    const view = frameAt(revised,60)
+    assert.equal(view.branches.length,w.warheads-1)
+    assert.equal(view.trail.at(-1).x,shot.paths['child'+Math.floor(w.warheads/2)].at(-1).x)
+    assert.equal(reportForCopy(revised,'compact').config.weapon.id,w.id)
   }
 })
 

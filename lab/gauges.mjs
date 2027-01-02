@@ -119,8 +119,7 @@ export function createGauges(parent) {
   const speed = instrument('Speed in metres per second over simulated time. Both graphs rescale as the shot progresses.')
   const terrain = instrument('Level in flight. On contact, the horizon follows the slope between the two terrain samples. Positive angles rise to the right.')
   return (scene, samples) => {
-    const paths = scene.paths
-    const rows = paths?.child1 ? paths.primary.concat(paths.child1) : paths?.primary ?? []
+    const rows = scene.trail
     acceleration(graph, rows, 'Acceleration', 'm/s²', gold,
       row => row.ax == null ? null : Math.hypot(row.ax, row.ay), true)
     speed(graph, rows, 'Speed', 'm/s', '#72dfed', row => Math.hypot(row.vx, row.vy))

@@ -5,7 +5,10 @@
 // the Proving Ground tab is activated or left.
 import { equivalentPower } from './flight.mjs'
 import { makeTarget, drawTarget } from './target.mjs'
-import { rounds } from './rounds.mjs'
+import { rounds, battlefieldRound } from './rounds.mjs'
+import { flightWeapons } from '../weapons.js'
+
+const battlefield = Object.fromEntries(flightWeapons().map(w => [w.name, battlefieldRound(w)]))
 import { predict, refire } from './trajectory.mjs'
 import { playback } from './playback.mjs'
 import { drawBackground, drawCannon, drawProjectile } from './range.mjs'
@@ -214,7 +217,7 @@ const world = panel('World')
 const targets = panel('Target')
 targets.className = 'lab-targets'
 const overlays = setupOverlays(panel('View'), draw)
-const smoke = smokeControls(panel('Smoke'))
+const smoke = smokeControls(panel('Smoke'), battlefield)
 const readout = createReadout(panel('Data'))
 const gauges = createGauges(lab.querySelector('#lab-gauges'))
 const history = createHistory(panel('History'), (config, ground, revisions) => {
@@ -408,7 +411,7 @@ canvas.onpointermove = event => {
 
 function accepts(config, ground) {
   if (!config || (config.round !== undefined && config.round !== 'Standard' &&
-      (typeof config.round !== 'string' || !Object.hasOwn(rounds, config.round))) ||
+      (typeof config.round !== 'string' || !(Object.hasOwn(rounds, config.round) || Object.hasOwn(battlefield, config.round)))) ||
       !presets.includes(config.terrain) ||
       !Array.from(mode.options).some(option => option.value === config.targetMode)) return false
   if (!Number.isFinite(config.x) || config.x < 0 || config.x > 1000 ||
@@ -432,6 +435,10 @@ const selectors = [launcher, saved].map((parent, i) => {
   const select = document.createElement('select')
   select.id = i ? 'lab-built-in' : 'lab-round'
   for (const name of ['Standard', ...Object.keys(rounds)]) select.add(new Option(name, name))
+  const group = document.createElement('optgroup')
+  group.label = 'Battlefield'
+  for (const name of Object.keys(battlefield)) group.append(new Option(name, name))
+  select.append(group)
   row.className = 'lab-round-picker'
   row.append('Test round', select)
   parent.prepend(row)
@@ -439,10 +446,11 @@ const selectors = [launcher, saved].map((parent, i) => {
     const name = select.value
     selectRound(name)
     smoke.select(name)
+    if (battlefield[name]?.weapon.roller) offset.value = battlefield[name].weapon.offset
     override.value = ''
     for (const [key, input] of Object.entries(fields)) {
       if (projectile.contains(input) || contact.contains(input))
-        input.value = rounds[name]?.[key] ?? input.defaultValue
+        input.value = (battlefield[name] ?? rounds[name])?.[key] ?? input.defaultValue
     }
     syncAim()
     updateArea()
@@ -455,7 +463,7 @@ const selectors = [launcher, saved].map((parent, i) => {
 function selectRound(name) {
   ricochet.checked = false
   for (const select of selectors) select.value = name
-  hint.textContent = ({
+  hint.textContent = battlefield[name]?.hint ?? ({
     MIRV: 'Splits into three at the apex. Data follows the centre round.',
     Roller: 'Rolls after impact. Adjust rolling resistance under Impact to change how far it travels.',
     'Ground Hog': 'Burrows along the impact direction without changing terrain.',
@@ -467,7 +475,8 @@ function snapshot() {
   if (!values) return null
   const trail = smoke.read()
   if (!trail) return null
-  return { ...values, ricochet:ricochet.checked, smoke: trail, round: selectors[0].value,
+  const round = selectors[0].value
+  return { ...values, ricochet:ricochet.checked, smoke: trail, round, weapon:battlefield[round]?.weapon,
     terrain: profile.value, override: override.value, ...scene.origin }
 }
 

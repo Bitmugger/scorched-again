@@ -3,7 +3,7 @@ import { through } from './trajectory.mjs'
 const defaults = { enabled:false, colour:'#ffffff', coreColour:'#ff3218', coreLength:0,
   density:0.6, persistence:3, dissipation:1, drift:1 }
 
-export function smokeControls(panel) {
+export function smokeControls(panel, battlefield = {}) {
   const saved = new Map()
   let round = 'Standard'
   const inputs = {}
@@ -47,7 +47,7 @@ export function smokeControls(panel) {
     }
     return settings
   }
-  function select(name, settings = saved.get(name) ?? defaults) {
+  function select(name, settings = saved.get(name) ?? battlefield[name]?.smoke ?? defaults) {
     round = name
     for (const [key,field] of Object.entries(inputs)) {
       if (field.type === 'checkbox') field.checked = settings.enabled === true
