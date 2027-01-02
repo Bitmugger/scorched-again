@@ -19,7 +19,7 @@ export const rounds = {
 export function battlefieldRound(w) {
   const { mass, kick, friction, rolling, offset, burrowSpeed } = w.flight
   const weapon = { id:w.id, warheads:w.warheads, spreadDeg:w.spreadDeg, kick,
-    roller:w.roller, offset, burrowSpeed, depth:w.gopherDepth }
+    roller:w.roller, offset, burrowSpeed, depth:w.flight.depth }
   let hint = 'Battlefield wind response. Set positive drag to test aerodynamics. Target readings measure kinetic impact.'
   if (w.warheads) hint = 'Splits into ' + w.warheads + ' at the apex. Data follows the centre round.'
   if (w.roller) hint = 'Rolls after impact. Adjust rolling resistance under Impact.'
