@@ -257,6 +257,9 @@ export function initWeaponTuning(menu, updateAimDisplay) {
   };
   document.getElementById('dev-btn').addEventListener('click', refresh);
   window.addEventListener('resize', keepVisible);
+  window.addEventListener('resize', () => {
+    document.getElementById('dev-resolution').textContent = innerWidth + ' × ' + innerHeight;
+  });
 
   return {
     refresh,
