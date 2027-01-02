@@ -536,7 +536,7 @@ function onImpact(weapon, impact, shooter, power, control) {
       nextTurn();
       return;
     }
-    const effect = burrowEffect(weapon, impact);
+    const effect = burrowEffect(weapon, impact, G.canvas.width / 1000);
     playSound(weapon.hitSound ?? 'gopher');
     animateTerrainEffect(ix, iy, effect, 1, () => {
       Terrain.carveTunnel(ix, iy, ix + effect.dx, iy + effect.dy, effect.radius);
@@ -727,9 +727,11 @@ function animateDirtyDanEjecta(ix, iy, weapon, shooter, onDone) {
   requestAnimationFrame(tick);
 }
 function animateTerrainEffect(x, y, effect, scale, done) {
-  const start = performance.now();
+  let last = performance.now(), elapsed = 0;
   function frame(now) {
-    const elapsed = Math.max(0, now - start) / 1000;
+    const rate = effect.family === 'burrow' ? G.shotPlaybackRate : 1;
+    elapsed += Math.max(0, now - last) * rate / 1000;
+    last = now;
     redraw();
     if (elapsed >= effect.duration) return done();
     drawAt(G.ctx, effect, elapsed, x, y, scale);

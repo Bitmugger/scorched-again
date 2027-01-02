@@ -5,6 +5,7 @@ import { G, TANK_PROFILE } from './state.js';
 
 const sliders = [
   ['speed', 'Launch speed', 0.5, 2, 0.01, '×', 'Multiply launch speed at the current power.'],
+  ['burrowSpeed', 'Burrowing speed', 0.1, 3, 0.05, '×', 'Underground speed relative to impact speed. Tunnel length stays fixed.'],
   ['density', 'Density', 0.2, 5, 0.05, '', 'Wind response. Double density halves the drift.'],
   ['damage', 'Damage', 1, 200, 1, ' HP', 'Damage at the centre of each blast.'],
   ['radius', 'Radius', 1, 150, 1, ' m', 'Blast radius of each impact.'],
