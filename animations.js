@@ -336,6 +336,7 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy, con
   const subTrails = Physics.splitAtApex({
     apexX, apexY,
     numProjectiles: weapon.warheads,
+    craterPreview: weapon.flight ? Terrain.craterPreview() : undefined,
     parentVx, parentVy,
     spreadDeg: weapon.spreadDeg ?? (weapon.warheads >= 5 ? 55 : 40),
     kickSpeed: weapon.flight?.kick ?? 18,
@@ -351,6 +352,10 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy, con
   const maxLen = Math.max(...subTrails.map(s => s.trail.length));
   const advance = shotPlayback();
   const resolved = new Array(weapon.warheads).fill(false);
+  // Keep smoke paths in split order, but apply damage in contact order
+  // when fast playback crosses more than one landing in a single frame.
+  const order = subTrails.map((_, i) => i);
+  if (weapon.flight) order.sort((a, b) => subTrails[a].impactTime - subTrails[b].impactTime);
   const splitColour = weapon.flight?.warheadColour;
   const smoke = G.shotSmoke;
   const splitTime = smoke?.time;
@@ -367,7 +372,8 @@ function animateMirvSplit(shooter, weapon, apexX, apexY, parentVx, parentVy, con
     redraw();
 
     // Draw all sub-trails
-    subTrails.forEach((s, si) => {
+    order.forEach(si => {
+      const s = subTrails[si];
       const end = Math.min(subIdx, s.trail.length - 1);
       if (end <= 0) return;
       if (splitColour) {
