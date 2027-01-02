@@ -281,19 +281,19 @@ const REGISTRY = {
       name: 'Digger', subcategory: 'Terrain Destroyers', desc: 'Destroys terrain leaving a crater',
       cost: 60, category: 'weapons',
       density: 1.0,
-      radius: 35, damage: 0, digger: true,
+      radius: 35, damage: 0, digger: true, flight: { mass: 12, speed: 1 },
     },
     'digger-2': {
       name: 'Digger Mark 2', subcategory: 'Terrain Destroyers', desc: 'Destroys more terrain leaving a crater',
       cost: 140, category: 'weapons',
       density: 1.0,
-      radius: 55, damage: 0, digger: true,
+      radius: 55, damage: 0, digger: true, flight: { mass: 18, speed: 1 },
     },
     'digger-3': {
       name: 'Digger Mark 3', subcategory: 'Terrain Destroyers', desc: 'Destroys even more terrain leaving a crater',
       cost: 300, category: 'weapons',
       density: 1.0,
-      radius: 80, damage: 0, digger: true,
+      radius: 80, damage: 0, digger: true, flight: { mass: 25, speed: 1 },
     },
     'gopher-1': {
       name: 'Gopher Hole', subcategory: 'Terrain Destroyers', desc: 'Silently carves a narrow tunnel at the angle of impact — no explosion, no damage',

@@ -158,9 +158,9 @@ test('nuclear rounds retain their blast settings and reach swept terrain contact
   }
 })
 
-test('both migrated batches use new profiles and only remaining munitions have a marker', () => {
+test('migrated batches use new profiles and only remaining munitions have a marker', () => {
   const ids = ['baby-missile','missile','mirv-3-light','mirv-3-heavy','mirv-5-light','mirv-5-heavy','roller-s','roller-m','roller-l',
-    'nuke-sm','nuke','nuke-xl','tracer']
+    'nuke-sm','nuke','nuke-xl','tracer','digger-1','digger-2','digger-3']
   const choices = [...Weapons.shopList(), { id:'baby-missile', ...Weapons.get('baby-missile') }]
   assert.deepEqual(choices.filter(w=>w.flight).map(w=>w.id).sort(),ids.sort())
   for (const w of choices) {
