@@ -6,7 +6,7 @@ import { rangeChanges, recordShot } from './recorder.mjs'
 export function launchState(config) {
   const radius = config.diameter / 2
   return { ...config, ...launchAtSpeed(config.speed, config.angle), time: 0,
-    aerodynamic: true, radius, area: Math.PI * radius ** 2 }
+    aerodynamic: !config.weapon || config.dragCoefficient > 0, radius, area: Math.PI * radius ** 2 }
 }
 
 export function conditions(c) {
@@ -58,8 +58,9 @@ export function predict(config, ground, previous, time = 0, until = 60) {
     events.push(...previous.events.slice(0, through(previous.events, tick)))
     initial = resume(start, paths.primary.at(-1))
     if (paths.child1) {
-      children = [0,1,2].map(i => resume(start, paths['child' + i].at(-1)))
-      initial = { ...children[1], stopped: false, time: tick }
+      children = Object.keys(paths).filter(key => key.startsWith('child')).sort()
+        .map(key => resume(start, paths[key].at(-1)))
+      initial = { ...children[Math.floor(children.length/2)], stopped: false, time: tick }
     }
     revisions = previous.revisions.filter(r => r.time < tick)
     revisions.push({ time: tick, ground, target, changes: rangeChanges(previous.config, config) })

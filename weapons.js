@@ -527,6 +527,11 @@ export function shopList() {
       .map(([id]) => ({ id, ...effectiveWeapon(id) }));
   }
 
+// Include the unlimited Sabot and the Tracer that inherits HEAT flight.
+export function flightWeapons() {
+  return Object.keys(REGISTRY).map(id => ({ id, ...effectiveWeapon(id) })).filter(w => w.flight);
+}
+
   // Damage at a given distance from ground zero (linear falloff to radius).
 export function damageAt(weapon, dist) {
     if (dist >= weapon.radius) return 0;

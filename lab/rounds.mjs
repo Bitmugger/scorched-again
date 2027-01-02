@@ -13,18 +13,39 @@ export const rounds = {
     penetration: 2 },
 }
 
+// Keep launcher angle and speed independent of the weapon. Zero drag uses
+// Battlefield wind response. Positive drag opts back into lab aerodynamics.
+export function battlefieldRound(w) {
+  const { mass, kick, friction, rolling, offset, burrowSpeed } = w.flight
+  const weapon = { id:w.id, warheads:w.warheads, spreadDeg:w.spreadDeg, kick,
+    roller:w.roller, offset, burrowSpeed, depth:w.gopherDepth }
+  let hint = 'Battlefield wind response. Set positive drag to test aerodynamics. Target readings measure kinetic impact.'
+  if (w.warheads) hint = 'Splits into ' + w.warheads + ' at the apex. Data follows the centre round.'
+  if (w.roller) hint = 'Rolls after impact. Adjust rolling resistance under Impact.'
+  if (w.gopher) hint = 'Burrows along the impact direction. The range uses a fixed 1 km reference scale and leaves soil intact.'
+  if (w.digger) hint = 'Stops on contact. The range leaves soil intact.'
+  if (w.tracer) hint = 'Matches HEAT flight. Target readings measure kinetic impact only.'
+  return { mass, friction, rolling, dragCoefficient:0, exposure:1/w.density,
+    diameter:w.roller ? 0.4 : w.warheads ? 0.3 : 0.2, weapon, smoke:w.smoke, hint }
+}
+
 const outside = s => s.x < 0 || s.x > 1000 || s.y < 0
 const finished = s => outside(s) || s.time >= 60 - 1e-9
 
 // Only the centre child continues in the main readout. Siblings have independent
 // states, swept contacts and trails, but share the parent's playback clock.
 function split(parent) {
-  const scale = Math.cbrt(1/3)
-  return [-1, 0, 1].map(side => ({
-    ...parent, mass: parent.mass / 3, area: parent.area * scale ** 2,
-    diameter: parent.diameter * scale, radius: parent.radius * scale,
-    vx: parent.vx + side * 14, vy: -Math.abs(side) * 8,
-  }))
+  const w = parent.weapon
+  const count = w?.warheads ?? 3
+  const scale = Math.cbrt(1/count)
+  return Array.from({ length:count }, (_,i) => {
+    const side = 2*i/(count-1)-1
+    const angle = side * (w?.spreadDeg ?? 0) * Math.PI/180
+    return { ...parent, mass: parent.mass / count, area: parent.area * scale ** 2,
+      diameter: parent.diameter * scale, radius: parent.radius * scale,
+      vx: parent.vx + (w ? w.kick*Math.sin(angle) : side*14),
+      vy: side === 0 ? 0 : w ? -w.kick*Math.cos(angle) : -8 }
+  })
 }
 
 // Normal points away from the surface. Keep the signed tangent component.
@@ -89,6 +110,17 @@ function fly(s, env, dt, sweep, ground) {
 // actual boundary so unused energy remains measurable at an exit or cap.
 export function burrow(s, env, dt, ground) {
   const speed = Math.hypot(s.vx,s.vy)
+  // Gopher tunnels use fixed travel, unlike the energy-limited Ground Hog.
+  // One range unit per reference column on the 1000 m lab canvas.
+  if (s.weapon?.depth) {
+    const remaining = s.weapon.depth - s.penetrationDepth
+    const travel = Math.min(remaining, speed*dt, s.vy < 0 ? (s.y-s.radius)*speed/-s.vy : Infinity)
+    const time = travel / speed
+    const stopped = travel >= remaining || travel < speed*dt
+    return { ...s, x:s.x+s.vx*time, y:s.y+s.vy*time, time:s.time+time,
+      penetrationDepth:s.penetrationDepth+travel, stopped,
+      stopReason:stopped ? (travel >= remaining ? 'burrow limit' : 'floor') : undefined }
+  }
   const cost = env.surface.resistance / s.penetration
   const energy = s.mass * speed**2 / 2
   if (!(cost > 0 && Number.isFinite(cost)) || !speed)
@@ -208,7 +240,8 @@ export function testFlight(initial, environment, ground, edges, target, recorder
   let sweep = createSweep([...edges, ...(target?.edges ?? [])])
   const targetOnly = createSweep(target?.edges ?? [])
   // A range change after a MIRV split resumes both outer trails mid-flight.
-  const branches = resumeChildren ? [[resumeChildren[0]], [resumeChildren[2]]] : []
+  const centre = Math.floor((initial.weapon?.warheads ?? 3)/2)
+  const branches = resumeChildren ? resumeChildren.filter((_,i) => i !== centre).map(c => [c]) : []
   let children = resumeChildren
   let apex
 
@@ -220,15 +253,15 @@ export function testFlight(initial, environment, ground, edges, target, recorder
         const next = fly(child, env, dt, sweep, ground)
         recorder?.sample(next.state, 'child' + i)
         for (const event of next.events) events.push({ ...event, child: i })
-        if (i !== 1) branches[i/2].push({ x: next.state.x, y: next.state.y })
+        if (i !== centre) branches[i < centre ? i : i-1].push({ x: next.state.x, y: next.state.y })
         return next.state
       })
       events.sort((a,b) => a.incoming.time - b.incoming.time)
       const done = children.every(child => child.stopped || finished(child))
-      return { state: { ...children[1], stopped: done, time: s.time + dt }, events }
+      return { state: { ...children[centre], stopped: done, time: s.time + dt }, events }
     }
     if (s.landed != null) {
-      const next = s.round === 'Roller' ? roll(s,env,dt,ground) : burrow(s,env,dt,ground)
+      const next = s.round === 'Roller' || s.weapon?.roller ? roll(s,env,dt,ground) : burrow(s,env,dt,ground)
       if (next.landed == null) {
         recorder?.departure?.(next)
         return integrate(next, env, Math.max(1e-10, dt-(next.time-s.time)))
@@ -241,7 +274,7 @@ export function testFlight(initial, environment, ground, edges, target, recorder
     }
     const result = fly(s, env, dt, sweep, ground)
     const body = result.state
-    if (s.round === 'MIRV' && s.vy > 0 && body.vy <= 0 && !body.stopped) {
+    if ((s.round === 'MIRV' || s.weapon?.warheads) && s.vy > 0 && body.vy <= 0 && !body.stopped) {
       // Split at zero vertical velocity, even between clock ticks.
       const toApex = dt * s.vy / (s.vy - body.vy)
       const top = step(s, env, toApex, sweep)
@@ -249,13 +282,18 @@ export function testFlight(initial, environment, ground, edges, target, recorder
       apex = { ...top.state, vy: 0 }
       children = split(apex)
       recorder?.split(apex, children)
-      branches.push([apex], [apex])
+      for (let i=1; i<children.length; i++) branches.push([apex])
       return toApex < dt ? integrate(apex, env, dt - toApex) : top
     }
     const hit = result.events[0]
     if (!hit || hit.bounce || hit.id === 'target') return result
-    if (s.round === 'Roller') {
-      result.state = landRoller(body, ground)
+    if (s.round === 'Roller' || s.weapon?.roller) {
+      const minimum = s.weapon?.roller && body.vy < 0 && s.landed == null ? 1.8 : 0
+      result.state = landRoller(body, ground, minimum)
+    } else if (s.weapon?.depth && Math.hypot(body.vx,body.vy) > 0) {
+      const ratio = Math.max(s.weapon.burrowSpeed, s.weapon.depth / (10*Math.hypot(body.vx,body.vy)))
+      result.state = { ...body, stopped:false, landed:body.time, penetrationDepth:0,
+        vx:body.vx*ratio, vy:body.vy*ratio }
     } else if (s.round === 'Ground Hog' && s.penetration > 0 && env.surface.resistance > 0 &&
                Math.hypot(body.vx,body.vy) > 0) {
       result.state = { ...body, stopped: false, landed: body.time, penetrationDepth: 0 }
