@@ -71,6 +71,7 @@ export const G = {
 
   // ── Background ──
   bgType: 'stars',
+  worldPreset: 'custom',
   bgStars: [],
   bgClouds: [],
   staticBgClouds: [],  // large fixed clouds behind wind-driven clouds (cloudy sky only, #407)

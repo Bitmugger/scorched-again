@@ -469,6 +469,7 @@ import {
       const keys = Object.keys(ENV_PRESETS);
       env = keys[Math.floor(Math.random() * keys.length)];
     }
+    G.worldPreset = ENV_PRESETS[env] ? env : 'custom';
     if (env.startsWith('custom-preset:')) {
       const name = env.slice('custom-preset:'.length);
       const preset = loadCustomPresets().find(p => p.name === name);
