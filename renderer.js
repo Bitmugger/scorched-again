@@ -215,7 +215,7 @@ function drawSky() {
 
 function updateClouds() {
   if (G.paused || !G.bgClouds.length) return;
-  const dx = G.wind * 0.25;
+  const dx = G.wind * 0.1875;
   G.bgClouds.forEach(c => {
     c.x += dx;
     if (c.x - c.maxR > G.canvas.width) c.x = -c.maxR;
