@@ -161,8 +161,8 @@ function drawSkyGradient() {
     sky.addColorStop(1, '#1a1a3a');
   } else if (G.bgType === 'stormy') {
     sky.addColorStop(0,   '#2a3540');
-    sky.addColorStop(0.5, '#3a4550');
-    sky.addColorStop(1,   '#4a5560');
+    sky.addColorStop(0.45, '#85939e');
+    sky.addColorStop(1,    '#adb6be');
   } else { // sunny
     sky.addColorStop(0,   '#1a4a90');
     sky.addColorStop(0.5, '#3a7ac0');
@@ -230,7 +230,8 @@ function drawSky() {
     G.ctx.restore();
   }
 
-  drawScenery(G.ctx, G.bgType);
+  // Keep the Stormy ridgeline in front of the low cloud bank.
+  if (G.bgType !== 'stormy') drawScenery(G.ctx, G.bgType);
 
   // Draw large static background clouds (stormy sky only, #407) — behind drifting clouds
   drawStaticBgClouds(G.ctx, G.canvas, G);
@@ -256,6 +257,7 @@ function drawSky() {
     });
     G.ctx.globalAlpha = 1;
   }
+  if (G.bgType === 'stormy') drawScenery(G.ctx, G.bgType);
 }
 
 function updateClouds() {

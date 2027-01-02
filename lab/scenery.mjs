@@ -13,7 +13,7 @@ const profiles = {
   },
   // Closely stacked slate peaks, with broken edges beneath the clouds.
   stormy: {
-    colours: ['#526171', '#374959', '#253342'],
+    colours: ['#46566f', '#2b394e', '#162334'],
     height: (x,k) => 253+k*55+71*abs(sin(x/91+2*k))+21*sin(x/32-k)+8*cos(x/9+k)+4*sin(x/4)
   },
   // A low saddle leaves a wide central window for the night sky.

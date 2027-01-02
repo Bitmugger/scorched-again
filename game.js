@@ -4808,7 +4808,7 @@ import {
       });
       ctx.globalAlpha = 1;
     } else if (resolvedBg === 'stormy') {
-      ctx.fillStyle = '#2A2A3A';
+      ctx.fillStyle = '#85939e';
       ctx.fillRect(0, 0, W, H);
     } else if (resolvedBg === 'sunny') {
       // Sunny — gradient
