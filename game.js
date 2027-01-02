@@ -7341,6 +7341,7 @@ import {
     G.state = 'AIM';
     if (!advanceToLivingPlayer()) return;
     showHUD();
+    weaponTuning?.autoOpen(); // #907: auto-open Weapon Tuning panel at the start of each battle
     G.shiftReleaseTime = Date.now(); // #318: trigger 2+1s label fade after drop phase
     G.dropEndTime = Date.now();      // #642: record drop-end so getLabelOpacity can ignore SHIFT key-repeat
   }
