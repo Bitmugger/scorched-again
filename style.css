@@ -4128,6 +4128,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 #sl-proto-areas {
   flex: 1;
   min-height: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -4136,6 +4137,7 @@ h3 { color: var(--accent); font-size: 1em; margin: 16px 0 8px; }
 .sl-proto-area {
   flex: 1;
   min-height: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 4px;
