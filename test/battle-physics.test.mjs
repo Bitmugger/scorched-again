@@ -7,7 +7,7 @@ import { battlefieldRound } from '../lab/rounds.mjs'
 import { predict } from '../lab/trajectory.mjs'
 import { frameAt } from '../lab/playback.mjs'
 import { reportForCopy } from '../lab/recorder.mjs'
-import { burrowEffect } from '../lab/explosions.mjs'
+import { burrowEffect, diggerEffect, endTime } from '../lab/explosions.mjs'
 
 const Physics = await load('physics.js')
 const Weapons = await load('weapons.js')
@@ -267,5 +267,17 @@ test('Diggers stop at the selected distance, terrain exit, edge or floor', () =>
         assert.equal(shot.paths.primary.at(-1).penetrationDepth ?? 0,d)
       }
     } finally { Weapons.tuneWeapon(id,null) }
+  }
+})
+
+test('Digger blasts share the lab profile and keep their individual radii', () => {
+  for (const [i,radius] of [35,55,80].entries()) {
+    const effect = diggerEffect(Weapons.get('digger-'+(i+1)))
+    assert.equal(effect.radius,radius)
+    assert.equal(effect.colour,'#714b57')
+    assert.equal(effect.smoke,50)
+    assert.equal(effect.shockwave,30)
+    assert.equal(effect.duration,2)
+    assert.equal(endTime(effect),6)
   }
 })
