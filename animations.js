@@ -8,6 +8,7 @@ import * as Weapons from './weapons.js';
 import * as Terrain from './terrain.js';
 import * as Physics from './physics.js';
 import { createRoller } from './battle-roller.mjs';
+import { preset, drawAt } from './lab/explosions.mjs';
 import { G } from './state.js';
 import { redraw, strokeShotTrail, spawnMushroomCloud, spawnShockwave, spawnDamageNumber, drawTankBody, showTargetingBanner, hideTargetingBanner, showDropMessage, hideDropMessage } from './renderer.js';
 import {
@@ -591,9 +592,9 @@ function onImpact(weapon, impact, shooter, power, control) {
     checkMineSupport();
     // #613: do not snap floating tanks — checkFallDamage handles their fall.
     snapTanksToTerrainExcludingFallers();
-    drawExplosion(ix, iy, radiusPx, () => {
-      checkFallDamage(nextTurn);
-    });
+    playSound('explosion', radiusPx);
+    animateTerrainEffect(ix, iy, { ...preset('earth'), radius: weapon.radius }, PX_PER_M,
+      () => checkFallDamage(nextTurn));
     return;
   }
 
@@ -732,6 +733,18 @@ function animateDirtyDanEjecta(ix, iy, weapon, shooter, onDone) {
 
   requestAnimationFrame(tick);
 }
+function animateTerrainEffect(x, y, effect, scale, done) {
+  const start = performance.now();
+  function frame(now) {
+    const elapsed = Math.max(0, now - start) / 1000;
+    redraw();
+    if (elapsed >= effect.duration) return done();
+    drawAt(G.ctx, effect, elapsed, x, y, scale);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
 function animateGopherBurrow(startX, startY, endX, endY, weapon, shooter) {
   // Animate the burrowing travel, then carve the tunnel — no explosion (#363).
   const steps    = 24;

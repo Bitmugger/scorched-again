@@ -6,6 +6,7 @@
 
 import * as Physics from './physics.js';
 import { createRoller } from './battle-roller.mjs';
+import { preset, drawAt } from './lab/explosions.mjs';
 import * as Weapons from './weapons.js';
 import * as WeaponInfo from './weapon-info.js';
 
@@ -164,6 +165,8 @@ export function start(canvas, weaponId) {
   const TRAIL_SPEED = 3;
 
   let explosionAge = 0;
+  const earth = weapon.digger ? { ...preset('earth'), radius: weapon.radius } : null;
+  let effectStart;
   let explosionX = 0, explosionY = 0;
   let explosionRadius = weapon.radius ? Math.min(weapon.radius * (W / 1400), 40) : 20;
 
@@ -720,6 +723,7 @@ export function start(canvas, weaponId) {
           explosionX   = pt ? pt.x : defX;
           explosionY   = pt ? pt.y : (terrainStrip[defX] || BASE_GROUND_Y);
           explosionAge = 0;
+          effectStart = performance.now();
           if (weapon.roller) {
             rollerTick = createRoller({ weapon, impact:pt, canvasWidth:W, canvasHeight:H,
               gravity:GRAVITY, wind:0, groundAt });
@@ -856,10 +860,12 @@ export function start(canvas, weaponId) {
     // ── Exploding ─────────────────────────────────────────────────────────
     } else if (shotPhase === 'exploding') {
       drawTrailSoFar(trailPts.length);
-      drawExplosion(explosionAge);
+      const elapsed = (performance.now() - effectStart) / 1000;
+      if (earth) drawAt(ctx, earth, elapsed, explosionX, explosionY, craterR / earth.radius);
+      else drawExplosion(explosionAge);
       explosionAge++;
 
-      const explodeDone = explosionAge > 22;
+      const explodeDone = earth ? elapsed >= earth.duration : explosionAge > 22;
       if (explodeDone) {
         if (weapon.napalm || weapon.mudFlow) {
           spawnFlow(explosionX);

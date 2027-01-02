@@ -41,6 +41,14 @@ export function impacts(s) {
   return [{ x:0, y:s.family === 'airburst' ? -s.altitude : 0, delay:0 }]
 }
 
+export function drawAt(ctx, settings, seconds, x, y, pixelsPerMetre) {
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.scale(pixelsPerMetre, pixelsPerMetre)
+  drawEffect(ctx, settings, seconds)
+  ctx.restore()
+}
+
 export function endTime(s) {
   return s.duration + (s.smoking && s.family !== 'airburst' ? s.lifetime : 0)
 }
