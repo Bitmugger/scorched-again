@@ -55,7 +55,7 @@ function createSandbox() {
 // Namespace assignments to append after stripping ES module syntax
 const NAMESPACE_SHIMS = {
   'weapons.js': 'var Weapons = { get, shopList, damageAt, getPrice, setPriceOverride, clearPriceOverrides };',
-  'terrain.js': 'var Terrain = { generate, drawGround, carve, fill, groundAt, slopeAt, terrainSlopeAngle, profileNames, deposit };',
+  'terrain.js': 'var Terrain = { generate, drawGround, carve, carveTunnel, flatPad, fill, groundAt, slopeAt, terrainSlopeAngle, profileNames, deposit };',
   'physics.js': 'var Physics = { simulate, splitAtApex, windLabel, windKmh, FIELD_WIDTH_M, FIELD_HEIGHT_M, findAimSolution };',
   'ai.js':      'var AI = { choose, list, ARCHETYPES, isCovered, nearestObstacleX };',
   'shop.js':    'var Shop = { applyPayouts, buy, sell, consume, initialInventory, open };',
@@ -326,6 +326,21 @@ test('carve lowers terrain', () => {
   const afterY = Terrain.groundAt(x);
   // groundAt returns canvas Y (increases downward); carving deepens the pit so Y increases
   assert.ok(afterY > beforeY, `carve should deepen terrain (Y increases): ${afterY} > ${beforeY}`);
+});
+
+test('undercuts settle only the excavated thickness, including overlapping caps (#732)', () => {
+  Terrain.generate(TW, TH, 'plains');
+  Terrain.flatPad(700, 300, 150);
+  Terrain.carve(600, 300, 5);
+  assert.equal(Terrain.groundAt(600), 305);
+  Terrain.carve(650, 335, 5);
+  assert.equal(Terrain.groundAt(650), 310);
+  Terrain.carveTunnel(700, 335, 704, 335, 5);
+  assert.equal(Terrain.groundAt(702), 310);
+  Terrain.carveTunnel(750, 335, 750, 355, 5);
+  assert.equal(Terrain.groundAt(750), 330);
+  Terrain.carve(800, TH - 20, 5);
+  assert.equal(Terrain.groundAt(800), 305);
 });
 
 test('fill raises terrain', () => {
