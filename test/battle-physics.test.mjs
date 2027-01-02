@@ -84,6 +84,17 @@ test('all three Rollers project steep hits, reverse, leave crests and cliffs, an
       return createRoller({ ...field, wind:0, weapon, groundAt, impact:{x, y:groundAt(x), vx, vy} })
     }
     assert.ok(rollOn('Downhill',250,0,-60)().vx > 10)
+    const ramp = rollOn('Valley Jump', 470, 55, 0)
+    let energy = Infinity
+    let point
+    for (let i=0; i<360; i++) {
+      point = ramp()
+      const next = (point.vx**2 + point.vy**2)/2 + field.gravity*(field.canvasHeight-point.y)
+      assert.ok(next <= energy + 1e-6, id+' gained energy on the ramp')
+      energy = next
+      if (point.airborne) break
+    }
+    assert.ok(point.airborne && point.vy > 0)
     for (const vx of [-0.1, 0, 0.1]) {
       const next = rollOn('Flat', 300, vx, -60)
       let p

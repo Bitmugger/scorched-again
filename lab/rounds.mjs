@@ -140,22 +140,35 @@ export function landRoller(body, ground, minimumSpeed = 0) {
 export function roll(s, env, dt, ground) {
   // Don't average across a vertical wall. Stay on the supporting shelf up to its lip.
   const wall = ground.find((p,i) => i && p.x === ground[i-1].x && Math.abs(p.x-s.x) <= s.offset)
-  const { angle } = sampleSlope(ground, s.x, wall ? Math.max(1e-6, Math.abs(wall.x-s.x)*0.99) : s.offset)
+  // Near rest, limit smoothing to one second of travel (minimum 10 cm)
+  // so a distant hillside cannot keep pushing a stationary ball uphill.
+  const offset = Math.min(s.offset, Math.max(0.1, Math.abs(s.rollingSpeed)))
+  const { angle } = sampleSlope(ground, s.x, wall ? Math.max(1e-6, Math.abs(wall.x-s.x)*0.99) : offset)
   const downhill = -env.gravity * Math.sin(angle)
   const v = s.rollingSpeed + downhill * dt
   const drag = env.gravity * s.rolling * Math.cos(angle)
-  const speed = Math.sign(v) * Math.max(0, Math.abs(v) - drag * dt)
-  const vx = speed * Math.cos(angle)
+  const estimate = Math.sign(v) * Math.max(0, Math.abs(v) - drag * dt)
+  const vx = (s.rollingSpeed + estimate) * 0.5 * Math.cos(angle)
   const x = Math.max(0, Math.min(1000, s.x + vx * dt))
   const y = elevation(ground, x) + s.radius
+  // The smoothed slope can straddle a lip. Use actual rise for gravitational
+  // work and horizontal travel for rolling loss (cos(angle) ds = |dx|).
+  function speedAt(endX, endY) {
+    const work = env.gravity * (endY - s.y + s.rolling * Math.abs(endX - s.x))
+    return Math.sign(estimate) * Math.sqrt(Math.max(0, s.rollingSpeed**2 - 2*work))
+  }
+  const speed = speedAt(x,y)
   // Normal support per unit mass is g cos(angle) + speed² × signed curvature.
   // A convex crest cannot pull the ball down. A vertical drop also loses support.
-  const span = Math.min(s.offset, s.x, 1000-s.x)
+  // Resolve sharp crests even when the slope gauge spans the entire ramp.
+  const segment = ground.findIndex(p => p.x > s.x)
+  const width = segment > 0 ? ground[segment].x - ground[segment-1].x : offset
+  const span = Math.min(s.offset, Math.max(width, 5), s.x, 1000-s.x)
   const from = elevation(ground,s.x)
   const left = elevation(ground,s.x-span), right = elevation(ground,s.x+span)
   const curvature = span > 0 ? (left + right - 2*from) * Math.cos(angle)**3 / span**2 : 0
-  const gap = s.y-y > Math.abs(speed*dt)+3
-  if (gap || speed*speed*curvature + env.gravity*Math.cos(angle) < -1e-6) {
+  const gap = s.y-y > Math.abs(estimate*dt)+3
+  if (gap || estimate*estimate*curvature + env.gravity*Math.cos(angle) < -1e-6) {
     // Each segment is straight. Leave at the bend, never mid-segment where
     // gravity would immediately put the sphere back on the same face.
     const dir = Math.sign(vx)
@@ -166,21 +179,26 @@ export function roll(s, env, dt, ground) {
       const ahead = elevation(ground,lip.x+dir*0.01)
       if (ahead < height + dir*0.01*Math.tan(launch) - 1e-8) {
         const elapsed = (lip.x-s.x)/vx
+        const launchY = height+s.radius*Math.cos(launch)+1e-5
+        const launchSpeed = speedAt(lip.x,launchY)
         return { ...s, landed:undefined, rollingSpeed:undefined, rest:0, rollingDiagnostics:undefined,
-          x:lip.x-s.radius*Math.sin(launch), y:height+s.radius*Math.cos(launch)+1e-5,
+          x:lip.x-s.radius*Math.sin(launch), y:launchY,
           time:s.time+elapsed,
-          vx:speed*Math.cos(launch), vy:speed*Math.sin(launch) }
+          vx:launchSpeed*Math.cos(launch), vy:launchSpeed*Math.sin(launch) }
       }
     }
   }
   const blocked = y - s.y > Math.abs(speed * dt) + 3
-  const canRest = Math.abs(downhill) <= drag && Math.abs(speed) < 0.3
+  // If this step costs more than the remaining energy, stop short of
+  // the rise. Re-evaluate the downhill direction on the next tick.
+  const short = !speed && y > s.y && 2*env.gravity*(y-s.y) > s.rollingSpeed**2
+  const canRest = short || (Math.abs(downhill) <= drag && Math.abs(speed) < 0.3)
   const rest = canRest ? s.rest + dt : 0
   const stopReason = blocked ? 'terrain discontinuity' : rest >= 0.5 ? 'settled'
     : x === 0 || x === 1000 ? 'edge' : null
   const stopped = Boolean(stopReason)
-  return { ...s, x: blocked ? s.x : x, y: blocked ? s.y : y, time: s.time + dt,
-    vx: stopped ? 0 : vx, vy: stopped ? 0 : speed * Math.sin(angle),
+  return { ...s, x: blocked || short ? s.x : x, y: blocked || short ? s.y : y, time: s.time + dt,
+    vx: stopped ? 0 : speed * Math.cos(angle), vy: stopped ? 0 : speed * Math.sin(angle),
     rollingSpeed: speed, rest, stopped, stopReason,
     rollingDiagnostics: { angle, downhill, resistance: drag, blocked } }
 }
