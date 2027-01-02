@@ -14,6 +14,252 @@ function ensureAudio() {
   return G.audioCtx;
 }
 
+// ── Sound Lab helpers (also used by playSound) ───────────────────────────────
+// One cached white-noise buffer per AudioContext instance.
+const _noiseCache = new WeakMap();
+function _getNoise(ctx) {
+  if (!_noiseCache.has(ctx)) {
+    const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    _noiseCache.set(ctx, buf);
+  }
+  return _noiseCache.get(ctx);
+}
+
+// Returns all ten audio helpers bound to ctx and vol.
+// vol rules: noiseLayer, toneLayer, sustainLayer, ringLayer, wobbleLayer, boom apply vol.
+//            mixBus, crackleBuffer, flutterBuffer, scatter do not.
+function makeSoundTools(ctx, vol) {
+  function envelope(s, peak, attack, duration, out) {
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, s);
+    g.gain.exponentialRampToValueAtTime(Math.max(peak * vol, 0.0001), s + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, s + duration);
+    g.connect(out);
+    return g;
+  }
+
+  function noiseLayer({ buf = null, type = 'lowpass', from = 1000, to = from,
+                        q = 0.7, peak = 0.5, attack = 0.005, duration = 0.5,
+                        sweep = duration, delay = 0, out = ctx.destination } = {}) {
+    const s = ctx.currentTime + delay;
+    const src = ctx.createBufferSource();
+    const filt = ctx.createBiquadFilter();
+    src.buffer = buf ?? _getNoise(ctx);
+    src.loop = true;
+    filt.type = type;
+    filt.Q.setValueAtTime(q, s);
+    filt.frequency.setValueAtTime(from, s);
+    filt.frequency.exponentialRampToValueAtTime(to, s + sweep);
+    src.connect(filt);
+    filt.connect(envelope(s, peak, attack, duration, out));
+    src.start(s, Math.random() * 2);
+    src.stop(s + duration);
+  }
+
+  function toneLayer({ type = 'sine', from = 440, to = from, peak = 0.5,
+                       attack = 0.005, duration = 0.5, sweep = duration,
+                       delay = 0, out = ctx.destination } = {}) {
+    const s = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, s);
+    osc.frequency.exponentialRampToValueAtTime(to, s + sweep);
+    osc.connect(envelope(s, peak, attack, duration, out));
+    osc.start(s);
+    osc.stop(s + duration);
+  }
+
+  // sustainLayer — sustained noise or buffer: swell in, hold, fade out.
+  // buf optional: when omitted, loops cached white noise with a random start offset.
+  // A supplied buf plays once (no loop) — must be at least as long as duration.
+  // hold is a time offset from start (not a length): rise < hold < duration.
+  function sustainLayer({ buf, type = 'lowpass', freq = 1000, q = 0.7,
+                          peak = 0.5, rise = 0.2, hold = 2, duration = 3,
+                          delay = 0, out = ctx.destination } = {}) {
+    const s = ctx.currentTime + delay;
+    const src = ctx.createBufferSource();
+    const filt = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    src.buffer = buf ?? _getNoise(ctx);
+    src.loop = !buf;
+    filt.type = type;
+    filt.Q.setValueAtTime(q, s);
+    filt.frequency.setValueAtTime(freq, s);
+    filt.frequency.setValueAtTime(freq, s + hold);
+    filt.frequency.exponentialRampToValueAtTime(freq * 0.5, s + duration);
+    g.gain.setValueAtTime(0, s);
+    g.gain.linearRampToValueAtTime(peak * vol, s + rise);
+    g.gain.setValueAtTime(peak * vol, s + hold);
+    g.gain.linearRampToValueAtTime(0, s + duration);
+    src.connect(filt); filt.connect(g); g.connect(out);
+    src.start(s, buf ? 0 : Math.random() * src.buffer.duration);
+    src.stop(s + duration);
+  }
+
+  // mixBus — compressor + output gain node; returns the node to pass as out.
+  // Does not apply vol — layer helpers do that.
+  function mixBus({ gain = 0.7, threshold = -14, ratio = 5,
+                    attack = 0.004, release = 0.2, out = ctx.destination } = {}) {
+    const comp = ctx.createDynamicsCompressor();
+    const g = ctx.createGain();
+    comp.threshold.value = threshold;
+    comp.ratio.value = ratio;
+    comp.attack.value = attack;
+    comp.release.value = release;
+    g.gain.value = gain;
+    comp.connect(g); g.connect(out);
+    return comp;
+  }
+
+  // crackleBuffer — stereo AudioBuffer of random snaps.
+  // rate = average snaps/sec; size 0 = fine ticks, 1 = heavy pops; spread = stereo width.
+  function crackleBuffer({ duration = 2, rate = 30, size = 0.5,
+                           freq = 3000, spread = 1 } = {}) {
+    const sr = ctx.sampleRate;
+    const len = Math.floor(sr * duration);
+    const cbuf = ctx.createBuffer(2, len, sr);
+    const left = cbuf.getChannelData(0);
+    const right = cbuf.getChannelData(1);
+    const gap = () => -Math.log(1 - Math.random()) / rate;
+    for (let at = gap(); at < duration; at += gap()) {
+      const sn = Math.pow(Math.random(), 4 - size * 3);
+      const hz = freq * (0.5 + Math.random()) * (1 - sn * 0.5);
+      const decay = 0.0008 + sn * size * 0.012;
+      const amp = 0.15 + sn * 0.85;
+      const pan = 0.5 + (Math.random() - 0.5) * spread;
+      const start = Math.floor(at * sr);
+      const n = Math.min(Math.floor(decay * 7 * sr), len - start);
+      for (let i = 0; i < n; i++) {
+        const x = i / sr;
+        const ring = Math.sin(2 * Math.PI * hz * x) * 0.5 + (Math.random() * 2 - 1) * 0.5;
+        const v = ring * Math.exp(-x / decay) * amp;
+        left[start + i]  += v * Math.sqrt(1 - pan);
+        right[start + i] += v * Math.sqrt(pan);
+      }
+    }
+    return cbuf;
+  }
+
+  // flutterBuffer — stereo AudioBuffer of noise with unevenly flapping loudness.
+  // depth 0 = steady, 1 = flaps to silence; tone 0 = bright hiss, 1 = deep rumble.
+  function flutterBuffer({ duration = 3, speed = 13, depth = 0.75, tone = 0.8 } = {}) {
+    const sr = ctx.sampleRate;
+    const len = Math.floor(sr * duration);
+    const fbuf = ctx.createBuffer(2, len, sr);
+    const glide = Math.min(1, (speed * 7) / sr);
+    for (let c = 0; c < 2; c++) {
+      const d = fbuf.getChannelData(c);
+      let brown = 0, flap = 1 - depth / 2, target = flap, next = 0;
+      for (let i = 0; i < len; i++) {
+        if (i >= next) {
+          target = 1 - Math.random() * depth;
+          next = i + (sr * (0.5 + Math.random())) / speed;
+        }
+        flap += (target - flap) * glide;
+        const w = Math.random() * 2 - 1;
+        brown = brown * 0.985 + w * 0.12;
+        d[i] = (brown * tone + w * (1 - tone)) * flap;
+      }
+    }
+    return fbuf;
+  }
+
+  // scatter — calls fn(delay, i) count times with uneven timing.
+  function scatter({ count = 5, every = 0.1, jitter = 0.5, delay = 0 }, fn) {
+    for (let i = 0; i < count; i++) {
+      fn(delay + (i + Math.random() * jitter) * every, i);
+    }
+  }
+
+  // ringLayer — struck metal or glass: clashing partials that ring out.
+  // High partials die faster. bend < 1 falls (bell), > 1 rises (ricochet).
+  function ringLayer({ freq = 800, partials = [1, 2.76, 5.4, 8.93], bend = 1,
+                       peak = 0.4, attack = 0.002, duration = 0.8,
+                       delay = 0, out = ctx.destination }) {
+    const t = ctx.currentTime + delay;
+    const total = partials.reduce((sum, _, i) => sum + 1 / (i + 1), 0);
+    partials.forEach((p, i) => {
+      const hz = freq * p;
+      if (Math.max(hz, hz * bend) >= ctx.sampleRate / 2) return;
+      const end = t + Math.max(attack * 2, duration / (1 + i * 0.6));
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.frequency.setValueAtTime(hz, t);
+      osc.frequency.exponentialRampToValueAtTime(hz * bend, end);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime((vol * peak) / ((i + 1) * total), t + attack);
+      g.gain.setTargetAtTime(0, t + attack, (end - t - attack) / 6);
+      osc.connect(g); g.connect(out);
+      osc.start(t); osc.stop(end);
+    });
+  }
+
+  // wobbleLayer — held tone with vibrato (pitch) or tremolo (volume).
+  function wobbleLayer({ type = 'sine', from = 440, to = from, rate = 6,
+                         depth = 0.05, mode = 'pitch', peak = 0.4, duration = 1,
+                         sweep = duration, rise = 0.05, hold = duration * 0.6,
+                         delay = 0, out = ctx.destination }) {
+    const t = ctx.currentTime + delay;
+    const end = t + duration;
+    const osc = ctx.createOscillator();
+    const lfo = ctx.createOscillator();
+    const amount = ctx.createGain();
+    const trem = ctx.createGain();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, t);
+    osc.frequency.exponentialRampToValueAtTime(to, t + sweep);
+    lfo.frequency.setValueAtTime(rate, t);
+    lfo.connect(amount);
+    if (mode === 'volume') {
+      trem.gain.setValueAtTime(1 - depth / 2, t);
+      amount.gain.setValueAtTime(depth / 2, t);
+      amount.connect(trem.gain);
+    } else {
+      amount.gain.setValueAtTime(depth * 1200, t);
+      amount.connect(osc.detune);
+    }
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol * peak, t + rise);
+    g.gain.setValueAtTime(vol * peak, t + hold);
+    g.gain.linearRampToValueAtTime(0, end);
+    osc.connect(trem); trem.connect(g); g.connect(out);
+    osc.start(t); lfo.start(t);
+    osc.stop(end); lfo.stop(end);
+  }
+
+  // boom — complete explosion built from the other helpers.
+  // size 0.3–4 (small → nuclear); depth 0 open air → 1 underground; debris crackle 0–1.
+  function boom({ size = 1, depth = 0, debris = 0.5,
+                  delay = 0, out = ctx.destination } = {}) {
+    const sz = Math.min(4, Math.max(0.3, size));
+    const open = 1 - Math.min(1, Math.max(0, depth)) * 0.85;
+    const len = 0.7 + sz * 0.9;
+    const low = 140 / Math.sqrt(sz);
+    const bus = mixBus({ gain: 0.78, ratio: 6, out });
+    if (open > 0.3) noiseLayer({ type: 'highpass', from: 2500, to: 1200, sweep: 0.08, peak: open, attack: 0.001, duration: 0.09, delay, out: bus });
+    noiseLayer({ type: 'bandpass', from: 1800 * open, to: 500 * open, sweep: 0.15, q: 0.8, peak: 0.9, attack: 0.001, duration: 0.22, delay: delay + 0.012, out: bus });
+    toneLayer({ type: 'sine', from: low, to: 30, sweep: 0.3 + sz * 0.15, peak: 1.0, attack: 0.005, duration: len * 0.8, delay, out: bus });
+    toneLayer({ type: 'triangle', from: low * 1.6, to: 50, sweep: 0.2, peak: 0.6, attack: 0.005, duration: 0.4, delay, out: bus });
+    noiseLayer({ type: 'lowpass', from: 3000 * open, to: 120, sweep: len * 0.6, peak: 0.9, attack: 0.008, duration: len, delay, out: bus });
+    sustainLayer({ type: 'lowpass', freq: 200 / Math.sqrt(sz), peak: 0.5, rise: 0.05 + sz * 0.06, hold: len * 0.5, duration: len * 1.2, delay, out: bus });
+    if (debris > 0) {
+      const crackBuf = crackleBuffer({ duration: len, rate: 30, size: 0.5, freq: 2200 * open });
+      noiseLayer({ buf: crackBuf, type: 'lowpass', from: 5000 * open, to: 1200 * open, peak: debris, attack: 0.1, duration: len, delay: delay + 0.15, out: bus });
+    }
+    if (sz >= 2) {
+      const wave = delay + 0.3 + sz * 0.15;
+      toneLayer({ type: 'sine', from: low * 0.8, to: 26, sweep: 0.8, peak: 0.9, attack: 0.08, duration: len * 0.8, delay: wave, out: bus });
+      noiseLayer({ type: 'lowpass', from: 900, to: 90, sweep: len * 0.6, peak: 0.9, attack: 0.25, duration: len, delay: wave, out: bus });
+      sustainLayer({ type: 'lowpass', freq: 110, peak: 0.8, rise: 0.5, hold: len * 0.5, duration: len, delay: wave, out: bus });
+    }
+  }
+
+  return { noiseLayer, toneLayer, sustainLayer, mixBus, crackleBuffer, flutterBuffer, scatter, ringLayer, wobbleLayer, boom };
+}
+
 // ── Procedural sound effects ──────────────────────────────────────────────────
 
 function playSound(type, scale) {
@@ -574,41 +820,58 @@ function playSound(type, scale) {
         rumble.stop(ctx2.currentTime + gopherDur);
         break;
       }
-      case 'nuke':
-      case 'nuke-sm':
+      case 'nuke-sm': {
+        // Compact nuclear blast: flash crack, sub-bass shockwave, 5-second rumble, metallic tank resonance
+        const { noiseLayer: nl, toneLayer: tl, sustainLayer: sl, mixBus: mb, crackleBuffer: cb, ringLayer: rl } = makeSoundTools(ctx2, G.masterVolume);
+        const bus = mb({ gain: 0.82, threshold: -10, ratio: 8, attack: 0.002, release: 0.5 });
+        nl({ type: 'highpass', from: 9000,  to: 2500, sweep: 0.04, q: 1.4, peak: 1.3, attack: 0.001, duration: 0.055, out: bus });
+        tl({ type: 'sine',     from: 60,    to: 28,   sweep: 0.7,  peak: 1.5, attack: 0.004, duration: 1.4, out: bus });
+        tl({ type: 'triangle', from: 90,    to: 38,   sweep: 0.4,  peak: 0.7, attack: 0.005, duration: 1.0, out: bus });
+        nl({ type: 'bandpass', from: 2200,  to: 280,  sweep: 0.22, q: 0.9, peak: 1.1, attack: 0.002, duration: 0.45, out: bus });
+        nl({ type: 'lowpass',  from: 3800,  to: 180,  sweep: 1.4,  q: 0.7, peak: 1.0, attack: 0.01,  duration: 2.8,  out: bus });
+        sl({ type: 'lowpass', freq: 280, q: 0.8, peak: 0.85, rise: 0.3, hold: 1.0, duration: 5.0, delay: 0.12, out: bus });
+        rl({ freq: 130, partials: [1, 2.41, 4.83, 8.12, 14.7], bend: 0.5, peak: 0.55, attack: 0.004, duration: 2.8, delay: 0.04, out: bus });
+        const debris = cb({ duration: 5.8, rate: 45, size: 0.7, freq: 1600, spread: 0.95 });
+        nl({ buf: debris, type: 'bandpass', from: 2400, to: 550, sweep: 4.5, q: 0.9, peak: 0.6, attack: 0.09, duration: 5.5, delay: 0.22, out: bus });
+        break;
+      }
+      case 'nuke': {
+        // Nuclear blast: blinding flash crack, heavy sub-bass shockwave, 7-second rumble, metallic tank resonance
+        const { noiseLayer: nl, toneLayer: tl, sustainLayer: sl, mixBus: mb, crackleBuffer: cb, ringLayer: rl } = makeSoundTools(ctx2, G.masterVolume);
+        const bus = mb({ gain: 0.85, threshold: -9, ratio: 9, attack: 0.002, release: 0.6 });
+        nl({ type: 'highpass', from: 10000, to: 2200, sweep: 0.05, q: 1.5, peak: 1.5, attack: 0.001, duration: 0.07,  out: bus });
+        tl({ type: 'sine',     from: 60,    to: 26,   sweep: 1.0,  peak: 1.8, attack: 0.004, duration: 1.8, out: bus });
+        tl({ type: 'triangle', from: 95,    to: 40,   sweep: 0.6,  peak: 0.85, attack: 0.005, duration: 1.4, out: bus });
+        tl({ type: 'sine',     from: 45,    to: 20,   sweep: 0.8,  peak: 0.9,  attack: 0.020, duration: 1.5, delay: 0.4, out: bus });
+        nl({ type: 'bandpass', from: 2500,  to: 250,  sweep: 0.28, q: 0.9, peak: 1.2, attack: 0.002, duration: 0.55, out: bus });
+        nl({ type: 'lowpass',  from: 4500,  to: 160,  sweep: 2.0,  q: 0.7, peak: 1.1, attack: 0.01,  duration: 3.5,  out: bus });
+        sl({ type: 'lowpass',  freq: 320, q: 0.85, peak: 0.95, rise: 0.4, hold: 1.5, duration: 7.0, delay: 0.12, out: bus });
+        sl({ type: 'bandpass', freq: 140, q: 0.60, peak: 0.50, rise: 0.8, hold: 2.5, duration: 7.0, delay: 0.50, out: bus });
+        rl({ freq: 120, partials: [1, 2.41, 4.83, 8.12, 14.7, 22.3], bend: 0.45, peak: 0.65, attack: 0.004, duration: 3.5, delay: 0.04, out: bus });
+        const debris = cb({ duration: 5.8, rate: 55, size: 0.72, freq: 1500, spread: 1 });
+        nl({ buf: debris, type: 'bandpass', from: 2600, to: 500, sweep: 4.5, q: 0.9, peak: 0.65, attack: 0.1, duration: 5.5, delay: 0.25, out: bus });
+        break;
+      }
       case 'nuke-xl': {
-        // Deep procedural nuclear boom: filtered noise burst + sub-bass thump
-        const duration = type === 'nuke-xl' ? 2.2 : type === 'nuke-sm' ? 1.4 : 1.8;
-        const bufSize = Math.floor(ctx2.sampleRate * duration);
-        const buf = ctx2.createBuffer(1, bufSize, ctx2.sampleRate);
-        const data = buf.getChannelData(0);
-        for (let i = 0; i < bufSize; i++) {
-          data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufSize, 1.6);
-        }
-        const src = ctx2.createBufferSource();
-        src.buffer = buf;
-        const lp = ctx2.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.value = type === 'nuke-xl' ? 90 : type === 'nuke-sm' ? 160 : 120;
-        lp.Q.value = 2;
-        src.connect(lp);
-        lp.connect(gain);
-        gain.gain.setValueAtTime(G.masterVolume * 1.2, ctx2.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + duration);
-        src.start();
-        // Sub-bass sine thump underneath
-        const sub = ctx2.createOscillator();
-        const subGain = ctx2.createGain();
-        sub.type = 'sine';
-        const subFreq = type === 'nuke-xl' ? 28 : type === 'nuke-sm' ? 50 : 38;
-        sub.frequency.setValueAtTime(subFreq, ctx2.currentTime);
-        sub.frequency.exponentialRampToValueAtTime(12, ctx2.currentTime + duration * 0.6);
-        subGain.gain.setValueAtTime(G.masterVolume * 0.9, ctx2.currentTime);
-        subGain.gain.exponentialRampToValueAtTime(0.001, ctx2.currentTime + duration * 0.5);
-        sub.connect(subGain);
-        subGain.connect(ctx2.destination);
-        sub.start();
-        sub.stop(ctx2.currentTime + duration * 0.6);
+        // Maximum nuclear blast: blinding flash crack, massive sub-bass shockwave, 9-second rumble, heavy metallic tank resonance
+        const { noiseLayer: nl, toneLayer: tl, sustainLayer: sl, mixBus: mb, crackleBuffer: cb, ringLayer: rl } = makeSoundTools(ctx2, G.masterVolume);
+        const bus = mb({ gain: 0.88, threshold: -8, ratio: 10, attack: 0.002, release: 0.7 });
+        nl({ type: 'highpass', from: 12000, to: 2000, sweep: 0.06, q: 1.6, peak: 1.6, attack: 0.001, duration: 0.08,  out: bus });
+        tl({ type: 'sine',     from: 60,    to: 24,   sweep: 1.3,  peak: 2.0, attack: 0.004, duration: 2.2, out: bus });
+        tl({ type: 'triangle', from: 100,   to: 42,   sweep: 0.8,  peak: 1.0, attack: 0.005, duration: 1.8, out: bus });
+        tl({ type: 'sawtooth', from: 55,    to: 22,   sweep: 1.0,  peak: 0.4, attack: 0.010, duration: 1.6, out: bus });
+        tl({ type: 'sine',     from: 50,    to: 22,   sweep: 1.0,  peak: 1.1, attack: 0.015, duration: 2.0, delay: 0.6, out: bus });
+        tl({ type: 'triangle', from: 80,    to: 35,   sweep: 0.7,  peak: 0.6, attack: 0.020, duration: 1.5, delay: 0.8, out: bus });
+        nl({ type: 'bandpass', from: 2800,  to: 220,  sweep: 0.35, q: 1.0, peak: 1.3, attack: 0.002, duration: 0.65, out: bus });
+        nl({ type: 'lowpass',  from: 5000,  to: 150,  sweep: 2.5,  q: 0.7, peak: 1.2, attack: 0.01,  duration: 4.5,  out: bus });
+        sl({ type: 'lowpass',  freq: 380, q: 0.90, peak: 1.05, rise: 0.5, hold: 2.0, duration: 9.0, delay: 0.10, out: bus });
+        sl({ type: 'bandpass', freq: 120, q: 0.60, peak: 0.60, rise: 1.0, hold: 3.5, duration: 9.0, delay: 0.60, out: bus });
+        sl({ type: 'bandpass', freq: 600, q: 0.70, peak: 0.40, rise: 0.5, hold: 2.5, duration: 7.0, delay: 1.00, out: bus });
+        rl({ freq: 110, partials: [1, 2.41, 4.83, 8.12, 14.7, 22.3, 35.8], bend: 0.4, peak: 0.75, attack: 0.004, duration: 4.5, delay: 0.04, out: bus });
+        const debris = cb({ duration: 6.5, rate: 65, size: 0.78, freq: 1400, spread: 1 });
+        nl({ buf: debris, type: 'bandpass', from: 2800, to: 450, sweep: 5.0, q: 0.95, peak: 0.70, attack: 0.12, duration: 6.0, delay: 0.28, out: bus });
+        const finedebris = cb({ duration: 5.8, rate: 80, size: 0.3, freq: 3500, spread: 0.85 });
+        nl({ buf: finedebris, type: 'highpass', from: 3000, to: 1200, sweep: 4.5, q: 0.8, peak: 0.35, attack: 0.05, duration: 5.5, delay: 0.40, out: bus });
         break;
       }
       case 'whump-whump': {
