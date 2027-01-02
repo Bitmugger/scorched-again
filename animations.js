@@ -104,13 +104,11 @@ function startsRolling(weapon, impact) {
   return weapon.roller && impact && !impact.tankHit && !impact.balloonHit && !impact.bannerHit;
 }
 
-function animateShot(shooter, angleDeg, power, weapon, control) {
+function animateShot(shooter, angleDeg, power, weapon, control, muzzle = shooter) {
   G.shotSmoke = null;
-  const px0 = shooter.x;
-  const py0 = shooter.y;
-  const trail = [];
+  const { x:px0, y:py0 } = muzzle;
+  const trail = [{ x:px0, y:py0 }];
   let impact = null;
-  let exited = false;
   let reflected = false;
   let apexIdx = -1;      // trail index where vy crosses zero (MIRV split point)
   let apexVx  = 0;       // horizontal velocity at apex in m/s
@@ -138,7 +136,6 @@ function animateShot(shooter, angleDeg, power, weapon, control) {
         const x = px < 0 ? 0 : G.canvas.width;
         const t = px === from.x ? 0 : (x - from.x) / (px - from.x);
         trail.push({ x, y: from.y + (py - from.y) * t });
-        exited = true;
         return false;
       }
 
@@ -272,8 +269,6 @@ function animateShot(shooter, angleDeg, power, weapon, control) {
       scale: G.canvas.width / 1000, wind: G.wind / 70 * 27.78 };
     addSmokePath(G.shotSmoke, trail, lastIdx, 0);
   }
-  // Hide barrel overlap (#308), but show even a short path out of bounds.
-  const renderStart = exited ? Math.max(0, Math.min(4, lastIdx - 1)) : 4;
   const isTracer = !!weapon.tracer;
   const trailColour = isTracer ? '#00e8ff' : (weapon.flight?.colour ?? '#ffcc44');
 
@@ -287,9 +282,7 @@ function animateShot(shooter, angleDeg, power, weapon, control) {
     }
     redraw();
 
-    if (trailIdx >= renderStart) {
-      drawProjectileTrail(trail, trailIdx, trailColour, renderStart, isTracer);
-    }
+    drawProjectileTrail(trail, trailIdx, trailColour, 0, isTracer);
 
     if (trailIdx < lastIdx) {
       requestAnimationFrame(frame);
@@ -1448,14 +1441,14 @@ export function animateTeleporterSwap(p1, tank1, p2, tank2, done) {
 }
 
 // ── Bounce Round animation ────────────────────────────────────────────────
-function animateBounceShot(shooter, angleDeg, power, weapon, control) {
+function animateBounceShot(shooter, angleDeg, power, weapon, control, muzzle = shooter) {
   const PX_PER_M   = G.canvas.width / Physics.FIELD_WIDTH_M;
   const DT         = 0.1;
   const MAX_SPEED_MS = 90;
   const WIND_DRAG  = 0.040;
 
-  let xm = shooter.x / PX_PER_M;
-  let ym = (G.canvas.height - shooter.y) / PX_PER_M;
+  let xm = muzzle.x / PX_PER_M;
+  let ym = (G.canvas.height - muzzle.y) / PX_PER_M;
   const SPEED = MAX_SPEED_MS * power / 100;
   const rad = angleDeg * Math.PI / 180;
   let vx = Math.cos(rad) * SPEED;
@@ -1463,7 +1456,7 @@ function animateBounceShot(shooter, angleDeg, power, weapon, control) {
   const windMs  = G.wind / 70 * 27.78;
   const windAcc = windMs * WIND_DRAG;
 
-  const trail = [];
+  const trail = [{ x:muzzle.x, y:muzzle.y }];
   let impact = null;
   let bounces = 0;
   const MAX_BOUNCES = 5;

@@ -259,7 +259,7 @@ export function splitAtApex({ apexX, apexY, numProjectiles, parentVx, parentVy,
   // bestAngle and bestPower are always set (defaults 90 / 50) so the caller
   // can apply the closest-found solution even when no shot lands within the
   // 25 px proximity threshold (#545).
-export function findAimSolution({ shooterX, shooterY, targetX, targetY,
+export function findAimSolution({ shooterX, shooterY, muzzleAt, targetX, targetY,
                                    wind, gravity, canvasWidth, canvasHeight,
                                    groundAt, options, shotWrap }) {
     const ANGLE_STEP = 5;
@@ -267,11 +267,13 @@ export function findAimSolution({ shooterX, shooterY, targetX, targetY,
     let bestAngle = 90, bestPower = 50, bestDist = Infinity;
 
     for (let angleDeg = 10; angleDeg <= 170; angleDeg += ANGLE_STEP) {
+      const origin = muzzleAt?.(angleDeg) ?? { x:shooterX, y:shooterY };
+      if (muzzleAt && origin.y >= groundAt(origin.x)) continue;
       for (let power = 10; power <= 100; power += POWER_STEP) {
         let landX = shooterX, landY = shooterY;
 
         simulate({
-          x: shooterX, y: shooterY,
+          x: origin.x, y: origin.y,
           angleDeg, power,
           wind, gravity, canvasWidth, canvasHeight, groundAt, options, shotWrap,
           onStep(px, py) {

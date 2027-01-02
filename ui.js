@@ -12,7 +12,7 @@ import * as Physics from './physics.js';
 import * as WeaponInfo from './weapon-info.js';
 import * as Demo from './demo.js';
 import { G } from './state.js';
-import { redraw, drawWindsock, generateBackground, showTargetingBanner, hideTargetingBanner, spawnDamageNumber, TANK_SPRITES } from './renderer.js';
+import { tankMuzzle, redraw, drawWindsock, generateBackground, showTargetingBanner, hideTargetingBanner, spawnDamageNumber, TANK_SPRITES } from './renderer.js';
 import { drawExplosion, animateTeleporterSwap } from './animations.js';
 import {
   snapTanksToTerrain, findTankAt,
@@ -1838,6 +1838,8 @@ function runFscSolver(player, target) {
 
     // Try a range of angles and powers
     for (let angleDeg = 10; angleDeg <= 170; angleDeg += 2) {
+      const origin = tankMuzzle(player, angleDeg);
+      if (origin.y >= Terrain.groundAt(origin.x)) continue;
       for (let power = 10; power <= 100; power += 2) {
         // Cap power at player HP
         if (power > Math.max(20, player.hp)) continue;
@@ -1846,7 +1848,7 @@ function runFscSolver(player, target) {
         let blocked = false;
 
         Physics.simulate({
-          x: player.x, y: player.y,
+          x: origin.x, y: origin.y,
           angleDeg, power,
           wind: noisyWind, gravity: G.gravity,
           options: weapon, groundAt: Terrain.groundAt, shotWrap: G.shotWrap,
