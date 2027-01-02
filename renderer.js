@@ -35,122 +35,97 @@ function generateBackground() {
   const [minC, maxC] = cloudCounts[G.cloudDensity] || [2, 4];
   const numClouds = minC + Math.floor(Math.random() * (maxC - minC + 1));
 
-  if (numClouds > 0 && G.cloudDensity !== 'off') {
-    G.bgClouds = Array.from({ length: numClouds }, () => {
-      const x    = Math.random() * G.canvas.width;
-      const y    = G.canvas.height * (0.04 + Math.random() * 0.18);
-      const base = 28 + Math.random() * 42;   // base puff radius
-      const n    = 3 + Math.floor(Math.random() * 3); // body puffs
-      const puffs = [];
-
-      // Tag clouds for rendering style (determined before puff generation)
-      const isStormy = G.bgType === 'stormy';
-      const isNight  = G.bgType === 'stars';
-
-      // Single lit value per cloud — all puffs within a cloud share this brightness
-      const lit = isStormy ? 0.60 + Math.random() * 0.30
-                : isNight  ? 0.40 + Math.random() * 0.30
-                :            0.85 + Math.random() * 0.15;
-
-      // Body row — overlapping circles spread horizontally
-      for (let i = 0; i < n; i++) {
-        const spread = (i - (n - 1) / 2) * base * 1.1;
-        puffs.push({
-          dx:  spread + (Math.random() - 0.5) * base * 0.3,
-          dy:  (Math.random() - 0.5) * base * 0.25,
-          r:   base * (0.75 + Math.random() * 0.5),
-        });
-      }
-
-      // Cap puffs — smaller, sit above the body centre
-      const caps = 1 + Math.floor(Math.random() * 3);
-      for (let i = 0; i < caps; i++) {
-        const spread = (i - (caps - 1) / 2) * base * 0.75;
-        puffs.push({
-          dx:  spread + (Math.random() - 0.5) * base * 0.2,
-          dy:  -(base * (0.55 + Math.random() * 0.4)),
-          r:   base * (0.45 + Math.random() * 0.35),
-        });
-      }
-
-      // Underside wisps
-      const wisps = Math.floor(Math.random() * 3);
-      for (let i = 0; i < wisps; i++) {
-        puffs.push({
-          dx:  (Math.random() - 0.5) * base * n * 0.7,
-          dy:  base * (0.35 + Math.random() * 0.3),
-          r:   base * (0.25 + Math.random() * 0.2),
-        });
-      }
-
-      const baseAlpha = isStormy ? 0.70 + Math.random() * 0.20
-                      : isNight  ? 0.40 + Math.random() * 0.20
-                      :            0.82 + Math.random() * 0.14;
-      const maxR = puffs.reduce((m, p) => Math.max(m, Math.abs(p.dx) + p.r), 0);
-      return { x, y, puffs, alpha: baseAlpha, lit, maxR, stormy: isStormy, night: isNight };
-    });
-  } else {
-    G.bgClouds = [];
-  }
-}
-
-// ── Static background clouds (#407) ─────────────────────────────────────────
-// 6 large, fixed clouds for stormy (cloudy) sky — generated once per battle,
-// positioned partially off the top edge, drawn behind wind-driven clouds.
-function generateStaticBgClouds(canvas) {
-  const count    = 6;
-  const slotW    = canvas.width / count;
-  const jitter   = slotW * 0.06;
-  const clouds   = [];
-
-  for (let i = 0; i < count; i++) {
-    const r  = (canvas.width * 0.12 / 2) + Math.random() * (canvas.width * 0.20 / 2 - canvas.width * 0.12 / 2);
-    const cx = slotW * (i + 0.5) + (Math.random() * 2 - 1) * jitter;
-    const cy = -(r * 0.3 + Math.random() * (r * 0.5 - r * 0.3));
-    const numPuffs = 5 + Math.floor(Math.random() * 5); // 5–9 puffs
-    const puffs = [];
-
-    // Body row
-    const bodyCount = 3 + Math.floor(Math.random() * 3);
-    for (let j = 0; j < bodyCount; j++) {
-      const spread = (j - (bodyCount - 1) / 2) * r * 1.1;
-      puffs.push({
-        dx: spread + (Math.random() - 0.5) * r * 0.3,
-        dy: (Math.random() - 0.5) * r * 0.25,
-        r:  r * (0.75 + Math.random() * 0.5),
-      });
-    }
-
-    // Fill up to numPuffs with cap puffs
-    const remaining = numPuffs - bodyCount;
-    for (let j = 0; j < remaining; j++) {
-      const spread = (j - (remaining - 1) / 2) * r * 0.75;
-      puffs.push({
-        dx: spread + (Math.random() - 0.5) * r * 0.2,
-        dy: -(r * (0.55 + Math.random() * 0.4)),
-        r:  r * (0.45 + Math.random() * 0.35),
-      });
-    }
-
-    const alpha = 0.60 + Math.random() * 0.10;
-    clouds.push({ cx, cy, puffs, r, alpha });
-  }
-  return clouds;
-}
-
-function drawStaticBgClouds(ctx, canvas, G) {
-  if (G.bgType !== 'stormy') return;
-  if (!G.staticBgClouds || !G.staticBgClouds.length) return;
-
-  G.staticBgClouds.forEach(c => {
-    ctx.globalAlpha = c.alpha;
-    ctx.fillStyle   = 'rgba(190,200,210,1)';  // cool grey-blue to match stormy palette
-    c.puffs.forEach(puff => {
-      ctx.beginPath();
-      ctx.arc(c.cx + puff.dx, c.cy + puff.dy, puff.r, 0, Math.PI * 2);
-      ctx.fill();
-    });
+  G.bgClouds = Array.from({length:numClouds}, () => {
+    const width = G.canvas.width * (0.13 + Math.random()*0.19);
+    return makeCloud(G.bgType, Math.random()*G.canvas.width,
+      G.canvas.height*(0.05 + Math.random()*0.19), width);
   });
+}
+
+// Shadow, body and sunlit edge. Pre Dawn is lit from below the horizon.
+const cloudLight = {
+  sunny:     [[121,157,200], [215,231,249], [255,252,228]],
+  stormy:    [[30,40,57], [73,88,107], [149,166,181]],
+  stars:     [[17,20,44], [44,51,84], [108,125,168]],
+  'pre-dawn':[[57,52,83], [122,94,122], [255,171,121]],
+};
+
+// Bake a soft silhouette once. The density field joins the lobes before
+// applying opacity, so overlapping parts never show through one another.
+function makeCloud(sky, x, y, width, bank = false) {
+  const sprite = document.createElement('canvas');
+  const w = sprite.width = 160, h = sprite.height = 72;
+  const ctx = sprite.getContext('2d');
+  const image = ctx.getImageData(0,0,w,h);
+  const density = new Float32Array(w*h);
+  function lobe(cx, cy, rx, ry) {
+    for (let j=Math.max(0,Math.floor(cy-ry)); j<Math.min(h,cy+ry); j++) {
+      const edge = 1 - ((j-cy)/ry)**2;
+      for (let i=Math.max(0,Math.floor(cx-rx)); i<Math.min(w,cx+rx); i++) {
+        const d = edge - ((i-cx)/rx)**2;
+        if (d > 0) density[j*w+i] += d*d;
+      }
+    }
+  }
+  const peak = 50 + Math.random()*60;
+  lobe(80,48,75,11);
+  for (let i=0; i<10; i++) {
+    const cx = 22+i*13 + Math.random()*7;
+    const rise = Math.max(0,1-Math.abs(cx-peak)/60);
+    const r = 6 + rise*12 + Math.random()*6;
+    lobe(cx,49-r*.78,r*1.35,r);
+    lobe(cx,52+Math.random()*6,10+Math.random()*13,3+Math.random()*5);
+  }
+
+  // Interpolated noise breaks up the outline and shades smaller billows.
+  const tile = new Float32Array(64*64);
+  let seed = 1 + Math.floor(Math.random()*1000000);
+  for (let i=0;i<tile.length;i++) {
+    seed = (Math.imul(seed,1664525)+1013904223) >>> 0;
+    tile[i] = seed/4294967296 - .5;
+  }
+  function noise(u,v) {
+    const a = Math.floor(u), b = Math.floor(v);
+    const p = a & 63, q = (a+1) & 63;
+    const row = (b & 63)*64, next = ((b+1) & 63)*64;
+    const f = u-a, g = v-b;
+    return (1-g)*(tile[row+p]*(1-f)+tile[row+q]*f)
+      + g*(tile[next+p]*(1-f)+tile[next+q]*f);
+  }
+  const clamp = n => Math.min(1, Math.max(0,n));
+  const palette = cloudLight[sky];
+  const dawn = sky === 'pre-dawn';
+  for (let j=0;j<h;j++) {
+    for (let i=0;i<w;i++) {
+      const k = j*w+i;
+      if (!density[k]) continue;
+      const grain = noise(i/10,j/8)*.45 + noise(i/4,j/3)*.22 + noise(i/2,j)*.09;
+      const d = density[k] + grain;
+      const opacity = clamp((d-.09)*2.4) * clamp(density[k]*5);
+      const light = clamp((dawn ? (j-23)/38 : (59-j)/40) + grain*.8 - .09*Math.min(d,2) + .12);
+      const band = light < .5 ? 0 : 1;
+      const mix = light*2-band;
+      for (let c=0;c<3;c++) image.data[k*4+c] = palette[band][c]*(1-mix)+palette[band+1][c]*mix;
+      image.data[k*4+3] = 255*opacity*opacity*(3-2*opacity);
+    }
+  }
+  ctx.putImageData(image,0,0);
+  const height = width*(bank ? .4 : (.22 + Math.random()*.24));
+  const alpha = (sky === 'stars' ? .46 : bank ? .7 : .86) * (.8 + Math.random()*.2);
+  return { x, y, sprite, alpha, maxR:width/2, height };
+}
+
+function generateStaticBgClouds(canvas) {
+  if (G.bgType !== 'stormy' || G.cloudDensity === 'off') return [];
+  return Array.from({length:6}, (_,i) =>
+    makeCloud('stormy', (i+.5)*canvas.width/6, 0, canvas.width*(.31+Math.random()*.15), true));
+}
+
+function drawClouds(ctx, clouds) {
+  for (const c of clouds) {
+    ctx.globalAlpha = c.alpha;
+    ctx.drawImage(c.sprite,c.x-c.maxR,c.y-c.height/2,c.maxR*2,c.height);
+  }
   ctx.globalAlpha = 1;
 }
 
@@ -233,30 +208,8 @@ function drawSky() {
   // Keep the Stormy ridgeline in front of the low cloud bank.
   if (G.bgType !== 'stormy') drawScenery(G.ctx, G.bgType);
 
-  // Draw large static background clouds (stormy sky only, #407) — behind drifting clouds
-  drawStaticBgClouds(G.ctx, G.canvas, G);
-
-  // Draw clouds for all backgrounds
-  if (G.bgClouds.length) {
-    G.bgClouds.forEach(c => {
-      G.ctx.globalAlpha = c.alpha;
-      // Uniform colour per cloud — compute once from cloud-level lit value
-      const L = c.stormy ? Math.round(c.lit * 110)
-              : c.night  ? Math.round(c.lit * 90)
-              :             Math.round(c.lit * 245);
-      G.ctx.fillStyle = c.stormy
-        ? `rgb(${L + 10},${L + 10},${L + 20})`
-        : c.night
-        ? `rgb(${L},${L},${Math.min(255, L + 15)})`
-        : `rgb(${L},${L},${Math.min(255, L + 10)})`;
-      c.puffs.forEach(puff => {
-        G.ctx.beginPath();
-        G.ctx.arc(c.x + puff.dx, c.y + puff.dy, puff.r, 0, Math.PI * 2);
-        G.ctx.fill();
-      });
-    });
-    G.ctx.globalAlpha = 1;
-  }
+  if (G.bgType === 'stormy') drawClouds(G.ctx, G.staticBgClouds);
+  drawClouds(G.ctx, G.bgClouds);
   if (G.bgType === 'stormy') drawScenery(G.ctx, G.bgType);
 }
 
