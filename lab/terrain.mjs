@@ -17,12 +17,27 @@ function peaks() {
   return vertices
 }
 
+// Identical approaches for paired Roller runs. The curved ramp rises
+// 12 m over 25 m, then drops away from a sharp lip at the basin centre.
+function deepValley(ramp = false) {
+  return Array.from({ length: 201 }, (_, i) => {
+    const x = i * 5
+    const u = (x - 500) / 500
+    const floor = 60 + 160 * (u**2 + u**4)
+    if (!ramp || x < 475 || x > 520) return [x, floor]
+    const rise = x <= 500 ? ((x - 475) / 25)**2 : ((520 - x) / 20)**2
+    return [x, floor + 12 * rise]
+  })
+}
+
 const profiles = {
   Peaks: peaks(),
   Flat: [[0,60],[1000,60]],
   Uphill: [[0,60],[1000,360]],
   Downhill: [[0,360],[1000,60]],
   Valley: [[0,310],[500,60],[1000,310]],
+  'Deep Valley': deepValley(),
+  'Valley Jump': deepValley(true),
   Crest: [[0,60],[400,260],[475,285],[525,285],[600,260],[1000,60]],
   Cliff: [[0,310],[500,310],[500,60],[1000,60]],
   Wall: [[0,60],[500,60],[500,380],[550,380],[550,60],[1000,60]],

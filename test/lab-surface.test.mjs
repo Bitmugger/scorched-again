@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { rebound, testFlight, rounds, burrow } from '../lab/rounds.mjs'
-import { terrain } from '../lab/terrain.mjs'
+import { terrain, elevation } from '../lab/terrain.mjs'
 import { edgesOf, predict } from '../lab/trajectory.mjs'
 
 const env = { gravity:9.81 }
@@ -44,6 +44,24 @@ test('a Roller leaves a cliff, crosses a crest and settles only after sustained 
   assert.equal(types.filter(t=>t==='contact').length,2)
   assert.ok(types.includes('takeoff') && types.includes('reversal') && types.includes('rest'))
   assert.ok(shot.paths.primary.at(-1).rest >= 0.5)
+})
+
+test('paired valley profiles isolate a jump on the default Roller shot', () => {
+  const smooth = terrain('Deep Valley')
+  const ramp = terrain('Valley Jump')
+  assert.equal(elevation(smooth,500),60)
+  assert.equal(elevation(ramp,500),72)
+  for (const p of smooth) {
+    if (p.x <= 475 || p.x >= 520) assert.equal(elevation(ramp,p.x),p.y)
+  }
+  const config = { ...rounds.Roller, round:'Roller', x:70, y:elevation(smooth,70)+3,
+    targetMode:'Off', offset:20, wind:0, gravity:9.81, airDensity:1.225 }
+  const control = predict(config,smooth)
+  const jump = predict(config,ramp)
+  assert.ok(!control.events.some(e => e.type==='takeoff'))
+  const launch = jump.events.find(e => e.type==='takeoff')
+  assert.ok(launch.vy > 0 && Math.abs(launch.x-500)<1)
+  assert.ok(jump.events.some(e => e.type==='contact' && e.time>launch.time && e.x>520))
 })
 
 test('penetration spends energy per metre and clips at the exit, cap or floor', () => {
