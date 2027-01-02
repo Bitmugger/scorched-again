@@ -68,7 +68,7 @@ function flyProjectile({ x, y, velocity, wind, gravity, canvasWidth, canvasHeigh
     x = body.x * scale;
     y = canvasHeight - body.y * scale;
     if (event === 'ground') y = groundAt(x);
-    if (onStep(x, y, body.vx, body.vy, event, bounceX) === false || event || y > canvasHeight + 50) break;
+    if (onStep(x, y, body.vx, body.vy, event, bounceX, body.time) === false || event || y > canvasHeight + 50) break;
   }
   // Keep the launch separate from the final velocity so Dev Mode can report
   // the actual shared-engine shot, including any launch speed adjustment.
@@ -157,13 +157,14 @@ export function windKmh(wind) {
 export function splitAtApex({ apexX, apexY, numProjectiles, parentVx, parentVy,
                          spreadDeg, kickSpeed,
                          wind, gravity, canvasWidth, canvasHeight,
-                         terrainGroundAt, onLand, onStep, options, shotWrap }) {
+                         terrainGroundAt, onLand, onStep, options, shotWrap, craterPreview }) {
     const PX_PER_M = canvasWidth / FIELD_WIDTH_M;
     const spread = spreadDeg || (numProjectiles >= 5 ? 55 : 40);
     const kick   = kickSpeed ?? options?.flight?.kick ?? 18; // m/s
     const centreIdx = Math.floor(numProjectiles / 2); // centre warhead for odd N
 
     const trails = [];
+    const pending = [];
 
     for (let i = 0; i < numProjectiles; i++) {
       // Spread angles evenly across [-spread, +spread]
@@ -187,20 +188,20 @@ export function splitAtApex({ apexX, apexY, numProjectiles, parentVx, parentVy,
         // Split the mass evenly. Each warhead inherits the parent's wind
         // response so the centre continues along the predicted trajectory.
         const child = { density: options.density, flight: { mass: options.flight.mass / numProjectiles } };
-        const trail = [{ x: apexX, y: apexY }];
-        let landed = false;
-        flyProjectile({ x: apexX, y: apexY, velocity: { vx, vy }, wind, gravity,
-          canvasWidth, canvasHeight, groundAt: terrainGroundAt, options: child, shotWrap,
-          onStep(x, y, vx, vy, event, bounceX) {
-            trail.push(bounceX == null ? { x, y } : { x, y, bounceX });
-            onStep?.(x, y, i);
-            if (event === 'ground') {
-              landed = true;
-              onLand?.(x, y, i);
-            }
-          },
-        });
-        trails.push({ trail, landed, idx: i });
+        const predict = () => {
+          const trail = [{ x: apexX, y: apexY }];
+          let impactTime = Infinity;
+          flyProjectile({ x: apexX, y: apexY, velocity: { vx, vy }, wind, gravity,
+            canvasWidth, canvasHeight, groundAt: craterPreview?.groundAt ?? terrainGroundAt, options: child, shotWrap,
+            onStep(x, y, vx, vy, event, bounceX, time) {
+              trail.push(bounceX == null ? { x, y } : { x, y, bounceX });
+              if (event === 'ground') impactTime = time;
+            },
+          });
+          trails[i] = { trail, landed: Number.isFinite(impactTime), impactTime, idx:i };
+        };
+        predict();
+        if (craterPreview && trails[i].landed) pending.push({ i, predict });
         continue;
       }
 
@@ -241,6 +242,29 @@ export function splitAtApex({ apexX, apexY, numProjectiles, parentVx, parentVy,
       trails.push({ trail, landed, idx: i });
     }
 
+    // Resolve by swept contact time, even when several contacts share a
+    // display tick. Simultaneous hits share the same pre-impact surface.
+    while (pending.length) {
+      pending.sort((a, b) => trails[a.i].impactTime - trails[b.i].impactTime);
+      const first = trails[pending[0].i].impactTime;
+      if (!Number.isFinite(first)) break;
+      while (pending.length && trails[pending[0].i].impactTime <= first + 1e-9) {
+        const { i } = pending.shift();
+        const { x, y } = trails[i].trail.at(-1);
+        craterPreview.carve(x, y, options.radius * PX_PER_M);
+      }
+      // Excavation only lowers ground. Paths that still hit their original
+      // surface cannot have gained an earlier collision.
+      for (const { i, predict } of pending) {
+        const end = trails[i].trail.at(-1);
+        if (trails[i].landed && end.y !== craterPreview.groundAt(end.x)) predict();
+      }
+    }
+    // Only publish final paths. A prediction can be superseded by a crater.
+    if (options?.flight) for (const { trail, landed, idx } of trails) {
+      if (onStep) for (const { x, y } of trail.slice(1)) onStep(x, y, idx);
+      if (landed) onLand?.(trail.at(-1).x, trail.at(-1).y, idx);
+    }
     return trails;
   }
 

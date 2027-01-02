@@ -886,7 +886,7 @@ test('sub-warhead animation step matches primary trail step (no visual accelerat
     const { animateShot } = vm.runInNewContext(animation + '\n({ animateShot })', {
       G: { canvas:{ width:1000, height:600 }, ctx, balloons:[], shotWrap:'off',
         devMode:rate !== 12, shotPlaybackRate:rate },
-      Physics:physics, Terrain:{ groundAt:()=>500, carve:noop }, playSound:noop,
+      Physics:physics, Terrain:{ groundAt:()=>500, carve:noop, craterPreview:noop }, playSound:noop,
       forEachTank:noop, findTankAt:noop, redraw:noop, checkMineSupport:noop,
       snapTanksToTerrainExcludingFallers:noop, applySplashDamage:()=>hits++,
       checkFallDamage:done=>done(), nextTurn:()=>turns++,
@@ -940,11 +940,45 @@ function _setHeight(x, y) {
   vm.runInContext(`_seedFlat(${canvasW}, ${canvasH}, ${groundY})`, sandbox);
 
   return {
+    craterPreview: sandbox.craterPreview,
+    carve: sandbox.carve,
     groundAt:          (x) => vm.runInContext(`groundAt(${x})`, sandbox),
     terrainSlopeAngle: (x) => vm.runInContext(`terrainSlopeAngle(${x})`, sandbox),
     setHeight:         (x, y) => vm.runInContext(`_setHeight(${Math.round(x)}, ${y})`, sandbox),
   };
 }
+
+test('later MIRV hits follow overlapping craters at every playback rate (#944)', () => {
+  for (const id of ['mirv-3-light','mirv-3-heavy','mirv-5-light','mirv-5-heavy']) {
+    const weapon = Weapons.get(id);
+    let baseline;
+    for (const rate of [1, 4, 12]) {
+      const Terrain = setupFlatTerrain(1000, 600, 350);
+      const frames = [], impacts = [];
+      let turns = 0, tick = 0;
+      const noop = () => {};
+      const G = { canvas:{width:1000,height:600}, gravity:9.8, wind:0, shotWrap:'off',
+        shotPlaybackRate:rate, shotSmoke:{time:0,scale:1,paths:[]},
+        ctx:{beginPath:noop,moveTo:noop,lineTo:noop,stroke:noop,arc:noop,fill:noop} };
+      const split = vm.runInNewContext(shotAnimationSource() + '\nanimateMirvSplit', {
+        G, Physics, Terrain, redraw:noop, checkMineSupport:noop,
+        snapTanksToTerrainExcludingFallers:noop, applySplashDamage:(x,y)=>impacts.push([x,y]),
+        requestAnimationFrame:fn=>frames.push(fn), checkFallDamage:done=>done(), nextTurn:()=>turns++,
+      });
+      split({}, weapon, 500, 325, 0, 0);
+      assert.strictEqual(Terrain.groundAt(500),350);
+      while (frames.length && tick < 500) frames.shift()(++tick * 1000 / 30);
+      assert.strictEqual(turns,1);
+      assert.strictEqual(impacts.length,weapon.warheads);
+      assert.strictEqual(impacts[0][1],350);
+      assert.strictEqual(impacts[1][1],350); // simultaneous symmetric pair
+      assert.ok(impacts.at(-1)[1] > 350);
+      assert.strictEqual(600-G.shotSmoke.paths[Math.floor(weapon.warheads/2)].at(-1).y,impacts.at(-1)[1]);
+      if (baseline) assert.deepStrictEqual(impacts,baseline);
+      baseline = impacts;
+    }
+  }
+});
 
 test('terrainSlopeAngle: flat terrain returns 0°', () => {
   const t = setupFlatTerrain(400, 600, 450);

@@ -424,6 +424,15 @@ export function collapseBurrow(x, y, effect, done, redraw) {
   requestAnimationFrame(frame);
 }
 
+// Plan successive blasts without changing the live surface before playback.
+export function craterPreview() {
+  const surface = heights.slice();
+  return {
+    groundAt: x => surface[Math.round(x)] ?? canvasHeight,
+    carve: (x, y, radius) => excavate(x, y, x, y, radius, surface),
+  };
+}
+
 export function carve(cx, cy, radius) {
   excavate(cx, cy, cx, cy, radius);
 }
